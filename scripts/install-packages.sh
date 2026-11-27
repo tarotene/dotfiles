@@ -20,6 +20,9 @@ set -euo pipefail
 #     artifacts are not lost to a power cut (config/tmpfiles/tmp.conf)
 #   - Waydroid (Android container: root, a system service, kernel binder) and
 #     its apt repo, only on a host whose package list names `waydroid` — #323
+#   - pkexec agent-root polkit actions under /usr/share/polkit-1/actions, so the
+#     authentication dialog shows an agent's whole root command (polkit hosts
+#     only; config/polkit/agent-root.policy, docs/agents/pkexec-guard.md)
 #   - built-in camera (Intel IPU7) files under /etc: a udev rule opening
 #     /dev/udmabuf for libcamera's software ISP, and the v4l2loopback module
 #     options + load list behind the virtual camera (config/udev,
@@ -109,6 +112,22 @@ if [[ -f "$TMP_DIST_CONF" && -f "$TMP_OVERRIDE_SRC" ]] \
     tmp_override_stale=true
 fi
 
+# pkexec agent-root polkit actions (docs/agents/pkexec-guard.md): a dedicated action per
+# allow-listed binary makes the polkit authentication dialog show the command's whole text
+# (`$(command_line)`) instead of pkexec's 80-character `cmdline_short`. polkitd only reads
+# actions from /usr/share/polkit-1/actions, so this cannot go through system-manager
+# (/etc only). Gated on that directory existing (polkit hosts; not darwin, not CI) and on the
+# deployed copy differing from the checkout's, so a re-run is a no-op. No restart: polkitd
+# monitors the directory.
+POLKIT_ACTIONS_DIR="/usr/share/polkit-1/actions"
+POLKIT_POLICY_SRC="${SCRIPT_DIR}/../config/polkit/agent-root.policy"
+POLKIT_POLICY_DST="${POLKIT_ACTIONS_DIR}/local.dotfiles.agent-root.policy"
+polkit_policy_stale=false
+if [[ -d "$POLKIT_ACTIONS_DIR" && -f "$POLKIT_POLICY_SRC" ]] \
+    && ! cmp -s "$POLKIT_POLICY_SRC" "$POLKIT_POLICY_DST"; then
+    polkit_policy_stale=true
+fi
+
 # Built-in camera (Intel IPU7) system-layer files: udev rule opening /dev/udmabuf
 # for libcamera's software ISP, plus the v4l2loopback module options and load
 # list behind the virtual /dev/video40 the apps open (home/modules/webcam-builtin.nix
@@ -165,6 +184,9 @@ if [[ "$DRY_RUN" == "true" ]]; then
     fi
     if [[ "$tmp_override_stale" == "true" ]]; then
         echo "[dry-run] Would install $TMP_OVERRIDE_DST (/tmp kept across reboot, 14-day age sweep)"
+    fi
+    if [[ "$polkit_policy_stale" == "true" ]]; then
+        echo "[dry-run] Would install $POLKIT_POLICY_DST (pkexec dialog shows the full command)"
     fi
     if [[ "$cam_stale" == "true" ]]; then
         echo "[dry-run] Would install the built-in camera files (udmabuf udev rule, v4l2loopback options) and load v4l2loopback"
@@ -230,6 +252,12 @@ fi
 if [[ "$tmp_override_stale" == "true" ]]; then
     echo "Installing /tmp retention override..."
     sudo install -D -m 0644 "$TMP_OVERRIDE_SRC" "$TMP_OVERRIDE_DST"
+fi
+
+# pkexec agent-root polkit actions (see the POLKIT_* block above).
+if [[ "$polkit_policy_stale" == "true" ]]; then
+    echo "Installing the pkexec agent-root polkit actions..."
+    sudo install -D -m 0644 "$POLKIT_POLICY_SRC" "$POLKIT_POLICY_DST"
 fi
 
 # Built-in camera files (see the CAM_* block above). The udev rule only tags

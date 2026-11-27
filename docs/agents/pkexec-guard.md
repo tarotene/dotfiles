@@ -333,6 +333,36 @@ setuid の sudo が root になれない(「sandbox との関係」の実測)の
 - **`updatedInput` による自動書き換えは採らない**: hook が入力を黙って書き換えると、承認の画面にどちらの文字列が出るかが未確認で、
   承認した文字列と実行される文字列がずれるおそれがある。deny して書き直させれば、承認の対象は常に、agent が自分で書いた pkexec の形になる。
 
+## 全文を出す専用の polkit action(2026-11-27、段 3)
+
+不変条件 1 の 80 文字の制限は、pkexec が既定の action(`org.freedesktop.policykit.exec`)に `cmdline_short` を渡すことから来る。
+polkit 124 の一次ソースを読むと、制限を外す道がある(いずれも polkit-org/polkit tag 124、取得 2026-11-27):
+
+- `src/programs/pkexec.c` の `find_action_for_path` は、`org.freedesktop.policykit.exec.path` の注釈が実行するプログラムのパスと
+  一致する action を探し、あればそれを使う(無ければ既定の action に落ちる)。
+- 既定の action のときだけ、pkexec が `polkit.message`(`cmdline_short` を展開する文面)を details に入れる。専用の action では入れないので、
+  `polkitbackendinteractiveauthority.c` の `get_localized_data_for_challenge` は action 自身の `<message>` を使い、`$(key)` を details から
+  展開する。details には、省略なしの全文 `command_line` が入っている(`pkexec.c`、`polkit_details_insert (details, "command_line", …)`)。
+- action は `/usr/share/polkit-1/actions/*.policy` だけから読まれ、ディレクトリは監視される(`polkitbackendactionpool.c`)ので、
+  置いても polkitd の再起動は要らない。
+
+したがって、許可リストの 7 本それぞれに専用の action を割り当て、`<message>` に `$(command_line)` を入れると、認証ダイアログは省略なしの
+全文を出せる(`config/polkit/agent-root.policy`)。**新しい実行物は増やさない**(データのファイルだけ)。`defaults` は 3 つとも `auth_admin`
+(`_keep` ではない)で、既定の action と同じ強さ(認証は毎回、保持されない)のまま緩めない。
+
+- **置く場所**: `scripts/install-packages.sh` が、`/usr/share/polkit-1/actions/local.dotfiles.agent-root.policy` に `sudo install -D -m 0644` で置く
+  (polkit のある機体だけ。`--dry-run` 対応。中身が同じなら何もしない)。system-manager は `/etc` しか書けないので使えない。
+- **guard の挙動**: `full_command_dialog` が、そのファイルが root 所有で、親を含めて group/other から書き込めず、`target` への
+  `exec.path` の注釈と `$(command_line)` の展開を含むときだけ、80 文字の制限を外す。入っていない機体は従来どおり 80 文字で、
+  deny の理由に `install-packages.sh` の実行を案内する(機体ごとに安全側へ落ちる)。
+- **許可リストとの一致**: `.policy` の `exec.path` の集合 = `ALLOWED_TARGETS` を、`cargo test` が照合する(`include_str!`。Nix のビルドが読めるよう
+  `flake.nix` の crane のソース絞りに足してある)。許可リストを増やすとき、`.policy` に action を足さないとテストが落ちる。
+- **未実測**: cosmic-osd(COSMIC の認証ダイアログ)が、長い文面を折り返すか切るか。ソースでは `.body(&self.params.message)` に全文を渡している
+  (pop-os/cosmic-osd master `src/components/polkit_dialog.rs`、取得 2026-11-27)が、描画は見ていない。`install-packages.sh` を実行した機体で、
+  100 文字を超える `pkexec` のダイアログを本人が見て確かめる(確認の台帳に書く)。切れるなら、この節の効果は無く、制限を戻す。
+- **arcturus は勤務先の機体**。この action は既定の action と同じ強さで、新しい権限を足さないが、システム層のファイルを置くので、
+  導入するかは機体ごとに本人が決める(`install-packages.sh` を実行するかどうか)。
+
 ## 先行例との差分
 
 - **`rulesets-write-guard`**: 同じ「`command_inspection::simple_shell::split` で語分割し、

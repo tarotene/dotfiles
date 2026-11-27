@@ -315,7 +315,9 @@
               # issue-inbox が include_str! で読む、as-code 化の候補の語彙(段・兆候・却下理由)の正本(docs/agents/codify-signals.md)。
               || (builtins.match ".*/config/agents/codify-signals/vocabulary\\.json" path != null)
               # calendar-handshake-reminder が include_str! で読む、握手の印の語彙の正本(docs/agents/calendar-handshake.md)。
-              || (builtins.match ".*/config/agents/calendar-handshake/vocabulary\\.json" path != null);
+              || (builtins.match ".*/config/agents/calendar-handshake/vocabulary\\.json" path != null)
+              # pkexec-guard のテストが include_str! で読む、全文を出す polkit action の正本(docs/agents/pkexec-guard.md)。
+              || (builtins.match ".*/config/polkit/agent-root\\.policy" path != null);
             name = "source";
           };
           commonArgs = {
