@@ -265,6 +265,56 @@ org.freedesktop.policykit.exec for unix-process:... [...eval
 `sudo` の timestamp キャッシュより強い性質(毎回人間の入力を要求する)を
 意味する。
 
+## sandbox との関係(2026-11-27、段 1)
+
+上の「認証フローの実態」(2026-09-28)は、agent の Bash を sandbox で隔離する前の実測である。sandbox が常時有効になった
+今(#1164)は、pkexec の経路は **sandbox の外でしか動かない**。arcturus で実測した:
+
+- **sandbox の中**: `/proc/self/status` が `NoNewPrivs: 1`・`Seccomp: 2`。`/usr/bin/pkexec /usr/bin/systemctl --version` は
+  `pkexec must be setuid root`(終了コード 127)で落ちる。`sudo -V` も「The "no new privileges" flag is set」で落ちる。
+  setuid 実行ファイルは、no_new_privs の下では root にならない。
+- **sandbox の外**(`dangerouslyDisableSandbox`、本人が許可): 同じコマンドが通り、`systemd 255 …` を返した。`journalctl -b -g ONE-SHOT` に
+  `successfully authenticated as unix-user:… to gain ONE-SHOT authorization for action org.freedesktop.policykit.exec`(22:23:35)が出た。認証は
+  毎回行われ、保持されない。
+
+### `excludedCommands` には足せない(2026-11-29 に確かめた)
+
+`hms *`・`lp *`・`google-chrome --headless=new *` と同じ型で、`excludedCommands` に `"/usr/bin/pkexec *"` を足して ask と対にする案を、いったん
+配った(PR #1736 の最初の版)が、**効かなかった**。
+
+- **実測**: 配って `hms .` で適用したセッションでも、次の日の新しいセッションでも、`/usr/bin/pkexec /usr/bin/systemctl --version` は
+  `pkexec must be setuid root`(終了コード 127)のまま、sandbox の中で走った。設定の再読込の遅れでも、絶対パスの書き方の不一致でもない。
+- **原因**(Claude Code 2.1.322 のバイナリを読んだ。ドキュメントには記述が無い): Claude Code は、`sudo`・`doas`・`su`・`runuser`・`pkexec`・`chroot`・
+  `xargs`・`command` などの固定の集合(バイナリ内の `lnr`)を持ち、先頭語の basename がその集合に入る呼び出しを、`excludedCommands` の一致判定から
+  外す(`TY` が真になり、除外の判定 `Wnn` は偽を返す)。別のコマンドを実行する道具なので、除外で丸ごと sandbox の外へ出さない、という作りに見える
+  (意図の記述は見つかっていない。推測)。この集合は設定では変えられない。
+- **結論**: `pkexec` を sandbox の外へ出す道は、`excludedCommands` ではなく、**落ちたあとの `dangerouslyDisableSandbox` による再試行**だけである。
+  この再試行は、`permissions.ask` の `Bash(/usr/bin/pkexec *)` により、必ず本人の確認を通る(2026-11-27 に、確認 → 認証ダイアログ → 出力の順で通った
+  ことを実測した)。歯止めは、この ask と polkit の認証ダイアログ(パスワードは root 側の検証プログラムだけが受け取る)で、変わらない。
+
+したがって agent の手順は次のとおり: (1) `/usr/bin/pkexec <許可リストの絶対パス> …` を単独の Bash 呼び出しで書く(guard が通す形)。
+(2) sandbox の中で `pkexec must be setuid root` が出たら、同じコマンドを `dangerouslyDisableSandbox: true` で再試行する。(3) 本人が確認を許可し、
+認証ダイアログにパスワードを入れる。複合コマンドは、guard が先に deny する。
+
+この手順は、失敗と再試行の 1 往復を含む。往復を省く案(PreToolUse の hook が、検証を通った pkexec の呼び出しの入力に `dangerouslyDisableSandbox` を
+足して返す)は、Claude Code がその入力の書き換えを受け付けるかが未確認なので、採っていない(未実測)。
+
+## askpass の再裁定(2026-11-27、段 1)
+
+「採らなかった設計: SUDO_ASKPASS」の 3 つの理由を、今の知識で読み直した。結論は変わらない: **askpass は再導入しない**。
+
+1. **理由 1(#348 の直叩き)**: sandbox が入り、sandbox の中の agent は D-Bus・鍵束の Unix ソケットに届かない
+   (`docs/agents/agent-permissions.md` が `allowAllUnixSockets` を採らないと明記)ので、sandbox の中から pinentry を直接叩く経路は
+   閉じた見込みがある。ただし未実測で、sandbox の外の経路(`dangerouslyDisableSandbox` の再試行、excludedCommands の道具)が残る。
+   今も閉じ切れていない。
+2. **理由 2(helper の stdout が agent から読める)**: 変わらない。同じ uid のプロセスを通るパスワードは、検出止まりで、表現不可能にならない。
+3. **理由 3(ダイアログに命令が映らない)**: 変わらない。pinentry の画面には、root で動く命令が出ない。polkit なら、pkexec が渡した
+   argv がダイアログに出る(不変条件 1)。
+
+したがって、「承認だけで通す」ための認証は polkit に置く。パスワードの入力そのものはなくせない(U2F の touch は、承認がコマンドに結び付かず、
+polkit の規則で YES にする案は、同じ uid のどのプロセスにも ask を迂回させる)。agent から見えない場所(root 側の検証プログラムと、GUI
+セッションのダイアログ)に入力を置くことが、この設計の要である。
+
 ## 先行例との差分
 
 - **`rulesets-write-guard`**: 同じ「`command_inspection::simple_shell::split` で語分割し、

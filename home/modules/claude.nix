@@ -87,6 +87,11 @@ let
   # 評価される、docs/agents/pkexec-guard.md 参照)。guard 自身が通すのは
   # `/usr/bin/pkexec <許可リスト> ...` の形だけなので、ここも同じ絶対パスで
   # 揃える(裸の `pkexec` はこのルールに一致せず、guard が deny する)。
+  # sandbox の中では no_new_privs で `pkexec must be setuid root` になる(2026-11-27、arcturus で実測)。
+  # `excludedCommands` には足せない(Claude Code が pkexec を除外の対象から固定で外す。同ファイルの
+  # excludedCommands の末尾のコメント)ので、sandbox の外へは、落ちたあとの `dangerouslyDisableSandbox` の
+  # 再試行で出る。外では全権限で動くので、歯止めはこの ask と、polkit の認証ダイアログ(パスワードは root 側の
+  # 検証プログラムだけが受け取る)である。
   #
   # `google-chrome --headless=new *`(#1334)も同じ型の ask。headless Chrome は sandbox の中では
   # Unix ソケットを作れず落ちるので excludedCommands で外に出すが、外では全権限で動く。歯止めは
@@ -414,6 +419,14 @@ in
         # above). It only reads, so there is no `askRules` entry: a question per status check would
         # be noise next to the print itself, which does ask.
         "lpstat *"
+        # `/usr/bin/pkexec *` is NOT listed, on purpose: it has no effect. Claude Code keeps a fixed set of
+        # commands (`sudo`, `doas`, `su`, `runuser`, `pkexec`, `chroot`, `xargs`, `command`, ...) that are
+        # never treated as excluded, whatever the entries say, because each one runs another command
+        # (checked in the 2.1.322 binary, the set `lnr` read by `TY`, 2026-11-29; measured: with the entry
+        # deployed, `/usr/bin/pkexec /usr/bin/systemctl --version` still ended in `pkexec must be setuid
+        # root` both in the session that applied it and in a new one). The way out of the sandbox for
+        # pkexec is the retry with `dangerouslyDisableSandbox`, which the `askRules` entry below makes ask
+        # (docs/agents/pkexec-guard.md).
       ]
       # ja-polish calls `llm`, which reads its key from ~/.config/io.datasette.llm (a secret
       # path the sandbox hides) and reaches generativelanguage.googleapis.com (not a declared
