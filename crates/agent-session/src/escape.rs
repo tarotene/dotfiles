@@ -4,15 +4,15 @@
 //!
 //! | スコープ | 名前 | 読む場所 | 誰が使うか |
 //! |---|---|---|---|
-//! | 呼び出し単位 | `<STEM>_ALLOW=1` | Bash の 1 回の呼び出しのコマンドの文字列にある、引用外の語 | エージェントが、コマンドに足す(痕跡がコマンドに残る) |
+//! | 呼び出し単位 | `<STEM>_ALLOW=1` | Bash の 1 回の呼び出しのコマンドの文字列にある、引用外の語 | エージェントが、コマンドに追加する(痕跡がコマンドに残る) |
 //! | セッション単位 | `SKIP_<STEM>=1` | hook プロセスの環境変数。skip ファイルを持つ guard は、その存在も同じ意味 | 人が、起動前に設定する(エージェントは hook のプロセス環境を呼び出しの中から変えられない) |
 //!
 //! 真は **`"1"` だけ**。空・`0`・`true`・ほかの値は偽。名前・どの guard がどのスコープを持つか・案内の文は、
 //! 下の [`ALL`] の表が唯一の正本で、guard 側は定数を参照するだけで、名前の文字列を手で書かない
-//! (`repo-structure-check` の `escape` が、`SKIP_*` と `*_ALLOW` の文字列の直書きを落とす)。
+//! (`repo-structure-check` の `escape` が、`SKIP_*` と `*_ALLOW` の文字列の直書きを拒否する)。
 //!
-//! 持たない guard: `routines-write-guard` は、逃げ道を足さないと決めた(`home/modules/agents.nix`)。
-//! 理由の要る本文タグ(`No-Attribution:` など)は別の機構である。bash の git hook の `GIT_ALLOW_MAIN_COMMIT` は、
+//! 持たない guard: `routines-write-guard` は、逃げ道を追加しないと決めた(`home/modules/agents.nix`)。
+//! 理由が必要な本文タグ(`No-Attribution:` など)は別の機構である。bash の git hook の `GIT_ALLOW_MAIN_COMMIT` は、
 //! この表を呼べない層なので範囲外。
 //!
 //! skip ファイルの置き場所は、各機能が所有する(`docs/agents/tooling-conventions.md`)。ここは、ディレクトリを
@@ -44,7 +44,7 @@ pub struct Hatch {
     /// 拒否文・案内に、逃げ道の存在を書くか。外部への送信など、エージェントが自分で外せてはならない
     /// ものは、書かない。
     pub disclose: bool,
-    /// 説明の文書(リポジトリの根からの相対パス)。
+    /// 説明の文書(リポジトリのルートからの相対パス)。
     pub doc: &'static str,
 }
 
@@ -276,9 +276,9 @@ impl Hatch {
         let session = self.session_name();
         Some(match (self.call_name(), self.session) {
             (Some(call), true) => format!(
-                "やむを得ないときだけ、コマンドに `{call}=1` を足す(人が起動前に `{session}=1` を設定してもよい)。"
+                "やむを得ないときだけ、コマンドに `{call}=1` を追加する(人が起動前に `{session}=1` を設定してもよい)。"
             ),
-            (Some(call), false) => format!("やむを得ないときだけ、コマンドに `{call}=1` を足す。"),
+            (Some(call), false) => format!("やむを得ないときだけ、コマンドに `{call}=1` を追加する。"),
             (None, _) => format!(
                 "やむを得ないときだけ、人が `{session}=1` を設定して起動し直す(エージェントは設定できない)。"
             ),

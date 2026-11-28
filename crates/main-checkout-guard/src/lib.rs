@@ -10,8 +10,8 @@
 //! 2. **Stop**: 記録した checkout だけを再確認し、触れた時点でクリーンな
 //!    default branch にいたものがそこから動いていれば block する。Bash の
 //!    `sed -i` やリダイレクトなど、字面からは書き込みと分からない迂回(#661)を
-//!    捕まえる。ただし block するのは、このセッションが**書きうる操作**(読み取り
-//!    専用の許可リストに無い Bash)で触れた checkout だけ。読み取りだけで触れた
+//!    捕まえる。ただし block するのは、このセッションが**書き得る操作**(読み取り
+//!    専用の許可リストにない Bash)で触れた checkout だけ。読み取りだけで触れた
 //!    checkout の移動は、別セッションや人の操作の可能性が高く、このセッションの
 //!    変更として報告しない(注意書きだけ。#898)。
 //!
@@ -32,8 +32,8 @@ pub struct Analysis {
     pub mutations: Vec<PathBuf>,
     /// 触れる場所(読み取りも含む全部)。本物の checkout の中なら baseline を記録する。
     pub touches: Vec<PathBuf>,
-    /// `touches` のうち、書きうる操作で触れた場所(読み取り専用の許可リストに
-    /// 無い Bash、リダイレクトを伴う文)。Stop が block してよいのは、この集合に
+    /// `touches` のうち、書き得る操作で触れた場所(読み取り専用の許可リストに
+    /// ない Bash、リダイレクトを伴う文)。Stop が block してよいのは、この集合に
     /// 入った checkout だけ(#898)。読み取りは [`is_read_only_command`] と
     /// [`is_read_only_git`] の許可リストで決める。
     pub may_write: Vec<PathBuf>,
@@ -72,8 +72,8 @@ const MAX_PATH_ARGS: usize = 8;
 fn analyze_bash(cmd: &str, cwd: &Path, a: &mut Analysis) {
     let mut cur = cwd.to_path_buf();
     let cmd = strip_benign_redirects(cmd);
-    // ファイルへ書き出しうるリダイレクト(`>`・`>>`・`&>`)が 1 つでもあれば、
-    // 全文を「書きうる」側に倒す。引用符の中の `>` も区別しない(疑わしきは従来
+    // ファイルへ書き出し得るリダイレクト(`>`・`>>`・`&>`)が 1 つでもあれば、
+    // 全文を「書き得る」側に倒す。引用符の中の `>` も区別しない(疑わしきは従来
     // どおり block する。Stop の絞り込みは、原因を決めつけないための例外)。
     let writes_files = cmd.contains('>');
     for seg in split_segments(&cmd) {
@@ -148,10 +148,10 @@ fn strip_benign_redirects(cmd: &str) -> String {
 }
 
 /// 読み取り専用と見なす Bash コマンド(先頭語)。ファイル・checkout を変えない
-/// ものだけを明示する許可リストで、ここに無いものは「書きうる」(#898)。
+/// ものだけを明示する許可リストで、ここにないものは「書き得る」(#898)。
 /// 引数で書き込みに転じるもの(`find -delete`・`sort -o`・`jq` の出力先など)は
-/// [`is_read_only_command`] が個別に外す。`sed`・`awk`・`yq`・`tee`・`xargs`・
-/// `gh`・`cargo`・`make` などは、書き込みうるので載せない。
+/// [`is_read_only_command`] が個別に除外する。`sed`・`awk`・`yq`・`tee`・`xargs`・
+/// `gh`・`cargo`・`make` などは、書き込み得るため載せない。
 const READ_ONLY_COMMANDS: &[&str] = &[
     "cat", "head", "tail", "less", "more", "bat", "nl", "tac", "grep", "egrep", "fgrep", "rg",
     "ag", "ls", "eza", "tree", "stat", "file", "wc", "du", "df", "diff", "cmp", "readlink",
@@ -194,7 +194,7 @@ pub fn is_read_only_command(words: &[String]) -> bool {
 }
 
 /// 読み取り専用と見なす git のサブコマンド。`is_mutating` が false でも、ここに
-/// 無いもの(`gc`・`tag`・`push`・`config` の書き込み形など)は「書きうる」。
+/// ないもの(`gc`・`tag`・`push`・`config` の書き込み形など)は「書き得る」。
 /// `fetch` は remote-tracking ref を動かすだけで HEAD・作業ツリーに触れない
 /// ので読み取りとして扱う(`pull` は HEAD を進めるので含めない)。
 pub fn is_read_only_git(sub: &str, args: &[String]) -> bool {
@@ -243,7 +243,7 @@ struct GitCall {
     args: Vec<String>,
 }
 
-/// `git [global-opts] <sub> <args…>` を解釈する。サブコマンドが無ければ `None`。
+/// `git [global-opts] <sub> <args…>` を解釈する。サブコマンドがなければ `None`。
 fn parse_git(words: &[String], cwd: &Path) -> Option<GitCall> {
     let mut target = cwd.to_path_buf();
     let mut i = 1;
@@ -352,7 +352,7 @@ fn nearest_dir(path: &Path) -> Option<PathBuf> {
     }
 }
 
-/// 成功時の stdout。UTF-8 として読めなければ `None`、末尾の `\n` / `\r` は落とす。
+/// 成功時の stdout。UTF-8 として読めなければ `None`、末尾の `\n` / `\r` は除去する。
 fn git_out(dir: &Path, args: &[&str]) -> Option<String> {
     let s = String::from_utf8(git_repository::raw(dir, args)?).ok()?;
     Some(s.trim_end_matches(['\n', '\r']).to_string())
@@ -420,8 +420,8 @@ pub fn snapshot(top: &Path) -> Option<Snapshot> {
 
 /// 台帳 1 行 = `top\tbranch\tsha\tstatus_hash\tpristine\tmay_write`。
 ///
-/// 6 列目 `may_write` は、このセッションが**書きうる操作**でその checkout に
-/// 触れたか(#898)。旧い書式の行(5 列)にはこの列が無く、`decode` は `true`
+/// 6 列目 `may_write` は、このセッションが**書き得る操作**でその checkout に
+/// 触れたか(#898)。古い書式の行(5 列)にはこの列がなく、`decode` は `true`
 /// (従来どおり block の対象)として読む。
 fn encode(top: &Path, s: &Snapshot, may_write: bool) -> Option<String> {
     let top = top.to_str()?;
@@ -453,7 +453,7 @@ fn decode(line: &str) -> Option<Entry> {
     let sha = f.next()?.to_string();
     let status_hash = f.next()?.parse().ok()?;
     let pristine = f.next()? == "1";
-    // 列が無い旧い書式は「書きうる」として読む(従来の挙動を保つ)。
+    // 列がない古い書式は「書き得る」として読む(従来の挙動を保つ)。
     let may_write = f.next().is_none_or(|v| v != "0");
     Some(Entry {
         top,
@@ -493,9 +493,9 @@ pub fn ledger() -> Option<SessionLedger> {
 /// 注意文を返す — block はしない(人の作業や別セッションの残骸をこの
 /// セッションの責任にしない)。
 ///
-/// `may_write` は、この触れ方が書きうる操作か。読み取りだけで記録した
-/// checkout に、後から書きうる操作で触れたときは、**その時点の状態**で
-/// baseline を取り直す(書きうる操作の前の状態が、Stop の比較の基準になる。
+/// `may_write` は、この触れ方が書き得る操作か。読み取りだけで記録した
+/// checkout に、後から書き得る操作で触れたときは、**その時点の状態**で
+/// baseline を取り直す(書き得る操作の前の状態が、Stop の比較の基準になる。
 /// それ以前の移動はこのセッションの書き込みの結果ではない)。
 pub fn record_touch(
     ledger: &SessionLedger,
@@ -507,9 +507,9 @@ pub fn record_touch(
         .into_iter()
         .find(|e| e.top == top);
     match known {
-        // 既に書きうる操作で記録済み、または今回も読み取りだけ。
+        // 既に書き得る操作で記録済み、または今回も読み取りだけ。
         Some(e) if e.may_write || !may_write => return None,
-        // 読み取りだけで記録した checkout に、初めて書きうる操作で触れた。
+        // 読み取りだけで記録した checkout に、初めて書き得る操作で触れた。
         Some(_) => {
             let snap = snapshot(top)?;
             ledger.append(session_id, &encode(top, &snap, true)?).ok()?;
@@ -521,7 +521,7 @@ pub fn record_touch(
     ledger
         .append(session_id, &encode(top, &snap, may_write)?)
         .ok()?;
-    // `origin/HEAD` が無く(既定ブランチが分からない)、main / master でもない所に
+    // `origin/HEAD` がなく(既定ブランチが分からない)、main / master でもない所に
     // いる checkout は、使い捨ての clone(例: `git clone --branch gh-pages` で
     // 読むだけ)とみなし、助言を出さない(#845)。助言の前提は「既定ブランチで
     // clean でない親 checkout から worktree を切ると、土台がずれる」ことで、
@@ -546,14 +546,14 @@ pub fn record_touch(
 /// Stop 時の再確認の結果。
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Drift {
-    /// このセッションが書きうる操作で触れた checkout の移動。Stop を block する。
+    /// このセッションが書き得る操作で触れた checkout の移動。Stop を block する。
     pub blocking: Vec<String>,
     /// 読み取りだけで触れた checkout の移動。原因はこのセッションとは限らない
     /// (別セッション・人の操作)ので、block せず注意書きだけにする(#898)。
     pub notices: Vec<String>,
 }
 
-/// baseline からの変化の説明。変化が無ければ空。
+/// baseline からの変化の説明。変化がなければ空。
 fn describe_change(top: &Path, base: &Snapshot, now: &Snapshot) -> Vec<String> {
     let mut what = Vec::new();
     if now.branch != base.branch {
@@ -574,7 +574,7 @@ fn describe_change(top: &Path, base: &Snapshot, now: &Snapshot) -> Vec<String> {
 }
 
 /// Stop 時の再確認。baseline が pristine だった checkout が動いていれば、
-/// その説明を返す。書きうる操作で触れた checkout の移動は `blocking`、読み取り
+/// その説明を返す。書き得る操作で触れた checkout の移動は `blocking`、読み取り
 /// だけで触れた checkout の移動は `notices`。報告済みの checkout は baseline を
 /// 現在の状態へ更新して次のターンで繰り返さない。
 pub fn check_drift(ledger: &SessionLedger, session_id: &str) -> Drift {
@@ -678,7 +678,7 @@ pub fn pre_hook(
         if seen.contains(&top) {
             continue;
         }
-        // 同じ checkout を指す touch のうち 1 つでも書きうる操作なら、書きうるものとして扱う。
+        // 同じ checkout を指す touch のうち 1 つでも書き得る操作なら、書き得るものとして扱う。
         let may_write = analysis
             .may_write
             .iter()
@@ -832,7 +832,7 @@ mod tests {
         .is_none());
     }
 
-    /// 旧い書式(5 列。`may_write` 列が無い)の行は、従来どおり block の対象
+    /// 古い書式(5 列。`may_write` 列がない)の行は、従来どおり block の対象
     /// (`may_write = true`)として読む。
     #[test]
     fn legacy_ledger_line_without_may_write_column_reads_as_may_write() {

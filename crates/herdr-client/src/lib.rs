@@ -79,7 +79,7 @@ pub fn request_id(source: &str) -> String {
     format!("{source}:{}:{salt:06}", t.as_millis())
 }
 
-/// socket に `line`(末尾改行は付け足す)を送り、応答を最大 4096 バイト読んで捨てる。
+/// socket に `line`(末尾改行は追加する)を送り、応答を最大 4096 バイト読んで捨てる。
 /// 応答の読み取り失敗は成功扱い(python 版の内側の `except: pass`)。
 pub fn send_line(socket_path: &Path, line: &str) -> std::io::Result<()> {
     let mut client = connect_with_timeout(socket_path)?;
@@ -96,7 +96,7 @@ pub fn send_line(socket_path: &Path, line: &str) -> std::io::Result<()> {
 
 /// unix socket の connect は通常ブロックしないが、listen backlog が詰まった
 /// ときに備えて python 版と同じく 0.5 秒で諦める。std には connect_timeout が
-/// 無いので、別スレッドで connect して待つ。
+/// ないので、別スレッドで connect して待つ。
 fn connect_with_timeout(path: &Path) -> std::io::Result<UnixStream> {
     let (tx, rx) = std::sync::mpsc::channel();
     let p = path.to_path_buf();

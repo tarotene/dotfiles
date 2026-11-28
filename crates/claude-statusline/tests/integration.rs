@@ -191,7 +191,7 @@ fn cost_rounding_follows_bash_long_double_printf() {
 
 #[test]
 fn non_numeric_cost_uses_bash_printf_fallback() {
-    // printf が数値化に失敗すると、変換できた分(無ければ 0)を出してから
+    // printf が数値化に失敗すると、変換できた分(なければ 0)を出してから
     // `|| printf '%s' "$cost"` が生の値を連結する。
     for (lit, want) in [
         (r#""abc""#, "$0.00abc"),

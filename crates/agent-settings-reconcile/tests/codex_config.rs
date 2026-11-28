@@ -1,4 +1,4 @@
-//! `codex-config`(~/.codex/config.toml の宣言キーだけを合わせる)の試験。
+//! `codex-config`(~/.codex/config.toml の宣言キーだけを合わせる)のテスト。
 //!
 //! JSON 用の fixture 機構(reconcile.rs)は before.json / after.json 前提なので、
 //! TOML は期待するバイト列をここに直接書く。どのケースも「もう一度流しても
@@ -347,7 +347,7 @@ fn mcp_allow_removed_from_the_declaration_is_removed_from_codex_config() {
     edited["mcp_servers"]["custom"]["tools"]["tuned"]["approval_mode"] = toml_edit::value("prompt");
     std::fs::write(&f, edited.to_string()).unwrap();
 
-    // 宣言から write と tuned を外す。write は消え、tuned（本人が変更）と manual（記録に無い）は残る。
+    // 宣言から write と tuned を外す。write は消え、tuned(本人が変更)と manual(記録にない)は残る。
     let doc = invoke(&["mcp__custom__read"]);
     assert_eq!(tool(&doc, "read").as_deref(), Some("approve"));
     assert_eq!(tool(&doc, "write"), None);
@@ -359,7 +359,7 @@ fn mcp_allow_removed_from_the_declaration_is_removed_from_codex_config() {
     invoke(&["mcp__custom__read"]);
     assert_eq!(std::fs::read_to_string(&f).unwrap(), again);
 
-    // 記録が無ければ（初回）何も消さない。
+    // 記録がなければ(初回)何も消さない。
     std::fs::remove_file(&state).unwrap();
     let doc = invoke(&[]);
     assert_eq!(tool(&doc, "read").as_deref(), Some("approve"));

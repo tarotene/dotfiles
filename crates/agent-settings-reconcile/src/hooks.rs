@@ -6,7 +6,7 @@
 //! matcher や timeout を宣言側で変えても既存エントリが更新されない既知の罠が
 //! あった(docs/agents/issue-index.md、#414)。ここでは宣言を正とする reconcile
 //! にして、command が一致するハンドラの matcher / `if` / timeout を宣言に
-//! 合わせて直す。それ以外(他ツールのエントリ、ユーザーが足した未知のキー)は
+//! 合わせて直す。それ以外(他ツールのエントリ、ユーザーが追加した未知のキー)は
 //! 触らない。`retire`(旧 command の完全一致削除)の意味は旧実装のまま。
 
 use crate::json::J;
@@ -48,7 +48,7 @@ pub struct Register {
     /// 空文字または省略なら出力しない(Nested のみ)。
     #[serde(default, rename = "if")]
     pub if_rule: Option<String>,
-    /// ハンドラの表示名(`statusMessage`)。Codex の `/hooks` は、これが無い hook を
+    /// ハンドラの表示名(`statusMessage`)。Codex の `/hooks` は、これがない hook を
     /// すべて `Unnamed hook` と表示する(#1122)。空文字または省略なら出力しない(Nested のみ)。
     #[serde(default, rename = "statusMessage")]
     pub status_message: Option<String>,
@@ -61,8 +61,8 @@ pub struct HooksSpec {
     pub retire: Vec<Retire>,
     #[serde(default)]
     pub register: Vec<Register>,
-    /// 所有の記録(`managed`)のファイル。あれば、前回書いたが今回の宣言に無い hook を
-    /// 消し、今回の宣言を記録する。無ければ従来どおり `retire` だけで消す。
+    /// 所有の記録(`managed`)のファイル。あれば、前回書いたが今回の宣言にない hook を
+    /// 消し、今回の宣言を記録する。なければ従来どおり `retire` だけで消す。
     #[serde(default)]
     pub state: Option<String>,
 }
@@ -88,7 +88,7 @@ fn retire(root: &mut J, flavor: Flavor, event: &str, command: &str) -> Result<()
 
 /// retire を先に、register を後に適用する(旧実装と同じ順序)。`previous`(前回の
 /// 所有の記録)があれば、retire の後・register の前に、「前回書いたが今回の宣言に
-/// 無い」hook も消す。返すのは今回の宣言の集合(呼び出し側が記録に書く)。
+/// ない」hook も消す。返すのは今回の宣言の集合(呼び出し側が記録に書く)。
 pub fn apply(
     root: &mut J,
     flavor: Flavor,
@@ -213,7 +213,7 @@ fn event_list<'a>(
     }
 }
 
-/// 宣言の timeout / if（と、宣言があれば statusMessage）を既存ハンドラへ反映する。未知のキーは残す。
+/// 宣言の timeout / if(と、宣言があれば statusMessage)を既存ハンドラへ反映する。未知のキーは残す。
 fn apply_handler_fields(h: &mut IndexMap<String, J>, r: &Register) {
     h.insert("type".into(), J::str("command"));
     h.insert("command".into(), J::str(&r.command));
@@ -233,8 +233,8 @@ fn apply_handler_fields(h: &mut IndexMap<String, J>, r: &Register) {
             h.shift_remove("timeout");
         }
     }
-    // 宣言があるときだけ書く。宣言の無いハンドラの既存の `statusMessage` は、他のツールや本人が
-    // 足した未知のキーと同じく残す（timeout / if と違い、宣言の無い値を消さない）。
+    // 宣言があるときだけ書く。宣言のないハンドラの既存の `statusMessage` は、他のツールや本人が
+    // 追加した未知のキーと同じく残す(timeout / if と違い、宣言のない値を消さない)。
     if let Some(v) = nonempty(&r.status_message) {
         h.insert("statusMessage".into(), J::str(v));
     }

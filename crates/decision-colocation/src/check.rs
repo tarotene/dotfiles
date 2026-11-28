@@ -7,7 +7,7 @@
 //! (`decision-colocation-check`)の両方がこの [`run_check`] を呼ぶ —
 //! 判定ロジックは 1 箇所にしか存在しない(ADR-396 の「単一ソース」)。
 //!
-//! 背景: この repo で追跡可能な ADR 27 本のうち 12 本が docs-only で着地し、
+//! 背景: このリポジトリで追跡可能な ADR 27 本のうち 12 本が docs-only で着地し、
 //! うち 2 本(ADR-0024/ADR-0013)は「後続 Issue に段階分割する」と明記した
 //! まま追跡 Issue が一度も作られなかった。この検査は「決定成果物だけを
 //! 残して実装を後続 Issue に分離する」経路を、機械的に成立不能にする。
@@ -43,7 +43,7 @@
 //!
 //! bash 版は awk / grep / `[[ =~ ]]` で書かれていた。ここでは同じ規則を
 //! 手書きの行判定に置き換えている — 正規表現クレートは起動時間のために
-//! 足さない(`command-inspection` と同じ方針)。各関数の doc に元の正規表現を残す。
+//! 追加しない(`command-inspection` と同じ方針)。各関数の doc に元の正規表現を残す。
 
 use std::fs;
 use std::path::Path;
@@ -132,7 +132,7 @@ fn list_modified_adrs(repo: &Path, base: &str) -> String {
     )
 }
 
-/// base に無く HEAD の diff 追加行にのみ現れる `## Amendment` 見出し行
+/// base にない HEAD の diff 追加行にのみ現れる `## Amendment` 見出し行
 /// (先頭の `+` を除いた原文)。bash の
 /// `grep -E '^\+## Amendment' | sed -E 's/^\+//'`。
 fn list_new_amendment_headings(repo: &Path, base: &str, file: &str) -> Vec<String> {
@@ -145,7 +145,7 @@ fn list_new_amendment_headings(repo: &Path, base: &str, file: &str) -> Vec<Strin
 
 // ---- 節の切り出し -----------------------------------------------------------
 
-/// `$(…)` と同じく末尾の改行だけを落とす。
+/// `$(…)` と同じく末尾の改行だけを除去する。
 fn strip_trailing_newlines(s: &str) -> &str {
     s.trim_end_matches('\n')
 }
@@ -194,7 +194,7 @@ fn extract_section(text: &str, is_open: fn(&str) -> bool) -> String {
 }
 
 /// bash の `extract_block_by_heading`(awk): 見出し行(原文の完全一致)の次の
-/// 行から、次の `^## `(末尾に空白が要る)見出しの手前までの本文。
+/// 行から、次の `^## `(末尾に空白が必要)見出しの手前までの本文。
 fn extract_block_by_heading(text: &str, want: &str) -> String {
     let mut out = String::new();
     let mut flag = false;
@@ -508,8 +508,8 @@ mod tests {
         assert_eq!(multi_path_lines("- a/b.sh, c/d.sh"), ["- a/b.sh, c/d.sh"]);
         assert_eq!(multi_path_lines("- a/b.sh、 c/d.sh"), ["- a/b.sh、 c/d.sh"]);
         assert_eq!(multi_path_lines("- a/b.sh， c/d.sh"), ["- a/b.sh， c/d.sh"]);
-        // 区切りの直後に空白が無い行は、最初のトークンが 1 語になり検出されない
-        // (bash 版も同じ。パス不在として落ちる)。
+        // 区切りの直後に空白がない行は、最初のトークンが 1 語になり検出されない
+        // (bash 版も同じ。パス不在として失敗する)。
         assert!(multi_path_lines("- a/b.sh、c/d.sh").is_empty());
         // (2) バッククォートで囲んだパスが 2 つ続く
         assert_eq!(
@@ -531,7 +531,7 @@ mod tests {
     fn section_extraction_matches_awk() {
         let text = "# t\n\n## 執行点\n- a\n- b\n\n## 他\n- c\n";
         assert_eq!(extract_section(text, is_adr_exec_heading), "- a\n- b");
-        // 開始見出しが無ければ空
+        // 開始見出しがなければ空
         assert_eq!(extract_section("# t\n## x\n", is_adr_exec_heading), "");
         // `### 執行点` は `## 執行点` に一致しない
         assert_eq!(

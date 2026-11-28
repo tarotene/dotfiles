@@ -59,7 +59,7 @@ fn run_inner(cfg: &Config, args: &[String]) -> u8 {
             let out_path = if rest.first().map(String::as_str) == Some("--out") {
                 match rest.get(1) {
                     Some(p) => PathBuf::from(p),
-                    // bash 版は `$2` が無いと set -u の unbound variable で終了コード 1。
+                    // bash 版は `$2` がないと set -u の unbound variable で終了コード 1。
                     None => return fail("--out: missing value"),
                 }
             } else {

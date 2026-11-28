@@ -1,5 +1,5 @@
 //! `scripts/decision-colocation-check --selftest` の全 16 ケース(bash 版の
-//! 番号どおり)を、実際の一時 git repo に対する `run_check` と CLI の終了コードで
+//! 番号どおり)を、実際の一時 git リポジトリに対する `run_check` と CLI の終了コードで
 //! 検査する(移植の characterization、docs/rust-migration.md)。
 
 mod common;
@@ -23,7 +23,7 @@ fn adr(title: &str, section: &[&str]) -> String {
     s
 }
 
-/// 既存 ADR 末尾に Amendment を足した全文。
+/// 既存 ADR 末尾に Amendment を加えた全文。
 fn amended(heading: &str, body: &[&str]) -> String {
     let mut s = String::from("# ADR-0001 — base\n\n## Context\n\n");
     s.push_str(heading);
@@ -223,7 +223,7 @@ fn cases_1_to_16() {
     );
 }
 
-/// bash 版の selftest には無いが、同じ分岐の追加検算。
+/// bash 版の selftest にはないが、同じ分岐の追加検算。
 #[test]
 fn extra_branches() {
     let r = Repo::new();
@@ -260,7 +260,7 @@ fn extra_branches() {
     let v = check(&r);
     assert!(v[0].contains("節がありません"), "{v:?}");
 
-    // 節はあるが箇条書きが無い。
+    // 節はあるが箇条書きがない。
     r.reset_to_base();
     r.write("docs/adr/0108-prose.md", "# ADR\n\n## 執行点\n\nなし\n");
     r.commit("prose section");
@@ -305,7 +305,7 @@ fn cli_exit_codes_and_output() {
         "decision-colocation-check: OK\n"
     );
 
-    // サブディレクトリから呼んでも repo 先頭を基準にする。
+    // サブディレクトリから呼んでもリポジトリ先頭を基準にする。
     let out = bin()
         .current_dir(r.path().join("docs"))
         .args(["--base", &r.base_sha])

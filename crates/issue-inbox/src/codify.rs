@@ -2,7 +2,7 @@
 //!
 //! `config/agents/codify-signals/vocabulary.json` が唯一の正本で、この module は `include_str!` で読む
 //! (`worklog::mail::Vocabulary` と同じ型、ADR-1259)。retro の手順の文・docs の事例集の表・行の検証・
-//! 日次の較正は、すべてこの語彙から出る。語彙の形の不整合(既定の段が段の一覧に無い、など)は
+//! 日次の較正は、すべてこの語彙から出る。語彙の形の不整合(既定の段が段の一覧にない、など)は
 //! `parse` が拒否するので、壊れた語彙は読み込めない。
 
 use serde_json::Value;
@@ -80,7 +80,7 @@ fn field(o: &Value, k: &str) -> Result<String, String> {
     o.get(k)
         .and_then(Value::as_str)
         .map(str::to_string)
-        .ok_or(format!("'{k}' が無い"))
+        .ok_or(format!("'{k}' がない"))
 }
 
 fn count(v: &Value, path: &str) -> Result<u32, String> {
@@ -104,10 +104,10 @@ impl Vocabulary {
             serde_json::from_str(json).map_err(|e| format!("語彙が JSON でない: {e}"))?;
 
         let mut levels = Vec::new();
-        for l in v["levels"].as_array().ok_or("levels が無い")? {
+        for l in v["levels"].as_array().ok_or("levels がない")? {
             levels.push(Level {
                 id: field(l, "id")?,
-                rank: l["rank"].as_i64().ok_or("level の rank が無い")?,
+                rank: l["rank"].as_i64().ok_or("level の rank がない")?,
                 means: field(l, "means")?,
             });
         }
@@ -117,7 +117,7 @@ impl Vocabulary {
         )?;
 
         let mut aliases = Vec::new();
-        for (from, to) in v["aliases"].as_object().ok_or("aliases が無い")? {
+        for (from, to) in v["aliases"].as_object().ok_or("aliases がない")? {
             let to = to.as_str().ok_or("alias の行き先が文字列でない")?;
             if !levels.iter().any(|l| l.id == to) {
                 return Err(format!("alias {from} の行き先 '{to}' が levels にない"));
@@ -129,7 +129,7 @@ impl Vocabulary {
         }
 
         let mut signals = Vec::new();
-        for s in v["signals"].as_array().ok_or("signals が無い")? {
+        for s in v["signals"].as_array().ok_or("signals がない")? {
             let default_level = field(s, "default")?;
             if !levels.iter().any(|l| l.id == default_level) {
                 return Err(format!(
@@ -152,7 +152,7 @@ impl Vocabulary {
         )?;
 
         let mut shapes = Vec::new();
-        for s in v["shapes"].as_array().ok_or("shapes が無い")? {
+        for s in v["shapes"].as_array().ok_or("shapes がない")? {
             let strong = match field(s, "tier")?.as_str() {
                 "strong" => true,
                 "weak" => false,
@@ -233,7 +233,7 @@ impl Vocabulary {
         self.levels.iter().find(|l| l.id == id)
     }
 
-    /// 旧い段の名前(`script`)を今の段の名前に読み替える。段でも別名でもなければ `None`。
+    /// 古い段の名前(`script`)を今の段の名前に読み替える。段でも別名でもなければ `None`。
     pub fn canonical_level(&self, id: &str) -> Option<&str> {
         if let Some(l) = self.level(id) {
             return Some(&l.id);

@@ -91,7 +91,7 @@ pub struct Judgement {
     /// 履歴の内訳から見て、このベンチが仕事そのものを測るか(direct)、代理か(proxy)。
     pub fit: Option<&'static str>,
     /// このベンチの分解能(点)。基準と同じ点数の候補でも、差の区間は ±この値まで広がる。
-    /// 許容幅がこれより狭いと、差が無くても「同等」と言えない。
+    /// 許容幅がこれより狭いと、差がなくても「同等」と言えない。
     pub resolution_points: Option<f64>,
     pub basis: String,
 }
@@ -103,12 +103,12 @@ pub fn resolution_points(p: f64, n: f64) -> f64 {
     (hi - lo) / 2.0 * 100.0
 }
 
-/// 能力の許容幅の刻み（ページのスライダーの刻みと同じ）。
+/// 能力の許容幅の刻み(ページのスライダーの刻みと同じ)。
 const MARGIN_STEP: f64 = 0.5;
 
-/// 役の判定に使うベンチの分解能の最大値（点）。点数が 0.5 のときが最大で、同じ点数どうしでも
-/// 差の 90% 区間がここまで広がる。課題数が分かる割合のベンチだけを数える（`capability` が
-/// 区間を作れるもの）。数えられるベンチが 1 つも無ければ `None`。
+/// 役の判定に使うベンチの分解能の最大値(点)。点数が 0.5 のときが最大で、同じ点数どうしでも
+/// 差の 90% 区間がここまで広がる。課題数が分かる割合のベンチだけを数える(`capability` が
+/// 区間を作れるもの)。数えられるベンチが 1 つもなければ `None`。
 pub fn role_resolution(
     catalog: &Catalog,
     role_id: &str,
@@ -132,9 +132,9 @@ pub fn role_resolution(
     Ok(widest)
 }
 
-/// 役の既定の許容幅（#1150）。能力は、`catalog.toml` の `[equivalence]` の値（下限）と、役の判定に
-/// 使うベンチの分解能の最大値（`role_resolution`）の大きい方を、`MARGIN_STEP` に切り上げた値。
-/// 許容幅が分解能より狭いと、差が無くても「同等」と言えず、行の多くが「データ不足」になる。速さは
+/// 役の既定の許容幅(#1150)。能力は、`catalog.toml` の `[equivalence]` の値(下限)と、役の判定に
+/// 使うベンチの分解能の最大値(`role_resolution`)の大きい方を、`MARGIN_STEP` に切り上げた値。
+/// 許容幅が分解能より狭いと、差がなくても「同等」と言えず、行の多くが「データ不足」になる。速さは
 /// 区間を持たないので、`[equivalence]` の値のまま。
 pub fn role_default_margins(
     catalog: &Catalog,
@@ -183,7 +183,7 @@ pub fn capability(
         basis: String::new(),
     };
     let (Some(r), Some(c)) = (reference, candidate) else {
-        j.basis = "基準か候補のどちらかに、このベンチの値が無い。".into();
+        j.basis = "基準か候補のどちらかに、このベンチの値がない。".into();
         return j;
     };
     if bench.unit != Unit::Fraction {
@@ -208,7 +208,7 @@ pub fn capability(
     };
     j.basis = format!(
         "差 {:+.1}pt の 90% 区間 [{:+.1}, {:+.1}]pt が ±{:.1}pt {where_}。n={n} {unit} の独立 2 標本として \
-         Newcombe(1998)の区間で計算(同じ課題での対応を無視するので、同等を言い過ぎない側に倒れる)。このベンチの分解能は ±{resolution:.1}pt で、許容幅がこれより狭いと、差が無くても同等と言えない。",
+         Newcombe(1998)の区間で計算(同じ課題での対応を無視するので、同等を言い過ぎない側に倒れる)。このベンチの分解能は ±{resolution:.1}pt で、許容幅がこれより狭いと、差がなくても同等と言えない。",
         (c - r) * 100.0,
         lo * 100.0,
         hi * 100.0,
@@ -244,7 +244,7 @@ pub fn speed(
         basis: String::new(),
     };
     let (Some(r), Some(c)) = (reference, candidate) else {
-        j.basis = "基準か候補のどちらかに、この速さの値が無い。".into();
+        j.basis = "基準か候補のどちらかに、この速さの値がない。".into();
         return j;
     };
     if !(r > 0.0 && c > 0.0) {
@@ -273,7 +273,7 @@ pub fn speed(
     j
 }
 
-/// 役の判定への束ね方: 弱い分野が 1 つでもあれば弱い、無ければデータ不足が 1 つでもあれば不足、
+/// 役の判定への束ね方: 弱い分野が 1 つでもあれば弱い、なければデータ不足が 1 つでもあれば不足、
 /// 全部が「上回る」なら上回る、それ以外(同等と上回るの混在を含む)は同等。判定が 0 件なら不足。
 pub fn combine(verdicts: &[Verdict]) -> Verdict {
     if verdicts.is_empty() {
@@ -311,7 +311,7 @@ pub struct RoleJudgement {
     pub judgements: Vec<Judgement>,
     /// 判定には使わず、表示だけするベンチ。
     pub references: Vec<ReferenceValue>,
-    /// 履歴の内訳で一定以上を占めるのに、現行モデルに値のある公開ベンチが無い種類。
+    /// 履歴の内訳で一定以上を占めるのに、現行モデルに値のある公開ベンチがない種類。
     pub uncovered: Vec<Uncovered>,
     pub note: Option<String>,
 }
@@ -323,10 +323,10 @@ fn fit_str(f: Fit) -> &'static str {
     }
 }
 
-/// 判定に使うベンチ(ID と、仕事を直接測るか代理かの別)と、ベンチの無い種類。
+/// 判定に使うベンチ(ID と、仕事を直接測るか代理かの別)と、ベンチのない種類。
 pub type Judged = (Vec<(String, Option<&'static str>)>, Vec<Uncovered>);
 
-/// 役が判定に使うベンチと、履歴で一定以上を占めるのにベンチの無い種類を返す。
+/// 役が判定に使うベンチと、履歴で一定以上を占めるのにベンチのない種類を返す。
 pub fn judged_benchmarks(
     catalog: &Catalog,
     role_id: &str,
@@ -368,7 +368,7 @@ pub fn judged_benchmarks(
         .iter()
         .filter(|b| wanted.contains(b.as_str()))
         .map(|b| {
-            // 仕事そのものを測る種類が 1 つでもあれば direct、無ければ proxy。
+            // 仕事そのものを測る種類が 1 つでもあれば direct、なければ proxy。
             let direct = linked.iter().any(|(id, f)| id == b && *f == Fit::Direct);
             (
                 b.clone(),
@@ -438,7 +438,7 @@ pub fn judge_role(
         .collect();
     let capability_count = judged.len();
     let note = (capability_count == 0).then(|| {
-        "履歴の内訳に対応するベンチが、この役の判定に使うベンチに 1 つも無い。能力は判定できない。".to_owned()
+        "履歴の内訳に対応するベンチが、この役の判定に使うベンチに 1 つもない。能力は判定できない。".to_owned()
     });
     let mut verdicts: Vec<Verdict> = judgements.iter().map(|j| j.verdict).collect();
     if capability_count == 0 {
@@ -473,7 +473,7 @@ pub fn compare(
 ) -> Result<Vec<Candidate>, String> {
     let base = catalog
         .measurement(reference.0, reference.1)
-        .ok_or_else(|| format!("基準 {} / {} の測定値が無い", reference.0, reference.1))?;
+        .ok_or_else(|| format!("基準 {} / {} の測定値がない", reference.0, reference.1))?;
     let mut out = Vec::new();
     for m in &catalog.measurements {
         if (m.model.as_str(), m.effort.as_str()) == reference {
@@ -524,7 +524,7 @@ mod tests {
 
     #[test]
     fn identical_scores_are_not_equivalent_at_66_tasks_with_a_5_point_margin() {
-        // 同じ点数でも、66 課題の区間は ±5pt に収まらない。「差が無い」を「同等」と言わない。
+        // 同じ点数でも、66 課題の区間は ±5pt に収まらない。「差がない」を「同等」と言わない。
         let j = capability("terminalbench_v4_0", &tb(), Some(0.5), Some(0.5), 5.0);
         assert_eq!(j.verdict, Verdict::Insufficient, "{}", j.basis);
         let (lo, hi) = j.interval.unwrap();
@@ -573,7 +573,7 @@ mod tests {
     fn missing_values_and_missing_n_are_insufficient_with_a_reason() {
         let j = capability("terminalbench_v4_0", &tb(), None, Some(0.5), 5.0);
         assert_eq!(j.verdict, Verdict::Insufficient);
-        assert!(j.basis.contains("値が無い"));
+        assert!(j.basis.contains("値がない"));
         let index = &data().benchmarks["artificial_analysis_intelligence_index"];
         let j = capability(
             "artificial_analysis_intelligence_index",
@@ -725,9 +725,9 @@ mod tests {
         let r = c.measurement("claude-opus-5-5", "high").unwrap();
         let k = c.measurement("gpt-6.1-sol", "high").unwrap();
         let m = Margins::from_catalog(c);
-        // 文書だけの履歴: 実行役の判定ベンチは、文書が対応する lcr だが、実行役の対象(TB・SciCode)に無い。
+        // 文書だけの履歴: 実行役の判定ベンチは、文書が対応する lcr だが、実行役の対象(TB・SciCode)にない。
         let docs_only = lens_with(&[("docs", 10)]);
-        // 基準と同じ行を候補にして、速さが必ず同等になる状態で、能力の判定が無いことだけを見る。
+        // 基準と同じ行を候補にして、速さが必ず同等になる状態で、能力の判定がないことだけを見る。
         let exec = judge_role(c, "execute", r, r, Some(&docs_only), m).unwrap();
         assert!(exec.note.is_some());
         assert_eq!(
@@ -768,7 +768,7 @@ mod tests {
         assert_eq!(by["scicode"], Some("proxy"));
         assert_eq!(exec.uncovered.len(), 1);
         assert_eq!(exec.uncovered[0].category, "other");
-        // 履歴が無ければ、役の全ベンチを判定する。
+        // 履歴がなければ、役の全ベンチを判定する。
         let none = judge_role(c, "execute", r, k, None, m).unwrap();
         assert_eq!(none.judgements.len(), 4);
     }
@@ -784,7 +784,7 @@ mod tests {
             .all(|x| !(x.model == "claude-opus-5-5" && x.effort == "high")));
         assert!(compare(c, "plan", ("nope", "high"), None, m)
             .unwrap_err()
-            .contains("測定値が無い"));
+            .contains("測定値がない"));
         assert!(compare(c, "nope", ("claude-opus-5-5", "high"), None, m)
             .unwrap_err()
             .contains("未知の役"));

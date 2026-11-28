@@ -2,7 +2,7 @@
 //!
 //! home-manager が user 環境の単一正本(ADR-0001)である一方、apt /
 //! `cargo install` / `npm -g` / `pipx` を経由した ad-hoc install は宣言と
-//! 無関係に蓄積し、気づく仕組みが無かった(Issue #4)。このクレートは
+//! 無関係に蓄積し、気づく仕組みがなかった(Issue #4)。このクレートは
 //! **検出専用** — 宣言と実機在庫の diff を報告するだけで、一切変更しない
 //! (`crates/git-audit-worktrees` / `crates/dotfiles-doctor` と同じ
 //! detector-only の型)。
@@ -20,7 +20,7 @@ use std::collections::BTreeSet;
 /// レイヤーの報告の種類。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DriftKind {
-    /// 実機にあるが宣言に無いもの(apt / cargo / npm / pipx)。
+    /// 実機にあるが宣言にないもの(apt / cargo / npm / pipx)。
     #[default]
     Undeclared,
     /// 更新の遅れ(`apt-stale`、#1053)。`undeclared` の各行は、遅れを説明する 1 行。
@@ -32,7 +32,7 @@ pub enum DriftKind {
 pub struct LayerDrift {
     pub layer: &'static str,
     pub kind: DriftKind,
-    /// 実機にあるが宣言に無いもの(ソート済み、重複無し)。`kind` が
+    /// 実機にあるが宣言にないもの(ソート済み、重複なし)。`kind` が
     /// [`DriftKind::Stale`] のときは、遅れを説明する行。
     pub undeclared: Vec<String>,
 }
@@ -71,12 +71,12 @@ pub fn parse_apt_installed(text: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// apt レイヤーの diff: 手動インストール済みだが宣言にも baseline にも無いもの。
+/// apt レイヤーの diff: 手動インストール済みだが宣言にも baseline にもないもの。
 ///
 /// `baseline`(#445)は Pop!_OS の distinst post-install が入れる初期 seed
 /// パッケージ(`apt-mark showmanual` からは「手動インストール」にしか見えない)
 /// を除外するためのホスト別集合。`apt_baseline_path()`(main.rs)で解決した
-/// ファイルが無ければ空集合を渡す — その場合は従来どおり `showmanual −
+/// ファイルがなければ空集合を渡す — その場合は従来どおり `showmanual −
 /// declared` の判定になり、seed パッケージ全件が drift として出る
 /// (main.rs 側が WARN 1 行で baseline 作成を促す)。
 pub fn diff_apt(
@@ -278,9 +278,9 @@ pub fn parse_history_log_updates(text: &str) -> AptUpdateHistory {
 }
 
 /// apt-stale レイヤー: 最後の upgrade 系の実行が `threshold_days` より古ければ 1 行の
-/// 報告を返す。履歴に upgrade の記録が無いときは、履歴の最古が `threshold_days` より古い
-/// とき(それだけの期間、記録が無い)だけ報告する — 入れたばかりのホストは報告しない。
-/// 履歴が空(`oldest` が `None`)なら、判定の材料が無いので clean(呼び出し側がレイヤーごと
+/// 報告を返す。履歴に upgrade の記録がないときは、履歴の最古が `threshold_days` より古い
+/// とき(それだけの期間、記録がない)だけ報告する — 入れたばかりのホストは報告しない。
+/// 履歴が空(`oldest` が `None`)なら、判定の材料がないので clean(呼び出し側がレイヤーごと
 /// skip する)。`today` は 1970-01-01 からの日数。
 pub fn diff_apt_stale(h: &AptUpdateHistory, today: i64, threshold_days: i64) -> LayerDrift {
     let mut lines = Vec::new();
@@ -291,7 +291,7 @@ pub fn diff_apt_stale(h: &AptUpdateHistory, today: i64, threshold_days: i64) -> 
             today - last
         )),
         (None, Some(oldest)) if today - oldest > threshold_days => lines.push(format!(
-            "history.log の範囲({} 以降)に apt upgrade / full-upgrade の記録が無い(しきい値 {threshold_days} 日)",
+            "history.log の範囲({} 以降)に apt upgrade / full-upgrade の記録がない(しきい値 {threshold_days} 日)",
             civil_time::format_date(oldest)
         )),
         _ => {}
@@ -322,7 +322,7 @@ pub fn parse_cargo_installed(text: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// cargo レイヤーの diff: この repo は cargo install に対する宣言ファイルを
+/// cargo レイヤーの diff: このリポジトリは cargo install に対する宣言ファイルを
 /// 持たない(Issue #4 の設計どおり)ので、インストール済み全件が候補。
 pub fn diff_cargo(installed: &BTreeSet<String>) -> LayerDrift {
     LayerDrift::undeclared("cargo", installed.iter().cloned().collect())
@@ -369,7 +369,7 @@ pub fn diff_pipx(installed: &BTreeSet<String>) -> LayerDrift {
 /// ADR-0025 対象(update-own-tools のホストローカルレジストリに載る
 /// pre-release CLI 名)を drift レイヤーから除外する。cargo/npm/pipx
 /// レイヤーはインストール済み全件を候補にするため、そこに ADR-0025 対象が
-/// 混ざりうる — この名前を GitHub Issue へ書くことは ADR-0025 が無条件で
+/// 混ざり得る — この名前を GitHub Issue へ書くことは ADR-0025 が無条件で
 /// 禁じている(「存在すら書かない」)。除外は `--file-issue`(main.rs)経由の
 /// 起票本文の組み立てでのみ使う。通常の(GitHub に出ない)ターミナル出力は
 /// この関数を通さない — ホストローカルな自分の端末で自分のレジストリの
@@ -634,7 +634,7 @@ mod tests {
     #[test]
     fn diff_apt_excludes_baseline_seed_packages() {
         // #445: Pop!_OS の初期 seed(baseline)は showmanual に出るが drift
-        // ではない。宣言にも baseline にも無いものだけが drift。
+        // ではない。宣言にも baseline にもないものだけが drift。
         let declared = BTreeSet::from(["zsh".to_string()]);
         let installed = BTreeSet::from([
             "zsh".to_string(),
@@ -648,7 +648,7 @@ mod tests {
 
     #[test]
     fn diff_apt_baseline_takes_priority_over_declaration_gap() {
-        // baseline に載っているだけで宣言が無くても drift にしない
+        // baseline に載っているだけで宣言がなくても drift にしない
         // (baseline 自体が「宣言していない既知の seed」を表現するため)。
         let declared = BTreeSet::new();
         let installed = BTreeSet::from(["pop-desktop".to_string()]);
@@ -1006,11 +1006,11 @@ End-Date: 2026-01-13  09:00:09
         assert_eq!(h.last_upgrade, None);
         // 入れて 50 日: まだ判断できない。
         assert!(diff_apt_stale(&h, day(2026, 10, 26), 90).is_clean());
-        // 100 日: それだけの期間、記録が無い。
+        // 100 日: それだけの期間、記録がない。
         let d = diff_apt_stale(&h, day(2026, 12, 15), 90);
         assert_eq!(d.undeclared.len(), 1);
-        assert!(d.undeclared[0].contains("記録が無い"), "{:?}", d.undeclared);
-        // 履歴が空なら、判定の材料が無いので clean。
+        assert!(d.undeclared[0].contains("記録がない"), "{:?}", d.undeclared);
+        // 履歴が空なら、判定の材料がないので clean。
         assert!(diff_apt_stale(&AptUpdateHistory::default(), day(2026, 10, 26), 90).is_clean());
     }
 

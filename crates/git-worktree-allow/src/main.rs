@@ -27,7 +27,7 @@ fn main() -> ExitCode {
     let Some(cmd) = input.bash_command() else {
         return ExitCode::SUCCESS;
     };
-    // bash 版は `$(jq …)` で末尾改行が落ちる。
+    // bash 版は `$(jq …)` で末尾改行が除去される。
     let cmd = cmd.trim_end_matches('\n');
     if cmd.is_empty() {
         return ExitCode::SUCCESS;

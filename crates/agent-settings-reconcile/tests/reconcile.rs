@@ -223,7 +223,7 @@ fn read_json(f: &Path) -> serde_json::Value {
 
 #[test]
 fn declared_status_message_names_the_handler_and_undeclared_one_is_kept() {
-    // Codex の `/hooks` は statusMessage の無い hook を `Unnamed hook` と表示する(#1122)。
+    // Codex の `/hooks` は statusMessage のない hook を `Unnamed hook` と表示する(#1122)。
     let (_d, f) = tmp_file(Some("{}\n"));
     let named = r#"{"register":[{"event":"Stop","command":"a","statusMessage":"gate A"}]}"#;
     assert!(run(&strs(&["codex-hooks-spec", named]), &f)
@@ -233,7 +233,7 @@ fn declared_status_message_names_the_handler_and_undeclared_one_is_kept() {
         read_json(&f)["hooks"]["Stop"][0]["hooks"][0]["statusMessage"],
         "gate A"
     );
-    // 宣言が無くなっても、ハンドラの既存の statusMessage は未知のキーと同じく消さない。
+    // 宣言がなくなっても、ハンドラの既存の statusMessage は未知のキーと同じく消さない。
     let plain = r#"{"register":[{"event":"Stop","command":"a"}]}"#;
     assert!(run(&strs(&["codex-hooks-spec", plain]), &f)
         .status
@@ -256,7 +256,7 @@ fn declared_status_message_names_the_handler_and_undeclared_one_is_kept() {
 #[test]
 fn claude_allow_removed_from_the_declaration_is_removed_from_settings() {
     // #1161: 宣言した allow は記録に残り、次の適用で宣言から外れていれば settings.json から消える。
-    // 本人が手で足した規則は記録に無いので残る。
+    // 本人が手で追加した規則は記録にないので残る。
     let (d, f) = tmp_file(Some(r#"{"permissions":{"allow":["Bash(manual *)"]}}"#));
     let state = d.path().join("state/managed-allow.json");
     let spec = |allow: &[&str]| serde_json::json!({"allow": allow, "state": state}).to_string();
@@ -302,7 +302,7 @@ fn claude_allow_removed_from_the_declaration_is_removed_from_settings() {
         before
     );
 
-    // `state` を渡さない従来の呼び出しは、何も消さない（初回と同じ扱い）。
+    // `state` を渡さない従来の呼び出しは、何も消さない(初回と同じ扱い)。
     let out = run(
         &strs(&["claude-permissions", r#"{"allow":["mcp__s__c"]}"#]),
         &f,
@@ -313,8 +313,8 @@ fn claude_allow_removed_from_the_declaration_is_removed_from_settings() {
 
 #[test]
 fn auto_mode_allow_keeps_defaults_first_and_the_owners_entries() {
-    // #939: 分類器への例外は `autoMode.allow` に書く。`"$defaults"` が無いと既定の一覧が丸ごと
-    // 消えるので、必ず先頭に置く。本人が足した要素は残す。
+    // #939: 分類器への例外は `autoMode.allow` に書く。`"$defaults"` がないと既定の一覧が丸ごと
+    // 消えるので、必ず先頭に置く。本人が追加した要素は残す。
     let (_d, f) = tmp_file(Some(
         r#"{"autoMode":{"classifyAllShell":true,"allow":["owner rule"]}}"#,
     ));
@@ -335,7 +335,7 @@ fn auto_mode_allow_keeps_defaults_first_and_the_owners_entries() {
     assert_eq!(std::fs::read_to_string(&f).unwrap(), before);
     assert_eq!(read_json(&f)["autoMode"]["classifyAllShell"], true);
 
-    // 無い設定から作る。
+    // ない設定から作る。
     let (_d2, g) = tmp_file(Some("{}\n"));
     assert!(run(&strs(&["claude-permissions", spec]), &g)
         .status
@@ -366,7 +366,7 @@ fn agy_rules(f: &Path, kind: &str) -> Vec<String> {
 
 #[test]
 fn antigravity_permissions_merge_keep_the_owners_keys_and_are_idempotent() {
-    // CLI が書いた `model`・`trustedWorkspaces` と、本人が承認で足した規則は残る。宣言は和で足す。
+    // CLI が書いた `model`・`trustedWorkspaces` と、本人が承認で追加した規則は残る。宣言は和で追加する。
     let (d, f) = tmp_file(Some(
         r#"{"model":"m","trustedWorkspaces":["/w"],"permissions":{"allow":["command(manual)"]}}"#,
     ));
@@ -515,7 +515,7 @@ fn antigravity_mcp_servers_start_from_agys_empty_file_and_keep_the_owners_server
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    // 本人が `agy mcp add` で足したサーバー。
+    // 本人が `agy mcp add` で追加したサーバー。
     let mut v: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
     v["mcpServers"]["mine"] = serde_json::json!({"command": "m"});

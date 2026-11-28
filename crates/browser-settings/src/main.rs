@@ -75,7 +75,7 @@ fn main() {
     };
     let service = all.get(name).unwrap_or_else(|| {
         die(
-            &format!("サービス `{name}` が services.toml に無い(list で一覧)"),
+            &format!("サービス `{name}` が services.toml にない(list で一覧)"),
             2,
         )
     });
@@ -84,12 +84,12 @@ fn main() {
         .or_else(default_profile_dir)
         .unwrap_or_else(|| die("プロファイルの場所を決められない(--profile を渡す)", 2));
     let want = || -> String {
-        let f = file.unwrap_or_else(|| die("--file が要る", 2));
+        let f = file.unwrap_or_else(|| die("--file が必要", 2));
         std::fs::read_to_string(f).unwrap_or_else(|e| die(&format!("{f} を読めない: {e}"), 2))
     };
     let code = match cmd {
         "login" => {
-            eprintln!("窓でログインを済ませて、この端末で Enter を押すと閉じます(Cookie は専用プロファイルに残ります)");
+            eprintln!("ウィンドウでログインを済ませて、この端末で Enter を押すと閉じます(Cookie は専用プロファイルに残ります)");
             chrome::login(&profile, service, || {
                 let mut s = String::new();
                 let _ = std::io::stdin().read_line(&mut s);

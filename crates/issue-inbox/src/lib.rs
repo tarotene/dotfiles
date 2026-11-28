@@ -6,7 +6,7 @@
 //! docs/agents/wrapup-inbox.md。
 //!
 //! bash 版との差は 1 点だけ: 指示文(`--procedure`・Stop の `procedure_cmd`・
-//! SessionStart の `--add` 例)が示すコマンドの `bash ` 前置を外した。配備物が
+//! SessionStart の `--add` 例)が示すコマンドの `bash ` 前置を除外した。配備物が
 //! ELF バイナリになり、`bash <path>` では起動できないため。パスはどちらも
 //! 自分の `argv[0]` 由来(symlink を辿らない — 配備先 `~/.claude/hooks/` は nix
 //! store への symlink で、指示文には世代を跨いで安定な symlink 側を出したい)。
@@ -126,7 +126,7 @@ fn is_executable(p: &Path) -> bool {
 
 /// bash 版 `self_path` の再現: `argv[0]` を symlink を辿らずに絶対化する
 /// (`$(cd "$(dirname "$0")" && pwd)/$(basename "$0")`)。PATH 経由で起動された
-/// (`argv[0]` に `/` が無い)ときは PATH 上の実体を探す。
+/// (`argv[0]` に `/` がない)ときは PATH 上の実体を探す。
 pub fn self_path_from_argv0(argv0: &OsStr) -> String {
     let a = argv0.to_string_lossy().into_owned();
     let a = if a.contains('/') {
@@ -191,7 +191,7 @@ pub fn inbox_for(project: &str) -> String {
 // ---------------------------------------------------------------------------
 // ロックとファイル操作
 
-/// `( flock 9; ... ) 9>>"$path"`: 追記モードで開いて(無ければ作る)排他ロック。
+/// `( flock 9; ... ) 9>>"$path"`: 追記モードで開いて(なければ作る)排他ロック。
 pub fn lock(path: &str) -> std::io::Result<File> {
     let f = File::options().create(true).append(true).open(path)?;
     f.lock()?;
@@ -278,7 +278,7 @@ pub fn migrate_legacy_inbox(project: &str) -> std::io::Result<()> {
     Ok(())
 }
 
-/// 宣言された vault。宣言が無い、または使えない機体では `None`(使えないときは理由を 1 行出す)。
+/// 宣言された vault。宣言がない、または使えない機体では `None`(使えないときは理由を 1 行出す)。
 fn open_vault() -> Option<vault_note::VaultNotes> {
     match vault_note::VaultNotes::open(Path::new(&state_root())) {
         None => None,
@@ -290,7 +290,7 @@ fn open_vault() -> Option<vault_note::VaultNotes> {
     }
 }
 
-/// 作業中のプロジェクトのディレクトリ(`CLAUDE_PROJECT_DIR`、無ければ cwd)。
+/// 作業中のプロジェクトのディレクトリ(`CLAUDE_PROJECT_DIR`、なければ cwd)。
 fn project_dir() -> String {
     process_env::var_nonempty("CLAUDE_PROJECT_DIR").unwrap_or_else(|| {
         std::env::current_dir()
@@ -299,7 +299,7 @@ fn project_dir() -> String {
     })
 }
 
-/// 気づきの repo。行に無ければ、プロジェクトの `origin` の `owner/repo`、それも無ければ
+/// 気づきのリポジトリ。行になければ、プロジェクトの `origin` の `owner/repo`、それもなければ
 /// inbox のファイル名(slug)。
 fn default_repo(project: &str, inbox: &str) -> String {
     git_repository::origin_nwo(Path::new(project)).unwrap_or_else(|| {
@@ -319,8 +319,8 @@ fn add_to_vault(vault: &vault_note::VaultNotes, inbox: &str, line: &str) -> Resu
         .map_err(|e| e.to_string())
 }
 
-/// 気づきの行(`title` を持つオブジェクト)に `ts` が無い(無い・null・空文字)とき、先頭に
-/// `ts: now` を足す。呼び出し側が `ts` を渡しているときは触らない。`title` の無いオブジェクトと
+/// 気づきの行(`title` を持つオブジェクト)に `ts` がない(ない・null・空文字)とき、先頭に
+/// `ts: now` を追加する。呼び出し側が `ts` を渡しているときは触らない。`title` のないオブジェクトと
 /// オブジェクト以外の値も触らない(`--add` の `jq -ce .` 相当の出力を、気づきの行でない値では保つ)。
 fn fill_missing_ts(v: &mut J, now: &str) {
     let J::Obj(pairs) = v else {
@@ -339,9 +339,9 @@ fn fill_missing_ts(v: &mut J, now: &str) {
 }
 
 /// `--add`: `jq -ce .` でコンパクト化して 1 行(複数値なら値ごとに 1 行)追記する。
-/// 行(JSON オブジェクト)に `ts` が無ければ、今の時刻(JST の ISO 8601)を機械が足す。
-/// vault を宣言している機体では、行ごとに vault のノートへ足す(Issue にはしない)。
-/// 書けなかった行(題名が無い・vault が書けない)は、従来どおり inbox の jsonl に残す。
+/// 行(JSON オブジェクト)に `ts` がなければ、今の時刻(JST の ISO 8601)を機械が追加する。
+/// vault を宣言している機体では、行ごとに vault のノートへ追加する(Issue にはしない)。
+/// 書けなかった行(題名がない・vault が書けない)は、従来どおり inbox の jsonl に残す。
 pub fn add(inbox: &str, line: &str) -> Code {
     let compact = match parse_stream(line) {
         Ok(mut vals) if vals.last().is_some_and(json::truthy) => {
@@ -395,9 +395,9 @@ pub fn add(inbox: &str, line: &str) -> Code {
 /// `signal`・`mechanism` がノートに載らず、兆候ごとの採用・却下の集計(ADR-1276 D6)に入らない。
 /// 集計は `issued` を採用として数えるので、起票と同時にこのノートを残す。
 ///
-/// `line` は `--add` と同じ 1 件の JSON(`title` 必須)。ノートの repo は、行に無ければプロジェクトの
+/// `line` は `--add` と同じ 1 件の JSON(`title` 必須)。ノートのリポジトリは、行になければプロジェクトの
 /// `origin`。vault を宣言していない機体では何もせず `Ok(false)`(jsonl の行は状態を持たず、
-/// `issued` にすると取り除かれるだけなので、残す意味が無い)。残したら `Ok(true)`。
+/// `issued` にすると取り除かれるだけなので、残す意味がない)。残したら `Ok(true)`。
 pub fn add_issued(project: &str, line: &str, issue_number: u64) -> Result<bool, String> {
     let Some(vault) = open_vault() else {
         return Ok(false);
@@ -751,7 +751,7 @@ fn has_feedback_type(content: &[u8]) -> bool {
 
 /// frontmatter(先頭の `---` から次の `---` まで)にある `originSessionId: <id>` の値。
 /// auto memory は `metadata:` の下に `originSessionId` を持つ(書いたセッションの id)。
-/// frontmatter が無い・欄が無い・空のときは `None`(本文中の同じ語は読まない)。
+/// frontmatter がない・欄がない・空のときは `None`(本文中の同じ語は読まない)。
 fn origin_session_id(content: &[u8]) -> Option<String> {
     let lines = split_lines(content);
     let is_fence = |l: &[u8]| l.strip_suffix(b"\r").unwrap_or(l) == b"---";
@@ -779,10 +779,10 @@ fn has_issue_ref(content: &[u8]) -> bool {
 }
 
 /// 今セッション中に更新され `#N` 参照を持たない `type: feedback` の auto memory
-/// を、find と同じ順(ディレクトリの読み出し順・前順)で列挙する。stamp が無い・
-/// root が無ければ空(判定不能は黙って何もしない側に倒す)。
+/// を、find と同じ順(ディレクトリの読み出し順・前順)で列挙する。stamp がない・
+/// root がなければ空(判定不能は黙って何もしない側に倒す)。
 /// 更新時刻だけでは別セッションが書いたメモリも拾うので、frontmatter に `originSessionId` が
-/// あって今のセッションと違うものは除く(欄が無い古いメモリは、従来どおり更新時刻だけで帰属させる)。
+/// あって今のセッションと違うものは除く(欄がない古いメモリは、従来どおり更新時刻だけで帰属させる)。
 pub fn unlinked_feedback_memories(session_id: &str) -> Vec<String> {
     feedback_memories(session_id, true)
 }
@@ -856,7 +856,7 @@ pub fn attribution() -> (String, String) {
     )
 }
 
-/// Stop の指示。更新した feedback memory に `#N` 参照が無いものだけを示す(気づきは
+/// Stop の指示。更新した feedback memory に `#N` 参照がないものだけを示す(気づきは
 /// 起票を求めない。ADR-1136)。
 fn stop_message(unlinked: &[String]) -> String {
     let list: String = unlinked.iter().map(|p| format!("  - {p}\n")).collect();
@@ -914,7 +914,7 @@ fn split_flags(args: &[String]) -> Flags<'_> {
     f
 }
 
-/// vault の無い機体で、気づきを指す ID(`--list-open --json` の `note`)。vault のノート名と同じく、
+/// vault のない機体で、気づきを指す ID(`--list-open --json` の `note`)。vault のノート名と同じく、
 /// repo と題名から決まる短いハッシュで、`--set-status` の第 1 引数に渡せる。
 fn jsonl_id(repo: &str, title: &str) -> String {
     format!(
@@ -949,7 +949,7 @@ fn jsonl_open(project: &str, repo: Option<&str>) -> Vec<(vault::OpenNote, String
                 String::new()
             };
             let row = format!("- {date} {}", item.detail).trim_end().to_string();
-            // vault の無い機体のノートの代わりの ID。題名の完全一致でなく、これで指せる。
+            // vault のない機体のノートの代わりの ID。題名の完全一致でなく、これで指せる。
             let id = jsonl_id(&repo_of, &item.title);
             Some((
                 vault::OpenNote {
@@ -969,11 +969,11 @@ fn jsonl_open(project: &str, repo: Option<&str>) -> Vec<(vault::OpenNote, String
 }
 
 /// `--list-open [--repo R] [--json]`: 状態が open の気づきを、再発の行数の多い順に出す。
-/// vault を宣言していれば vault のノート、無ければ inbox の jsonl(1 行 = 1 回)。
+/// vault を宣言していれば vault のノート、なければ inbox の jsonl(1 行 = 1 回)。
 /// vault の絶対パスは出さない(`note` は vault からの相対パス)。
 type OpenRow = (vault::OpenNote, &'static str, Option<String>);
 
-/// open な気づきの行(vault のノート、vault の無い機体では inbox の jsonl)。
+/// open な気づきの行(vault のノート、vault のない機体では inbox の jsonl)。
 fn open_rows(project: &str, repo: Option<&str>) -> Result<Vec<OpenRow>, String> {
     let _ = drain_to_vault(project);
     match open_vault() {
@@ -1005,7 +1005,7 @@ fn open_rows_json(rows: &[OpenRow]) -> serde_json::Value {
     )
 }
 
-/// 失効(lapsed)した気づきの行。`lapsed` は vault にだけある状態で、jsonl(1 行 = 1 回)の機体では何も無い。
+/// 失効(lapsed)した気づきの行。`lapsed` は vault にだけある状態で、jsonl(1 行 = 1 回)の機体では何もない。
 fn lapsed_rows(project: &str, repo: Option<&str>) -> Result<Vec<OpenRow>, String> {
     let _ = drain_to_vault(project);
     match open_vault() {
@@ -1113,7 +1113,7 @@ fn fetch_prs(repo: &str) -> Result<Vec<collect::Pr>, String> {
     }
 }
 
-/// 収集の入力(repo と保存先)を解く。repo は `--repo` か、作業ディレクトリの remote。
+/// 収集の入力(リポジトリと保存先)を解く。リポジトリは `--repo` か、作業ディレクトリの remote。
 fn collect_target(args: &[String]) -> Result<(String, std::path::PathBuf), String> {
     let Flags { pos, repo, .. } = split_flags(args);
     let dir = pos
@@ -1125,7 +1125,7 @@ fn collect_target(args: &[String]) -> Result<(String, std::path::PathBuf), Strin
         None => default_repo(&project, &inbox_for(&project)),
     };
     if repo.is_empty() {
-        return Err("repo を決められない(--repo owner/repo を渡す)".into());
+        return Err("リポジトリを決められない(--repo owner/repo を渡す)".into());
     }
     Ok((repo, std::path::PathBuf::from(dir)))
 }
@@ -1177,7 +1177,7 @@ fn collect_cmd(args: &[String]) -> Code {
 }
 
 /// `--collect-diff <dir> [--repo R] [--touches PATH]…`: 取り直して、保存した結果との差分だけを出す。差分が
-/// 無ければ `no changes`(終了コード 0)、あれば差分の行(終了コード 1)。保存した結果は書き換えない。
+/// なければ `no changes`(終了コード 0)、あれば差分の行(終了コード 1)。保存した結果は書き換えない。
 ///
 /// 差分は、Issue・気づきに加えて、open な PR(`prs.json`が保存してあれば)の増減と更新を含む。
 /// `--touches` は、計画が触るファイル(`/` で終わるか、中にファイルがあるディレクトリでもよい)で、それを
@@ -1208,7 +1208,7 @@ fn collect_diff_cmd(args: &[String]) -> Code {
         let mut lines = collect::diff_population(&old_pop, &new_pop);
         lines.extend(collect::diff_findings(&old_findings, &new_findings));
         let new_prs = fetch_prs(&repo)?;
-        // 保存した PR の一覧が無い(PR の収集を足す前の保存)ときは、PR の増減は出さない(重なりだけ見る)。
+        // 保存した PR の一覧がない(PR の収集を追加する前の保存)ときは、PR の増減は出さない(重なりだけ見る)。
         if let Ok(old) = read_json(&dir.join("prs.json")) {
             lines.extend(collect::diff_prs(&collect::read_prs(&old)?, &new_prs));
         }
@@ -1293,7 +1293,7 @@ fn adjudication_items_cmd(args: &[String]) -> Code {
 ///
 /// `--reason` は `dropped` のときだけの、閉じた却下の理由(`semantic-judgment` など)。as-code 化の
 /// 候補(`signal` を持つノート)を捨てるときは必須で、兆候ごとの採用・却下を後から数える元になる。
-/// 理由は vault のノートにだけ残る(jsonl の機体では、行を取り除くので記録先が無い)。
+/// 理由は vault のノートにだけ残る(jsonl の機体では、行を取り除くので記録先がない)。
 fn set_status_cmd(self_path: &str, args: &[String]) -> Code {
     let Flags {
         pos, repo, reason, ..
@@ -1337,14 +1337,14 @@ fn set_status_cmd(self_path: &str, args: &[String]) -> Code {
     match hit {
         Some((_, line)) => mark_filed(&inbox_for(&project), &line),
         None => {
-            eprintln!("issue-inbox: --set-status: 該当する行が無い: {title}");
+            eprintln!("issue-inbox: --set-status: 該当する行がない: {title}");
             1
         }
     }
 }
 
 /// `--sweep [--dry-run] [--as-of YYYY-MM-DD]`: 状態が `open` のまま、最後の行から
-/// [`vault::LAPSE_AFTER_DAYS`] 日以上たった気づきを、全 repo について `lapsed` にする(ADR-1381)。
+/// [`vault::LAPSE_AFTER_DAYS`] 日以上たった気づきを、全リポジトリについて `lapsed` にする(ADR-1381)。
 /// 日次の timer(`promotion-detect`)が同じ関数を呼ぶ。`--dry-run` は何も書かず、なるものを数えるだけ。
 /// `--as-of` は日付を差し替える見積り用で、`--dry-run` と一緒にだけ使える。繰り返しても二重に書かない。
 /// vault を宣言していない機体では何もしない(jsonl の行は状態を持たない)。
@@ -1358,7 +1358,7 @@ fn sweep_cmd(args: &[String]) -> Code {
             "--as-of" => match it.next() {
                 Some(d) => as_of = Some(d),
                 None => {
-                    eprintln!("issue-inbox: --sweep: --as-of に日付(YYYY-MM-DD)が要る");
+                    eprintln!("issue-inbox: --sweep: --as-of に日付(YYYY-MM-DD)が必要");
                     return 1;
                 }
             },
@@ -1430,7 +1430,7 @@ pub fn pending_count(project: &str) -> usize {
 
 /// このプロジェクトの、まだ裁定していない気づきのうち、最後の行(初出か再発)からいちばん日数がたっている
 /// ものの経過日数(JST の `today`)。vault の open なノートだけを見る。jsonl の行は状態も時計も持たないので
-/// 数えず、vault が無い機体・数えられないときは `None`。
+/// 数えず、vault がない機体・数えられないときは `None`。
 /// 片付けの提案の判定が使う。失効(`vault::sweep`)と同じ時計。
 pub fn pending_oldest_age_days(project: &str, today: &str) -> Option<i64> {
     let inbox = inbox_for(project);
@@ -1689,7 +1689,7 @@ mod tests {
             origin_session_id(b"---\nmetadata:\n  originSessionId: \"q\"\r\n---\n").as_deref(),
             Some("q")
         );
-        // 欄が無い・空・frontmatter が無い・本文中の同じ語は None。
+        // 欄がない・空・frontmatter がない・本文中の同じ語は None。
         assert_eq!(origin_session_id(b"---\nname: x\n---\nbody\n"), None);
         assert_eq!(origin_session_id(b"---\n  originSessionId:\n---\n"), None);
         assert_eq!(origin_session_id(b"originSessionId: a\n"), None);
@@ -1717,7 +1717,7 @@ mod tests {
             empty.compact(),
             r#"{"ts":"2026-11-08T23:10:00+09:00","title":"T"}"#
         );
-        // 気づきの行でない(title の無い)オブジェクトは、そのまま通す。
+        // 気づきの行でない(title のない)オブジェクトは、そのまま通す。
         let mut other = J::obj(vec![("z", J::str("1"))]);
         fill_missing_ts(&mut other, now);
         assert_eq!(other.compact(), r#"{"z":"1"}"#);

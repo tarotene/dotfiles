@@ -8,8 +8,8 @@ use serde_json::Value;
 
 /// ADR-640 D3 の閉じた表(stack, tarotene/dotfiles/.github/actions/ 下の
 /// composite action 名)。この配列が「どのスタックが docs を建てるべきか」の
-/// 単一正本で、ここに無いスタックは not-applicable(drift ではない)。行を
-/// 足すときは `.github/actions/docs-<stack>` と [`docs_stacks_for`] の検出も足す。
+/// 単一正本で、ここにないスタックは not-applicable(drift ではない)。行を
+/// 追加するときは `.github/actions/docs-<stack>` と [`docs_stacks_for`] の検出も追加する。
 pub const DOCS_STACK_ACTIONS: [(&str, &str); 3] = [
     ("rust", "docs-rust"),
     ("python", "docs-python"),
@@ -19,7 +19,7 @@ pub const DOCS_STACK_ACTIONS: [(&str, &str); 3] = [
 /// bash: `docs_stacks_for`。Cargo.toml → rust、pyproject.toml → python、
 /// ライブラリの入口(exports / main / types)を宣言する package.json →
 /// typescript。読めない package.json は非ライブラリ扱い(Astro サイトや
-/// アプリを「API docs が無い」と誤検出するより偽陰性の方がよい)。
+/// アプリを「API docs がない」と誤検出するより偽陰性の方がよい)。
 pub fn docs_stacks_for(gql: &RepoGql) -> Vec<&'static str> {
     let mut out = Vec::new();
     if gql.cargo_toml.is_some() {

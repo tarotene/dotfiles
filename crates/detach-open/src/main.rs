@@ -2,7 +2,7 @@
 //! `$BROWSER` として配備する(scripts/detach-open.sh の移植、ADR-0024 / #389)。
 //!
 //! system の xdg-open(xdg-utils 1.1.3)は COSMIC を認識せず generic モードに
-//! 落ち、MIME ハンドラ(ブラウザ・eog 等)を呼び出し側の foreground プロセス
+//! フォールバックし、MIME ハンドラ(ブラウザ・eog 等)を呼び出し側の foreground プロセス
 //! グループで exec する — 呼び出し側はブロックし、Ctrl+C でビューアごと死ぬ。
 //! 代わりに新しいセッションへ切り離す。`gio open` は同じ xdg 既定を解決して
 //! 即座に返る。

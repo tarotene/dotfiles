@@ -422,7 +422,7 @@ fn run_with_pty(f: &Fx, stub: &Path, answer: &str) -> Option<(i32, String, Strin
         .status()
         .is_err()
     {
-        eprintln!("python3 が無いので tty テストを skip");
+        eprintln!("python3 がないので tty テストを skip");
         return None;
     }
     let script = r#"
@@ -577,7 +577,7 @@ fn auto_c2_removes_worktree_and_logs() {
         "{}",
         r.all()
     );
-    assert!(a.log().contains("\tC2"), "log.tsv に C2 の記録が無い");
+    assert!(a.log().contains("\tC2"), "log.tsv に C2 の記録がない");
     assert!(r.stdout.contains("auto: removed=1 skipped=0\n"));
     assert!(r.stdout.contains(&format!(
         "evidence worktree: repo={} path={} branch=worktree/c2 sha={sha} evidence=C2\n",
@@ -632,7 +632,7 @@ fn auto_c1_prunes_registration_and_logs() {
         branch_exists(&a.f.repo, "worktree/c1"),
         "C1 で branch まで削除された"
     );
-    assert!(a.log().contains("\tC1"), "log.tsv に C1 の記録が無い");
+    assert!(a.log().contains("\tC1"), "log.tsv に C1 の記録がない");
     assert!(r.stdout.contains("auto: removed=1 skipped=0\n"));
 }
 
@@ -683,7 +683,7 @@ fn auto_detached_c3_empty_branch_column() {
     assert!(r.stdout.contains("(detached)"));
     assert!(
         a.log().contains("\tC3:#7"),
-        "log.tsv に detached HEAD(C3)の記録が無い"
+        "log.tsv に detached HEAD(C3)の記録がない"
     );
 }
 

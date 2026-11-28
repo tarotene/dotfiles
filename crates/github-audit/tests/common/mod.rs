@@ -5,7 +5,7 @@
 //! 同じ一時ディレクトリへ重ね書きする(bash 版が同じ `$tmp/fixtures` を順に
 //! 上書きしていたのと同じ)。`gh` スタブも bash 版と同じもの(`--jq` を適用
 //! せず、`api` の第 2 引数の `/` を `_` にしたファイル名の fixture を返す)。
-//! スタブの実行に `bash` が、差分テストで bash 版を動かすのに `jq` が要る
+//! スタブの実行に `bash` が、差分テストで bash 版を動かすのに `jq` が必要
 //! (bash 版 selftest と同じ前提)。
 #![allow(dead_code)]
 
@@ -30,7 +30,7 @@ pub fn write_exec(path: &Path, script: &str) {
     perm.set_mode(0o755);
     fs::set_permissions(path, perm).unwrap();
     // 書いた直後は、並列テストが fork した子が書き込み fd を継いでいる間
-    // exec が ETXTBSY(26)になりうる(ワークスペース全体の並列実行でだけ落ちる)。
+    // exec が ETXTBSY(26)になり得る(ワークスペース全体の並列実行でだけ失敗する)。
     // 引数に合致しない呼び出しは何もしないスタブなので、実行できるように
     // なるまで空打ちして待つ。
     for _ in 0..400 {
@@ -112,7 +112,7 @@ impl Fx {
         fs::create_dir_all(fx.p("config")).unwrap();
         write_exec(&fx.p("bin/gh"), &gh_stub(&fx.p("fixtures")));
         fx.write("config/overrides.tsv", "exempted\t*\texempt\n");
-        // ADR-0020 の閉語彙。*.local.tsv は作らない(PRIVATE 分が無い実機と同じ)。
+        // ADR-0020 の閉語彙。*.local.tsv は作らない(PRIVATE 分がない実機と同じ)。
         fx.write("config/descriptive-species.tsv", "toolbox\tfixture\n");
         fx.write(
             "config/codename-registry.tsv",

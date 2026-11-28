@@ -8,7 +8,7 @@
 //!   と `|| return 0`)
 //! - 型をまたぐ比較は jq の全順序(null < false < true < 数値 < 文字列 < 配列 < オブジェクト)
 //! - `resets_at` の解釈は `date -d` の代わりに jiff(RFC 3339 / ISO 8601。オフセットが
-//!   無ければローカル時刻)、表示はローカル TZ(`TZ` 環境変数に従う)
+//!   なければローカル時刻)、表示はローカル TZ(`TZ` 環境変数に従う)
 //! - state file は jq `-c` と同じ書式(`{"last_fetch":N,"last_line":"..."}`)
 
 use jiff::tz::TimeZone;
@@ -142,7 +142,7 @@ pub struct Item {
 }
 
 /// `date -d "$resets_at"` の代わり。オフセット付き(RFC 3339 / ISO 8601)を優先し、
-/// 無ければ `tz` のローカル時刻として読む。読めなければ `None`(エントリを捨てる)。
+/// なければ `tz` のローカル時刻として読む。読めなければ `None`(エントリを捨てる)。
 pub fn parse_reset(s: &str, tz: &TimeZone) -> Option<Timestamp> {
     let s = s.trim();
     if let Ok(ts) = s.parse::<Timestamp>() {
@@ -292,7 +292,7 @@ pub fn jq_string(s: &str) -> String {
     out
 }
 
-/// `$(...)` と同じく末尾の改行を落とす。
+/// `$(...)` と同じく末尾の改行を除去する。
 pub fn subst(s: &str) -> String {
     s.trim_end_matches('\n').to_string()
 }
@@ -364,7 +364,7 @@ fn write_state(state: &Path, body: &str) -> std::io::Result<()> {
     Err(last.unwrap_or_else(|| std::io::Error::other("no temp name")))
 }
 
-/// render_from_files。描画行があれば `"<line>\n"` を返し(無ければ空)、成功時は
+/// render_from_files。描画行があれば `"<line>\n"` を返し(なければ空)、成功時は
 /// state file を更新する。失敗・評価エラーは何もしない。
 pub fn render_from_files(usage_file: &Path, state_file: &Path, now: &str) -> String {
     let Ok(now) = now.parse::<i64>() else {
@@ -423,7 +423,7 @@ pub fn emit_stale(state_file: &Path, now: i64) -> String {
     }
 }
 
-/// 30 秒の再取得ガード。ガードに掛かれば出力(空もありうる)を返す。
+/// 30 秒の再取得ガード。ガードに掛かれば出力(空もあり得る)を返す。
 pub fn guard(state_file: &Path, now: i64) -> Option<String> {
     let meta = std::fs::metadata(state_file).ok()?;
     if meta.len() == 0 {
@@ -447,7 +447,7 @@ pub fn guard(state_file: &Path, now: i64) -> Option<String> {
     })
 }
 
-/// `.claudeAiOauth.accessToken // empty` の raw。読めない・無ければ空。
+/// `.claudeAiOauth.accessToken // empty` の raw。読めない・なければ空。
 pub fn read_token(cred: &Path) -> String {
     let Ok(bytes) = std::fs::read(cred) else {
         return String::new();

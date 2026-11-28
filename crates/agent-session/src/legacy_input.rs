@@ -6,7 +6,7 @@ use jq_json_compat::{
 };
 use std::io::Read;
 
-/// hook の stdin(bash の `input="$(cat)"`: 末尾の改行を落とす)。
+/// hook の stdin(bash の `input="$(cat)"`: 末尾の改行を除去する)。
 pub fn read_hook_stdin() -> String {
     let mut b = Vec::new();
     let _ = std::io::stdin().read_to_end(&mut b);

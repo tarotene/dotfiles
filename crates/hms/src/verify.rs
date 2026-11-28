@@ -2,7 +2,7 @@
 //!
 //! home-manager の switch は、build した世代を `nix-env --profile … --set` で
 //! profile に載せてから activation script を走らせるだけで、比較して置き換える
-//! (CAS)ことも、他の適用を排他することも無い(上流 `home-manager` の `doSwitch`:
+//! (CAS)ことも、他の適用を排他することもない(上流 `home-manager` の `doSwitch`:
 //! `nix build --out-link` → `nix-env --set` → `activate`)。別の worktree や
 //! セッションの適用(ロックを持たない古い `hms`、手で実行した `home-manager
 //! switch` を含む)がその間に割り込むと、`switch` が成功を返したあとでも profile と
@@ -33,7 +33,7 @@ fn current_home_link() -> PathBuf {
     process_env::home().join(".local/state/home-manager/gcroots/current-home")
 }
 
-/// 今の profile が指す世代の store path(無ければ空)。
+/// 今の profile が指す世代の store path(なければ空)。
 pub fn current_profile_generation() -> String {
     readlink_f(&profile_link())
 }
@@ -181,7 +181,7 @@ pub struct ApplyInput<'a> {
     pub extra_opts: &'a [String],
     /// 適用するローカル checkout の path(リモート ref なら None)。
     pub local_ref: Option<&'a str>,
-    /// 適用元の `nix flake metadata --json`(無ければ空)。
+    /// 適用元の `nix flake metadata --json`(なければ空)。
     pub meta_json: &'a str,
     /// `run` の開始時点(ロックを待つ前)の profile が指す世代。
     pub generation_at_start: &'a str,

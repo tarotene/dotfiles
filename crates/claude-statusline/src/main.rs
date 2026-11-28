@@ -100,8 +100,8 @@ fn render(p: &claude_statusline::Payload, repo: &str, cost_fmt: &str) -> String 
 }
 
 /// python 版の抑止判定: 状態ファイルが前回と同じ fingerprint を持つ、または
-/// 前回送信から 2 秒未満なら送らない。状態ファイルが無ければ送る。読めない
-/// (権限・UTF-8 でない等)ときは python 版が例外で落ちるのと同じく送らない。
+/// 前回送信から 2 秒未満なら送らない。状態ファイルがなければ送る。読めない
+/// (権限・UTF-8 でない等)ときは python 版が例外で異常終了するのと同じく送らない。
 fn should_send(state: &Path, fingerprint: &str) -> bool {
     let meta = match std::fs::metadata(state) {
         Ok(m) => m,

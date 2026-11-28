@@ -2,7 +2,7 @@
 //!
 //! README / CONTRIBUTING / AGENTS.md / CLAUDE.md がディレクトリツリーや
 //! 手書きのファイル一覧を持たないこと(repo-charter SKILL.md §4a)。転記
-//! (他ファイルの内容の写し)は意味比較が要るので github-audit-triage の
+//! (他ファイルの内容の写し)は意味比較が必要なので github-audit-triage の
 //! LLM ノードに委ね、ここでは決定論的に判定できる 2 つだけを見る。
 
 use crate::jq;
@@ -17,12 +17,12 @@ use crate::jq;
 ///   必ず直す」)と、手書きの一覧が区別されていなかった。数えるのを「一覧の形をした行」
 ///   (リスト項目・表の行・fence の行で、行頭か行の大半がパスのもの)に絞った。散文の中の
 ///   名指しは数えない。閾値の 4 は変えない(一覧の形に絞った上でも、1-3 個の列挙は
-///   正当な参照の範囲)。この repo の AGENTS.md は、絞る前は `Three-layer model` 節が 6 で
+///   正当な参照の範囲)。このリポジトリの AGENTS.md は、絞る前は `Three-layer model` 節が 6 で
 ///   1 件、絞ったあとは 0 件(README.md の `Scope` 節の 4 は一覧でなく散文なので、同じく
 ///   0 件)。
 pub const NAV_DOC_PATH_THRESHOLD: usize = 4;
 
-/// path 区切りが無くてもファイル参照に見える拡張子(素の `profile.yml` 等)。
+/// path 区切りがなくてもファイル参照に見える拡張子(素の `profile.yml` 等)。
 const NAV_DOC_PATH_EXTENSIONS: [&str; 15] = [
     "md", "yml", "yaml", "typ", "toml", "json", "sh", "nix", "rs", "py", "ts", "js", "lock", "tsv",
     "bib",
@@ -224,7 +224,7 @@ fn parse_marker(line: &str) -> Option<Option<&'static str>> {
 ///
 /// `<!-- nav-doc-exempt: <check> — <reason> -->` は直後のブロック(次行が
 /// fence を開くならその fence 全体、そうでなければ次の空行か見出しまでの
-/// 連続行)を、その検査 1 つからだけ除外する。守るブロックが除外無しでも
+/// 連続行)を、その検査 1 つからだけ除外する。守るブロックが除外なしでも
 /// drift しないなら unused(ESLint の reportUnusedDisableDirectives /
 /// Ruff の RUF100 と同じ考え方)。
 pub fn nav_doc_scan(file: &str, text: &str) -> Vec<String> {

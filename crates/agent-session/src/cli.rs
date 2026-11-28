@@ -38,7 +38,7 @@ impl From<Option<String>> for Verdict {
     }
 }
 
-/// `--check` の後ろの引数。`--check` が無ければ `None`(hook モード)。位置は問わない。
+/// `--check` の後ろの引数。`--check` がなければ `None`(hook モード)。位置は問わない。
 pub fn manual(rest: &[String]) -> Option<&[String]> {
     let i = rest.iter().position(|a| a == "--check")?;
     Some(&rest[i + 1..])

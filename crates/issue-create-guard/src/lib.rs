@@ -7,7 +7,7 @@
 //! 作れてしまった。ここでは作成の呼び出し自体を止める。
 //!
 //! 対象は `gh issue create` で、対象リポジトリの owner が `tarotene` のときだけ
-//! (`-R/--repo`、無ければ作業ディレクトリの remote から読む。他の org・第三者のリポジトリは
+//! (`-R/--repo`、なければ作業ディレクトリの remote から読む。他の org・第三者のリポジトリは
 //! 対象外)。検査は 2 つ。
 //!
 //! - ラベル: `--label`(`-l`、複数指定・カンマ区切りの両方)に、ボールのラベルがちょうど 1 つ。
@@ -225,7 +225,7 @@ fn is_real_date(s: &str) -> bool {
     (1..=dim).contains(&d)
 }
 
-/// 範囲の本文。分からないとき(本文フラグが無い・中身がシェルの展開・ファイルが読めない)は `None`。
+/// 範囲の本文。分からないとき(本文フラグがない・中身がシェルの展開・ファイルが読めない)は `None`。
 fn body_of(tokens: &[String], heredoc_bodies: &str) -> Option<String> {
     let flags = BodyFlags::scan(tokens);
     if !flags.have_flag || !flags.unreadable_files.is_empty() {
@@ -246,7 +246,7 @@ fn body_of(tokens: &[String], heredoc_bodies: &str) -> Option<String> {
     if inline.contains("$(") || inline.contains('`') {
         return None;
     }
-    // 空白だけでも本文として返す(非公開側では「先頭行が無い」違反になる)。
+    // 空白だけでも本文として返す(非公開側では「先頭行がない」違反になる)。
     Some(assemble_body_text(&flags.inline_texts, &flags.file_texts, false, "").unwrap_or_default())
 }
 
@@ -306,7 +306,7 @@ fn judge_body(body: &str, visibility: Visibility) -> Option<String> {
 
 /// コマンド文字列全体を判定する。deny なら理由。
 ///
-/// - `default_nwo`: `-R` が無いときの対象(作業ディレクトリの remote)。
+/// - `default_nwo`: `-R` がないときの対象(作業ディレクトリの remote)。
 /// - `visibility`: `owner/repo` の公開/非公開。引けなければ `None`。
 pub fn decide(
     cmd: &str,
@@ -349,7 +349,7 @@ pub fn decide(
         problems.extend(judge_labels(&flags.labels));
 
         if let Some(body) = body_of(tokens, range.heredoc_bodies) {
-            // 公開/非公開を引けないとき(gh が使えない・認証が無い・遅い)は、日付の検査を飛ばして
+            // 公開/非公開を引けないとき(gh が使えない・認証がない・遅い)は、日付の検査を飛ばして
             // ラベルだけを検査する。引けないことを理由に deny へ倒すと、判定できない呼び出しを
             // 止めてしまうため(fail-open)。
             if let Some(v) = visibility(&nwo) {
@@ -569,7 +569,7 @@ mod tests {
         let base = "gh issue create -R tarotene/x --label ball:me --body-file";
         let bad = write(&d, "bad.md", "`cargo test` を実行する\n");
         let r =
-            run(&format!("{base} {bad}"), PRIV).expect("backtick 入りでも先頭行が無ければ deny");
+            run(&format!("{base} {bad}"), PRIV).expect("backtick 入りでも先頭行がなければ deny");
         assert!(r.contains("next: YYYY-MM-DD"), "{r}");
         let ok = write(&d, "ok.md", "next: 2028-02-29\n`cargo test` を実行する\n");
         assert_eq!(run(&format!("{base} {ok}"), PRIV), None);
@@ -598,7 +598,7 @@ mod tests {
     #[test]
     fn when_visibility_is_unknown_only_the_label_is_checked() {
         let d = tempfile::tempdir().unwrap();
-        let f = write(&d, "b.md", "日付の無い本文\n");
+        let f = write(&d, "b.md", "日付のない本文\n");
         let base = "gh issue create -R tarotene/x --body-file";
         assert_eq!(run(&format!("{base} {f} --label ball:me"), UNKNOWN), None);
         let r = run(&format!("{base} {f}"), UNKNOWN).unwrap();
@@ -607,7 +607,7 @@ mod tests {
 
     #[test]
     fn an_unknown_body_skips_the_body_check() {
-        // 本文フラグが無い・標準入力・読めないファイル・シェルの展開は、中身が分からない。
+        // 本文フラグがない・標準入力・読めないファイル・シェルの展開は、中身が分からない。
         for cmd in [
             "gh issue create -R tarotene/x --label ball:me --title t",
             "gh issue create -R tarotene/x --label ball:me --body-file -",
@@ -714,7 +714,7 @@ mod tests {
     fn the_hook_reads_the_command_from_the_tool_call() {
         let raw = r#"{"tool_name":"Bash","cwd":"","tool_input":{"command":"gh issue create -R tarotene/x --title t"}}"#;
         // 公開/非公開は gh で引くので、ここではラベルの違反だけで deny になることを見る
-        // (本文フラグが無いので、公開/非公開は引かない)。
+        // (本文フラグがないので、公開/非公開は引かない)。
         match hook(Agent::Claude, raw) {
             Some(Outcome::Deny(r)) => assert!(r.contains("ボールのラベル"), "{r}"),
             other => panic!("deny のはず: {other:?}"),

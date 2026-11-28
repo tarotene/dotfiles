@@ -87,7 +87,7 @@ pub enum FailureKind {
     /// (実測で `Please retry in 2h38m48s`)まで使えず、間を置いて再依頼しても通らないので、再依頼せず予備のモデルへ移る。
     /// 時間がたてば直る失敗なので、記録の `transient` には数える。
     DailyLimit,
-    /// キーが無い・`llm` が無い・モデル名が違う、など。待っても直らないので、再依頼しない。
+    /// キーがない・`llm` がない・モデル名が違う、など。待っても直らないので、再依頼しない。
     Permanent,
 }
 
@@ -110,7 +110,7 @@ impl LlmError {
         Self::new(FailureKind::Permanent, reason)
     }
 
-    /// 混雑・時間切れのような、時間がたてば直りうる失敗か(記録の `transient` の印になる)。
+    /// 混雑・時間切れのような、時間がたてば直り得る失敗か(記録の `transient` の印になる)。
     pub fn is_transient(&self) -> bool {
         self.kind != FailureKind::Permanent
     }
@@ -127,7 +127,7 @@ pub struct Request<'a> {
     pub timeout: Duration,
 }
 
-/// 依頼の送り先。テストでは差し替える。段落の束を並列に送るので、`Sync` を要る。
+/// 依頼の送り先。テストでは差し替える。段落の束を並列に送るので、`Sync` が必要。
 pub trait Backend: Sync {
     fn complete(&self, req: &Request) -> Result<String, LlmError>;
 }
@@ -137,8 +137,8 @@ pub trait Backend: Sync {
 /// `-d :memory:` は、履歴のデータベースをファイルでなくメモリ上に置く。`llm prompt` は `-n` でも、
 /// 判定より前に履歴のデータベース(既定は llm のユーザーディレクトリの `logs.db`)を必ず開くので、
 /// そのディレクトリに書き込めない環境(Codex から実行したとき。2026-11-15)では
-/// `sqlite3.OperationalError: unable to open database file` で落ちる(llm 0.32 の `cli.py:769-772`)。
-/// 履歴は `-n` で残さないので、ファイルは要らない。
+/// `sqlite3.OperationalError: unable to open database file` で失敗する(llm 0.32 の `cli.py:769-772`)。
+/// 履歴は `-n` で残さないので、ファイルは不要。
 /// 実行ファイルは環境変数 `JA_POLISH_LLM_BIN` で差し替えられる(既定は PATH の `llm`)。
 pub struct LlmCli;
 
@@ -288,11 +288,11 @@ fn failure_reason(stderr: &str, code: Option<i32>) -> String {
 /// 書き直す段落 1 つ分の依頼。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Item {
-    /// 直前の段落(伏せ字は `⟦…⟧`)。無ければ空。
+    /// 直前の段落(伏せ字は `⟦…⟧`)。なければ空。
     pub before: String,
     /// 書き直す本文(伏せ字つき)。
     pub text: String,
-    /// 直後の段落。無ければ空。
+    /// 直後の段落。なければ空。
     pub after: String,
 }
 
@@ -313,7 +313,7 @@ pub fn system_prompt(style: &str) -> String {
 - 意味・事実・数値・固有名詞・断定か推測かの強さを変えない。情報を足さない、省かない。\n\
 - ⟦P数字⟧ という形の記号は、コードや URL などを伏せたもの。一字一句そのまま、同じ個数だけ残す。⟦…⟧ は参考の中の伏せ字で、出力に書かない。\n\
 - 行頭の記法(-、1.、>、|)とインデントは変えない。改行の位置はなるべく保つ。\n\
-- 文体(常体の「だ・である」か、敬体の「です・ます」か)は、<before> と <after> に合わせる。参考が無ければ入力の文体を保つ。\n\
+- 文体(常体の「だ・である」か、敬体の「です・ます」か)は、<before> と <after> に合わせる。参考がなければ入力の文体を保つ。\n\
 \n\
 出力の形式: 入力と同じ番号の <para n=\"番号\">書き直した本文</para> を、入力と同じ順に並べる。前置き・解説・コードブロックの囲みは書かない。\n\
 \n\
@@ -350,7 +350,7 @@ fn para_re() -> &'static Regex {
     })
 }
 
-/// `<para>` の中身全体が `<text>…</text>` の囲みなら、囲みを外した本文を返す。依頼文は `<text>` で本文を
+/// `<para>` の内容全体が `<text>…</text>` の囲みなら、囲みを外した本文を返す。依頼文は `<text>` で本文を
 /// 囲んで送るので、応答の書式(`<para>` だけ)を守らずに、依頼の囲みごと返すモデルがある
 /// (予備のモデルで起きたと見られる。2026-11-13・11-14 に、全段落が「応答に依頼の書式が混ざっています」で
 /// 素通しになった)。`<before>`・`<after>`(参考の段落)が混ざる応答は、本文を取り違えうるので外さない。
@@ -432,7 +432,7 @@ mod tests {
     #[test]
     fn parse_response_keeps_a_text_tag_it_cannot_unwrap_safely() {
         // 参考の段落(<before>・<after>)が混ざる、または囲みが入れ子・途中にあるものは、外さない
-        // (本文を取り違えうる)。照合(verify)が書式の混入として落とす。
+        // (本文を取り違え得る)。照合(verify)が書式の混入として除外する。
         for src in [
             "<para n=\"1\">\n<before>\n前\n</before>\n<text>\n本文\n</text>\n</para>",
             "<para n=\"1\">\n<text>\n<text>\n本文\n</text>\n</text>\n</para>",
@@ -501,7 +501,7 @@ mod tests {
         // 「直す必要の無い段落は、そのまま返す」の一言では、軽量なモデルが何も直さずに返す(2026-11-27、D17)。
         // 観点の点検を先に求め、どれにも当たらないときだけ、そのまま返させる。
         for aspect in ["文法", "語の選び方", "読みやすさ", "表記"] {
-            assert!(p.contains(aspect), "観点 {aspect} が無い");
+            assert!(p.contains(aspect), "観点 {aspect} がない");
         }
         assert!(
             p.contains("どの観点にも当たらないときだけ、そのまま返す"),
@@ -558,7 +558,7 @@ mod tests {
         let per_minute =
             "Error: 429 RESOURCE_EXHAUSTED quotaId: GenerateRequestsPerMinutePerProjectPerModel-FreeTier";
         assert_eq!(classify_stderr(per_minute, Some(1)).kind, FailureKind::Busy);
-        // 上限の語が無い失敗(キーの未設定など)に、`per day` が文脈で出ても、Permanent のまま。
+        // 上限の語がない失敗(キーの未設定など)に、`per day` が文脈で出ても、Permanent のまま。
         let key = "Error: No key found - set it. (rate: 3 per day of use is typical)";
         assert_eq!(classify_stderr(key, Some(1)).kind, FailureKind::Permanent);
     }

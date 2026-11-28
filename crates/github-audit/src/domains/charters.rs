@@ -21,7 +21,7 @@ pub const ALLOWED_README_HEADINGS: [&str; 6] = [
     "Development",
     "License",
 ];
-/// CONTRIBUTING.md(ADR-0017)。"Issue litmus" は廃止語彙なので許可集合に無い。
+/// CONTRIBUTING.md(ADR-0017)。"Issue litmus" は廃止語彙なので許可集合にない。
 pub const REQUIRED_CONTRIBUTING_HEADINGS: [&str; 2] = ["Issues", "Pull requests"];
 pub const ALLOWED_CONTRIBUTING_HEADINGS: [&str; 3] = ["Issues", "Pull requests", "Expectations"];
 /// `README.ja.md` は、英語 1 本の README の日本語訳として後付けしてよい(ADR-0016、
@@ -81,7 +81,7 @@ pub fn has_banner_before_h1(readme: &str) -> bool {
         .any(|line| line.contains("<img"))
 }
 
-/// bash: `first_sentence`(`grep -oP '^.*?[.。]'`、無ければ全体)。
+/// bash: `first_sentence`(`grep -oP '^.*?[.。]'`、なければ全体)。
 pub fn first_sentence(para: &str) -> String {
     let line = para.split('\n').next().unwrap_or("");
     match line.find(['.', '。']) {
@@ -99,7 +99,7 @@ fn link_re() -> &'static Regex {
 }
 
 /// bash: `normalize_text`。強調(`**` / `__`)とリンク記法を剥がし、空白を
-/// 1 つに潰し、両端を切り、末尾の `.` と `。` を 1 つずつ落とす。
+/// 1 つに潰し、両端を切り、末尾の `.` と `。` を 1 つずつ除去する。
 pub fn normalize_text(s: &str) -> String {
     let s = s.replace("**", "").replace("__", "");
     let s = link_re().replace_all(&s, "$1");
@@ -129,7 +129,7 @@ fn url_re() -> &'static Regex {
     RE.get_or_init(|| Regex::new(r"https?://[^ )\n]+").expect("valid regex"))
 }
 
-/// bash: `strip_for_lang`。fenced block・インラインコード・URL を落とす。
+/// bash: `strip_for_lang`。fenced block・インラインコード・URL を除去する。
 pub fn strip_for_lang(text: &str) -> String {
     let mut out = Vec::new();
     let mut infence = false;
@@ -225,7 +225,7 @@ fn grep_line(text: &str, f: impl Fn(&str) -> bool) -> bool {
 /// bash: `judge_charters`。`topics` は `repositoryTopics` の名前。
 ///
 /// `lang-ja`(docs/agents/lang-ja-declaration.md)が宣言されていれば、README/
-/// CONTRIBUTING の CJK を drift にしない。宣言が嘘(README に CJK が無い)なら
+/// CONTRIBUTING の CJK を drift にしない。宣言が嘘(README に CJK がない)なら
 /// `lang-ja-stale` を出す。
 pub fn judge_charters(description: &str, topics: &[String], gql: &RepoGql) -> Finding {
     let lang_ja = topics.iter().any(|t| t == LANG_JA_TOPIC);

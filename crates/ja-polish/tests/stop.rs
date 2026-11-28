@@ -60,7 +60,7 @@ fn stop_gate_end_to_end() {
     std::env::set_var("XDG_STATE_HOME", root.join("state"));
     std::env::remove_var("SKIP_JA_POLISH_GATE");
 
-    // git のリポジトリ: 基点に承認済みの段落、作業ツリーに足した段落。
+    // git のリポジトリ: 基点に承認済みの段落、作業ツリーに追加した段落。
     let repo = root.join("repo");
     std::fs::create_dir(&repo).unwrap();
     git(&repo, &["init", "-q", "-b", "main"]);
@@ -78,10 +78,10 @@ fn stop_gate_end_to_end() {
     )
     .unwrap();
 
-    // 1. 設定ファイルが無い機体では何もしない。
+    // 1. 設定ファイルがない機体では何もしない。
     assert!(run(&stop_input(&repo, false)).is_none());
 
-    // 2. 設定あり・記録なし: 足した段落だけが数えられ、block になる(基点の段落は数えない)。
+    // 2. 設定あり・記録なし: 追加した段落だけが数えられ、block になる(基点の段落は数えない)。
     let cfg = root.join("config/dotfiles");
     std::fs::create_dir_all(&cfg).unwrap();
     std::fs::write(cfg.join("ja-polish.toml"), "model = \"m\"\n").unwrap();
@@ -106,7 +106,7 @@ fn stop_gate_end_to_end() {
     .unwrap();
     assert!(run(&stop_input(&repo, false)).is_none());
 
-    // 5. git の外の文書: 書き込み前の PreToolUse で基点を残し、触れた一覧に足す。
+    // 5. git の外の文書: 書き込み前の PreToolUse で基点を残し、触れた一覧に追加する。
     let vault = root.join("vault");
     std::fs::create_dir(&vault).unwrap();
     let note = vault.join("note.md");

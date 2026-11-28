@@ -189,7 +189,7 @@ fn ja_polish_billing_advisory_is_silent_below_the_rate_or_without_samples_or_whe
     write_ja_polish_records(few.path(), 3, 6);
     assert_eq!(run_hook(few.path(), None), (String::new(), 0));
 
-    // 設定ファイルが無い機体(ja-polish を有効にしていない)では、記録があっても黙る。
+    // 設定ファイルがない機体(ja-polish を有効にしていない)では、記録があっても黙る。
     let off = tempfile::tempdir().unwrap();
     write_ja_polish_records(off.path(), 10, 10);
     assert_eq!(run_hook(off.path(), None), (String::new(), 0));

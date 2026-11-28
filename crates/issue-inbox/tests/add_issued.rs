@@ -46,7 +46,7 @@ fn a_filed_issue_is_kept_as_an_issued_note_only_when_a_vault_is_declared() {
     );
     assert!(note.contains("signal: \"repeated-violation\""), "{note}");
 
-    // 題名が無い行は、ノートを作らずエラーにする(retro は止めない側が受ける)。
+    // 題名がない行は、ノートを作らずエラーにする(retro は止めない側が受ける)。
     let bad = serde_json::json!({"detail": "d"}).to_string();
     assert!(issue_inbox::add_issued(project, &bad, 42).is_err());
 }

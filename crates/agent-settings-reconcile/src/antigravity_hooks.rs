@@ -1,11 +1,11 @@
 //! Antigravity CLI(`agy`)の `~/.gemini/config/hooks.json` の reconcile。
 //!
 //! このファイルは `{<hook 名>: {<イベント>: [...]}}` の形で、agy の TUI(`/hooks`)と herdr の連携
-//! (`herdr integration install antigravity-cli`)も、自分の名前のキーを足す
+//! (`herdr integration install antigravity-cli`)も、自分の名前のキーを追加する
 //! (agy 1.5.17 の changelog と同梱の `agy-customizations/docs/hooks.md`、取得 2026-11-27)。
 //! ファイル全体は配れないので、**自分の名前のキー 1 つだけ**を所有する: 宣言した中身で置き換え、
 //! 宣言が空なら消す。ほかのキーは触らない。所有の単位がキーなので、前回の記録(所有の状態ファイル)は
-//! 要らない。宣言から外した hook は、キーごと置き換わって消える。
+//! 不要。宣言から外した hook は、キーごと置き換わって消える。
 //!
 //! 文書の形に合わない宣言は、ファイルを書く前に止める(agy は読めない hook を黙って捨てるので、
 //! 配ったつもりで効かない状態を作らないため):
@@ -46,7 +46,7 @@ fn check_handler(event: &str, handler: &J) -> Result<(), String> {
         .ok_or_else(|| format!("{event}: ハンドラはオブジェクト"))?;
     match obj.get("command").and_then(J::as_str) {
         Some(c) if !c.trim().is_empty() => {}
-        _ => return Err(format!("{event}: ハンドラに空でない `command` が要る")),
+        _ => return Err(format!("{event}: ハンドラに空でない `command` が必要")),
     }
     if let Some(t) = obj.get("type") {
         if t.as_str() != Some("command") {
@@ -85,10 +85,10 @@ pub fn validate(hooks: &J) -> Result<(), String> {
                     .as_obj()
                     .ok_or_else(|| format!("{event}: `{{matcher, hooks}}` の組が必要"))?;
                 if obj.get("matcher").and_then(J::as_str).is_none() {
-                    return Err(format!("{event}: `matcher`(文字列)が要る"));
+                    return Err(format!("{event}: `matcher`(文字列)が必要"));
                 }
                 let Some(J::Arr(handlers)) = obj.get("hooks") else {
-                    return Err(format!("{event}: `hooks`(ハンドラの配列)が要る"));
+                    return Err(format!("{event}: `hooks`(ハンドラの配列)が必要"));
                 };
                 if obj.len() != 2 {
                     return Err(format!("{event}: 組のキーは `matcher` と `hooks` だけ"));
@@ -105,7 +105,7 @@ pub fn validate(hooks: &J) -> Result<(), String> {
 }
 
 /// `root`(hooks.json の中身)の `spec.name` のキーを、宣言で置き換える。宣言が空なら、そのキーを消す。
-/// `root` が空(ファイルが無い)なら、オブジェクトにする。ほかのキーは触らない。
+/// `root` が空(ファイルがない)なら、オブジェクトにする。ほかのキーは触らない。
 pub fn apply(root: &mut J, spec: &HooksSpec) -> Result<(), String> {
     if spec.name.trim().is_empty() {
         return Err("name が空".to_owned());
@@ -193,11 +193,11 @@ mod tests {
     #[test]
     fn a_shape_agy_would_silently_drop_is_rejected() {
         for bad in [
-            // 知らないイベント(Claude の名前)
+            // 未知のイベント(Claude の名前)
             r#"{"name":"d","hooks":{"UserPromptSubmit":[{"command":"x"}]}}"#,
-            // 組が要るイベントに、ハンドラを直接並べた
+            // 組が必要なイベントに、ハンドラを直接並べた
             r#"{"name":"d","hooks":{"PreToolUse":[{"command":"x"}]}}"#,
-            // matcher の無い組
+            // matcher のない組
             r#"{"name":"d","hooks":{"PostToolUse":[{"hooks":[{"command":"x"}]}]}}"#,
             // 組を使えないイベントに、組を置いた
             r#"{"name":"d","hooks":{"Stop":[{"matcher":"x","hooks":[{"command":"x"}]}]}}"#,

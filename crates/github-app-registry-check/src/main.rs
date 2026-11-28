@@ -6,12 +6,12 @@
 //!
 //! github-audit のドメインにしないのは意図的: あちらのデータモデルは
 //! リポジトリ単位(repo x domain -> verdict)で、account レベルの App 登録には
-//! 紐づくリポジトリが無い。github-audit の関数は使っていない(bash 版も
+//! 紐づくリポジトリがない。github-audit の関数は使っていない(bash 版も
 //! source していなかった)ので、このクレートは github-audit に依存しない。
 //!
 //! bash 版(scripts/github-app-registry-check)からの移植(#414、ADR-0024
 //! Stage 4e)。出力・終了コードはバイト単位で一致させる。jq を使わなくなったため
-//! `GITHUB_APP_REGISTRY_CHECK_JQ_BIN` は無くなった。
+//! `GITHUB_APP_REGISTRY_CHECK_JQ_BIN` はなくなった。
 
 use jq_json_compat::jqfmt::J;
 use serde_json::Value;
@@ -55,7 +55,7 @@ fn alt(v: Option<&Value>, default: Value) -> Value {
 }
 
 /// `jq -r '.name'` を `$(...)` で受けた値(文字列はそのまま、null は "null"、
-/// それ以外は JSON 表記。末尾改行は落ちる)。読めない・壊れた JSON は ""
+/// それ以外は JSON 表記。末尾改行は除去される)。読めない・壊れた JSON は ""
 /// (bash 版は `$(...)` の中の jq 失敗を errexit が拾わず空文字になる)。
 fn manifest_name(manifest: Option<&Value>) -> String {
     let s = match manifest.map(|m| m.get("name")) {
@@ -162,7 +162,7 @@ fn run_check(manifests_dir: &Path, snapshot_file: &Path) -> Vec<Finding> {
                     missing: vec!["app-snapshot-missing"],
                 }
             } else {
-                // 壊れた manifest は名前が "" になり snapshot に無い扱いになる
+                // 壊れた manifest は名前が "" になり snapshot にない扱いになる
                 // (bash 版と同じ縮退)。
                 judge_app(manifest.as_ref(), &snapshot_apps)
             }
@@ -211,7 +211,7 @@ fn main() -> ExitCode {
     while let Some(a) = args.next() {
         match a.as_str() {
             "--manifests-dir" | "--snapshot" => {
-                // bash 版は `$2` が無いと `set -u` の unbound variable で終了コード 1。
+                // bash 版は `$2` がないと `set -u` の unbound variable で終了コード 1。
                 let Some(v) = args.next() else {
                     eprintln!("{SELF}: {a}: missing value");
                     return ExitCode::from(1);

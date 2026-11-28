@@ -75,7 +75,7 @@ impl Harness {
         self.path(&format!("run/herdr-claude-mode.{PANE}"))
     }
 
-    /// `name` ディレクトリに branch `branch` の空 repo を作り、パスを返す。
+    /// `name` ディレクトリに branch `branch` の空リポジトリを作り、パスを返す。
     pub fn git_repo(&self, name: &str, branch: &str) -> PathBuf {
         let dir = self.path(name);
         let st = Command::new("git")

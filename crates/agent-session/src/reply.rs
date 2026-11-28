@@ -2,7 +2,7 @@
 //!
 //! 返答は [`Reply`] で表し、[`Reply::render`] がエージェントとイベントごとの JSON にする。
 //! 形式は 1 つに決めている: jq の `jq .` と同じ整形(2 空白インデント、`"k": v`、キーは挿入順、
-//! 末尾に改行)。これは `jq_json_compat::jqfmt::J` が持つ。何も言うことが無い返答は、空の文字列。
+//! 末尾に改行)。これは `jq_json_compat::jqfmt::J` が持つ。何も言うことがない返答は、空の文字列。
 //!
 //! 描画の表(Claude と Codex は同じ。Copilot は PreToolUse の判定だけが平らな形):
 //!
@@ -18,7 +18,7 @@
 //! "GitHub Copilot hooks reference" の `sessionStart`(取得 2026-10-28)。
 //!
 //! `systemMessage` はどのイベントでも、最上位に付く。Copilot の PostToolUse・systemMessage・
-//! PermissionRequest の形は、このリポジトリに実測の記録が無い(未確認)。従来の挙動を保つ。
+//! PermissionRequest の形は、このリポジトリに実測の記録がない(未確認)。従来の挙動を保つ。
 
 use jq_json_compat::jqfmt::J;
 
@@ -64,7 +64,7 @@ impl Reply {
     }
 
     /// Stop の結果から。`Block` は deny の判定として運び(Stop の描画が `decision: "block"` にする)、
-    /// `Notice` と `Block` の `notice` は `systemMessage` にする。`None` は「言うことが無い」。
+    /// `Notice` と `Block` の `notice` は `systemMessage` にする。`None` は「言うことがない」。
     pub fn from_stop(outcome: Option<StopOutcome>) -> Reply {
         match outcome {
             None => Reply::default(),
@@ -84,7 +84,7 @@ impl Reply {
         }
     }
 
-    /// 検査 1 件の結果から。`None` は「言うことが無い」。
+    /// 検査 1 件の結果から。`None` は「言うことがない」。
     pub fn from_outcome(outcome: Option<Outcome>) -> Reply {
         match outcome {
             None => Reply::default(),
@@ -138,7 +138,7 @@ impl Reply {
         }
     }
 
-    /// 返答を、エージェントとイベントの形の JSON にする。言うことが無ければ空の文字列。
+    /// 返答を、エージェントとイベントの形の JSON にする。言うことがなければ空の文字列。
     pub fn render(&self, agent: Agent, event: HookEvent) -> String {
         let mut top: Vec<(&str, J)> = Vec::new();
         match agent {
@@ -191,7 +191,7 @@ impl Reply {
         }
     }
 
-    /// `hookSpecificOutput` の中身。`hookEventName` のほかに言うことが無ければ `None`。
+    /// `hookSpecificOutput` の中身。`hookEventName` のほかに言うことがなければ `None`。
     fn specific(&self, event: HookEvent) -> Option<J> {
         let mut pairs: Vec<(&str, J)> = vec![("hookEventName", J::str(event.name()))];
         match event {
@@ -238,7 +238,7 @@ impl Reply {
                     top.push(("permissionDecisionReason", J::str(d.reason.clone())));
                 }
                 if self.context.is_some() {
-                    // 判定が無く文脈だけのときも、入れ子の形にする(従来と同じ)。
+                    // 判定がなく文脈だけのときも、入れ子の形にする(従来と同じ)。
                     let context_only = Reply {
                         decision: None,
                         ..self.clone()
@@ -258,7 +258,7 @@ impl Reply {
                     top.push(("additionalContext", J::str(c.clone())));
                 }
             }
-            // Copilot の Stop に判定を出す出力元は無い(未確認)。何も出さない。
+            // Copilot の Stop に判定を出す出力元はない(未確認)。何も出さない。
             HookEvent::PermissionRequest | HookEvent::Stop => {}
         }
     }

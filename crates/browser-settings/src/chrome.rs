@@ -21,7 +21,7 @@ fn launch(profile: &Path, headed: bool) -> Result<Browser, String> {
         .build()
         .map_err(|e| format!("Chrome の起動設定が不正: {e}"))?;
     Browser::new(options)
-        .map_err(|e| format!("Chrome を起動できない(google-chrome が PATH に要る): {e}"))
+        .map_err(|e| format!("Chrome を起動できない(google-chrome が PATH に必要): {e}"))
 }
 
 /// 設定画面を開き、`steps` を実行して、項目が出るまで待つ。
@@ -59,7 +59,7 @@ fn evaluate_string(tab: &Arc<Tab>, js: &str) -> Result<Option<String>, String> {
     Ok(v.and_then(|v| v.as_str().map(str::to_string)))
 }
 
-/// 項目の現在の値。項目が無ければ `None`。
+/// 項目の現在の値。項目がなければ `None`。
 pub fn read(profile: &Path, service: &Service) -> Result<Option<String>, String> {
     let browser = launch(profile, false)?;
     let tab = browser

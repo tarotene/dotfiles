@@ -56,7 +56,7 @@ pub fn decide(cmd: &str, root: &str) -> Option<String> {
         return None;
     }
     let real = real.to_str()?;
-    // bash: case "$real/" in "$root"/?*) — root 自身は不可(? が 1 文字要る)。
+    // bash: case "$real/" in "$root"/?*) — root 自身は不可(? が 1 文字必要)。
     let real_slash = format!("{real}/");
     let prefix = format!("{root}/");
     if !(real_slash.starts_with(&prefix) && real_slash.len() > prefix.len()) {

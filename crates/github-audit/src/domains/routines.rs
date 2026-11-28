@@ -1,6 +1,6 @@
 //! routines ドメイン(ADR-519)。
 //!
-//! `.claude/routines/*.json` を持つ repo が、週次の自己監査 routine の
+//! `.claude/routines/*.json` を持つリポジトリが、週次の自己監査 routine の
 //! (必然的に private な)`sources` に入っているか。入っていなければ auditor が
 //! clone しないので宣言は黙って reconcile されない。宣言 ⇄ live の比較そのもの
 //! は routines-plan.sh(auditor が回す)の仕事で、ここでは再導出しない

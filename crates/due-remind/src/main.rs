@@ -6,7 +6,7 @@
 //! すべて読み、7日以内(超過側は無期限)の期限があれば `herdr notification show`
 //! で1件のトーストにまとめて出す。systemd --user / launchd のタイマー
 //! (home/modules/due-remind.nix)から09-19時の毎正時に呼ばれる。1日1回
-//! `shown: true` を得られたらその日は何もしない — herdr が前面に無い時間帯は
+//! `shown: true` を得られたらその日は何もしない — herdr が前面にない時間帯は
 //! 次の時刻に黙って再試行する。パースと組み立ては lib.rs(`cargo test` で検証)
 //! にあり、このファイルはファイル探索・herdr/date の起動・exit code だけを担う
 //! (herdr-issue-counts と同じ分離)。

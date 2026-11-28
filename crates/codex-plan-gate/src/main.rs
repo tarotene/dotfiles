@@ -5,7 +5,7 @@
 //!
 //! 設計と根拠: docs/claude/codex-plan-gate.md
 //!
-//! Codex CLI に ExitPlanMode という UI 概念(ツールコール)は無く、Plan mode
+//! Codex CLI に ExitPlanMode という UI 概念(ツールコール)はなく、Plan mode
 //! の提案は応答本文に埋め込まれた `<proposed_plan>...</proposed_plan>` ブロック
 //! として現れる(Codex TUI バイナリの文字列リテラルで確認、2026-09-28)。この
 //! hook は Stop イベントで直前の応答(`last_assistant_message`)から
@@ -52,13 +52,13 @@ fn is_executable(p: &Path) -> bool {
 /// 直前の応答本文から `<proposed_plan>...</proposed_plan>` の中身だけを取り出す
 /// (タグの外側は破棄)。最初の 1 ブロックのみ対象 — Codex は 1 ターンに 1 つしか
 /// proposed_plan を出さない前提(TUI が「complete replacement」を要求する設計)。
-/// 閉じタグが無ければ開きタグ以降すべて(bash の `${msg%%</proposed_plan>*}`)。
+/// 閉じタグがなければ開きタグ以降すべて(bash の `${msg%%</proposed_plan>*}`)。
 fn extract_plan(msg: &str) -> Option<&str> {
     let after = msg.split_once(OPEN_TAG)?.1;
     Some(after.split_once(CLOSE_TAG).map_or(after, |(body, _)| body))
 }
 
-/// bash の `$(...)` と同じく末尾の改行をすべて落とす。
+/// bash の `$(...)` と同じく末尾の改行をすべて除去する。
 fn trim_trailing_newlines(s: &str) -> &str {
     s.trim_end_matches('\n')
 }
@@ -214,7 +214,7 @@ fn run(raw: &str) -> Option<StopOutcome> {
         .and_then(Value::as_str)
         .unwrap_or("unknown");
 
-    // bash の `plan_body="$(extract_plan ...)"` は末尾改行を落とす。
+    // bash の `plan_body="$(extract_plan ...)"` は末尾改行を除去する。
     let plan_body = trim_trailing_newlines(extract_plan(msg)?);
     if plan_body.is_empty() {
         return None;

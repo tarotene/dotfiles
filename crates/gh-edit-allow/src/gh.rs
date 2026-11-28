@@ -2,9 +2,9 @@
 //!
 //! 未知のフラグを 1 つでも含むコマンドは `None` にする。値を取るフラグか
 //! どうかが分からないと位置引数(対象番号)を取り違えるためで、その場合は
-//! 判定しない(通常の確認フローに落ちる)。
+//! 判定しない(通常の確認フローにフォールバックする)。
 
-// URL の認識（Kind・parse_url・parse_number）は github-command::url が単一正本。
+// URL の認識(Kind・parse_url・parse_number)は github-command::url が単一正本。
 pub use github_command::url::{parse_number, parse_url, Kind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

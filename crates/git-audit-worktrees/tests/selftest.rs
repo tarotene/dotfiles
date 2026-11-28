@@ -162,7 +162,7 @@ fn shallow_repo_skips_unique_comparison() {
             "worktree/orphan-shallow",
         ],
     );
-    // 対照: 通常 repo の同じ形は同じ run で検出される。
+    // 対照: 通常リポジトリの同じ形は同じ run で検出される。
     let normal = add_wt(&fx, "orphan-normal", "worktree/orphan-normal");
     let o = fx.run(&["--porcelain"]);
     assert!(!mentions(&o.stdout, &wt), "{}", o.stdout);

@@ -1,4 +1,4 @@
-//! 結合テスト共有ヘルパ。実バイナリ(`CARGO_BIN_EXE_*`)を本物の一時 git repo と
+//! 結合テスト共有ヘルパ。実バイナリ(`CARGO_BIN_EXE_*`)を本物の一時 git リポジトリと
 //! スタブ実行ファイル(audit など)に対して走らせる。bash 版 `--selftest` と
 //! 同じ構成(スタブ audit、実 git)。実物の git-audit-worktrees は使わない。
 #![allow(dead_code)]
@@ -73,7 +73,7 @@ pub fn git_out(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&o.stdout).trim_end().to_string()
 }
 
-/// bash 版 selftest の repo セットアップ。`main_branch` なら `init -b main`。
+/// bash 版 selftest のリポジトリセットアップ。`main_branch` なら `init -b main`。
 pub fn new_repo(dir: &Path, main_branch: bool) {
     fs::create_dir_all(dir).unwrap();
     if main_branch {

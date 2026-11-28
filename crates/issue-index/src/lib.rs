@@ -77,7 +77,7 @@ fn jq_len(v: &Value) -> usize {
     }
 }
 
-/// jq の `.x // d`(null と false を「無い」扱いにする)。
+/// jq の `.x // d`(null と false を「ない」扱いにする)。
 fn alt<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
     v.get(key)
         .filter(|x| !matches!(x, Value::Null | Value::Bool(false)))
@@ -107,11 +107,11 @@ pub enum Scope {
 
 /// 現ブランチの PR の取得結果(bash の pr_status)。
 pub enum PrStatus<'a> {
-    /// 現ブランチ自体が無い
+    /// 現ブランチ自体がない
     NoBranch,
     /// 問い合わせが失敗した(行そのものを出さない)
     Failed,
-    /// 成功(PR が無い/ある両方を含む)。中身は `gh pr list --json` の stdout。
+    /// 成功(PR がない/ある両方を含む)。中身は `gh pr list --json` の stdout。
     Ok(&'a str),
 }
 
@@ -130,7 +130,7 @@ pub struct Context<'a> {
     /// 取得失敗、viewer が不明、owner が viewer と別(会社の owner など)のときは None
     /// (個人の予定に他人の作業を流さない。判定は main.rs が行う)。
     pub human: Option<&'a str>,
-    /// この機体の確認の台帳の節(`ledger::section` が組み立てたもの)。台帳が無い・未了が無いなら None。
+    /// この機体の確認の台帳の節(`ledger::section` が組み立てたもの)。台帳がない・未了がないなら None。
     pub ledger: Option<&'a str>,
 }
 
@@ -159,7 +159,7 @@ fn item_line(it: &Value, me: &str) -> String {
     s
 }
 
-/// `pr_line`。`.[0] // empty` が無ければ None(→「なし」)。jq が失敗する形
+/// `pr_line`。`.[0] // empty` がなければ None(→「なし」)。jq が失敗する形
 /// (配列でない・不正 JSON)も None(bash の `|| true`)。
 fn pr_line(raw: &str) -> Option<String> {
     let v: Value = serde_json::from_str(raw).ok()?;
@@ -257,7 +257,7 @@ fn human_lines(raw: &str) -> String {
             ))
         })
         .collect();
-    // 安定ソート: 待ちの無いものが先、同じ待ちの数の中では検索結果の順(更新の新しい順)を保つ。
+    // 安定ソート: 待ちのないものが先、同じ待ちの数の中では検索結果の順(更新の新しい順)を保つ。
     rows.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
     rows.into_iter()
         .take(10)
@@ -279,9 +279,9 @@ fn human_text(raw: &str) -> String {
 /// 軽い人手タスクの節の見出し(`build` と `build_human_only` で共有する)。
 const HUMAN_HEADING: &str = "軽い人手タスク(handoff:human かつ handoff:light で、自分に assign された open Issue。待ち(blocked_by)があるものは「(待ち N 件)」と添える。待ちがあっても、連鎖ごと、着手可能になる前に、handoff スキル §7 に従う。予定データのリポジトリが作業の枠を持たないと宣言していれば、予定に入れず、そのリポジトリの手順に従う):\n";
 
-/// cwd のリポジトリに open Issue が 1 件も無いときの注入。軽い人手タスクが
+/// cwd のリポジトリに open Issue が 1 件もないときの注入。軽い人手タスクが
 /// あれば、その節だけを出す(#831)。人手タスクは作業中のリポジトリと無関係な場所で
-/// 起きるので、Issue の無いリポジトリのセッションでこそ見えてほしい。
+/// 起きるので、Issue のないリポジトリのセッションでこそ見えてほしい。
 /// 出す節が空なら `None`(従来どおり沈黙)。
 pub fn build_human_only(nwo: &str, human_raw: Option<&str>) -> Option<String> {
     let human = human_raw.map(human_text).unwrap_or_default();
@@ -305,7 +305,7 @@ pub fn build(c: &Context) -> (String, Option<String>) {
 
     let lead = match c.scope {
         Scope::Mine => "@me に assign された open Issue",
-        Scope::All => "@me に assign された open Issue は 0 件なので、repo 全体の open Issue",
+        Scope::All => "@me に assign された open Issue は 0 件なので、リポジトリ全体の open Issue",
     };
     let count_sentence = if incomplete {
         format!("{lead}の索引取得が完了しませんでした(検索がタイムアウトしたため総数・省略件数は不正確です)。取得できた {shown} 件を更新の新しい順に示す。")
@@ -350,7 +350,7 @@ pub fn build(c: &Context) -> (String, Option<String>) {
         ctx.push_str(&p);
     }
     if !handoff.is_empty() {
-        ctx.push_str("\n\n着手可能な handoff:ai(中断ハンドオフの引き継ぎ先。blocked_by が無い open Issue):\n");
+        ctx.push_str("\n\n着手可能な handoff:ai(中断ハンドオフの引き継ぎ先。blocked_by がない open Issue):\n");
         ctx.push_str(&handoff);
     }
     if !human.is_empty() {

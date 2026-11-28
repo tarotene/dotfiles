@@ -107,7 +107,7 @@ fn check_all(c: &Case) {
     assert_eq!(o.status.code(), Some(1));
     assert!(stderr(&o).contains("存在しません"));
 
-    // 5) ハブは存在するが README が無い → 失敗
+    // 5) ハブは存在するが README がない → 失敗
     let no_readme = dir.path().join("hub-no-readme");
     fs::create_dir_all(no_readme.join(Path::new(c.readme).parent().unwrap())).unwrap();
     fs::write(&marker, format!("{}\n", no_readme.display())).unwrap();
@@ -144,7 +144,7 @@ fn xdg_config_home_is_honoured_and_empty_means_unset() {
         let o = c.run(&home, &[("XDG_CONFIG_HOME", xdg.as_path())]);
         assert_eq!(o.status.code(), Some(0), "{}", c.bin);
         assert_eq!(stdout(&o), hub_ok.display().to_string());
-        // 環境変数が空文字なら未設定扱いでマーカーへ落ちる(ここでは未設定 → 失敗)
+        // 環境変数が空文字なら未設定扱いでマーカーへフォールバックする(ここでは未設定 → 失敗)
         let o = c.run(
             &home,
             &[

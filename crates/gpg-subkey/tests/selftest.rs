@@ -357,7 +357,7 @@ fn real_gnupg_flow() {
 
     // --- sync(gh / curl はスタブ) ---
     // keys/selftest.pub はこの時点で 2 通りに古い: (a) 最後の export の後に [S] が rotate
-    // された(github/keyserver 関連)、(b) 最後の export 時点では [E] subkey がまだ無かった
+    // された(github/keyserver 関連)、(b) 最後の export 時点では [E] subkey がまだなかった
     // (export/keyserver 関連)。下の GitHub 登録は、[E] 対応が入る前と同じく github drift
     // 検出がカバーされ続けるよう、意図的に旧 [S] 鍵($first_keyid、既に revoked)を指す。
     let bin = fx.p("bin");
@@ -455,7 +455,7 @@ fn real_gnupg_flow() {
         .subkey_fpr;
 
     // 負経路 1: マーカー未設置 → hostname フォールバックで解決したホスト名に対応する
-    // home/hosts/<host>.nix が無い。
+    // home/hosts/<host>.nix がない。
     std::fs::create_dir_all(fx.p("xdg-nomarker")).unwrap();
     let h = sync(&[], "xdg-nomarker", None).both();
     assert!(
@@ -467,13 +467,13 @@ fn real_gnupg_flow() {
         "44 sync: hostfile drift のメッセージが出る"
     );
 
-    // 負経路 2: マーカーは設置されているが、対応する home/hosts/<host>.nix が無い。
+    // 負経路 2: マーカーは設置されているが、対応する home/hosts/<host>.nix がない。
     std::fs::create_dir_all(fx.p("xdg-marker-nohost/dotfiles")).unwrap();
     std::fs::write(fx.p("xdg-marker-nohost/dotfiles/host"), "ghost-host\n").unwrap();
     let h = sync(&[], "xdg-marker-nohost", None).both();
     assert!(
         h.contains("dotfiles/host マーカー"),
-        "45 sync: マーカーはあるが home/hosts/<host>.nix が無ければ hostfile drift(マーカー由来)"
+        "45 sync: マーカーはあるが home/hosts/<host>.nix がなければ hostfile drift(マーカー由来)"
     );
     assert!(
         !h.contains("hostname フォールバック"),
@@ -482,7 +482,7 @@ fn real_gnupg_flow() {
 
     // 正経路: マーカーが指すホストの home/hosts/<host>.nix が存在し、identity と現行 [S]
     // subkey フィンガープリントの両方が一致する → hostfile drift は出ない(github/keyserver
-    // は stub が状態を永続化しないため引き続き drift として出うるが、ここでは hostfile 固有の
+    // は stub が状態を永続化しないため引き続き drift として出得るが、ここでは hostfile 固有の
     // 文言だけを見る)。
     std::fs::create_dir_all(fx.p("xdg-marker-ok/dotfiles")).unwrap();
     std::fs::create_dir_all(repo.join("home/hosts")).unwrap();
@@ -626,7 +626,7 @@ fn argument_and_usage_errors() {
 #[test]
 fn unknown_key_is_reported_not_silent() {
     // かつての bash 版は set -e のせいでこのメッセージが出ず gpg の終了コード 2 で無言で
-    // 落ちていた(意図的な修正、lib.rs 冒頭参照)。
+    // 失敗していた(意図的な修正、lib.rs 冒頭参照)。
     let fx = Fx::new();
     let g = fx.gs(&["generate", "--key", "NOSUCHKEY"]);
     assert_eq!(g.rc, 1);

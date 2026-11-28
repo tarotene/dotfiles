@@ -26,7 +26,7 @@ pub fn raw(dir: impl AsRef<Path>, args: &[&str]) -> Option<Vec<u8>> {
 }
 
 /// bash の `$(git -C <dir> …)`: 成功時の stdout(UTF-8 として読めない部分は U+FFFD)から
-/// 末尾の改行をすべて落とす。空出力は `Some("")`、失敗・起動不能は `None`。
+/// 末尾の改行をすべて除去する。空出力は `Some("")`、失敗・起動不能は `None`。
 pub fn out(dir: impl AsRef<Path>, args: &[&str]) -> Option<String> {
     let bytes = raw(dir, args)?;
     Some(
@@ -215,16 +215,16 @@ mod tests {
     use super::*;
 
     fn git(dir: &Path, args: &[&str]) {
-        // `-c core.hooksPath=`(空文字)でこの一時 repo に対する git hooks を
+        // `-c core.hooksPath=`(空文字)でこの一時リポジトリに対する git hooks を
         // 常に無効化する(#428): home-manager がホストの ~/.gitconfig に
         // configure する protected-branch guard(config/git/hooks/pre-commit)
         // が `core.hooksPath` 経由で効いている環境だと、`main` への直接
-        // commit がこの一時 repo でもブロックされ、テストが spurious に
-        // 落ちる。CI は home-manager 由来の hook が無いホームで走るため
+        // commit がこの一時リポジトリでもブロックされ、テストが spurious に
+        // 失敗する。CI は home-manager 由来の hook がないホームで走るため
         // 再現しないが、ローカルでは常に効かせておく。
         // `-c commit.gpgsign=false` も同じ理由: ホストの ~/.gitconfig が commit に署名を要求している
         // 環境(`commit.gpgsign=true`)では、gpg-agent に届かない sandbox の中で署名に失敗し、
-        // この一時 repo の `commit` が `No secret key` で落ちる(2026-10-30)。
+        // この一時リポジトリの `commit` が `No secret key` で失敗する(2026-10-30)。
         let st = Command::new("git")
             .arg("-C")
             .arg(dir)

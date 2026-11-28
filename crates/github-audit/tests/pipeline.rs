@@ -20,9 +20,9 @@ fn parse(out: &Out) -> Vec<RepoFindings> {
 fn get<'a>(fs: &'a [RepoFindings], repo: &str, d: Domain) -> &'a Finding {
     fs.iter()
         .find(|r| r.repo == repo)
-        .unwrap_or_else(|| panic!("repo {repo} が無い"))
+        .unwrap_or_else(|| panic!("リポジトリ {repo} がない"))
         .domain(d)
-        .unwrap_or_else(|| panic!("{repo} に {} が無い", d.as_str()))
+        .unwrap_or_else(|| panic!("{repo} に {} がない", d.as_str()))
 }
 
 #[test]
@@ -53,7 +53,7 @@ fn main_fixture_pipeline() {
     );
 
     // plan-free-private 宣言(docs/agents/free-plan-declaration.md): 非公開かつ無料
-    // プランでは自動マージも rulesets も無いが、宣言があれば drift にしない。
+    // プランでは自動マージも rulesets もないが、宣言があれば drift にしない。
     // 宣言が実態と食い違えば(自動マージが有効)stale を出す。
     assert_eq!(
         f("plan-free", Domain::Settings).verdict,
@@ -168,7 +168,7 @@ fn main_fixture_pipeline() {
         Some(ReviewLayer::Complete),
         "bash#30"
     );
-    // ADR-503: 宣言の無い fixture は rulesets-declaration-missing も出る(正しい)。
+    // ADR-503: 宣言のない fixture は rulesets-declaration-missing も出る(正しい)。
     let r = f("rulesets-core-only", Domain::Rulesets);
     assert!(
         r.verdict == Verdict::Drifted
@@ -200,7 +200,7 @@ fn main_fixture_pipeline() {
         r.verdict == Verdict::Drifted && r.has("pull_request.allowed_merge_methods"),
         "bash#36: {r:?}"
     );
-    // #349: 別々の 2 ruleset が pull_request を持ち review layer は無い → 重複。
+    // #349: 別々の 2 ruleset が pull_request を持ち review layer はない → 重複。
     assert_eq!(
         r.missing
             .iter()
@@ -251,7 +251,7 @@ fn main_fixture_pipeline() {
     assert_eq!(
         v["repos"].as_array().map(Vec::len),
         Some(13),
-        "bash#44(plan-free の 2 件を足して 11 → 13)"
+        "bash#44(plan-free の 2 件を追加して 11 → 13)"
     );
 
     let rep = fx.rust(&[], &[]);
@@ -410,7 +410,7 @@ fn list_repos_meta_knobs() {
     );
 }
 
-/// #614: gh repo list の失敗は「0 repo で正常終了」ではなく abort。
+/// #614: gh repo list の失敗は「0 リポジトリで正常終了」ではなく abort。
 #[test]
 fn list_failure_aborts() {
     let fx = Fx::new();
@@ -437,7 +437,7 @@ fn list_failure_aborts() {
     assert!(!fx.p("state/ledger.json").exists());
 }
 
-/// #678 / #793 / #806: 非公開リポジトリの repo オブジェクトは
+/// #678 / #793 / #806: 非公開リポジトリのリポジトリオブジェクトは
 /// `security_and_analysis` を含まない。Dependabot の状態は専用 endpoint
 /// (`automated-security-fixes`)から引き直す。bash 版 selftest の
 /// `fetch_repo_settings` の 4 ケース(private-off / private-on /
@@ -483,7 +483,7 @@ esac
     assert_eq!(
         status("public-on").as_deref(),
         Some("enabled"),
-        "repo オブジェクトに status があれば引き直さない"
+        "リポジトリオブジェクトに status があれば引き直さない"
     );
     // 兄弟のキーを壊さない。
     assert_eq!(
@@ -538,9 +538,9 @@ esac
     assert_eq!(
         sha("none-qualify"),
         None,
-        "条件に合う PR が無ければ ground truth が無い(報告不能と判定しない)"
+        "条件に合う PR がなければ ground truth がない(報告不能と判定しない)"
     );
-    assert_eq!(sha("empty"), None, "PR が無い");
+    assert_eq!(sha("empty"), None, "PR がない");
     assert_eq!(sha("unfetchable"), None, "取得できない");
 }
 
@@ -569,12 +569,12 @@ fn annotations_domain_is_opt_in_and_reads_warnings() {
             "node20-deprecated:actions/checkout@v4@CI/Lint".to_string(),
         ]
     );
-    // warning の無い run(空配列)は ok。
+    // warning のない run(空配列)は ok。
     assert_eq!(
         get(&fs, "all-drifted", Domain::Annotations).verdict,
         Verdict::Ok
     );
-    // run の fixture が無い(スタブは `[]`)repo も ok、CI の無い repo は対象外。
+    // run の fixture がない(スタブは `[]`)リポジトリも ok、CI のないリポジトリは対象外。
     assert_eq!(
         get(&fs, "not-pj-prefixed", Domain::Annotations).verdict,
         Verdict::Ok
@@ -656,7 +656,7 @@ fn gate_health_domain_is_opt_in_and_reads_durations_and_reruns() {
         ]
     );
     // 積み重ねの中間段(run 32、base が既定ブランチでない)は読まれない。
-    // run の fixture が無い repo(スタブは `[]`)は ok、ci.yml の無い repo は対象外。
+    // run の fixture がないリポジトリ(スタブは `[]`)は ok、ci.yml のないリポジトリは対象外。
     assert_eq!(
         get(&fs, "all-drifted", Domain::GateHealth).verdict,
         Verdict::Ok

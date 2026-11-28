@@ -3,7 +3,7 @@
 //! 欄番号は GnuPG の doc/DETAILS に従う(1 始まり)。awk の `$n` と同じ数え方に
 //! 揃えてあり、欠けた欄は空文字として扱う(awk と同じ)。
 
-/// 1 始まりの欄番号で引く(awk の `$n`)。無ければ空。
+/// 1 始まりの欄番号で引く(awk の `$n`)。なければ空。
 fn f<'a>(fields: &[&'a str], n: usize) -> &'a str {
     fields.get(n - 1).copied().unwrap_or("")
 }

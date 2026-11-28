@@ -9,7 +9,7 @@ use esa_mirror_context::{
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn main() {
-    // 発火条件に当たらないとき(設定なし・org 不一致・repo 外)は無音。
+    // 発火条件に当たらないとき(設定なし・org 不一致・リポジトリ外)は無音。
     let Some(input) = agent_session::input::read_stdin() else {
         return;
     };
@@ -34,7 +34,7 @@ fn main() {
     if !org_allowed(owner_of(&nwo), &cfg.orgs) {
         return;
     }
-    // 設定はあるのにミラーが無い: 無音だと壊れた設定を隠すので 1 行だけ出す。
+    // 設定はあるのにミラーがない: 無音だと壊れた設定を隠すので 1 行だけ出す。
     if !cfg.mirror_path.is_dir() {
         eprintln!(
             "[esa-mirror-context] mirror path does not exist: {}",

@@ -2,7 +2,7 @@
 //!
 //! default branch の ruleset を、ruleset の名前・数ではなく「active な
 //! rule type の和集合」で判定する(実アカウント監査 2026-09-10 で、名前ベース
-//! だと Copilot review を独立 ruleset に分ける repo や catch-all 1 本の repo で
+//! だと Copilot review を独立 ruleset に分けるリポジトリや catch-all 1 本のリポジトリで
 //! 偽陽性が出ると分かったため。docs/github-audit.md)。
 
 use crate::gh::Gh;
@@ -114,13 +114,13 @@ fn is_declared_subset(live: &Value, decl: &Value) -> bool {
 
 /// bash: `judge_rulesets`。
 ///
-/// - `has_workflows`: `.github/workflows` の有無。無ければ
+/// - `has_workflows`: `.github/workflows` の有無。なければ
 ///   `required_status_checks` の代わりに `ci-absent` を出す(ADR-0020 — 黙って
 ///   免除せず、triage に見せ続ける)。
 /// - `repo_gql`: 宣言(`.github/rulesets/*.json`)のテキスト。省略時は
 ///   `RepoGql::default()`(宣言なし)。
 /// - `job_names`: 最新 PR の head が報告した job 名。空なら
-///   `required-context-unreportable` を判定しない(PR が無い = 検証不能)。
+///   `required-context-unreportable` を判定しない(PR がない = 検証不能)。
 pub fn judge_rulesets(
     gh: &Gh,
     repo: &str,
@@ -147,7 +147,7 @@ pub fn judge_rulesets_with(
     plan_free_private: bool,
 ) -> Finding {
     // `plan-free-private` 宣言(非公開かつ無料プラン。docs/agents/free-plan-declaration.md):
-    // この環境では rulesets を作れない(REST は 403)ので、live が無いことは
+    // この環境では rulesets を作れない(REST は 403)ので、live がないことは
     // drift ではない。宣言ファイル(.github/rulesets/*.json)は Team 切替で
     // そのまま適用できるよう播いたままにする。一方で live の ruleset が存在する
     // なら宣言が嘘なので、トピックの外し忘れとして報告する。
@@ -166,8 +166,8 @@ pub fn judge_rulesets_with(
         };
     }
     if arr.is_empty() {
-        // ADR-503 の宣言・unreportable 検査は比較対象の live ruleset が要る
-        // ので governed(count>0)の経路だけ。完全に ungoverned な repo は
+        // ADR-503 の宣言・unreportable 検査は比較対象の live ruleset が必要
+        // ので governed(count>0)の経路だけ。完全に ungoverned なリポジトリは
         // この ADR 以前と同じ "ungoverned" のまま。
         return Finding {
             verdict: Verdict::Ungoverned,
@@ -207,7 +207,7 @@ pub fn judge_rulesets_with(
         missing.push("ci-absent".into());
     }
 
-    // pull_request rule は複数の active ruleset に現れうる(core と review の
+    // pull_request rule は複数の active ruleset に現れ得る(core と review の
     // 分割、ADR-0021)。GitHub は同種 rule をパラメータごとに最も厳しい値で
     // 集約する(GitHub Docs "About rulesets" の rule layering)ので、thread
     // resolution は OR、allowed_merge_methods は積集合。
@@ -276,7 +276,7 @@ pub fn judge_rulesets_with(
     // 自身の実例(legacy 名 "Ephemeral Initial" が Workflow と同じ
     // pull_request を重複保持)はこれで拾える。pull_request だけは review
     // layer が opt-in されている間は core + review の 2 本が設計どおりなので
-    // 判定しない。重複の単位は ruleset の id(name の無い fixture・同名の
+    // 判定しない。重複の単位は ruleset の id(name のない fixture・同名の
     // 実リポジトリでも正しく数える)、表示ラベルは name があれば name。
     for t in BASELINE_RULE_TYPES
         .iter()
@@ -319,7 +319,7 @@ pub fn judge_rulesets_with(
         ] {
             let text = crate::model::blob_text(blob);
             if text.is_empty() {
-                continue; // review.json は任意(ADR-0021)— 無いことは drift でない
+                continue; // review.json は任意(ADR-0021)— ないことは drift でない
             }
             let drift = format!("rulesets-declaration-drift:{decl_name}");
             // 読めない宣言も drift として数える。
@@ -330,7 +330,7 @@ pub fn judge_rulesets_with(
                 missing.push(drift);
                 continue;
             };
-            // 宣言はあるが同名の live ruleset が無い。
+            // 宣言はあるが同名の live ruleset がない。
             let Some(live) = arr
                 .iter()
                 .find(|rs| rs.get("name").and_then(Value::as_str) == Some(decl_name))
@@ -338,7 +338,7 @@ pub fn judge_rulesets_with(
                 missing.push(drift);
                 continue;
             };
-            // bash 版では live の正規化が jq エラーになると監査全体が落ちた
+            // bash 版では live の正規化が jq エラーになると監査全体が失敗した
             // (set -e)。ここでは drift として数える。
             if !normalize(live).is_some_and(|l| is_declared_subset(&l, &norm_decl)) {
                 missing.push(drift);
@@ -347,7 +347,7 @@ pub fn judge_rulesets_with(
     }
 
     // ADR-503: 最新 PR の head のどの job も報告しない required context
-    // (#337 の「永久に Expected」)。job_names が空 = PR がまだ無い(検証
+    // (#337 の「永久に Expected」)。job_names が空 = PR がまだない(検証
     // 不能であって報告不能ではない)ので飛ばす。
     if !job_names.is_empty() {
         for ctx in checks.iter().filter(|c| !job_names.contains(c)) {

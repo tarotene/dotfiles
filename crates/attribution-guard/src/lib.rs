@@ -8,11 +8,11 @@
 //! `gh api` の対象エンドポイント・MCP の書き込み系 tool 名)だけを置く。
 //!
 //! 判定は 1 つだけ: 投稿本文に attribution フッター または
-//! `No-Attribution: <理由>` が無ければ deny。
+//! `No-Attribution: <理由>` がなければ deny。
 //!
 //! - なぜ Stop hook でなく PreToolUse か: コメント投稿は通知が飛ぶ不可逆
 //!   操作で、事後に止めても取り返せない。
-//! - なぜ mention の有無で分岐しないか: mention が無くても watcher /
+//! - なぜ mention の有無で分岐しないか: mention がなくても watcher /
 //!   assignee / subscriber には通知が飛ぶ。`@` をパースする分岐は偽陰性を
 //!   生む(コードブロック内の @、メールアドレス)。AI 生成物である事実は
 //!   読者が誰かに依存しない。
@@ -22,7 +22,7 @@
 //!   No-Attribution: は正当な判断なので使えないと意味がない。
 //!
 //! 判定不能の倒し方(bash 版と同じ。判定できないことを deny に変えない):
-//! - 本文フラグが無い(`gh pr edit --add-label`)→ 通す
+//! - 本文フラグがない(`gh pr edit --add-label`)→ 通す
 //! - 本文がコマンド置換のみ(`--body "$(cat body.md)"`)→ 中身が不明なので
 //!   通す。heredoc を使う範囲は本体が command 文字列内に実在するので本体を
 //!   検査する
@@ -120,8 +120,8 @@ pub fn is_target_at(tokens: &[String], i: usize) -> Option<TargetKind> {
 /// `^/repos/[^/]+/[^/]+/(issues(/[0-9]+)?(/comments)?|issues/comments/[0-9]+|pulls(/[0-9]+)?(/reviews)?)$`。
 ///
 /// pulls への `/comments` 系(インラインレビューコメント)は alternation に
-/// 無い(pulls は `(/[0-9]+)?(/reviews)?` までしか許さない)ので自然に
-/// 非対象になる — #194 の「インラインは対象外」を追加の除外規則無しで保つ。
+/// ない(pulls は `(/[0-9]+)?(/reviews)?` までしか許さない)ので自然に
+/// 非対象になる — #194 の「インラインは対象外」を追加の除外規則なしで保つ。
 pub fn is_judged_api_path(t: &str) -> bool {
     let Some(rest) = t.strip_prefix("/repos/") else {
         return false;
@@ -207,8 +207,8 @@ impl Attribution {
     }
 
     /// 読めない `--body-file`(#1109)の理由文。読めない本文は footer の有無を確かめられず、
-    /// 黙って通すと付け忘れが残る。`gh` 自身もファイルが無ければ失敗するので、止めて失うものは
-    /// 無い。本文の Write と投稿を同じ応答で並列に出したときも、ここで止まる。
+    /// 黙って通すと付け忘れが残る。`gh` 自身もファイルがなければ失敗するので、止めて失うものは
+    /// ない。本文の Write と投稿を同じ応答で並列に出したときも、ここで止まる。
     fn unreadable_reason(&self, path: &str) -> String {
         format!(
             "GitHub に投稿する本文ファイル {path} を読めないため、attribution の有無を確かめられません(deny)。本文は Write でファイルにし、その Write が成功してから、別の呼び出しで投稿してください(同じ応答で並列に出さない)。本文の末尾には「{}」を置いてください。",
@@ -226,7 +226,7 @@ impl Attribution {
     pub fn decide_tokens(&self, tokens: &[String], heredoc_bodies: &str) -> Option<String> {
         let flags = BodyFlags::scan(tokens);
         if !flags.have_flag {
-            return None; // 本文フラグ無し → 判定不能で通す
+            return None; // 本文フラグなし → 判定不能で通す
         }
         if flags.texts.is_empty() {
             if let Some(p) = flags.unreadable_files.iter().find(|p| is_literal_abs(p)) {
@@ -244,8 +244,8 @@ impl Attribution {
     /// bash の `decide_api_tokens`(#195): `gh api …` 1 投稿ぶんの範囲。
     ///
     /// 1. `-X`/`--method` が GET/HEAD/DELETE なら通す(既定メソッドの推測は
-    ///    しない — 明示が無ければ本文フラグの有無で自然に判定不能に落ちる)
-    /// 2. 対象エンドポイントのパスが無ければ通す — `gh api -X POST
+    ///    しない — 明示がなければ本文フラグの有無で自然に判定不能になる)
+    /// 2. 対象エンドポイントのパスがなければ通す — `gh api -X POST
     ///    repos/…/rulesets --input -`(scripts/github-rulesets-apply)を
     ///    誤判定しない回帰要件
     /// 3. 本文は `body=<値>` のフィールドか `--input <file>` の `.body`
@@ -342,10 +342,10 @@ mod tests {
             )
         };
         let bad = dir.join("bad.md");
-        std::fs::write(&bad, "本文に `cargo test` と $(x) を含む。フッターが無い\n").unwrap();
+        std::fs::write(&bad, "本文に `cargo test` と $(x) を含む。フッターがない\n").unwrap();
         assert!(
             a.decide(&cmd(&bad)).is_some(),
-            "backtick 入りでも footer 無しは deny"
+            "backtick 入りでも footer なしは deny"
         );
         let ok = dir.join("ok.md");
         std::fs::write(

@@ -150,7 +150,7 @@ fn is_read_only_stash(seg: &str) -> bool {
 /// Bash ツールのコマンド文字列全体。deny なら理由文。
 pub fn decide(cmd: &str) -> Option<String> {
     // heredoc の本文はコマンドではない(`python3 - <<'E'` の本文に
-    // `git stash pop` があっても実行されない)。判定の前に本文を落とす。
+    // `git stash pop` があっても実行されない)。判定の前に本文を除去する。
     let cmd = command_inspection::shell::split_heredoc(cmd).command;
     let cmd = cmd.as_str();
     if !contains_word(cmd, "stash") {
@@ -197,7 +197,7 @@ pub fn hook(raw: &str) -> Option<agent_session::Outcome> {
     // タブが `\t` にエスケープされて単語境界が崩れ、`git<TAB>stash` が素通りする(#637)。
     let input = agent_session::HookInput::parse(raw)?;
     let cmd = input.bash_command()?;
-    // bash 版は `$(jq …)` で末尾改行が落ちる。
+    // bash 版は `$(jq …)` で末尾改行が除去される。
     let cmd = cmd.trim_end_matches('\n');
     if cmd.is_empty() {
         return None;

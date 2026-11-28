@@ -4,7 +4,7 @@
 //! (JWT の 5 検査 bash#1〜#5 は src/jwt.rs の単体テスト)。外部コマンド
 //! (curl / bws / secret-tool)は `GITHUB_APP_SNAPSHOT_*_BIN` で差し替えるスタブで、
 //! 実際の資格情報・ネットワークには触れない。スタブと openssl の実行に bash と
-//! openssl が要る(bash 版 selftest と同じ前提)。
+//! openssl が必要(bash 版 selftest と同じ前提)。
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -220,7 +220,7 @@ else: sys.exit(1)
     assert_eq!(fs::read_to_string(target).unwrap(), previous);
 }
 
-/// bash#11〜#12: App の secret が環境に無ければ警告して飛ばし、致命にしない。
+/// bash#11〜#12: App の secret が環境になければ警告して飛ばし、致命にしない。
 #[test]
 fn missing_app_secret_is_skipped_not_fatal() {
     let fx = Fx::new();
@@ -417,7 +417,7 @@ printf '{"id":42,"slug":"tarotene-releaser","client_id":"Iv1.test","pem":"-----B
     );
 }
 
-/// 変換に失敗したら(id が無い)終了コード 1 と本文つきのメッセージ。
+/// 変換に失敗したら(id がない)終了コード 1 と本文つきのメッセージ。
 #[test]
 fn convert_failure_reports_body() {
     let fx = Fx::new();
@@ -498,7 +498,7 @@ fn token_goes_via_env_not_argv() {
     );
 }
 
-/// bash#23: keyring に token が無ければ、案内つきで終了コード 1。ネットワークには出ない。
+/// bash#23: keyring に token がなければ、案内つきで終了コード 1。ネットワークには出ない。
 #[test]
 fn missing_keyring_token_fails_with_guidance() {
     let o = out(bin()

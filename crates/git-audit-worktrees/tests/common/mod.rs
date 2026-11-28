@@ -1,7 +1,7 @@
-//! 統合テストの共通部品。実 git の一時 repo + herdr/gh のスタブ実行ファイルを
+//! 統合テストの共通部品。実 git の一時リポジトリ + herdr/gh のスタブ実行ファイルを
 //! 組み、本物の `git-audit-worktrees` バイナリを走らせる(bash 版 --selftest の
 //! fixture をそのまま写したもの)。`gh` スタブは実 `jq` を呼ぶので、テスト環境に
-//! `jq` と `bash` が要る(bash 版 selftest と同じ前提)。
+//! `jq` と `bash` が必要(bash 版 selftest と同じ前提)。
 #![allow(dead_code)]
 
 use std::fs;
@@ -244,7 +244,7 @@ pub fn real_git() -> String {
     panic!("git not found in PATH");
 }
 
-/// `awk -F'\t' '$4==p'` の最後の列(evidence)。無ければ None。
+/// `awk -F'\t' '$4==p'` の最後の列(evidence)。なければ None。
 pub fn evidence_for_path(out: &str, path: &Path) -> Option<String> {
     let p = path.to_str().unwrap();
     out.lines()

@@ -4,7 +4,7 @@
 //! (`Bash|mcp__.*` のような文字列)で絞っていた。`matcher` の書き間違いは、その検査が
 //! 黙って素通りになる事故になる(`claude.nix` に実例の注意書きがあった)。ここでは、
 //! どのツールに当てるかを [`Tools`] という閉じた型で書く: 書ける形が決まっていて、
-//! 表に載せ忘れると pipeline-map のテスト(`cargo test`)が落ちる。
+//! 表に載せ忘れると pipeline-map のテスト(`cargo test`)が失敗する。
 //!
 //! 載せないもの(今の登録のまま): 許可(allow)を出す検査 — `git-worktree-allow` と
 //! `gh-edit-allow` の判定役は、`if` の絞り込みが許可の範囲を決めるので、その評価を
@@ -237,7 +237,7 @@ pub static RULES: &[Rule] = &[
         budget: S10,
         run: |agent, raw| pkexec_guard::hook(agent, raw),
     },
-    // ja-polish の設定ファイルが無い機体では何もしない(docs/agents/ja-polish.md)。
+    // ja-polish の設定ファイルがない機体では何もしない(docs/agents/ja-polish.md)。
     Rule {
         node: "ja-polish-gate",
         event: Event::Pre,
@@ -258,7 +258,7 @@ pub static RULES: &[Rule] = &[
             })
         },
     },
-    // 書き込み前の基点と、触れた文書の一覧を残す(判定はしない。設定ファイルが無い機体では何もしない)。
+    // 書き込み前の基点と、触れた文書の一覧を残す(判定はしない。設定ファイルがない機体では何もしない)。
     Rule {
         node: "ja-polish-snapshot",
         event: Event::Pre,

@@ -7,7 +7,7 @@
 //! `status --porcelain` が空 / ahead == 0 / behind > 0。満たしたときだけ
 //! `merge --ff-only --quiet origin/<base>`(reset --hard は使わない)。
 //!
-//! fast-forward のあと、追跡ファイルが 1 つも無くなった旧ディレクトリ(ファイルを別の場所へ移した
+//! fast-forward のあと、追跡ファイルが 1 つもなくなった旧ディレクトリ(ファイルを別の場所へ移した
 //! PR の残骸。ビルド成果物・`.env` などの無視されたファイル、submodule の作業コピー)は、削除せず、
 //! 状態ディレクトリへ丸ごと退避する(`quarantine_leftovers`)。残骸があると `status --porcelain`
 //! が空でなくなり、以後の同期が毎回止まり、`main-checkout-guard` も通常の変更と数える(#1505)。
@@ -33,7 +33,7 @@ fn skip(project: &str, why: &str) -> bool {
     false
 }
 
-/// 1 repo を処理する。true = 更新済み or 何もすることなし、false = skip/失敗(致命ではない)。
+/// 1 リポジトリを処理する。true = 更新済み or 何もすることなし、false = skip/失敗(致命ではない)。
 pub fn process_one(project: &str) -> bool {
     process_one_with(project, FETCH_TIMEOUT)
 }
@@ -117,7 +117,7 @@ pub fn process_one_with(project: &str, fetch_timeout: Duration) -> bool {
     true
 }
 
-/// 退避先の親。`GIT_CHECKOUT_SYNC_LEFTOVERS_DIR`(試験用)か、
+/// 退避先の親。`GIT_CHECKOUT_SYNC_LEFTOVERS_DIR`(テスト用)か、
 /// `${XDG_STATE_HOME:-$HOME/.local/state}/claude/git-checkout-sync/leftovers`(sandbox の書き込み許可の中)。
 fn leftovers_root() -> Option<PathBuf> {
     process_env::var_nonempty_path("GIT_CHECKOUT_SYNC_LEFTOVERS_DIR").or_else(|| {
@@ -132,7 +132,7 @@ fn leftovers_root() -> Option<PathBuf> {
 }
 
 /// `before..after` で消えたパスの親ディレクトリのうち、追跡ファイルが 1 つも残っていないもの
-/// (入れ子の内側は、外側を動かせば一緒に動くので数えない)。パスは repo の root からの相対。
+/// (入れ子の内側は、外側を動かせば一緒に動くので数えない)。パスはリポジトリのルートからの相対。
 fn leftover_dirs(project: &str, before: &str, after: &str) -> Vec<String> {
     let Some(deleted) = git_out(
         project,
@@ -179,7 +179,7 @@ fn leftover_dirs(project: &str, before: &str, after: &str) -> Vec<String> {
     chosen
 }
 
-/// 追跡ファイルが 1 つも無くなった旧ディレクトリを、削除せず、退避先へ丸ごと移す。退避先は
+/// 追跡ファイルが 1 つもなくなった旧ディレクトリを、削除せず、退避先へ丸ごと移す。退避先は
 /// `<leftovers_root>/<repo 名>-<UTC 時刻>/<元の相対パス>`。移せなかったときは、そのまま残して報告する
 /// (データを失う操作は持たない)。
 fn quarantine_leftovers(project: &str, before: &str, after: &str) {

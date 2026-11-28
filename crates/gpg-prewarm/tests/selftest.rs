@@ -212,7 +212,7 @@ impl Fx {
         }
     }
 
-    /// 呼び出し記録ファイルの行数(無ければ 0 — bash の `cat … || true` が空)。
+    /// 呼び出し記録ファイルの行数(なければ 0 — bash の `cat … || true` が空)。
     fn calls(&self, name: &str) -> usize {
         std::fs::read_to_string(self.p(name))
             .map(|s| s.lines().count())
@@ -243,7 +243,7 @@ fn snap(name: &str, out: &Out) {
             std::fs::write(&f, got).unwrap();
         } else {
             let want = std::fs::read_to_string(&f)
-                .unwrap_or_else(|_| panic!("snapshot {} が無い", f.display()));
+                .unwrap_or_else(|_| panic!("snapshot {} がない", f.display()));
             assert_eq!(got, &want, "{name}.{ext}");
         }
     }
@@ -413,7 +413,7 @@ fn warmth() {
     snap("sign-warmup-failed", &o);
 }
 
-/// R1-A-2: local commit.gpgsign=false な repo から起動してもグローバル値で判定する。
+/// R1-A-2: local commit.gpgsign=false なリポジトリから起動してもグローバル値で判定する。
 #[test]
 fn cwd_independent() {
     let fx = Fx::new();

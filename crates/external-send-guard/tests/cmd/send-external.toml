@@ -1,4 +1,4 @@
-# 外部宛の send_message は deny(self.txt が無い = 自分宛 0 件、fail-closed)
+# 外部宛の send_message は deny(self.txt がない = 自分宛 0 件、fail-closed)
 bin.name = "external-send-guard"
 stdin = '{"tool_name":"mcp__claude_ai_Gmail__send_message","tool_input":{"to":["someone@example.com"],"subject":"s","body":"b"}}'
 status.code = 0

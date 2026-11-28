@@ -26,7 +26,7 @@ struct Gone {
     wt: PathBuf,
 }
 
-/// bash selftest() のフィクスチャ: remote 付き repo、削除済み upstream を
+/// bash selftest() のフィクスチャ: remote 付きリポジトリ、削除済み upstream を
 /// 持つ gone-a、worktree で checkout 中の gone-in-use、無関係な untouched。
 fn gone_fixture() -> Gone {
     let tmp = tempfile::tempdir().unwrap();
@@ -118,7 +118,7 @@ fn gone_accepts_yes_and_trims_whitespace_and_partial_last_line() {
 
 #[test]
 fn gone_none_and_only_in_use_messages() {
-    // [gone] が無い
+    // [gone] がない
     let tmp = tempfile::tempdir().unwrap();
     let repo = tmp.path().join("repo");
     new_repo(&repo, true);
@@ -219,7 +219,7 @@ impl Auto {
             ),
         ];
         env.extend_from_slice(extra);
-        // repo の外から実行 — `--git-dir` で消せることの検証(bash 版と同じ)
+        // リポジトリの外から実行 — `--git-dir` で消せることの検証(bash 版と同じ)
         run(BIN, args, self.repo.parent().unwrap(), &env, None)
     }
 
@@ -244,7 +244,7 @@ fn auto_deletes_c2_branch_via_git_dir_and_logs() {
         "{}",
         r.all()
     );
-    assert!(a.log().contains("\tC2"), "log.tsv に C2 の記録が無い");
+    assert!(a.log().contains("\tC2"), "log.tsv に C2 の記録がない");
     assert!(r.stdout.contains("auto: removed=1 skipped=0\n"));
     assert!(r.stdout.contains("evidence branch: repo="));
     assert!(r.stdout.contains("total: 1 evidence-backed branch(es)\n"));

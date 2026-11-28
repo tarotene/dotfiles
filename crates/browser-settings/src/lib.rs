@@ -4,11 +4,11 @@
 //! 貼れたことを読み戻して比べる作業がある。毎回その場でスクリプトを書かずに、1 本の CLI で行う。
 //!
 //! - **専用プロファイルの Chrome**(`--user-data-dir`)を、起動のたびに起動して接続し、終わったら閉じる。
-//!   普段のブラウザには触れない。普段のブラウザを CDP 用のポート付きで常時起動する案は、そのポートに認証が無く、
+//!   普段のブラウザには触れない。普段のブラウザを CDP 用のポート付きで常時起動する案は、そのポートに認証がなく、
 //!   手元のどのプロセスでもログイン済みのブラウザを操作して Cookie を読めるので採らない
 //!   (`docs/claude/claude-mcp-servers.md`)。Chrome 136 以降は、普段のプロファイルに対するこのポートを無視する。
 //!   各サービスへのログインは、専用プロファイルで、最初の 1 回だけ人が手で行う(`login`)。
-//! - **サービスごとの画面の探索はデータ**(`services.toml`)にする。コードにサービスを足さない。
+//! - **サービスごとの画面の探索はデータ**(`services.toml`)にする。コードにサービスを追加しない。
 //! - **`paste` は、保存の確定の手前で必ず止まる**。入力欄に文を入れて読み戻すだけで、保存ボタンは押さない。
 //!   保存は人が行う(外向きの操作を代行しない)。
 //!
@@ -72,7 +72,7 @@ fn js_str(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_else(|_| "\"\"".to_string())
 }
 
-/// 項目の現在の値を返す式。入力欄は `value`、contenteditable は `innerText`。無ければ `null`。
+/// 項目の現在の値を返す式。入力欄は `value`、contenteditable は `innerText`。なければ `null`。
 pub fn js_read(selector: &str) -> String {
     format!(
         "(function(){{const e=document.querySelector({sel});if(!e)return null;\
@@ -84,7 +84,7 @@ pub fn js_read(selector: &str) -> String {
 
 /// 項目に文を入れる式。入力欄は、フレームワークが管理する値でも反映されるよう、ネイティブの setter で値を
 /// 入れて `input` と `change` の事象を送る。contenteditable は、全選択して置き換える。入れたら `true`、
-/// 項目が無ければ `false`。保存の操作は含まない。
+/// 項目がなければ `false`。保存の操作は含まない。
 pub fn js_paste(selector: &str, text: &str) -> String {
     format!(
         "(function(){{const e=document.querySelector({sel});if(!e)return false;e.focus();\
@@ -130,8 +130,8 @@ pub fn compare(expected: &str, actual: &str) -> Verdict {
             (x, y) => {
                 return Verdict::Mismatch {
                     line,
-                    expected: x.unwrap_or("(行が無い)").to_string(),
-                    actual: y.unwrap_or("(行が無い)").to_string(),
+                    expected: x.unwrap_or("(行がない)").to_string(),
+                    actual: y.unwrap_or("(行がない)").to_string(),
                 }
             }
         }
@@ -238,7 +238,7 @@ field = "div[contenteditable]"
             Verdict::Mismatch {
                 line: 2,
                 expected: "b".into(),
-                actual: "(行が無い)".into()
+                actual: "(行がない)".into()
             }
         );
         // 先頭と途中の空白は意味がある。

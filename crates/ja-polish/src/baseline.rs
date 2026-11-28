@@ -2,7 +2,7 @@
 //!
 //! git の作業ツリーの中なら、origin の既定ブランチとの merge-base にある同じパスの内容。`git mv` で改名してきたファイルは、
 //! 元のパスの内容(改名の検出は git の `-M`)。中身を変えずに移しただけのファイルは、全段落が「新しい」と数えられない。
-//! 基点が無い(git の外、origin が無い)ときは `None` で、文書全体が対象になる。新規に作ったファイルは、スナップショット(`snapshot.rs`)の空の基点で、同じく文書全体が対象。
+//! 基点がない(git の外、origin がない)ときは `None` で、文書全体が対象になる。新規に作ったファイルは、スナップショット(`snapshot.rs`)の空の基点で、同じく文書全体が対象。
 //! 一度通した段落は記録で分かるので、基点が取れなくても通し直しで書き換えは起きない。
 
 use std::path::{Path, PathBuf};
@@ -74,8 +74,8 @@ pub fn git_baseline(path: &Path) -> Option<String> {
     })
 }
 
-/// `path` の基点。git の merge-base にあればその内容、無ければ書き込み前に残したスナップショット
-/// (git の外の文書。[`crate::snapshot`])。どちらも無ければ `None`(文書全体が対象)。
+/// `path` の基点。git の merge-base にあればその内容、なければ書き込み前に残したスナップショット
+/// (git の外の文書。[`crate::snapshot`])。どちらもなければ `None`(文書全体が対象)。
 pub fn baseline_for(path: &Path) -> Option<String> {
     git_baseline(path).or_else(|| crate::snapshot::load(path))
 }
@@ -184,7 +184,7 @@ mod tests {
         sh(root, &["mv", "old/a.md", "new/a.md"]);
         assert_eq!(git_baseline(&root.join("new/a.md")).as_deref(), Some(body));
 
-        // 移して、1 段落だけ足した: 基点は元の内容。足した段落だけが「新しい」。
+        // 移して、1 段落だけ追加した: 基点は元の内容。足した段落だけが「新しい」。
         let edited = format!("{body}\n足した段落です。\n");
         std::fs::write(root.join("new/a.md"), &edited).unwrap();
         assert_eq!(git_baseline(&root.join("new/a.md")).as_deref(), Some(body));

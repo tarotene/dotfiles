@@ -38,9 +38,9 @@ fn pattern_for(class: &str) -> Option<&'static Regex> {
     Some(match class {
         "naming-pj" => re(&PJ, r"^pj-[a-z0-9]+(-[a-z0-9]+)*$"),
         // ADR-0026: naming-coined は naming-codename と同じ字面(単一トークン)
-        // だが閉語彙検査は無い — 意味を持つ著者固有の造語は固定キャストから
+        // だが閉語彙検査はない — 意味を持つ著者固有の造語は固定キャストから
         // 採番する性質のものではない。既存 naming-codename のどれが実は coined
-        // かの再分類はここでは判定できない(機械的に区別する語彙が無いことが
+        // かの再分類はここでは判定できない(機械的に区別する語彙がないことが
         // そもそもの分割理由)— triage の人間裁定に委ねる(#278)。
         "naming-codename" | "naming-coined" => re(&TOKEN, r"^[a-z0-9]+$"),
         "naming-descriptive" => re(&DESC, r"^[a-z0-9]+(-[a-z0-9]+)+$"),
@@ -136,7 +136,7 @@ pub fn judge_naming(
         verdict: if !missing.is_empty() {
             Verdict::Drifted
         } else if class.is_empty() {
-            // アーカイブ済みで宣言が無い(上の `0 if is_archived`)。ok とも
+            // アーカイブ済みで宣言がない(上の `0 if is_archived`)。ok とも
             // drifted とも言わず、lifecycle の候補だけ残す。
             Verdict::NotApplicable
         } else {

@@ -31,7 +31,7 @@ impl T {
             dir: tempfile::tempdir().unwrap(),
         };
         fs::create_dir_all(t.hooks()).unwrap();
-        // scope-gate: `mode` ファイルがあれば指摘(exit 1)、無ければ OK。
+        // scope-gate: `mode` ファイルがあれば指摘(exit 1)、なければ OK。
         let mode = t.dir.path().join("mode");
         stub(
             &t.hooks().join("plan-scope-gate"),
@@ -186,7 +186,7 @@ fn skip_file_and_env_bypass() {
 fn degrades_silently() {
     let t = T::new();
     t.failing(true);
-    // Stop 以外のイベント / 壊れた stdin / 空メッセージ / 開きタグ直後に何も無い。
+    // Stop 以外のイベント / 壊れた stdin / 空メッセージ / 開きタグ直後に何もない。
     let other = serde_json::json!({"hook_event_name":"PreToolUse","last_assistant_message":"<proposed_plan>x</proposed_plan>"}).to_string();
     assert_eq!(t.run(&other), "");
     assert_eq!(t.run("{not json"), "");
@@ -217,7 +217,7 @@ fn both_gates_failing_reports_both_sections() {
     let v: serde_json::Value = serde_json::from_str(&out).unwrap();
     let reason = v["reason"].as_str().unwrap();
     assert!(reason.contains("--- plan-scope-gate ---\nR1: 処分が未記載です\n\n--- plan-precedent-gate ---\nD1: 出典なし"));
-    // 末尾改行は落ちる($(...) と同じ)。
+    // 末尾改行は除去される($(...) と同じ)。
     assert!(!reason.ends_with('\n'));
 }
 

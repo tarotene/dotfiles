@@ -1,5 +1,5 @@
 //! このリポジトリの `docs/README.md` の索引が、`docs/` の文書の H1 と一致していることを検査する。
-//! 書き直し忘れは、ここで落ちる(CI の `Rust workspace` ジョブの `cargo test --workspace`)。
+//! 書き直し忘れは、ここで失敗する(CI の `Rust workspace` ジョブの `cargo test --workspace`)。
 
 use std::path::Path;
 
@@ -7,7 +7,7 @@ fn root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .and_then(Path::parent)
-        .expect("crates/docs-index の 2 つ上がリポジトリの根")
+        .expect("crates/docs-index の 2 つ上がリポジトリのルート")
 }
 
 #[test]

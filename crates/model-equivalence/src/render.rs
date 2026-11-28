@@ -1,6 +1,6 @@
 //! 単一の HTML ページ(データとスクリプトを埋め込む)の生成。
 //!
-//! 許容幅 δ はページ上のスライダーで動かすので、判定の規則は JS にも要る。数百行の測定値では、
+//! 許容幅 δ はページ上のスライダーで動かすので、判定の規則は JS にも必要。数百行の測定値では、
 //! 全組合せ(基準 × 候補)の区間を事前計算して埋め込む方式は破綻する(30 行で 560KB、組合せは
 //! 行数の 2 乗)ので、事前計算は持たない。ページ(JS)が、選んだ基準 1 点 × 全候補の Newcombe 区間と
 //! 速さの比を都度計算する。
@@ -11,7 +11,7 @@
 //! 埋め込みは行数に比例する(組合せの数には比例しない)。
 //!
 //! 近さの地図(`map`)の座標は、役ごと・尺度(許容幅の組)ごとに Rust が事前計算して埋め込む。座標は行数 ×
-//! 2 の数値だけで、組合せの数には比例しない。距離の式は JS にも要る(選んだ基準との距離を出すため)ので、
+//! 2 の数値だけで、組合せの数には比例しない。距離の式は JS にも必要(選んだ基準との距離を出すため)ので、
 //! 役ごとの既定の基準 1 点 × 全候補の距離も `golden.dist` として埋め込み、ページが突き合わせる。
 
 use crate::judge::{
@@ -26,10 +26,10 @@ use std::collections::BTreeSet;
 
 const PAGE: &str = include_str!("../page.html");
 
-/// 役の既定の許容幅に対する「広め」（突き合わせと地図の 2 通り目）。能力だけを 2 倍にする（刻みは
-/// 0.5pt の倍数のまま）。速さは変えない。役の既定が分解能に合わせて広がった（#1150）ので、能力と
+/// 役の既定の許容幅に対する「広め」(突き合わせと地図の 2 通り目)。能力だけを 2 倍にする(刻みは
+/// 0.5pt の倍数のまま)。速さは変えない。役の既定が分解能に合わせて広がった(#1150)ので、能力と
 /// 速さを同じ比で広げると、地図の尺度が全成分で一様に伸びるだけで、配置も stress も既定と変わらない
-/// （#1191 の確認で、能力 ±23pt・速さ ±50% にしたら、配置も stress も既定と同じになった）。能力だけを
+/// (#1191 の確認で、能力 ±23pt・速さ ±50% にしたら、配置も stress も既定と同じになった)。能力だけを
 /// 広げれば、能力と速さの相対的な重みが変わり、配置が変わる。
 pub fn wide_margins(role_default: Margins) -> Margins {
     Margins {
@@ -131,9 +131,9 @@ pub fn build_data(
         };
         let (m, e) = split_ref(default_ref)?;
         if catalog.measurement(m, e).is_none() {
-            return Err(format!("役 {id} の基準 {default_ref} の測定値が無い"));
+            return Err(format!("役 {id} の基準 {default_ref} の測定値がない"));
         }
-        // 役の既定の許容幅（#1150）: 判定に使うベンチの分解能の最大値が下限。
+        // 役の既定の許容幅(#1150): 判定に使うベンチの分解能の最大値が下限。
         let role_margins = role_default_margins(catalog, id, lens)?;
         let resolution_max = role_resolution(catalog, id, lens)?;
         golden_specs.push((
@@ -360,7 +360,7 @@ pub fn render_observations(
     fn display(v: Option<u64>) -> String {
         v.map_or_else(|| "—".into(), |n| n.to_string())
     }
-    let mut html = String::from("<section><h2>実地観測（公開ベンチの判定には使わない）</h2><p>時間はミリ秒、各値は中央値。取得できない値は — と欠測件数で示す。</p><table><thead><tr><th>ハーネス</th><th>割当</th><th>計画モデル</th><th>実行モデル</th><th>推論量</th><th>PR 到達</th><th>稼働時間</th><th>壁時計</th><th>本人往復</th><th>最初のトークン</th><th>欠測（稼働 / 壁時計 / ターン / TTFT）</th><th>判定</th></tr></thead><tbody>");
+    let mut html = String::from("<section><h2>実地観測(公開ベンチの判定には使わない)</h2><p>時間はミリ秒、各値は中央値。取得できない値は — と欠測件数で示す。</p><table><thead><tr><th>ハーネス</th><th>割当</th><th>計画モデル</th><th>実行モデル</th><th>推論量</th><th>PR 到達</th><th>稼働時間</th><th>壁時計</th><th>本人往復</th><th>最初のトークン</th><th>欠測(稼働 / 壁時計 / ターン / TTFT)</th><th>判定</th></tr></thead><tbody>");
     if let Some(data) = observations {
         for (harness, report) in [("Codex", &data.codex), ("Claude", &data.claude)] {
             for a in &report.arms {
@@ -368,7 +368,7 @@ pub fn render_observations(
                     esc(&a.assignment), esc(&a.plan_model), esc(&a.model), esc(&a.effort), a.threads_with_pr, a.threads,
                     display(a.to_pr_agent_ms.median), display(a.to_pr_wall_ms.median), display(a.to_pr_user_turns.median), display(a.default_ttft_ms.median),
                     a.missing.to_pr_agent_ms, a.missing.to_pr_wall_ms, a.missing.default_turn_ms, a.missing.default_ttft_ms,
-                    if a.sufficient { "観測" } else { "件数不足（5件未満）" }));
+                    if a.sufficient { "観測" } else { "件数不足(5件未満)" }));
             }
         }
     }
@@ -384,7 +384,7 @@ mod tests {
     use super::*;
     use model_catalog::data;
 
-    /// `fetch-aa` が自動登録を入れる前の `catalog.toml` の写し（model-catalog の試験の土台と同じ）。
+    /// `fetch-aa` が自動登録を入れる前の `catalog.toml` の写し(model-catalog のテストの土台と同じ)。
     const HAND_REGISTERED: &str =
         include_str!("../../model-catalog/tests/fixtures/catalog-hand-registered.toml");
     use std::process::Command;
@@ -403,7 +403,7 @@ mod tests {
     }
 
     /// 数百行の測定値を持つカタログ(AA の応答の代わりに、決定的に作った行を `fetch-aa` の取り込みに通す)。
-    /// 33 社 × 2 モデル × 5 エフォート = 330 行を手登録の 30 行に足す。一部のベンチは値を欠く。
+    /// 33 社 × 2 モデル × 5 エフォート = 330 行を手登録の 30 行に追加する。一部のベンチは値を欠く。
     fn big_catalog() -> Catalog {
         let efforts = ["Low", "Medium", "High", "XHigh", "Max"];
         let mut rows = Vec::new();
@@ -438,16 +438,16 @@ mod tests {
             r#"{{"status":200,"prompt_options":{{"parallel_queries":1,"prompt_length":1000}},"data":[{}]}}"#,
             rows.join(",")
         );
-        // 手登録だけの固定の土台（実カタログには自動登録が入っていくので使わない、#1188）。
+        // 手登録だけの固定の土台(実カタログには自動登録が入っていくので使わない、#1188)。
         let (_, text) = model_catalog::aa::run(HAND_REGISTERED, &json, "2026-10-28").unwrap();
         Catalog::parse(&text).unwrap()
     }
 
     /// ページの JS の核(`CORE BEGIN`〜`CORE END`)を node で実行し、埋め込んだ golden と突き合わせる。
-    /// node が無い環境では None(ブラウザが読み込み時に同じ突き合わせをする)。
+    /// node がない環境では None(ブラウザが読み込み時に同じ突き合わせをする)。
     fn run_page_core(data: &Value) -> Option<Value> {
         if Command::new("node").arg("--version").output().is_err() {
-            eprintln!("node が無いので、JS の核の突き合わせは省略(ページが読み込み時に行う)");
+            eprintln!("node がないので、JS の核の突き合わせは省略(ページが読み込み時に行う)");
             return None;
         }
         let begin = PAGE.find("// ==== CORE BEGIN").expect("核の開始行");
@@ -564,7 +564,7 @@ mod tests {
         .unwrap();
         assert_eq!(iv[2 * i], json!(round_points(want.0)));
         assert_eq!(iv[2 * i + 1], json!(round_points(want.1)));
-        // 基準自身の区間は無い。
+        // 基準自身の区間はない。
         let me = keys
             .iter()
             .position(|k| *k == "claude-sonnet-5-5:high")
@@ -577,7 +577,7 @@ mod tests {
         let c = big_catalog();
         let o = effort_order(&c);
         assert_eq!(o, ["low", "medium", "high", "xhigh", "max"]);
-        // 語彙に無い段階はその後ろ、default は語彙の段階の後ろ。
+        // 語彙にない段階はその後ろ、default は語彙の段階の後ろ。
         let mut c = c;
         c.models[0].efforts = vec!["ultra".into(), "default".into(), "minimal".into()];
         let o = effort_order(&c);
@@ -617,7 +617,7 @@ mod tests {
                 assert_eq!(set["pts"].as_array().unwrap().len(), 2 * n);
             }
         }
-        // 事前計算していた頃の、組合せ数(行数の 2 乗)に比例した埋め込みが無いこと。
+        // 事前計算していた頃の、組合せ数(行数の 2 乗)に比例した埋め込みがないこと。
         let golden = serde_json::to_string(&v["golden"]).unwrap();
         assert!(golden.len() < 90 * n * 4, "{} bytes", golden.len());
     }
@@ -648,7 +648,7 @@ mod tests {
             let axes = m["axes"].as_array().unwrap();
             assert!(axes.len() >= 3, "{role}: {axes:?}");
         }
-        // 基準自身の距離は無く、ほかの行の距離が埋め込まれる。
+        // 基準自身の距離はなく、ほかの行の距離が埋め込まれる。
         for role in ["plan", "execute"] {
             assert_eq!(v["golden"][role]["dist"].as_array().unwrap().len(), 2 * n);
         }
@@ -803,7 +803,7 @@ mod tests {
         };
         assert!(build_data(c, None, &o)
             .unwrap_err()
-            .contains("測定値が無い"));
+            .contains("測定値がない"));
         let o = RenderOptions {
             plan_reference: "no-colon".into(),
             ..RenderOptions::default()

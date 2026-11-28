@@ -1,6 +1,6 @@
 //! `docs-index render [--root DIR]` — `docs/README.md` の生成の節を書き直す。
 //! `docs-index --check [--root DIR]` — 書き直す必要があれば、最初に違う行を出して終了コード 1。
-//! 使い方の誤りは 2。`--root` の既定は cwd(リポジトリの根)。
+//! 使い方の誤りは 2。`--root` の既定は cwd(リポジトリのルート)。
 
 use std::path::PathBuf;
 use std::process::exit;

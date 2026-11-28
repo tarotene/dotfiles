@@ -1,10 +1,10 @@
-//! app-window — ファイルを Chrome の専用窓(`--app=file://…`)で開く。`plan-view`(プランの HTML)と
+//! app-window — ファイルを Chrome の専用ウィンドウ(`--app=file://…`)で開く。`plan-view`(プランの HTML)と
 //! `show-image`(画像)が共有する単一の正本(`docs/agents/agent-libraries.md`)。
 //!
-//! 設計と根拠: `docs/agents/plan-view.md`「ブラウザは非同期で起動しなければならない」「なぜ `--app` の専用窓なのか」。
+//! 設計と根拠: `docs/agents/plan-view.md`「ブラウザは非同期で起動しなければならない」「なぜ `--app` の専用ウィンドウなのか」。
 //!
-//! - 窓は毎回新規にする。通常のタブにすると既存の窓にタブが積み上がる。
-//! - **切り離して(待たずに)起動する。** 同期にすると、既存の Chrome が無いホストで Chrome 本体が呼び出し側を
+//! - ウィンドウは毎回新規にする。通常のタブにすると既存のウィンドウにタブが積み上がる。
+//! - **切り離して(待たずに)起動する。** 同期にすると、既存の Chrome がないホストで Chrome 本体が呼び出し側を
 //!   掴んだまま居座り、PreToolUse hook なら承認ダイアログが出ない。Linux は `setsid`、darwin は `open -a`
 //!   (LaunchServices に渡してすぐ戻る)。
 //! - 表示できるかの判定は、バイナリ(darwin では `.app` バンドル)と画面の**存在**だけを見る(ADR-0005)。
@@ -13,7 +13,7 @@ use std::ffi::OsString;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// 窓の開き方の設定。呼び出し側(plan-view・show-image)が、自分の環境変数から組み立てる。
+/// ウィンドウの開き方の設定。呼び出し側(plan-view・show-image)が、自分の環境変数から組み立てる。
 #[derive(Debug, Clone)]
 pub struct AppWindow {
     /// Linux のブラウザの実行ファイル(名前か絶対パス)。
@@ -22,7 +22,7 @@ pub struct AppWindow {
     pub window_size: String,
     /// darwin の Chrome の `.app` バンドルのパス。
     pub darwin_chrome_app: String,
-    /// `Darwin` か `Linux` を入れると、実機に依らずその分岐を通る(試験用)。空なら実機の OS。
+    /// `Darwin` か `Linux` を入れると、実機に依らずその分岐を通る(テスト用)。空なら実機の OS。
     pub uname_override: String,
 }
 
@@ -54,7 +54,7 @@ impl AppWindow {
         }
     }
 
-    /// 窓を開く 1 本のコマンド(先頭が実行ファイル)。`have_setsid` は Linux で切り離しに使う `setsid` の有無。
+    /// ウィンドウを開く 1 本のコマンド(先頭が実行ファイル)。`have_setsid` は Linux で切り離しに使う `setsid` の有無。
     pub fn argv(&self, file: &Path, have_setsid: bool) -> Vec<OsString> {
         let app = OsString::from(format!("--app={}", file_url(file)));
         let size = OsString::from(format!("--window-size={}", self.window_size));
@@ -75,7 +75,7 @@ impl AppWindow {
         v
     }
 
-    /// `file` を専用窓で開き、待たずに戻る。起動できたかは問わない(呼び出し側は、先に
+    /// `file` を専用ウィンドウで開き、待たずに戻る。起動できたかは問わない(呼び出し側は、先に
     /// [`browser_available`](Self::browser_available) と [`has_display`](Self::has_display) で見る)。
     pub fn open_file(&self, file: &Path) {
         let argv = self.argv(file, process_control::command_exists("setsid"));

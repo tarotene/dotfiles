@@ -13,7 +13,7 @@
 //!   宛先を問わず無条件 deny。名前に draft を含む tool は対象外。
 //!
 //! 自分のアドレス: `${XDG_CONFIG_HOME:-$HOME/.config}/external-send-guard/self.txt`
-//! (1 行 1 アドレス、`#` コメント・空行は無視)。無ければ自分宛 0 件として
+//! (1 行 1 アドレス、`#` コメント・空行は無視)。なければ自分宛 0 件として
 //! 全送信を外部宛とみなす(fail-closed)。
 //!
 //! bash 版は `LC_ALL=C` で動いていたので、大文字小文字の畳み込み・空白の判定は
@@ -185,7 +185,7 @@ pub fn decide(tool: &str, input: &Value, self_set: &[Vec<u8>]) -> Option<agent_s
     } else {
         tool
     };
-    // draft 系 tool は両パターンの対象名を含みうるので先に除外する
+    // draft 系 tool は両パターンの対象名を含み得るので先に除外する
     if tool.contains("draft") || tool.contains("Draft") {
         return None;
     }
@@ -244,7 +244,7 @@ pub fn hook(raw: &str) -> Option<agent_session::Outcome> {
         return None;
     }
     let input = serde_json::from_str::<Value>(raw).ok()?;
-    // `jq -r '.tool_name // empty'` の結果を `$(...)` で受ける(末尾改行は落ちる)
+    // `jq -r '.tool_name // empty'` の結果を `$(...)` で受ける(末尾改行は除去される)
     let tool = input.get("tool_name")?.as_str()?.trim_end_matches('\n');
     if tool.is_empty() {
         return None;

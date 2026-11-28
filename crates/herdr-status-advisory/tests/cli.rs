@@ -30,7 +30,7 @@ fn run_hook(dir: &Path) -> (String, i32) {
 }
 
 fn emit(json: &str) -> String {
-    // PATH には偽の herdr しか無いので、cat などの外部コマンドは使えない。printf は sh の組み込み。
+    // PATH には偽の herdr しかないので、cat などの外部コマンドは使えない。printf は sh の組み込み。
     assert!(!json.contains('\''));
     format!("printf '%s\\n' '{json}'")
 }
@@ -91,7 +91,7 @@ fn unparsable_output_is_silent() {
 #[test]
 fn a_hung_herdr_status_is_cut_off() {
     let d = tempfile::tempdir().unwrap();
-    // `sleep` は PATH に無いので、sh の組み込みだけで待つ。read は標準入力が /dev/null なら即返るので使えない。
+    // `sleep` は PATH にないので、sh の組み込みだけで待つ。read は標準入力が /dev/null なら即返るので使えない。
     fake_herdr(d.path(), "while :; do :; done");
     let start = Instant::now();
     assert_eq!(run_hook(d.path()), (String::new(), 0));

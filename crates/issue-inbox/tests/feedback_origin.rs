@@ -1,7 +1,7 @@
 //! feedback メモリを「今のセッションが更新した」と数えるときの帰属(`originSessionId`)。
 //!
 //! 更新時刻だけで帰属させると、同じ時間帯に走る別セッションが書いたメモリも拾う。メモリの
-//! frontmatter に `originSessionId` があれば、今のセッションと違うものは除く。欄が無い古いメモリは
+//! frontmatter に `originSessionId` があれば、今のセッションと違うものは除く。欄がない古いメモリは
 //! 従来どおり更新時刻だけで帰属させる。
 //!
 //! 環境変数(stamp と memory のルート)を差すので、プロセス全体に効く。このファイルには
@@ -58,7 +58,7 @@ fn memories_written_by_another_session_are_not_attributed_to_this_one() {
     want.sort();
     assert_eq!(unlinked, want);
 
-    // 別のセッションから見ると、帰属は逆になる(自分の欄が一致するメモリだけ + 欄の無い古いもの)。
+    // 別のセッションから見ると、帰属は逆になる(自分の欄が一致するメモリだけ + 欄のない古いもの)。
     let from_other = issue_inbox::updated_feedback_memories(OTHER);
     assert!(from_other.contains(&other));
     assert!(!from_other.iter().any(|p| p.ends_with("mine.md")));

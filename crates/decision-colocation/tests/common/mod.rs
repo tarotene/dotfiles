@@ -1,4 +1,4 @@
-//! 実際の一時 git repo を作るテスト補助(check.rs / guard.rs / cli.rs で共有)。
+//! 実際の一時 git リポジトリを作るテスト補助(check.rs / guard.rs / cli.rs で共有)。
 #![allow(dead_code)]
 
 use std::fs;

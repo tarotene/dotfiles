@@ -164,7 +164,7 @@ fn st13_to_16_body_file() {
     );
     deny(
         &f,
-        "14 --body-file に Target: が無い",
+        "14 --body-file に Target: がない",
         &format!("{base} --body-file {none}"),
         "Target: 行がありません",
     );
@@ -272,7 +272,7 @@ fn degraded_inputs_and_missing_home() {
         assert_eq!(o.status.code(), Some(0), "{stdin}");
         assert!(o.stdout.is_empty(), "{stdin}");
     }
-    // HOME が無ければ実在照合は常に偽(Target: 自体が無ければ従来どおり)
+    // HOME がなければ実在照合は常に偽(Target: 自体がなければ従来どおり)
     assert!(run(
         None,
         "gh issue create --label feedback --body 'Target: skill/x'"

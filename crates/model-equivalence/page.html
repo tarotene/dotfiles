@@ -227,7 +227,7 @@ function newcombeDiff(p1, n1, p2, n2, z) {
 // ベンチ 1 本の差(候補 c − 基準 r)。区間(点)と分解能、作れなければ理由。
 function capPair(id, r, c) {
   const b = D.benchmarks[id];
-  if (r === undefined || r === null || c === undefined || c === null) return { why: "基準か候補のどちらかに、このベンチの値が無い。" };
+  if (r === undefined || r === null || c === undefined || c === null) return { why: "基準か候補のどちらかに、このベンチの値がない。" };
   if (b.unit !== "fraction") return { why: "割合でない指数なので、二項分布の区間を作れない。表示だけにする。" };
   if (!b.n) return { why: "課題数が公開されておらず、区間を作れない。" };
   const [lo, hi] = newcombeDiff(c, b.n, r, b.n, Z90);
@@ -274,8 +274,8 @@ function roleVerdict(roleId, refKey, candKey, m) {
   return { v: combine(vs), items };
 }
 // 近さの距離(Rust の model-equivalence::map と同じ式)。成分 = 役の判定に使うベンチ + 出力速度 + 最初のトークンまでの時間。
-//   能力: |差(点)| / max(許容幅, 2 点の中点の点数での分解能)。課題数の無いベンチ・割合でない指数は尺度が許容幅。
-//   速さ: |ln(候補/基準)| / ln(1+許容比)。値の無い成分は外し、共通の成分が min_common 本未満なら距離を出さない。
+//   能力: |差(点)| / max(許容幅, 2 点の中点の点数での分解能)。課題数のないベンチ・割合でない指数は尺度が許容幅。
+//   速さ: |ln(候補/基準)| / ln(1+許容比)。値のない成分は除外し、共通の成分が min_common 本未満なら距離を出さない。
 // set = { cap, spd }。driver は、距離を決めた(最大の)成分の名前。
 function resolutionPts(p, n) { const [l, h] = newcombeDiff(p, n, p, n, Z90); return ((h - l) / 2) * 100; }
 function mapDistance(roleId, aKey, bKey, set) {
@@ -404,8 +404,8 @@ function syncControls() {
   // 許容幅と分解能の関係を、数値を読まなくても分かる文で示す(#1150)。
   const role = roleOf(S.role), res = role.resolution_max;
   $("cap-note").textContent = res === null
-    ? "この役の判定に使うベンチには、課題数が分かるものが無いので、能力の差の区間を作れない。"
-    : `この役の判定に使うベンチは課題数が少なく、同じ点数でも差の区間が最大 ±${res.toFixed(1)}pt まで広がる(分解能)。既定の許容幅 ±${role.margins.capability_points}pt はそれに合わせてある。許容幅をこれより狭くすると、差が無くても「同等」と言えず、「データ不足」の行が増える${m.cap < res ? "。いまの許容幅はそれより狭い" : ""}。`;
+    ? "この役の判定に使うベンチには、課題数が分かるものがないので、能力の差の区間を作れない。"
+    : `この役の判定に使うベンチは課題数が少なく、同じ点数でも差の区間が最大 ±${res.toFixed(1)}pt まで広がる(分解能)。既定の許容幅 ±${role.margins.capability_points}pt はそれに合わせてある。許容幅をこれより狭くすると、差がなくても「同等」と言えず、「データ不足」の行が増える${m.cap < res ? "。いまの許容幅はそれより狭い" : ""}。`;
 }
 
 // 並びは、基準に対する判定から決める(基準を変えると、同等以上の候補が上に来る)。
@@ -524,7 +524,7 @@ function renderMap() {
     svg += `<text class="lbl" pointer-events="none" x="${X(sp.x) + (right ? 11 : -11)}" y="${Y(sp.y) + 3}" text-anchor="${right ? "start" : "end"}">${esc(label(S.sel))}</text>`;
   }
   svg += `<line x1="${pad}" x2="${pad + u}" y1="${H - 12}" y2="${H - 12}" stroke="var(--ink2)" stroke-width="2"/><text x="${pad + u + 6}" y="${H - 8}">= 距離 1</text>`;
-  $("mapsvg").innerHTML = at.size ? svg : `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">地図に載る点が無い</text>`;
+  $("mapsvg").innerHTML = at.size ? svg : `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">地図に載る点がない</text>`;
   $("mapsvg").setAttribute("aria-label", `近さの地図(${role.name}、${at.size} 点、stress ${set.stress})`);
   $("mapsvg").querySelectorAll("g.pt").forEach((g) => {
     const pick = () => { S.sel = g.dataset.k; renderMatrix(); renderMap(); renderDetail(); };
@@ -541,7 +541,7 @@ function renderMap() {
   $("map-notes").innerHTML = [
     `地図の歪み(Kruskal の stress-1)は <b class="val">${set.stress.toFixed(3)}</b>(0 に近いほど、地図の上の距離が元の距離を保つ。目安 ${D.map.stress_warn} は、このページが独自に置いたもの)。多くの軸を 2 次元に圧縮しているので、近く見える 2 点が実は遠い、遠く見える 2 点が実は近い、ことがある。stress が大きいときは、距離の表(上の近い順)を信じる。`,
     `距離は、ベンチと速さのそれぞれの差を「許容幅(または、課題数が少ないベンチの分解能の広い方)」で割り、その最大を取ったもの。1 つでも大きく違えば遠い(役の判定が「1 つでも弱ければ弱い」と束ねるのに合わせている)。使った成分: ${rm.axes.map((a) => esc(a.label)).join("・")}。距離が 1 以下でも「同等」ではない(同等は、差の 90% 区間が許容幅の内側かで決める)。`,
-    `軸に意味は無く、向きも任意(再現できるよう符号だけ固定している)。位置は上の 2 通りの尺度で事前に計算していて、許容幅のスライダーでは動かない。スライダーが変えるのは、点の形と色(判定)。`,
+    `軸に意味はなく、向きも任意(再現できるよう符号だけ固定している)。位置は上の 2 通りの尺度で事前に計算していて、許容幅のスライダーでは動かない。スライダーが変えるのは、点の形と色(判定)。`,
     `${set.excluded} 行は、値のある成分が ${D.map.min_common} 本に満たないか、ほかの行と距離でつながらないので、地図に載せていない。載せた ${set.n_points} 点のうち ${set.filled_pairs} 組は、共通の成分が ${D.map.min_common} 本に満たず距離を直接出せなかったので、距離でつながる別の点を経由した最短経路で補った(stress は、直接の距離がある ${set.direct_pairs} 組だけで測る)。`,
     `破線の円は、基準から距離 1 の目安。地図の上の円なので、円の内外が元の距離と食い違うことがある。`,
   ].map((t) => `<li>${t}</li>`).join("");
@@ -555,7 +555,7 @@ function renderMap() {
   } else $("map-info").textContent = "点を押すと、その点の根拠と、基準との距離が出る。";
   // 基準に距離の近い順
   const near = [...dists.entries()].filter(([, v]) => v.d !== null).sort((a, b) => a[1].d - b[1].d || (a[0] < b[0] ? -1 : 1)).slice(0, 8);
-  $("map-near").innerHTML = near.length ? near.map(([key, v]) => { const vv = verdicts.get(key), x = VERDICT[vv]; return `<button type="button" class="cell v-${vv}" data-k="${esc(key)}" aria-pressed="${S.sel === key}" title="${esc(`${label(key)}: ${x.label}、距離 ${fmtD(v.d)}`)}"><span class="ic" aria-hidden="true">${x.icon}</span><span>${esc(label(key))}</span><span class="dv">${fmtD(v.d)}</span></button>`; }).join("") : `<span class="small">距離を出せる候補が無い。</span>`;
+  $("map-near").innerHTML = near.length ? near.map(([key, v]) => { const vv = verdicts.get(key), x = VERDICT[vv]; return `<button type="button" class="cell v-${vv}" data-k="${esc(key)}" aria-pressed="${S.sel === key}" title="${esc(`${label(key)}: ${x.label}、距離 ${fmtD(v.d)}`)}"><span class="ic" aria-hidden="true">${x.icon}</span><span>${esc(label(key))}</span><span class="dv">${fmtD(v.d)}</span></button>`; }).join("") : `<span class="small">距離を出せる候補がない。</span>`;
   $("map-near").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { S.sel = b.dataset.k; renderMatrix(); renderMap(); renderDetail(); }));
 }
 
@@ -577,11 +577,11 @@ function forest(item) {
     <circle cx="${x(p.d)}" cy="18" r="4.5" fill="${col}" stroke="var(--surface)" stroke-width="2"/>
     <text x="${pad}" y="44">−${dom}pt</text><text x="${x(0)}" y="44" text-anchor="middle">0</text><text x="${W - pad}" y="44" text-anchor="end">+${dom}pt</text>
     <text x="${x(0)}" y="3" text-anchor="middle">灰色の帯 = 許容幅 ±${mg}pt</text></svg>
-    <p class="small">差 <b class="val">${fmtPt(p.d)}</b>、90% 区間 [${p.lo.toFixed(1)}, ${p.hi.toFixed(1)}]pt。このベンチの分解能は ±${p.res.toFixed(1)}pt${M().cap < p.res ? "(いまの許容幅より広いので、差が無くても同等と言えない)" : ""}。</p>`;
+    <p class="small">差 <b class="val">${fmtPt(p.d)}</b>、90% 区間 [${p.lo.toFixed(1)}, ${p.hi.toFixed(1)}]pt。このベンチの分解能は ±${p.res.toFixed(1)}pt${M().cap < p.res ? "(いまの許容幅より広いので、差がなくても同等と言えない)" : ""}。</p>`;
 }
 
 function speedChart(item) {
-  if (item.g === null) return `<p class="why">基準か候補に、この速さの値が無い。</p>`;
+  if (item.g === null) return `<p class="why">基準か候補に、この速さの値がない。</p>`;
   const lim = Math.log(8), W = 400, pad = 14, ratio = M().spd;
   const x = (g) => pad + ((Math.log(Math.min(8, Math.max(1 / 8, g))) + lim) / (2 * lim)) * (W - 2 * pad);
   const col = `var(--${item.v === "equivalent" ? "good" : item.v === "stronger" ? "blue" : item.v === "weaker" ? "crit" : "muted"})`;
@@ -614,7 +614,7 @@ function renderDetail() {
     const fit = it.fit ? `<span class="chip">${it.fit === "direct" ? "仕事を直接測る" : "代理"}</span>` : "";
     html += `<div class="metric"><div><h3>${esc(name)}</h3>${badge(it.v)}<div>${fit}</div></div><div>${it.kind === "cap" ? forest(it) : speedChart(it)}</div></div>`;
   }
-  if (!role.judged.length) html += `<p class="warn">履歴の内訳に対応するベンチが、この役の判定に使うベンチに 1 つも無い。能力は判定できないので、役の判定は「データ不足」になる。</p>`;
+  if (!role.judged.length) html += `<p class="warn">履歴の内訳に対応するベンチが、この役の判定に使うベンチに 1 つもない。能力は判定できないので、役の判定は「データ不足」になる。</p>`;
   if (role.reference_benchmarks.length) {
     const a = D.rows[ref], b = D.rows[S.sel];
     html += `<div class="metric"><div><h3>表示だけ(判定に使わない)</h3></div><div>` + role.reference_benchmarks.map((id) => {
@@ -651,7 +651,7 @@ function renderHist() {
   const max = Math.max(...L.categories.map((c) => c.share), 0.01);
   for (const c of L.categories.slice().sort((a, b) => b.count - a.count)) {
     const active = c.share >= D.history_share_min;
-    const chips = c.benchmarks.length ? c.benchmarks.map((b) => `<span class="chip">${esc(benchName(b.id))} ${b.fit === "direct" ? "(直接)" : "(代理)"}</span>`).join("") : `<span class="chip">現行モデルに値のある公開ベンチが無い</span>`;
+    const chips = c.benchmarks.length ? c.benchmarks.map((b) => `<span class="chip">${esc(benchName(b.id))} ${b.fit === "direct" ? "(直接)" : "(代理)"}</span>`).join("") : `<span class="chip">現行モデルに値のある公開ベンチがない</span>`;
     html += `<div title="${esc(c.note || "")}">${esc(c.name)}</div><div><div class="track"><div class="bar" style="width:${(c.share / max) * 60}%;min-width:2px;${active ? "" : "opacity:.45"}"></div><span class="val">${c.count} 件 (${fmtPct(c.share)})</span></div><div class="small">${chips}</div></div>`;
   }
   html += `</div>`;
@@ -675,8 +675,8 @@ function renderEvidence() {
   html += `<dl class="kv"><dt>測定値</dt><dd>${aa ? `<a href="https://artificialanalysis.ai/" rel="noopener">${esc(aa.attribution)}</a> の API(取得 ${esc(aa.retrieved)})。エフォート別に別の行で測られ、ハーネスは mini-swe-agent に固定。速さの測定条件は入力 ${aa.prompt_length_tokens ?? "?"} トークン。` : "—"}</dd>
     <dt>区間の計算</dt><dd>AA は信頼区間を公開していないので、課題数から Newcombe(1998)の区間を、基準を選ぶたびにこのページ内で計算する(読み込み時に Rust の計算と突き合わせる)。2 つのモデルを独立な標本として扱うので、同じ課題での対応を無視する分、区間は広めに出て、同等を言い過ぎない側に倒れる。</dd>
     <dt>判定の方法</dt><dd>同等性検定(TOST、Lakens 2017)。差が有意でないことは同等の証拠にならないので、区間が許容幅に収まって初めて「同等」と言う。</dd>
-    <dt>採点の偏り</dt><dd>AA-LCR と HLE は GPT 系の LLM(GPT-5.6 Luna (medium))が、参照解答との等価判定をしている。Claude の答えを GPT が採点する構図なので、この 2 つで GPT が有利に出る偏りがありうる(大きさは未確認。AA は採点者を替えた結果を公開していない)。</dd>
-    <dt>速さ</dt><dd>最初のトークンまでの時間は、エフォートで桁が変わる(思考の長さ)。区間は無く、点推定の比で見る。</dd></dl>`;
+    <dt>採点の偏り</dt><dd>AA-LCR と HLE は GPT 系の LLM(GPT-5.6 Luna (medium))が、参照解答との等価判定をしている。Claude の答えを GPT が採点する構図なので、この 2 つで GPT が有利に出る偏りがあり得る(大きさは未確認。AA は採点者を替えた結果を公開していない)。</dd>
+    <dt>速さ</dt><dd>最初のトークンまでの時間は、エフォートで桁が変わる(思考の長さ)。区間はなく、点推定の比で見る。</dd></dl>`;
   const nh = D.native_harness;
   if (nh.length) {
     html += `<h2 style="margin-top:16px;font-size:15px">純正ハーネスでの実測(判定に使わない注記)</h2><p class="small">Terminal-Bench 公式の leaderboard にある、各社の純正ハーネスでの値(max のみ)。AA の mini-swe-agent での値との差の向きがモデルごとに揃わないので、ある段階の差を他のエフォートへ当てはめる補正はしていない。</p><div class="scroll"><table><thead><tr><th scope="col">モデル(max)</th><th scope="col">純正ハーネス</th><th scope="col">AA(mini-swe-agent)</th><th scope="col">差</th></tr></thead><tbody>` +

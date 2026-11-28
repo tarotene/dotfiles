@@ -53,7 +53,7 @@ fn full_payload_reports_mode_and_branch() {
 
 #[test]
 fn missing_permission_mode_keeps_branch() {
-    // #305 の回帰: mode が無くても cwd(=branch)が生き残る。
+    // #305 の回帰: mode がなくても cwd(=branch)が生き残る。
     let h = Harness::new();
     let repo = h.git_repo("a", "main");
     let r = h.run(
@@ -322,7 +322,7 @@ fn pre_tool_use_first_send_even_with_empty_mode() {
 
 #[test]
 fn state_file_trailing_newline_is_ignored() {
-    // `last="$(cat state)"` は末尾改行を落とす
+    // `last="$(cat state)"` は末尾改行を除去する
     let h = Harness::new();
     std::fs::write(h.mode_state(), "plan\n\n").unwrap();
     let r = h.run(

@@ -23,11 +23,11 @@ fn gate_follows_config_records_and_escape_hatch() {
     std::env::set_var("XDG_STATE_HOME", dir.path().join("state"));
     std::env::remove_var("SKIP_JA_POLISH_GATE");
 
-    // 1. 設定ファイルが無い機体(ja-polish を有効にしていない)では、何も検査しない。
+    // 1. 設定ファイルがない機体(ja-polish を有効にしていない)では、何も検査しない。
     assert!(gate::hook(Agent::Claude, &raw_commit()).is_none());
     assert!(gate::hook(Agent::Claude, "not json").is_none());
 
-    // 2. 設定ファイルがあり、記録が無い: 拒否。
+    // 2. 設定ファイルがあり、記録がない: 拒否。
     let cfg_dir = dir.path().join("config/dotfiles");
     std::fs::create_dir_all(&cfg_dir).unwrap();
     std::fs::write(cfg_dir.join("ja-polish.toml"), "model = \"m\"\n").unwrap();
@@ -87,7 +87,7 @@ fn gate_follows_config_records_and_escape_hatch() {
     assert!(gate::hook(Agent::Claude, &mcp_drafted).is_none());
 
     // 7. ja-polish が動けない間(直近 5 件の記録がすべて素通し)は、通していない段落でも拒否しない。
-    //    往復を求めても、素通しが増えるだけだからである(API キーが無い機体の症状)。
+    //    往復を求めても、素通しが増えるだけだからである(API キーがない機体の症状)。
     let entries: Vec<records::Entry> = (0..records::UNAVAILABLE_RUN)
         .map(|i| records::Entry::skipped(format!("unavailable{i}"), "m", "No key found"))
         .collect();

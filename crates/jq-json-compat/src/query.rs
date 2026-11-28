@@ -15,7 +15,7 @@ fn raw(v: &J) -> String {
     }
 }
 
-/// jq の `.key`。object なら値(無ければ null)、null なら null、
+/// jq の `.key`。object なら値(なければ null)、null なら null、
 /// それ以外は jq のエラー(`Cannot index ...`)で、`None`。
 pub fn index<'a>(v: &'a J, key: &str) -> Option<&'a J> {
     static NULL: J = J::Null;

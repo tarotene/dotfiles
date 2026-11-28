@@ -231,7 +231,7 @@ fn list_open_orders_by_recurrence_and_set_status_closes_the_cycle() {
     // 該当なしは失敗。
     let r = run_args(gate_in(&e, &v, &p), &["--set-status", "無い", "dropped"]);
     assert_eq!(r.code, 1);
-    assert!(r.stderr.contains("該当するノートが無い"), "{}", r.stderr);
+    assert!(r.stderr.contains("該当するノートがない"), "{}", r.stderr);
 }
 
 #[test]

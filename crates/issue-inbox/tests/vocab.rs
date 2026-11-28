@@ -31,7 +31,7 @@ fn examples_are_adr_or_issue_numbers_of_this_repository() {
                     .unwrap_or_else(|_| panic!("{}: '{ex}' は ADR-<数字> の形でない", s.id));
                 assert!(
                     adrs.contains(&n),
-                    "{}: '{ex}' に対応する docs/adr/<番号>-*.md が無い",
+                    "{}: '{ex}' に対応する docs/adr/<番号>-*.md がない",
                     s.id
                 );
             } else if let Some(n) = ex.strip_prefix('#') {

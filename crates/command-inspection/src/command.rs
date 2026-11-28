@@ -10,7 +10,7 @@
 //!   コマンド位置には来ない。
 //! - 1 範囲 = 対象コマンドの出現位置から次の対象コマンドの直前まで。区切りを
 //!   シェル metachar にしないのは、`--body "$(cat <<'EOF' … EOF)"` の本文が
-//!   metachar を含みうるため(metachar で切ると本文が後段に落ちる)。
+//!   metachar を含み得るため(metachar で切ると本文が後段から漏れる)。
 //!   `gh pr create --body "…フッター…" && gh pr comment 1 --body "短い"` で
 //!   comment 側が create 側のフッターで通ってしまうのを防ぐため、範囲ごとに
 //!   独立に判定する。
@@ -98,7 +98,7 @@ impl ParsedCommand {
 }
 
 /// bash の `decide()` 全体: 範囲ごとに `judge` を呼び、最初の deny 理由を
-/// 返す(1 件でも deny なら deny)。パースできない・対象が無い・全範囲が
+/// 返す(1 件でも deny なら deny)。パースできない・対象がない・全範囲が
 /// 通れば `None`。
 pub fn first_deny<K, F, J>(cmd: &str, is_target_at: F, judge: J) -> Option<String>
 where
@@ -160,7 +160,7 @@ mod tests {
         assert_eq!(r[0].tokens.first().map(String::as_str), Some("/usr/bin/gh"));
         // 範囲は次の対象の直前まで(区切りも含む)
         assert_eq!(r[0].tokens.last().map(String::as_str), Some("&"));
-        // split_heredoc が各行に足す `\n` も区切りトークンとして残る(bash と同じ)
+        // split_heredoc が各行に追加する `\n` も区切りトークンとして残る(bash と同じ)
         assert_eq!(r[1].tokens, ["gh", "pr", "create", "\n"]);
     }
 

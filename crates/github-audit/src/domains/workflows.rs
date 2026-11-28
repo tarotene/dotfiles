@@ -74,7 +74,7 @@ pub fn quality_status_checks(text: &str) -> Option<String> {
 }
 
 /// 既定ブランチについての入力(ADR-1005 D3・D4)。既定値(名前が空)は「情報なし」で、
-/// 何も報告しない(既定ブランチの無い空のリポジトリ、CI の無いリポジトリ、取得失敗)。
+/// 何も報告しない(既定ブランチのない空のリポジトリ、CI のないリポジトリ、取得失敗)。
 #[derive(Debug, Clone, Default)]
 pub struct DefaultBranch<'a> {
     /// 既定ブランチの名前。
@@ -130,7 +130,7 @@ pub fn judge_workflows(
         }
         for f in default_branch.failed_workflows {
             // いま `.github/workflows/` にあるファイルの run だけ(消した workflow の
-            // 古い赤は直しようが無い)。
+            // 古い赤は直しようがない)。
             if gql.has_workflow_file(f) {
                 missing.push(format!("default-branch-run-failed:{f}"));
             }
@@ -143,7 +143,7 @@ pub fn judge_workflows(
 /// だけで走るのが設計)は、D3 の対象にしない。
 const RESERVED_WORKFLOWS: [&str; 2] = ["ci.yml", "pr-title.yml"];
 
-/// workflow の `on:` から、D3 の判定に要る事実だけを読んだもの。
+/// workflow の `on:` から、D3 の判定に必要な事実だけを読んだもの。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Triggers {
     /// `pull_request` があり、`types` が省略されているか `opened` / `synchronize` を含む
@@ -155,9 +155,9 @@ pub struct Triggers {
 }
 
 /// PR のコンテキスト(`github.event.pull_request` / `github.event.number` / `gh pr `)を使うか。
-/// 使う workflow(プレビュー・plan のコメント・PR 本文のリンク検査など)は PR が無い push では
+/// 使う workflow(プレビュー・plan のコメント・PR 本文のリンク検査など)は PR がない push では
 /// 意味のある実行ができないので、D3 の対象(main で走らせて失敗を拾う検査)にしない。
-/// 実アカウントの 2026-10-25 の走査で、この除外が無いと 5 件すべてがこの形の誤報だった。
+/// 実アカウントの 2026-10-25 の走査で、この除外がないと 5 件すべてがこの形の誤報だった。
 fn uses_pr_context(text: &str) -> bool {
     ["github.event.pull_request", "github.event.number", "gh pr "]
         .iter()
@@ -208,7 +208,7 @@ fn inline_list(v: &str) -> Vec<String> {
 }
 
 /// 1 つの trigger の本体(`push:` の下の行)から、`key:` の値の列を読む。インラインの
-/// `[a, b]`、`- item` の列、単一の値の 3 形。`key:` が無ければ `None`。
+/// `[a, b]`、`- item` の列、単一の値の 3 形。`key:` がなければ `None`。
 fn list_values(body: &[&str], key: &str) -> Option<Vec<String>> {
     let prefix = format!("{key}:");
     let (idx, line) = body
@@ -256,7 +256,7 @@ fn glob_match(pattern: &str, name: &str) -> bool {
     go(pattern.as_bytes(), name.as_bytes())
 }
 
-/// workflow ファイルの `on:` を、D3 の判定に要る範囲だけ行ベースで読む(2 スペース刻み。
+/// workflow ファイルの `on:` を、D3 の判定に必要な範囲だけ行ベースで読む(2 スペース刻み。
 /// ADR-591 の `parse_ci_yaml` と同じく、汎用の YAML パーサを入れない)。
 pub fn parse_triggers(text: &str, default_branch: &str) -> Triggers {
     let lines: Vec<&str> = text.lines().collect();
@@ -332,7 +332,7 @@ pub fn parse_triggers(text: &str, default_branch: &str) -> Triggers {
                         .filter(|b| !b.starts_with('!'))
                         .any(|b| glob_match(b, default_branch)),
                     (None, Some(ig)) => !ig.iter().any(|b| glob_match(b, default_branch)),
-                    // filter が無い `push:` は全ブランチ。`tags:` だけなら tag の push だけ。
+                    // filter がない `push:` は全ブランチ。`tags:` だけなら tag の push だけ。
                     (None, None) => tags.is_none(),
                 };
                 if hit {

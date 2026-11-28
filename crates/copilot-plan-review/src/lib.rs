@@ -296,7 +296,7 @@ fn prompt_carryover(open: &[Value]) -> String {
     s
 }
 
-/// `build_prompt`(コマンド置換と同じく末尾改行を落とす)。
+/// `build_prompt`(コマンド置換と同じく末尾改行を除去する)。
 pub fn build_prompt(lens: &str, plan_file: &str, open: &[Value]) -> String {
     let s = format!(
         "{}{}{}",
@@ -337,7 +337,7 @@ fn lexical(base: &Path, rel: &Path) -> PathBuf {
     out
 }
 
-/// ANSI の CSI シーケンス(`ESC [ … 終端バイト`)と残りの制御文字を落とす。
+/// ANSI の CSI シーケンス(`ESC [ … 終端バイト`)と残りの制御文字を除去する。
 fn strip_terminal_escapes(line: &str) -> String {
     let mut out = String::new();
     let mut chars = line.chars().peekable();
@@ -450,7 +450,7 @@ fn run_critic(
 
 /// `run_critics` の結果: 成功した critic(`{lens, data}`)と失敗 lens。
 /// `reasons` は失敗 lens のうち原因(copilot の stderr 先頭行・タイムアウト)を
-/// 取れたものの `(lens, 原因)`。応答が空・不正 JSON・スキーマ不適合の lens には無い。
+/// 取れたものの `(lens, 原因)`。応答が空・不正 JSON・スキーマ不適合の lens にはない。
 #[derive(Debug, Default)]
 pub struct CriticRun {
     pub critics: Vec<Value>,
@@ -459,7 +459,7 @@ pub struct CriticRun {
 }
 
 impl CriticRun {
-    /// fail-open の文言に続ける原因の行。原因が 1 件も無ければ空文字列。
+    /// fail-open の文言に続ける原因の行。原因が 1 件もなければ空文字列。
     pub fn reasons_text(&self) -> String {
         if self.reasons.is_empty() {
             return String::new();
@@ -573,20 +573,20 @@ pub fn advisory(cfg: &Config, args: &[String]) -> i32 {
     };
     let run = run_critics(cfg, plan, &workdir, &[], lenses);
     if run.critics.is_empty() {
-        eprintln!("copilot レビューの実行に失敗しました（タイムアウト・未ログイン・モデル利用不可・ネットワーク等）。{}", run.reasons_text());
+        eprintln!("copilot レビューの実行に失敗しました(タイムアウト・未ログイン・モデル利用不可・ネットワーク等)。{}", run.reasons_text());
         return 1;
     }
     let j = judge::judge("1", &[], &cfg.gate_severities, &run.critics);
     println!("{}", judge::render_log(&j));
     if !run.failed.is_empty() {
         eprintln!(
-            "（注意: lens {} が失敗したため残りの critic のみで判定しています）",
+            "(注意: lens {} が失敗したため残りの critic のみで判定しています)",
             run.failed.join(", ")
         );
     }
     let w = judge::warn_text(&j.warn);
     if !w.is_empty() {
-        eprintln!("（注意: {w}）");
+        eprintln!("(注意: {w})");
     }
     0
 }
@@ -598,7 +598,7 @@ pub fn advisory(cfg: &Config, args: &[String]) -> i32 {
 /// hook の stdout と終了コード(常に 0)。
 /// gate-events.jsonl に `fail-open` / `pass` を残す(#822)。同じ gate の最後の `pass` より
 /// 後の `fail-open` を数えれば、「壊れたまま素通りし続けている」ことが状態ファイル無しで
-/// 分かる(`gate-failopen-advisory` が SessionStart で読む)。copilot が無い無音の素通り
+/// 分かる(`gate-failopen-advisory` が SessionStart で読む)。copilot がない無音の素通り
 /// (ADR-0005 の設計上の fail-open)と、プラン本文を取れない素通りは、依存先の不調ではない
 /// ので記録しない。記録は best-effort で、判定の成否に影響させない。
 fn record_gate_event(decision: &str) {
@@ -641,7 +641,7 @@ fn precheck_deny_reason(bin: &str, limit: Duration, input: &str) -> Option<Strin
     if !Path::new(bin).is_file() {
         return None;
     }
-    // `<<<"$INPUT"`: INPUT は `$(cat)` で末尾改行が落ち、here-string が 1 個足す。
+    // `<<<"$INPUT"`: INPUT は `$(cat)` で末尾改行が除去され、here-string が 1 個追加する。
     let stdin = format!("{}\n", chomp(input));
     let (st, out) = process_control::output_with_timeout(
         &mut Command::new(bin),
@@ -726,7 +726,7 @@ impl Hook<'_> {
 
 追加のレビューは行いません。**AskUserQuestion で、この状態のまま実装に進んでよいか (GO / NO-GO) をユーザーに確認すること。** あなたの判断で未解消のまま進めてはならない。
 
-- GO なら、そのまま再度 ExitPlanMode を呼ぶ（次回は素通ります）。
+- GO なら、そのまま再度 ExitPlanMode を呼ぶ(次回は素通ります)。
 - NO-GO なら、ExitPlanMode を呼ばずにプランの修正を続けること。
 
 --- 未解消の指摘 ---
@@ -739,12 +739,12 @@ MINOR/NIT は {} を参照。レビュー全文: {log}",
     }
 }
 
-/// `${warn:+\n\n（注意: $warn）}`。
+/// `${warn:+\n\n(注意: $warn)}`。
 fn warn_suffix(warn: &str) -> String {
     if warn.is_empty() {
         String::new()
     } else {
-        format!("\n\n（注意: {warn}）")
+        format!("\n\n(注意: {warn})")
     }
 }
 
@@ -900,7 +900,7 @@ pub fn hook(cfg: &Config, raw_input: &str) -> String {
         }
         Some(PlanSource::File(p)) => p.to_string_lossy().into_owned(),
         None => {
-            return pass_through("Copilot プランレビュー: プラン本文を取得できなかったためスキップしました（tool_input.plan / planFilePath なし、~/.claude/plans/ も空）。");
+            return pass_through("Copilot プランレビュー: プラン本文を取得できなかったためスキップしました(tool_input.plan / planFilePath なし、~/.claude/plans/ も空)。");
         }
     };
 
@@ -925,7 +925,7 @@ pub fn hook(cfg: &Config, raw_input: &str) -> String {
     if run.critics.is_empty() {
         record_gate_event("fail-open");
         return pass_through(&format!(
-            "Copilot プランレビュー: 実行に失敗しました（タイムアウト {}s・未ログイン・ネットワーク等）。fail-open で通過させます。ラウンドは消費していません。{}",
+            "Copilot プランレビュー: 実行に失敗しました(タイムアウト {}s・未ログイン・ネットワーク等)。fail-open で通過させます。ラウンドは消費していません。{}",
             cfg.timeout_raw,
             run.reasons_text()
         ));
@@ -989,13 +989,13 @@ pub fn hook(cfg: &Config, raw_input: &str) -> String {
             );
         }
         return h.deny(&format!(
-            "Copilot によるプランレビューの結果、実装をブロックする指摘が {open_n} 件あります（ラウンド {round}/{max_raw}、新規 {} 件 / 前ラウンドから未解消 {} 件）。
+            "Copilot によるプランレビューの結果、実装をブロックする指摘が {open_n} 件あります(ラウンド {round}/{max_raw}、新規 {} 件 / 前ラウンドから未解消 {} 件)。
 
 対応の方針:
 
 - **BLOCKER / MAJOR だけが対応対象**です。MINOR/NIT は {backlog_file} に退避済みで、いま直す必要はありません。
-- [TECHNICAL] の指摘: リポジトリ等の証拠で検証し、妥当なら反映してください。**反証できた指摘は、反証の根拠をプランに明記して却下してよい**（却下は正当な帰結です）。
-- [NEEDS_DECISION] の指摘: 勝手に採否を判断してプランに反映してはいけません。レビュアーの意見はユーザーの決定ではありません。必ず AskUserQuestion でユーザーに論点と選択肢（あなたの推奨付き）を提示し、回答を得てから修正してください。
+- [TECHNICAL] の指摘: リポジトリ等の証拠で検証し、妥当なら反映してください。**反証できた指摘は、反証の根拠をプランに明記して却下してよい**(却下は正当な帰結です)。
+- [NEEDS_DECISION] の指摘: 勝手に採否を判断してプランに反映してはいけません。レビュアーの意見はユーザーの決定ではありません。必ず AskUserQuestion でユーザーに論点と選択肢(あなたの推奨付き)を提示し、回答を得てから修正してください。
 - 「もっと良いプランが存在する」ことは指摘理由になりません。任意の改善提案として書かれているものがあれば無視してよい。
 
 対応が済んでから再度 ExitPlanMode を呼んでください。次のラウンドでは、ここに挙がった各指摘が解消されたか / 反証されたか / 未解消かが判定されます。{}
@@ -1028,10 +1028,10 @@ pub fn hook(cfg: &Config, raw_input: &str) -> String {
             .filter(|f| f.get("severity").and_then(Value::as_str) == Some("BLOCKER"))
             .count();
         let mut note = format!(
-            "前ラウンドの指摘はすべて解消 / 却下されました（closer ラウンド {round}/{max_raw}）。"
+            "前ラウンドの指摘はすべて解消 / 却下されました(closer ラウンド {round}/{max_raw})。"
         );
         if serious_n != 0 {
-            note += &format!("closer は carry-over 判定専用なので、新たに報告された BLOCKER/MAJOR {serious_n} 件（うち BLOCKER {blocker_n} 件）は gate 対象にせず backlog に退避しました。実装前に {backlog_file} を確認してください。");
+            note += &format!("closer は carry-over 判定専用なので、新たに報告された BLOCKER/MAJOR {serious_n} 件(うち BLOCKER {blocker_n} 件)は gate 対象にせず backlog に退避しました。実装前に {backlog_file} を確認してください。");
         }
         return pass_through(&format!(
             "Copilot プランレビュー: {note}backlog は計 {backlog_n} 件。全文: {review_log}{}",
@@ -1040,14 +1040,14 @@ pub fn hook(cfg: &Config, raw_input: &str) -> String {
     }
 
     pass_through(&format!(
-        "Copilot プランレビュー: 実装をブロックする指摘はありません（ラウンド {round}/{max_raw}）。MINOR/NIT {backlog_n} 件は {backlog_file} に退避しました。全文: {review_log}{}",
+        "Copilot プランレビュー: 実装をブロックする指摘はありません(ラウンド {round}/{max_raw})。MINOR/NIT {backlog_n} 件は {backlog_file} に退避しました。全文: {review_log}{}",
         warn_suffix(&warn)
     ))
 }
 
 /// エントリポイント。終了コードを返す。
 pub fn run(args: &[String]) -> i32 {
-    // 生成物はプラン本文由来のテキストを含むため 0600 / 0700 に落とす(umask 077)。
+    // 生成物はプラン本文由来のテキストを含むため 0600 / 0700 に制限する(umask 077)。
     // SAFETY: umask はプロセス全体の属性を書き換えるだけで、メモリ安全性に関与しない。
     unsafe {
         libc::umask(0o077);

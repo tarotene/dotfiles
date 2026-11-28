@@ -109,7 +109,7 @@ pub fn split_us(line: &str, n: usize) -> Vec<String> {
 }
 
 /// `IFS=$'\t' read -r a b c ...`(n 変数)の再現。タブは IFS 空白扱いなので
-/// 先頭タブは落ち、連続タブは 1 つに畳まれ、最後の変数の末尾タブも落ちる。
+/// 先頭タブは除去され、連続タブは 1 つに畳まれ、最後の変数の末尾タブも除去される。
 /// git-prune-worktrees の orphaned 削除ループが実際にこの読み方をして
 /// いる(render だけが \x1f 方式)ため、挙動を揃える。
 pub fn read_tab_ws(line: &str, n: usize) -> Vec<String> {
@@ -208,7 +208,7 @@ pub fn run_pre_act_hook(hook_env: &str) -> Exit {
 }
 
 /// `date +%Y-%m-%dT%H:%M:%S%z`(ローカル時刻・数値オフセット)。bash 版と
-/// 同じ出力にするため `date` に任せる(std にローカル時刻 API は無い)。
+/// 同じ出力にするため `date` に任せる(std にローカル時刻 API はない)。
 fn timestamp() -> String {
     Command::new("date")
         .arg("+%Y-%m-%dT%H:%M:%S%z")

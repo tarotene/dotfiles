@@ -86,7 +86,7 @@ fn subagent_is_ignored() {
 #[test]
 fn session_end_still_carries_payload_model() {
     // bash 版の挙動: SessionEnd では branch/oshi は取らないが、payload の
-    // model はそのまま送る(コメントは「model が無い」前提)。
+    // model はそのまま送る(コメントは「model がない」前提)。
     let h = Harness::new();
     let repo = h.git_repo("worktree-suisei-ab12", "main");
     h.write_marks("suisei\tX\n");
@@ -241,7 +241,7 @@ fn non_bypass_modes_clear_mode_bypass() {
 
 #[test]
 fn session_end_never_sets_mode_bypass() {
-    // SessionEnd の payload に permission_mode は無いが、あっても出さない
+    // SessionEnd の payload に permission_mode はないが、あっても出さない
     // (終了したペインに赤い bypass を残さない)。
     let h = Harness::new();
     let r = h.run(

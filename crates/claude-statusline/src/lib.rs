@@ -165,7 +165,7 @@ fn tostring(v: &RawValue) -> String {
         Kind::Null => "null".into(),
         Kind::True => "true".into(),
         Kind::False => "false".into(),
-        // 配列・オブジェクトは compact JSON(キー順・数値の書式は jq と細部で異なりうる)
+        // 配列・オブジェクトは compact JSON(キー順・数値の書式は jq と細部で異なり得る)
         Kind::Array | Kind::Object => serde_json::from_str::<serde_json::Value>(v.get())
             .map(|x| x.to_string())
             .unwrap_or_default(),
@@ -242,7 +242,7 @@ fn eval_one(root: &RawValue) -> Result<Payload, JqError> {
     })
 }
 
-/// bash 版の `parse_payload`。stdin に JSON 値が無ければ(空・空白のみ)全項目が空、
+/// bash 版の `parse_payload`。stdin に JSON 値がなければ(空・空白のみ)全項目が空、
 /// 複数あれば先頭を使う(どれかが評価エラーならエラー)。
 pub fn parse_payload(input: &str) -> Result<Payload, JqError> {
     let mut first = None;
@@ -429,7 +429,7 @@ fn format_2f(n: &Num) -> String {
 }
 
 /// `LC_ALL=C printf '%.2f' "$s" 2>/dev/null || printf '%s' "$s"`(bash builtin)。
-/// 数値化に失敗すると、変換できた先頭部分(無ければ 0)を出してから生の値を連結する。
+/// 数値化に失敗すると、変換できた先頭部分(なければ 0)を出してから生の値を連結する。
 pub fn printf_2f(s: &str) -> String {
     let (num, used) = strtold_prefix(s);
     let n = num.unwrap_or(Num::Finite {

@@ -17,28 +17,28 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub struct Entry {
     pub ts_unix: u64,
     pub sha: String,
-    /// `"polished"`(書き直した、または書き直す必要が無いと確かめた)か `"skipped"`(素通し)。
+    /// `"polished"`(書き直した、または書き直す必要がないと確かめた)か `"skipped"`(素通し)。
     pub state: String,
     pub model: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     /// 素通しの原因が、混雑・時間切れのような一時的なもの(再依頼や予備モデルでも通せなかった)か。
-    /// キーの未設定のような恒久的な原因や、照合の外れでは立てない。古い記録には無いので `false`。
+    /// キーの未設定のような恒久的な原因や、照合の外れでは立てない。古い記録にはないので `false`。
     #[serde(default, skip_serializing_if = "is_false")]
     pub transient: bool,
-    /// メール・メッセージの基準(文体規約に例文集を足したもの。`ja-polish --message`)で通した段落か。
+    /// メール・メッセージの基準(文体規約に例文集を追加したもの。`ja-polish --message`)で通した段落か。
     /// 文書の基準で通した段落(古い記録も)は `false`。メール・Slack の下書きの関所は、この印のある段落だけを通す。
     #[serde(default, skip_serializing_if = "is_false")]
     pub message: bool,
     /// 素通しの原因が、無料枠の **1 日の** 上限([`crate::llm::FailureKind::DailyLimit`])か。そのモデルは次の再開まで使えず、
     /// 何段落を求めても通らないので、関所は、この印のある素通しが直近の最後の 1 件なら、記録の件数が足りなくても
-    /// 「動けない」とみなす([`unavailable`])。古い記録には無いので `false`。
+    /// 「動けない」とみなす([`unavailable`])。古い記録にはないので `false`。
     #[serde(default, skip_serializing_if = "is_false")]
     pub daily_limit: bool,
-    /// 書き直しで、モデル(と後段の textlint)が段落の本文を変えたか。`Some(false)` は、モデルが「直す必要が無い」と
-    /// 返した(または、変えずに返した)段落で、記録上は `polished` のまま通る。この印が無いと、劣化したモデルが
+    /// 書き直しで、モデル(と後段の textlint)が段落の本文を変えたか。`Some(false)` は、モデルが「直す必要がない」と
+    /// 返した(または、変えずに返した)段落で、記録上は `polished` のまま通る。この印がないと、劣化したモデルが
     /// 何も直さずに返しても、通した段落として数えられて見えない(2026-11-27、予備の軽量モデルが答えた段落が
-    /// 直近 7 日の 89%)。古い記録・素通しの記録には無い(`None`)ので、率は印のある記録だけで数える。
+    /// 直近 7 日の 89%)。古い記録・素通しの記録にはない(`None`)ので、率は印のある記録だけで数える。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changed: Option<bool>,
 }
@@ -123,7 +123,7 @@ pub fn records_path() -> Option<PathBuf> {
     Some(state_dir()?.join("records.jsonl"))
 }
 
-/// 記録済みの `sha` の集合(書き直した段落も、素通しの段落も含む)。ファイルが無い・読めない行は
+/// 記録済みの `sha` の集合(書き直した段落も、素通しの段落も含む)。ファイルがない・読めない行は
 /// 空・読み飛ばし(関所の判定を記録の不調で止めない)。**関所(投稿・Stop)と `--check` が使う**:
 /// 素通しの段落で止めると、動けない間に何も出せなくなるので、素通しも「通した」とみなす。
 pub fn load(path: &Path) -> HashSet<String> {
@@ -131,7 +131,7 @@ pub fn load(path: &Path) -> HashSet<String> {
 }
 
 /// 書き直した(`state` が `polished`)段落の `sha` の集合。**`ja-polish` コマンドの書き直しが使う**:
-/// 素通しの段落は、動けない間(キーが無い・混雑・時間切れ)に元の文のまま通しただけなので、次に
+/// 素通しの段落は、動けない間(キーがない・混雑・時間切れ)に元の文のまま通しただけなので、次に
 /// 実行したときに書き直しの対象へ戻す。素通しも「通した」とみなす [`load`] のままだと、直ったあとも
 /// 文面を変えない限り二度と書き直されない(2026-11-12 に、時間切れで素通しにした 10 段落で実測した)。
 pub fn load_polished(path: &Path) -> HashSet<String> {
@@ -178,7 +178,7 @@ pub struct TransientRate {
 }
 
 impl TransientRate {
-    /// 一時的な原因の素通しの割合(%)。記録が無ければ 0。
+    /// 一時的な原因の素通しの割合(%)。記録がなければ 0。
     pub fn percent(&self) -> f64 {
         if self.total == 0 {
             0.0
@@ -189,8 +189,8 @@ impl TransientRate {
 }
 
 /// `now_unix` から `window_secs` 秒さかのぼった期間の記録を数える。キーの未設定や照合の外れによる
-/// 素通しは、`transient` の印が無いので、分子に入らない(分母には入る)。`transient` の印を持たない古い記録も
-/// 同じ。ファイルが無い・読めない行は数えない。
+/// 素通しは、`transient` の印がないので、分子に入らない(分母には入る)。`transient` の印を持たない古い記録も
+/// 同じ。ファイルがない・読めない行は数えない。
 pub fn transient_rate(path: &Path, now_unix: u64, window_secs: u64) -> TransientRate {
     let Ok(text) = std::fs::read_to_string(path) else {
         return TransientRate::default();
@@ -219,18 +219,18 @@ pub fn transient_rate(path: &Path, now_unix: u64, window_secs: u64) -> Transient
 pub struct QualityRate {
     pub polished: usize,
     pub fallback: usize,
-    /// `changed` の印を持つ書き直しの数(古い記録は印が無く、分母に入らない)。
+    /// `changed` の印を持つ書き直しの数(古い記録は印がなく、分母に入らない)。
     pub marked: usize,
     pub unchanged: usize,
 }
 
 impl QualityRate {
-    /// 予備のモデルが答えた段落の割合(%)。書き直しが無ければ 0。
+    /// 予備のモデルが答えた段落の割合(%)。書き直しがなければ 0。
     pub fn fallback_percent(&self) -> f64 {
         percent(self.fallback, self.polished)
     }
 
-    /// 本文を変えずに返した段落の割合(%)。印のある記録が無ければ 0。
+    /// 本文を変えずに返した段落の割合(%)。印のある記録がなければ 0。
     pub fn unchanged_percent(&self) -> f64 {
         percent(self.unchanged, self.marked)
     }
@@ -276,7 +276,7 @@ pub const UNAVAILABLE_RUN: usize = 5;
 pub const UNAVAILABLE_WINDOW: u64 = 60 * 60;
 
 /// `ja-polish` が動けない状態か。直近の `UNAVAILABLE_RUN` 件の記録がすべて素通し(`skipped`)で、最後の 1 件が
-/// `UNAVAILABLE_WINDOW` 秒以内なら、動けないとみなす(API キーが無い、LLM に届かない、など)。
+/// `UNAVAILABLE_WINDOW` 秒以内なら、動けないとみなす(API キーがない、LLM に届かない、など)。
 ///
 /// 関所は、この間、通していない段落を拒否しない。本文を書いて `ja-polish` を通して出し直す往復を求めても、結果は
 /// 全部素通しで、書き直しは 1 件も起きない。猶予が過ぎると関所は元に戻り、次の 1 回の往復が、直ったかの確かめになる
@@ -536,7 +536,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("r.jsonl");
         let now = 100_000u64;
-        // 記録が無い・足りない: 動ける(拒否する側に倒す)。
+        // 記録がない・足りない: 動ける(拒否する側に倒す)。
         assert!(!unavailable(&path, now));
         let skips: Vec<Entry> = (0..UNAVAILABLE_RUN as u64 - 1)
             .map(|i| entry_at(now - 60 + i, "skipped"))

@@ -47,13 +47,13 @@ pub struct HeredocSplit {
 /// `<<< "x"` も 2 文字目からの `<<` で一致し heredoc として扱われる —
 /// 移植では bash の実挙動を保つ。同じく、bash 版冒頭のコメントは unmatched
 /// quote と heredoc を「範囲文字列全体をフォールバックで検査」と書くが、実装は
-/// そうなっていない(unmatched quote は素通し、heredoc は本体を本文候補に足す
+/// そうなっていない(unmatched quote は素通し、heredoc は本体を本文候補に追加する
 /// だけ)— これも実挙動のまま。
 pub fn split_heredoc(cmd: &str) -> HeredocSplit {
     let mut out = HeredocSplit::default();
     let mut tag: Option<String> = None;
     // bash は `while read -r line … done <<< "$1"` で読む。herestring が末尾に
-    // `\n` を足すので、読まれる行はちょうど `cmd.split('\n')` になる。
+    // `\n` を追加するので、読まれる行はちょうど `cmd.split('\n')` になる。
     for line in cmd.split('\n') {
         if let Some(t) = &tag {
             if trim_posix_space(line) == t {
@@ -110,7 +110,7 @@ fn heredoc_tag(line: &str) -> Option<String> {
 /// 0 件なら `None`。
 ///
 /// xargs も `read -r -a` も使えない理由(bash 版の実測):
-/// - GNU xargs はクォート内の改行を扱えず "unmatched single quote" で落ちる。
+/// - GNU xargs はクォート内の改行を扱えず "unmatched single quote" で失敗する。
 ///   改行を含む本文は長文コメントの典型。
 /// - 素朴な空白分割では Markdown 本文の `- 箇条書き` で本文が途中で切れ、
 ///   末尾のフッターを常に見失う。
@@ -228,7 +228,7 @@ mod tests {
         assert_eq!(t("a\nb"), ["a", "\n", "b"]);
         assert_eq!(t("''"), [""]);
         assert_eq!(t("a\\ b"), ["a b"]);
-        // 末尾の `\` は空文字を足すだけ(bash の ${s:n:1})
+        // 末尾の `\` は空文字を追加するだけ(bash の ${s:n:1})
         assert_eq!(t("a\\"), ["a"]);
         assert_eq!(t("'本文 - 箇条書き'"), ["本文 - 箇条書き"]);
     }
@@ -256,7 +256,7 @@ mod tests {
         let s = split_heredoc("cat <<'EOF' | gh x\nbody; 1\n  EOF  \nnext");
         assert_eq!(s.command, "cat <<'EOF' | gh x\nnext\n");
         assert_eq!(s.bodies, "body; 1\n");
-        // 閉じタグが無ければ以降すべて本体
+        // 閉じタグがなければ以降すべて本体
         let s = split_heredoc("a <<-TAG\nx\ny");
         assert_eq!(s.command, "a <<-TAG\n");
         assert_eq!(s.bodies, "x\ny\n");

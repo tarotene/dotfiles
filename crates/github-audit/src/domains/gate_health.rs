@@ -8,7 +8,7 @@
 //! - `gate-job-flaky:<job>` — 同じ head SHA で、同じ job が `failure` と `success` の両方を
 //!   出した(再実行で通った)。
 //!
-//! 「落ちたまま main に入ると main の不変条件が壊れるか」(D1 ①)と「外部依存か」は job の
+//! 「失敗したまま main に入ると main の不変条件が壊れるか」(D1 ①)と「外部依存か」は job の
 //! 意味の判断で、ここでは見ない。run ごとに job 一覧を読んで REST を多く払うので、明示指定で
 //! だけ走る([`crate::model::Domain::OPT_IN`])。取得は
 //! [`crate::gh::Gh::fetch_gate_job_runs`]、ここは純粋な判定だけ。
@@ -19,7 +19,7 @@ use std::collections::{BTreeMap, BTreeSet};
 /// 時間の上限(秒)。成功した run の所要時間の p75 がこれを超えたら slow(ADR-1005 D2)。
 pub const SLOW_P75_SECONDS: i64 = 600;
 
-/// p75 を出すのに要る、成功した run の件数の下限。これ未満の job は判定しない。
+/// p75 を出すのに必要な、成功した run の件数の下限。これ未満の job は判定しない。
 pub const MIN_SAMPLES: usize = 3;
 
 /// 読む run の件数(既定ブランチ宛ての PR の、完了した ci.yml の run の新しい順)。
@@ -33,7 +33,7 @@ pub struct GateJobRun {
     pub head_sha: String,
     /// `success` / `failure` / `cancelled` / `skipped` など。
     pub conclusion: String,
-    /// 所要時間(秒)。計算できない(開始・終了の時刻が無い)ものは `None`。
+    /// 所要時間(秒)。計算できない(開始・終了の時刻がない)ものは `None`。
     pub seconds: Option<i64>,
 }
 
@@ -53,10 +53,10 @@ fn sanitize(s: &str) -> String {
         .collect()
 }
 
-/// `jobs` は既定ブランチ宛ての PR の直近の run の全 job。空は「run が無い・取れなかった」で、
+/// `jobs` は既定ブランチ宛ての PR の直近の run の全 job。空は「run がない・取れなかった」で、
 /// 何も報告しない(空データを drift に読まない)。
 pub fn judge_gate_health(gql: &RepoGql, jobs: &[GateJobRun]) -> Finding {
-    // ci.yml が無いリポジトリは workflows ドメインの `ci-yml-missing` が拾う。
+    // ci.yml がないリポジトリは workflows ドメインの `ci-yml-missing` が拾う。
     if !gql.has_workflow_file("ci.yml") {
         return Finding::not_applicable();
     }
@@ -164,7 +164,7 @@ mod tests {
             run("a", "s2", "success", Some(5000)),
         ];
         assert_eq!(judge_gate_health(&gql_with_ci(), &few).verdict, Verdict::Ok);
-        // 失敗・skipped・時刻の無い run は所要時間に数えない。
+        // 失敗・skipped・時刻のない run は所要時間に数えない。
         let noisy = [
             run("a", "s1", "failure", Some(5000)),
             run("a", "s2", "skipped", Some(5000)),

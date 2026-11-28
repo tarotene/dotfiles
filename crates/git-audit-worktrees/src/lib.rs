@@ -61,7 +61,7 @@ pub struct Config {
     pub gh_bin: String,
 }
 
-/// bash の `${HOME:?}` 相当: `HOME` が無ければ bash と同じ文面のエラー。
+/// bash の `${HOME:?}` 相当: `HOME` がなければ bash と同じ文面のエラー。
 fn home_required() -> Result<String, String> {
     process_env::home_opt()
         .map(|h| h.to_string_lossy().into_owned())
@@ -110,7 +110,7 @@ enum Mode {
     Evidence,
 }
 
-/// 標準出力へ書く(EPIPE で落ちないよう結果は捨てる)。
+/// 標準出力へ書く(EPIPE で異常終了しないよう結果は捨てる)。
 fn out(s: &str) {
     let mut o = std::io::stdout().lock();
     let _ = o.write_all(s.as_bytes());
@@ -346,13 +346,13 @@ fn lexical_clean(p: &str) -> String {
     format!("/{}", parts.join("/"))
 }
 
-/// `realpath -m`: 存在する部分は symlink 解決、無い部分は字句的に正規化。
+/// `realpath -m`: 存在する部分は symlink 解決、存在しない部分は字句的に正規化。
 fn realpath_m(p: &str) -> String {
     if let Ok(c) = fs::canonicalize(p) {
         return c.to_string_lossy().into_owned();
     }
     let cleaned = lexical_clean(p);
-    // 存在する最長の祖先を解決してから残りを足す。
+    // 存在する最長の祖先を解決してから残りを追加する。
     let mut cur = cleaned.as_str();
     let mut tail: Vec<&str> = Vec::new();
     loop {
@@ -570,7 +570,7 @@ impl Audit {
         Ok(paths)
     }
 
-    /// 開いておらず・clean・shelve 無しの、候補になりうる worktree か。
+    /// 開いておらず・clean・shelve なしの、候補になり得る worktree か。
     /// scan_orphaned と evidence_worktrees の共通ガード(単一正本)。
     /// `herdr_open` が `None` なら Herdr 到達不能(fail-closed)。
     fn worktree_closed_and_clean(

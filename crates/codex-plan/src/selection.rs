@@ -48,10 +48,7 @@ fn choose(
     current: &Model,
     models: &[Value],
 ) -> Result<Option<Model>> {
-    writeln!(
-        out,
-        "\n{side} — native model/list（全ページ、hiddenを含む）"
-    )?;
+    writeln!(out, "\n{side} — native model/list(全ページ、hiddenを含む)")?;
     for (n, model) in models.iter().enumerate() {
         writeln!(
             out,
@@ -118,7 +115,7 @@ pub fn select(
     let Some(execute) = choose(
         input,
         out,
-        "Auto（実行／native Default）",
+        "Auto(実行／native Default)",
         &current.execute,
         models,
     )?

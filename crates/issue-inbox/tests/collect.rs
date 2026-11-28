@@ -35,7 +35,7 @@ impl Env {
     }
     fn issues(&self, json: &str) {
         fs::write(self.p("issues.json"), json).unwrap();
-        // PR の一覧は、既定で空(PR を使う試験だけが `prs` で書く)。
+        // PR の一覧は、既定で空(PR を使うテストだけが `prs` で書く)。
         if !self.p("prs.json").exists() {
             self.prs("[]");
         }
@@ -99,7 +99,7 @@ fn collect_saves_the_population_and_the_findings_and_the_diff_reports_only_what_
         "{pop}"
     );
 
-    // 何も動いていなければ、差分は無い。
+    // 何も動いていなければ、差分はない。
     let same = e.run(&["--collect-diff", &d, "--repo", "o/r"]);
     assert_eq!(same.status.code(), Some(0));
     assert_eq!(out(&same).trim(), "no changes");
@@ -286,7 +286,7 @@ fn open_prs_are_saved_diffed_and_checked_against_the_files_the_plan_touches() {
         .unwrap()
         .contains("ja-polish.md"));
 
-    // PR が動いていなければ差分は無い。触るパスが重なれば、`!` の行だけが出る。
+    // PR が動いていなければ差分はない。触るパスが重なれば、`!` の行だけが出る。
     assert_eq!(
         out(&e.run(&["--collect-diff", &d, "--repo", "o/r"])).trim(),
         "no changes"
@@ -330,7 +330,7 @@ fn open_prs_are_saved_diffed_and_checked_against_the_files_the_plan_touches() {
         "{text}"
     );
 
-    // --touches に値が無いのは、使い方の誤り。
+    // --touches に値がないのは、使い方の誤り。
     let bad = e.run(&["--collect-diff", &d, "--repo", "o/r", "--touches"]);
     assert_eq!(bad.status.code(), Some(2));
 }

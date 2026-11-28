@@ -3,9 +3,9 @@
 //!
 //! - 対象は、伏せ字つきの段落。コード・URL・参照は伏せ字のまま渡るので、textlint に触られない。
 //! - 規則は、nixpkgs が束ねる `textlint-rule-preset-ja-technical-writing` のうち `ja-no-redundant-expression`
-//!   だけを有効にし(ほかは `PRESET_RULES_OFF` で無効)、辞書があれば `prh` を足す。
+//!   だけを有効にし(ほかは `PRESET_RULES_OFF` で無効)、辞書があれば `prh` を追加する。
 //!   設定は ja-polish が実行のたびに一時ディレクトリへ作る(作業ツリーに `.textlintrc` を置かない)。
-//! - 道具が無い・失敗・時間切れ・段落の数が合わないときは、入力のまま返す。止めない(ja-polish 全体の
+//! - 道具がない・失敗・時間切れ・段落の数が合わないときは、入力のまま返す。止めない(ja-polish 全体の
 //!   fail-open と同じ)。直した結果の照合は、呼び出し側(`polish::polish`)が Gemini の出力と同じ関数でする。
 //! - 全段落を 1 つのファイルにまとめて 1 回だけ起動する(起動に約 1 秒かかるため)。段落は空行で
 //!   区切られ、直しは段落の中に閉じるので、空行で割り戻せる。
@@ -23,7 +23,7 @@ pub trait Fixer: Sync {
     fn fix(&self, texts: &[String]) -> Vec<String>;
 
     /// 段落に残る textlint の指摘の数(直さずに数える)。測定(`ja-polish bench`)が、書き直しの前後で
-    /// 比べるのに使う。道具が無い・失敗したときは `None`。
+    /// 比べるのに使う。道具がない・失敗したときは `None`。
     fn issues(&self, _texts: &[String]) -> Option<usize> {
         None
     }
@@ -45,7 +45,7 @@ const FIX_TIMEOUT: Duration = Duration::from_secs(30);
 const SEP: &str = "\n\n";
 
 /// `textlint-rule-preset-ja-technical-writing` 10.0.1(nixpkgs の固定版)の規則のうち、無効にするもの。
-/// 有効にするのは `ja-no-redundant-expression` だけ。preset が規則を足しても、足された規則は有効のままになるが、
+/// 有効にするのは `ja-no-redundant-expression` だけ。preset が規則を追加しても、追加された規則は有効のままになるが、
 /// 戻りは照合を通るものだけを採るので、意味や記法を壊す直しは入らない。
 const PRESET_RULES_OFF: [&str; 22] = [
     "sentence-length",
@@ -72,7 +72,7 @@ const PRESET_RULES_OFF: [&str; 22] = [
     "no-zero-width-spaces",
 ];
 
-/// textlint の設定(JSON)。`prh` の辞書があれば足す。
+/// textlint の設定(JSON)。`prh` の辞書があれば追加する。
 pub fn rc_json(prh: Option<&Path>) -> serde_json::Value {
     let mut preset = serde_json::Map::new();
     preset.insert("ja-no-redundant-expression".into(), true.into());
@@ -208,7 +208,7 @@ impl Fixer for Textlint {
     }
 }
 
-/// 一時ディレクトリ。落ちても残さないよう、`Drop` で消す。
+/// 一時ディレクトリ。異常終了しても残さないよう、`Drop` で消す。
 struct TempDir(PathBuf);
 
 impl TempDir {
@@ -317,7 +317,7 @@ mod tests {
     #[test]
     fn a_changed_paragraph_count_returns_the_input_unchanged() {
         let dir = tempfile::tempdir().unwrap();
-        // 空行を足して、段落の数を変える。
+        // 空行を追加して、段落の数を変える。
         let bin = fake_bin(dir.path(), "printf '\\n\\nextra\\n' >> \"$4\"");
         let input = v(&["一つ目。", "二つ目。"]);
         assert_eq!(tl(bin).fix(&input), input);

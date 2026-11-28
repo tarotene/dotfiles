@@ -7,7 +7,7 @@
 //! 失敗時の縮退も bash 版に合わせる:
 //! - `gh ... 2>/dev/null || printf '<fallback>'` は「stdout + fallback」
 //! - `list_repos_meta` と GraphQL バッチだけは fail loud(#614、空データを
-//!   「全部無い」と読んで全リポジトリ規模の偽 drift を出さないため)。
+//!   「全部ない」と読んで全リポジトリ規模の偽 drift を出さないため)。
 //!   この 2 つは gh の stderr もそのまま通す。
 
 use crate::domains::annotations::JobWarnings;
@@ -270,11 +270,11 @@ hasWikiEnabled,hasProjectsEnabled,createdAt,pushedAt,isArchived,viewerPermission
     }
 
     /// bash: `fetch_repo_settings` の生 JSON。squash_merge_commit_title 等は
-    /// REST にしか無い(GraphQL の Repository 型に無い、2026-09-22 確認)。
+    /// REST にしかない(GraphQL の Repository 型にない、2026-09-22 確認)。
     /// 失敗は `{}`(drift 側に倒れる)、JSON として読めない出力は null。
     ///
     /// 非公開リポジトリの repo オブジェクトは `security_and_analysis` を含まない
-    /// ので、Dependabot の状態が無いときは専用 endpoint
+    /// ので、Dependabot の状態がないときは専用 endpoint
     /// (`GET repos/O/R/automated-security-fixes` → `{"enabled": bool}`)に
     /// 引き直し、答えを `status` へ畳み込む(bash 版 #678)。引き直しも失敗
     /// したら欠落のまま残し、drift 側に倒す。
@@ -407,7 +407,7 @@ hasWikiEnabled,hasProjectsEnabled,createdAt,pushedAt,isArchived,viewerPermission
     }
 
     /// bash: `fetch_latest_pr_title_job_names`。pr-title.yml の最新 run の
-    /// job 名。run が一度も無ければ空(drift 扱いにしない)。
+    /// job 名。run が一度もなければ空(drift 扱いにしない)。
     pub fn fetch_latest_pr_title_job_names(&self, repo: &str) -> Vec<String> {
         let r = self.run(
             &[
@@ -474,8 +474,8 @@ hasWikiEnabled,hasProjectsEnabled,createdAt,pushedAt,isArchived,viewerPermission
     ///   `branches: [main]` で動く `ci.yml` は、その PR では走らない。
     ///
     /// どちらも live の ruleset と workflow は正しいのに `required-context-unreportable`
-    /// を誤報する。条件に合う PR が無い・PR が無い・取得できないときは `None`
-    /// (ground truth が無いので、報告不能と判定しない)。
+    /// を誤報する。条件に合う PR がない・PR がない・取得できないときは `None`
+    /// (ground truth がないので、報告不能と判定しない)。
     ///
     /// `gh` に射影させて最近の 30 件だけを持ち帰り、選択は手元で行う(射影後の JSON
     /// を返すスタブで検査できる)。
@@ -518,7 +518,7 @@ hasWikiEnabled,hasProjectsEnabled,createdAt,pushedAt,isArchived,viewerPermission
     }
 
     /// bash: `fetch_latest_pr_head_job_names`(ADR-503)。最新 PR の head が
-    /// 報告した job 名。対象の PR が無ければ空。
+    /// 報告した job 名。対象の PR がなければ空。
     pub fn fetch_latest_pr_head_job_names(&self, repo: &str) -> Vec<String> {
         match self.latest_pr_head_sha(repo) {
             Some(sha) => self.fetch_head_sha_job_names(repo, &sha),
@@ -567,7 +567,7 @@ hasWikiEnabled,hasProjectsEnabled,createdAt,pushedAt,isArchived,viewerPermission
     }
 
     /// bash: `fetch_graphql_batch`。チャンクごとに 1 クエリ。失敗は全体を
-    /// アボートする — 空オブジェクトに縮退すると「全ファイルが無い」と
+    /// アボートする — 空オブジェクトに縮退すると「全ファイルがない」と
     /// 読まれ、全リポジトリ規模の偽 drift になるため。
     pub fn fetch_graphql_batch(
         &self,
@@ -625,7 +625,7 @@ fn dependabot_status_from_endpoint(out: &str) -> Option<&'static str> {
 }
 
 /// `.security_and_analysis.dependabot_security_updates.status = $s`(途中の
-/// オブジェクトが無ければ作り、兄弟のキーは残す)。
+/// オブジェクトがなければ作り、兄弟のキーは残す)。
 fn set_dependabot_status(rest: &mut Value, status: &str) {
     let Some(root) = rest.as_object_mut() else {
         return;

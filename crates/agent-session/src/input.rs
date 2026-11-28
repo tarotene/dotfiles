@@ -81,9 +81,9 @@ struct RawInput {
 pub struct HookInput {
     /// ツール名。Copilot の小文字 `bash` は `Bash` に正規化する。
     pub tool_name: String,
-    /// `tool_input`(Copilot は `toolArgs`)。無ければ `Value::Null`。
+    /// `tool_input`(Copilot は `toolArgs`)。なければ `Value::Null`。
     pub tool_input: Value,
-    /// PostToolUse の `tool_response`。無ければ `Value::Null`。
+    /// PostToolUse の `tool_response`。なければ `Value::Null`。
     pub tool_response: Value,
     pub session_id: String,
     pub hook_event_name: String,
@@ -131,7 +131,7 @@ impl HookInput {
             .filter(|c| !c.is_empty())
     }
 
-    /// クラスタ E: `CLAUDE_PROJECT_DIR` を優先し、無ければ `.cwd`。
+    /// クラスタ E: `CLAUDE_PROJECT_DIR` を優先し、なければ `.cwd`。
     /// 実在するディレクトリだけを返す。
     pub fn project_dir(&self) -> Option<PathBuf> {
         self.project_dir_with(std::env::var_os("CLAUDE_PROJECT_DIR").map(PathBuf::from))
@@ -145,7 +145,7 @@ impl HookInput {
             .filter(|p| p.is_dir())
     }
 
-    /// クラスタ D: `.cwd` が実在すればそれ、無ければ `$HOME`。bash 版の
+    /// クラスタ D: `.cwd` が実在すればそれ、なければ `$HOME`。bash 版の
     /// `[[ -d $CWD ]] || CWD="$HOME"; cd "$CWD"` の移動先。
     ///
     /// 移動(`set_current_dir`)はしない。作業ディレクトリはプロセス全体の状態で、規則を別スレッドで

@@ -30,7 +30,7 @@ pub const EFFORT_VOCABULARY: [&str; 8] = [
     "reasoning",
     "non-reasoning",
 ];
-/// 語彙に当たる括弧が無い行の、エフォートの名前。
+/// 語彙に当たる括弧がない行の、エフォートの名前。
 pub const DEFAULT_EFFORT: &str = "default";
 
 fn effort_rank(effort: &str) -> usize {
@@ -116,15 +116,15 @@ pub struct Report {
     pub providers: Vec<Provider>,
     /// 自動登録のモデル(生成ブロックに書く)。
     pub models: Vec<Model>,
-    /// 手登録・自動登録の全測定値(応答に無い行は、前回の値を持ち越す)。
+    /// 手登録・自動登録の全測定値(応答にない行は、前回の値を持ち越す)。
     pub measurements: Vec<Measurement>,
-    /// 登録済みなのに応答に無い行(最後の値は持ち越す)。
+    /// 登録済みなのに応答にない行(最後の値は持ち越す)。
     pub missing: Vec<Missing>,
-    /// 手登録のモデルで、応答に 1 行も無いもの(`status` は手登録の部分なので、人が `retired` にする)。
+    /// 手登録のモデルで、応答に 1 行もないもの(`status` は手登録の部分なので、人が `retired` にする)。
     pub retire_candidates: Vec<String>,
     /// 今回、新しく自動登録したモデル ID。
     pub added: Vec<String>,
-    /// 今回、応答に 1 行も無くなって `retired` にした自動登録のモデル ID。
+    /// 今回、応答に 1 行もなくなって `retired` にした自動登録のモデル ID。
     pub retired: Vec<String>,
     pub conflicts: Vec<Conflict>,
     pub skipped: Vec<Skipped>,
@@ -141,7 +141,7 @@ struct Row<'a> {
     scores: BTreeMap<String, f64>,
 }
 
-/// 有限で 0 以上の数だけ(カタログの検査が拒否する値を、書き出す前に落とす)。
+/// 有限で 0 以上の数だけ(カタログの検査が拒否する値を、書き出す前に除外する)。
 fn number(v: &Value) -> Option<f64> {
     v.as_f64().filter(|x| x.is_finite() && *x >= 0.0)
 }
@@ -182,11 +182,11 @@ fn measurement(
         effort: effort.to_owned(),
         aa_name: row
             .name
-            .ok_or_else(|| format!("AA の行 {} に name が無い", row.id))?
+            .ok_or_else(|| format!("AA の行 {} に name がない", row.id))?
             .to_owned(),
         aa_slug: row
             .slug
-            .ok_or_else(|| format!("AA の行 {} に slug が無い", row.id))?
+            .ok_or_else(|| format!("AA の行 {} に slug がない", row.id))?
             .to_owned(),
         retrieved: retrieved.to_owned(),
         release_date: row.release.map(str::to_owned),
@@ -231,7 +231,7 @@ pub fn collect(
     let data = root
         .get("data")
         .and_then(Value::as_array)
-        .ok_or("AA の応答に data の配列が無い")?;
+        .ok_or("AA の応答に data の配列がない")?;
     if root.get("status").is_some_and(|s| s.as_u64() != Some(200)) {
         return Err("AA の応答 status が 200 ではない".into());
     }
@@ -242,7 +242,7 @@ pub fn collect(
                 .is_none_or(str::is_empty)
         })
     {
-        return Err("AA の応答に行が無いか、行 ID が不正".into());
+        return Err("AA の応答に行がないか、行 ID が不正".into());
     }
     let rows: Vec<Row> = data.iter().filter_map(|r| parse_row(base, r)).collect();
     let by_id: BTreeMap<&str, &Row> = rows.iter().map(|r| (r.id, r)).collect();
@@ -399,7 +399,7 @@ pub fn collect(
 
     // ---- 行をモデルへまとめる。
     // 既知の行は、前回のモデル ID へ(名前が変わっても別モデルにならない)。未知の行は、同じ
-    // (提供元, 基本名) の既知の行があればそのモデルへ、無ければ新しいモデルへ。
+    // (提供元, 基本名) の既知の行があればそのモデルへ、なければ新しいモデルへ。
     let mut by_name: BTreeMap<(&str, &str), &str> = BTreeMap::new();
     let mut known_sorted: Vec<&Cand> = cands
         .iter()
@@ -467,7 +467,7 @@ pub fn collect(
             Group::Existing(mid) => {
                 let p = prev_models[mid.as_str()];
                 // 前回の対応のうち、応答に行が残っているものは今回の読み取りで置き換え、
-                // 応答に無いものだけを持ち越す。
+                // 応答にないものだけを持ち越す。
                 let kept: BTreeMap<String, String> = p
                     .aa_ids
                     .iter()
@@ -541,7 +541,7 @@ pub fn collect(
         );
     }
 
-    // ---- 応答に 1 行も無くなった自動登録のモデルは、`retired` で残す(最後の値を持ち越す)。
+    // ---- 応答に 1 行もなくなった自動登録のモデルは、`retired` で残す(最後の値を持ち越す)。
     let mut retired = Vec::new();
     for (id, m) in &prev_models {
         if auto_models.contains_key(*id) {
@@ -554,7 +554,7 @@ pub fn collect(
         kept.status = Status::Retired;
         auto_models.insert(kept.id.clone(), kept);
     }
-    // 応答に行が無かったエフォートは、最後の値を持ち越す。
+    // 応答に行がなかったエフォートは、最後の値を持ち越す。
     for m in auto_models.values() {
         for (effort, aa_id) in &m.aa_ids {
             if measured.contains_key(&(m.id.clone(), effort.clone())) {
@@ -700,10 +700,10 @@ pub fn render_block(report: &Report) -> String {
 pub fn splice(file: &str, block: &str) -> Result<String, String> {
     let begin = file
         .find(BEGIN)
-        .ok_or_else(|| format!("catalog.toml に生成ブロックの開始行が無い: {BEGIN}"))?;
+        .ok_or_else(|| format!("catalog.toml に生成ブロックの開始行がない: {BEGIN}"))?;
     let end_at = file[begin..]
         .find(END)
-        .ok_or_else(|| format!("catalog.toml に生成ブロックの終了行が無い: {END}"))?
+        .ok_or_else(|| format!("catalog.toml に生成ブロックの終了行がない: {END}"))?
         + begin;
     let mut tail = &file[end_at + END.len()..];
     tail = tail.strip_prefix('\n').unwrap_or(tail);
@@ -718,7 +718,7 @@ pub fn block_of(file: &str) -> Result<&str, String> {
         + BEGIN.len();
     let end = file[begin..]
         .find(END)
-        .ok_or_else(|| format!("catalog.toml に生成ブロックの終了行が無い: {END}"))?
+        .ok_or_else(|| format!("catalog.toml に生成ブロックの終了行がない: {END}"))?
         + begin;
     Ok(&file[begin..end])
 }

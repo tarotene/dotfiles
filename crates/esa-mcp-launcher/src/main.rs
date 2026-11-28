@@ -25,7 +25,7 @@
 //! トークン本体はどこにも出力しない(診断はファイルパスだけ)。gpg の stderr は
 //! 呼び出し元へ素通し(pinentry・gpg 自身の診断を隠さない)。
 //!
-//! bash 版にあった `--selftest` は無い(`cargo test` の統合テストに移した)。
+//! bash 版にあった `--selftest` はない(`cargo test` の統合テストに移した)。
 //! 引数は全て npx へ素通しする。
 //!
 //! 設計と根拠: docs/agents/esa-mcp.md
@@ -65,7 +65,7 @@ fn main() -> ExitCode {
     }
     if !token_file.is_file() {
         return die(
-            &format!("トークンファイルが無い: {shown}"),
+            &format!("トークンファイルがない: {shown}"),
             Some("esa.io で Personal access token を発行し、docs/setup.md の「esa MCP token」節の手順で配置する"),
         );
     }
@@ -86,7 +86,7 @@ fn main() -> ExitCode {
             )
         }
     };
-    // `$(...)` と同じく末尾の改行をすべて落とす。
+    // `$(...)` と同じく末尾の改行をすべて除去する。
     while token.last() == Some(&b'\n') {
         token.pop();
     }

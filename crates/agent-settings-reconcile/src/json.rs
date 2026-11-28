@@ -145,7 +145,7 @@ pub fn render(v: &J) -> String {
     s
 }
 
-/// 設定ファイルを読む。無ければ親ディレクトリごと `{}` で作る(bash 版の
+/// 設定ファイルを読む。なければ親ディレクトリごと `{}` で作る(bash 版の
 /// `mkdir -p` + `printf '{}\n'`)。トップレベルがオブジェクトでなければエラー。
 pub fn load(path: &Path) -> Result<J, String> {
     if !path.is_file() {
@@ -172,7 +172,7 @@ pub fn load(path: &Path) -> Result<J, String> {
 
 /// `before` と `after` が同値なら何も書かない(定常状態で mtime を汚さない)。
 /// 書くときは同じディレクトリの一時ファイルへ書いて rename する: 別 fs への
-/// mv は copy+unlink に落ち、途中で落ちると settings.json が壊れる。mode は
+/// mv は copy+unlink にフォールバックし、途中で異常終了すると settings.json が壊れる。mode は
 /// 元ファイルに合わせる(取れなければ 0600)。
 pub fn store_if_changed(path: &Path, before: &J, after: &J) -> Result<(), String> {
     if before == after {

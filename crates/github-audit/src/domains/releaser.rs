@@ -3,10 +3,10 @@
 //!
 //! releaser GitHub App(release-plz / release-please 用)の secret 配線と、
 //! `github-app-snapshot` の snapshot があれば install 有無を見る。個人
-//! アカウントには account-level の Actions secret が無い(repo/environment/org
-//! のみ、org secret も Free プランでは private repo から読めない)ので、App を
-//! 1 個に集約しても `RELEASER_APP_*` の repo ごとのコピーは還元できず、そこも
-//! drift しうる。この domain 自身は secret を要求しない(ADR-436 D4)。
+//! アカウントには account-level の Actions secret がない(repo/environment/org
+//! のみ、org secret も Free プランでは private リポジトリから読めない)ので、App を
+//! 1 個に集約しても `RELEASER_APP_*` のリポジトリごとのコピーは還元できず、そこも
+//! drift し得る。この domain 自身は secret を要求しない(ADR-436 D4)。
 
 use crate::jq;
 use crate::model::{Finding, RepoGql, Verdict};
@@ -20,7 +20,7 @@ use std::sync::OnceLock;
 /// `releaser-secret-name-legacy` として別に報告するのでここでは許す。
 /// #615: actions/create-github-app-token が `app-id` を非推奨にして
 /// `client-id` に移ったので正準の ID は `RELEASER_APP_CLIENT_ID`。
-/// `secrets.RELEASER_APP_ID` は読む名前としては許し、repo secret 側を
+/// `secrets.RELEASER_APP_ID` は読む名前としては許し、リポジトリ secret 側を
 /// `releaser-app-id-deprecated`(未移行)/ `releaser-app-id-leftover`
 /// (移行済みで残骸、advisory、#633)で報告する。
 pub const RELEASER_CANONICAL_REFS: [&str; 7] = [
@@ -69,7 +69,7 @@ pub fn releaser_workflow_refs(gql: &RepoGql) -> Vec<String> {
 }
 
 /// ADR-436 D2 + #613: claim = 慣用のファイル名、または RELEASE* の資格情報を
-/// 実際に読む workflow(release-pr.yml / release.yml という名前もありうる —
+/// 実際に読む workflow(release-pr.yml / release.yml という名前もあり得る —
 /// claim の対象はファイル名ではない)。
 pub fn has_releaser_workflow(gql: &RepoGql, refs: &[String]) -> bool {
     !refs.is_empty()
@@ -83,15 +83,15 @@ pub fn has_releaser_workflow(gql: &RepoGql, refs: &[String]) -> bool {
 pub struct ReleaserInput {
     /// release workflow の claim があるか。
     pub has_workflow: bool,
-    /// repo secret の名前一覧。
+    /// リポジトリ secret の名前一覧。
     pub secrets: Vec<String>,
-    /// app-snapshot.json に releaser App があったか(無ければ install 判定を飛ばす)。
+    /// app-snapshot.json に releaser App があったか(なければ install 判定を飛ばす)。
     pub snapshot_present: bool,
-    /// snapshot 上この repo に install 済みか。
+    /// snapshot 上このリポジトリに install 済みか。
     pub installed: bool,
     /// `releaser_workflow_refs` の結果。
     pub refs: Vec<String>,
-    /// release workflow の最新の完了 run の conclusion(無ければ空)。
+    /// release workflow の最新の完了 run の conclusion(なければ空)。
     pub release_conclusion: String,
 }
 
@@ -132,7 +132,7 @@ pub fn judge_releaser(input: &ReleaserInput) -> Finding {
     }
 
     if !input.has_workflow {
-        // #506/#588 の姉妹判定: release workflow が無いのに snapshot 上は
+        // #506/#588 の姉妹判定: release workflow がないのに snapshot 上は
         // install 済み(過剰付与)なら info 級の advisory。
         return if input.snapshot_present && input.installed {
             Finding::plain(
@@ -165,7 +165,7 @@ pub fn judge_releaser(input: &ReleaserInput) -> Finding {
     }
 
     // #615: 数値 ID の RELEASER_APP_ID(非推奨の `app-id` 入力用)だけが
-    // 残っていて Client ID が無い repo は「まだ移行していないだけ」。
+    // 残っていて Client ID がないリポジトリは「まだ移行していないだけ」。
     if has("RELEASER_APP_ID") && has_key {
         return Finding::plain(
             Verdict::Drifted,

@@ -57,7 +57,7 @@ impl SessionLedger {
         writeln!(f, "{record}")
     }
 
-    /// 全レコード。台帳が無ければ空。
+    /// 全レコード。台帳がなければ空。
     pub fn records(&self, session_id: &str) -> Vec<String> {
         fs::read_to_string(self.path(session_id))
             .map(|s| {

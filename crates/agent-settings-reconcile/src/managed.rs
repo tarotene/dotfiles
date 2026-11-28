@@ -2,11 +2,11 @@
 //! 集合を、ホストごとのファイルに残す。
 //!
 //! 宣言から外した hook を settings.json から消すために、退役の一覧(`retire`、command の
-//! 完全一致)を人が書き足す方式は、書き忘れると旧エントリが残り続けた(消えたパスを指して
-//! 毎イベントで ENOENT を出す、#44)。代わりに「前回書いたが、今回の宣言に無いもの」を
+//! 完全一致)を人が書き加える方式は、書き忘れると旧エントリが残り続けた(消えたパスを指して
+//! 毎イベントで ENOENT を出す、#44)。代わりに「前回書いたが、今回の宣言にないもの」を
 //! 消す。所有は **この記録だけ**で決める — command の接頭辞(`~/.claude/hooks/`)では
-//! 決めない。同じディレクトリに、別のツールが自分で足したエントリ(herdr の
-//! `herdr-agent-state.sh` など)があり、それは記録に無いので触らない。
+//! 決めない。同じディレクトリに、別のツールが自分で追加したエントリ(herdr の
+//! `herdr-agent-state.sh` など)があり、それは記録にないので触らない。
 //!
 //! 先行例: Kubernetes Server-Side Apply の managedFields(manager が所有する項目を記録し、
 //! 次の apply で外れた項目を消す)。違いは、所有を API サーバではなくホストごとの
@@ -18,9 +18,9 @@ use crate::hooks::Managed;
 use serde_json::{json, Value};
 use std::path::Path;
 
-/// 記録を読む。無い・読めない・壊れているときは `None`(初回と同じ扱い)。壊れていても
+/// 記録を読む。ない・読めない・壊れているときは `None`(初回と同じ扱い)。壊れていても
 /// settings.json の適用を止めない: 止めると、記録 1 つの破損で home-manager の
-/// activation 全体が落ちる。`None` のときは、凍結した退役の一覧だけが効く。
+/// activation 全体が失敗する。`None` のときは、凍結した退役の一覧だけが効く。
 pub fn load(path: &Path) -> Option<Managed> {
     let text = match std::fs::read_to_string(path) {
         Ok(t) => t,

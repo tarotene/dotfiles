@@ -18,12 +18,12 @@ pub fn token_of(vocabulary: &str, id: &str) -> Result<String, String> {
         serde_json::from_str(vocabulary).map_err(|e| format!("語彙が JSON でない: {e}"))?;
     v["states"]
         .as_array()
-        .ok_or("語彙に states が無い")?
+        .ok_or("語彙に states がない")?
         .iter()
         .find(|s| s["id"] == id)
         .and_then(|s| s["token"].as_str())
         .map(str::to_string)
-        .ok_or_else(|| format!("語彙に状態 {id} の印が無い"))
+        .ok_or_else(|| format!("語彙に状態 {id} の印がない"))
 }
 
 /// 正本の語彙から、`(blocked の印, secured の印)`。
@@ -47,7 +47,7 @@ pub fn build_context(blocked: &str, secured: &str) -> String {
          下書きは Slack・メールの下書きまでで止め、送信はしません。送信と申請の確定は本人がします。\n\
          \n\
          本人が送った(申請した)ことを、送信済みの状態などを読み戻して確かめたら、その予定の題名の印を\n\
-         `{blocked}` から `{secured}` に直します。確かめる手段が無い申請(勤怠システムなど)は、本人に\n\
+         `{blocked}` から `{secured}` に直します。確かめる手段がない申請(勤怠システムなど)は、本人に\n\
          済んだかを聞き、本人の返事を「本人申告」と明記して記録してから印を直します。\n\
          確かめられていないものを `{secured}` にしません。"
     )

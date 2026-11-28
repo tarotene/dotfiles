@@ -76,7 +76,7 @@ mod tests {
 
     #[test]
     fn pr_url_rule() {
-        // 移す前に codex-plan が持っていた複写のテストの入力（Issue は PR ではない）。
+        // 移す前に codex-plan が持っていた複写のテストの入力(Issue は PR ではない)。
         for (url, pr) in [
             ("https://github.com/Octo/Hello/pull/7", true),
             ("https://github.com/o/r/pull/7#issuecomment-1", true),

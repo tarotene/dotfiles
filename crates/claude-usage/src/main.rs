@@ -105,7 +105,7 @@ fn main() {
         return;
     }
 
-    // jq / date はもう使わない。fetch に要る curl だけを確かめる。
+    // jq / date はもう使わない。fetch に必要な curl だけを確かめる。
     if !in_path("curl") {
         return;
     }

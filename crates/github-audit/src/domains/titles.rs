@@ -19,9 +19,9 @@ pub const REQUIRED_PR_TITLE_CONTEXT_SELF: &str = "PR title";
 /// 経緯: 当初は「呼び出し側 **workflow** の name」という誤読(GitHub
 /// Community Discussion #46752、ADR-0031 D2 追補、2026-09-22)から接尾辞
 /// ` / PR title` の後方一致で ok にしていた。そのせいで呼び出し側 job に
-/// name が無く check 名が "check / PR title" になっていた #337 の播きを ok と
+/// name がなく check 名が "check / PR title" になっていた #337 の播きを ok と
 /// 誤判定し続けた(15 リポジトリで required check が永久に Expected、
-/// 2026-09-26 発覚)。完全一致に締め、実 run の job 名との突き合わせを足した。
+/// 2026-09-26 発覚)。完全一致に締め、実 run の job 名との突き合わせを追加した。
 pub const REQUIRED_PR_TITLE_CONTEXT_CONNECTED: &str = "PR Title / PR title";
 
 /// bash: `judge_titles`。`run_jobs` は pr-title.yml の最新 run の job 名
@@ -33,7 +33,7 @@ pub fn judge_titles(
     run_jobs: &[String],
     plan_free_private: bool,
 ) -> Finding {
-    // CI を持たない repo には required check を要求する土台が無い(renovate と
+    // CI を持たないリポジトリには required check を要求する土台がない(renovate と
     // 同じ判定)。ruleset の取得もしない。
     if !gql.has_workflows() {
         return Finding::not_applicable();
@@ -72,7 +72,7 @@ pub fn judge_titles_with(
         }) {
             missing.push("pr-title-check-not-required".into());
         }
-        // ground truth との突き合わせ: run が一度も無ければ判定材料が無いので
+        // ground truth との突き合わせ: run が一度もなければ判定材料がないので
         // 何もしない(#337 は「run はあったが誰も見なかった」ケース)。
         if has_caller && !run_jobs.is_empty() && !checks.iter().any(|c| run_jobs.contains(c)) {
             missing.push("pr-title-context-mismatch".into());

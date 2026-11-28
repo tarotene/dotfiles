@@ -5,7 +5,7 @@
 //! (-X が GET 以外)は `STUB_LOG` に `METHOD PATH NAME` を 1 行残す。
 //! bash 版が `--jq` をスタブ側で適用していたのに対し、Rust 版は `--jq` を使わず
 //! 生の JSON を自分で読むので、スタブは fixture をそのまま返すだけでよい。
-//! 末尾に bash selftest が持たなかった追加ケース(open PR 警告・出力の逐語)を足す。
+//! 末尾に bash selftest が持たなかった追加ケース(open PR 警告・出力の逐語)を加える。
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -405,7 +405,7 @@ fn t6_placeholder_left_over_exits_5() {
 fn t7_verify_sha_given_does_not_call_pulls() {
     let fx = Fx::new();
     fx.jobs(ALL_JOBS);
-    // pulls fixture が無い: 呼ばれたら gh スタブが exit 1 になり、PR 解決が空になる。
+    // pulls fixture がない: 呼ばれたら gh スタブが exit 1 になり、PR 解決が空になる。
     // verify-sha 指定なら呼ばれないので exit 0 のまま。
     fx.rm_fixture("repos_tarotene_x_pulls");
     let o = fx.apply(&["--verify-sha", "abc"]);
@@ -433,7 +433,7 @@ fn t8b_no_pr_and_no_sha_skips_verification_and_applies() {
     let o = fx.apply(&[]);
     assert_eq!(rc(&o), 0, "{}", err(&o));
     assert!(
-        err(&o).contains("検証対象コミットが無いため"),
+        err(&o).contains("検証対象コミットがないため"),
         "{}",
         err(&o)
     );
@@ -518,7 +518,7 @@ fn t10_delete_ruleset_deletes_when_undeclared_and_refuses_when_declared() {
 #[test]
 fn t10c_delete_ruleset_variants() {
     let fx = Fx::new();
-    // 該当 ruleset が無ければ何もしない
+    // 該当 ruleset がなければ何もしない
     let o = fx.apply(&["--delete-ruleset", "Review"]);
     assert_eq!(rc(&o), 0);
     assert!(

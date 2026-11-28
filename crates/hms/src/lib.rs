@@ -14,9 +14,9 @@
 //!              wrapper ホストでも checkout 単体を適用する
 //! ```
 //!
-//! シェル状態(cd・export)を呼び出し元に残す処理は無い(`~/.local/bin/hms` に
+//! シェル状態(cd・export)を呼び出し元に残す処理はない(`~/.local/bin/hms` に
 //! 配備された独立の実行ファイルで、zsh 関数ではない)ので、全体を Rust に移せる。
-//! bash 版の `--selftest` は無い(純関数の単体テスト + スタブ PATH の統合テストに移した)。
+//! bash 版の `--selftest` はない(純関数の単体テスト + スタブ PATH の統合テストに移した)。
 //!
 //! 1 コマンド = 適用 runbook 全体:
 //!
@@ -45,7 +45,7 @@
 //! 古い適用が痕跡なしで終わらないようにする。
 //!
 //! `hms .` / `hms <path>` が wrapper 登録ホストで PUBLIC checkout 単体を適用すると、
-//! wrapper が足す private value module(bleep 自身の denylist config=orgs.txt/
+//! wrapper が追加する private value module(bleep 自身の denylist config=orgs.txt/
 //! repos.txt を含む、ADR-0034 Amendment 2026-09-24)を無警告で落とし、安全機構を
 //! 切ってしまう。実際に起きた(2026-09-27、直前の `hms` が再生成した bleep config を
 //! 手動 `hms .` が落とし、欠けた orgs.txt を見たエージェントが古い backup から手で
@@ -67,17 +67,17 @@
 //! 上の 2 経路はどちらも `--override-input` を渡す。nix 自身の `--help` どおりこれは
 //! `--no-write-lock-file` を含意し、毎回 `warning: not writing modified lock file of
 //! flake '<ref>':` と input の差分を出す — override が効いている痕跡で異常ではなく、
-//! この警告だけを消す nix のフラグは無い。`lock_warning_expected` がこの場合を検出し、
+//! この警告だけを消す nix のフラグはない。`lock_warning_expected` がこの場合を検出し、
 //! nix の出力の前にその旨を言う。
 //!
 //! 適用は同時に 1 つだけ(排他ロック `~/.local/state/hms/lock`)。別の worktree や
 //! セッションが同じユーザー環境へ同時に switch すると、先の適用が後の適用に戻される
 //! (#1025)。2 つ目の `hms` は先の適用が終わるまで待つ。ロックは `File::lock`
-//! (flock)なので、hms が落ちても OS が解放する。
+//! (flock)なので、hms が異常終了しても OS が解放する。
 //!
 //! switch が成功し、世代の照合(`verify`)も通ったら、その世代をどの経路で作ったかを
 //! `~/.local/state/hms/last-apply.json` に記録する(`ApplyMode`)。後から世代の rev だけで
-//! 経路を推測しない — squash-merge では、ブランチのコミットが main に無いことからしか
+//! 経路を推測しない — squash-merge では、ブランチのコミットが main にないことからしか
 //! 検証用の世代と分からない。
 
 use serde_json::Value;
@@ -158,8 +158,8 @@ pub fn metadata_revision(json: &str) -> String {
 /// `nix flake metadata --json` の文書から、ルート flake の `dotfiles` input が
 /// 素の(follows でない)input — つまり適用対象が ADR-0034 の private wrapper flake —
 /// のとき、その input が現在 pin されている locked rev を返す。`dotfiles` input が
-/// 無い、または `follows` チェーン(ノード名の文字列でなく JSON 配列)のときは空文字:
-/// どちらも wrapper 自身の直接 pin ではないので override する対象が無い。
+/// ない、または `follows` チェーン(ノード名の文字列でなく JSON 配列)のときは空文字:
+/// どちらも wrapper 自身の直接 pin ではないので override する対象がない。
 pub fn wrapper_locked_dotfiles_rev(json: &str) -> String {
     let Ok(doc) = serde_json::from_str::<Value>(json) else {
         return String::new();
@@ -198,8 +198,8 @@ pub struct BleepPin {
 }
 
 /// `nix flake metadata --json` の lock から bleep の pin を読む。ルート直下の `bleep`
-/// を先に、無ければ `dotfiles` ノード配下の `bleep` を見る。どちらも素のノード参照
-/// (文字列)でないとき(`follows` の配列・欠如)は None — override する対象が無い。
+/// を先に、なければ `dotfiles` ノード配下の `bleep` を見る。どちらも素のノード参照
+/// (文字列)でないとき(`follows` の配列・欠如)は None — override する対象がない。
 pub fn bleep_pin(json: &str) -> Option<BleepPin> {
     let doc: Value = serde_json::from_str(json).ok()?;
     let nodes = &doc["locks"]["nodes"];
@@ -225,7 +225,7 @@ pub fn bleep_pin(json: &str) -> Option<BleepPin> {
 }
 
 /// `nix flake prefetch --json` の `.locked.rev`(`nix flake metadata` は flake.nix の
-/// 無い bleep では失敗するので、source tree 入力の main の解決にはこちらを使う)。
+/// ない bleep では失敗するので、source tree 入力の main の解決にはこちらを使う)。
 pub fn prefetch_revision(json: &str) -> String {
     serde_json::from_str::<Value>(json)
         .map(|v| jq_r_or_empty(v["locked"].get("rev")))
@@ -243,7 +243,7 @@ pub fn bleep_override_opts(input: &str, main_rev: &str) -> Vec<String> {
 }
 
 /// 今回の適用が、直前の generation が既に deploy していた wrapper の private value
-/// module を無警告で落とすものか(#567)。true なら中止。
+/// module を無警告で除外するものか(#567)。true なら中止。
 ///
 /// - `had_marker_prev_gen`: 直前の generation の home-files が
 ///   `.config/dotfiles/private-hub` を deploy していたか(=wrapper 経由で適用済み、
@@ -289,8 +289,8 @@ impl ApplyMode {
 ///
 /// ローカルかリモートかでは決めない(`ref_is_local` はパスが存在するかだけの判定)。
 /// `hms github:tarotene/dotfiles/<branch>` もリモートだが main ではないので、
-/// 明示した ref はすべて `Explicit` にする。`--public-only` は wrapper が足す private
-/// value module を意図して落とす適用なので、ref が無くても `Explicit`。
+/// 明示した ref はすべて `Explicit` にする。`--public-only` は wrapper が追加する private
+/// value module を意図して除外する適用なので、ref がなくても `Explicit`。
 ///
 /// - `ref_given`: 位置引数で ref を渡したか
 /// - `public_only`: `--public-only` が渡されたか
@@ -334,7 +334,7 @@ pub struct ApplyRecord {
 }
 
 /// `last-apply.json` を読む。壊れている・`mode` が未知の値のときは `None`
-/// (記録が無いのと同じ扱い — 経路が分からない世代には追従しない)。
+/// (記録がないのと同じ扱い — 経路が分からない世代には追従しない)。
 pub fn parse_apply_record(json: &str) -> Option<ApplyRecord> {
     let v: Value = serde_json::from_str(json).ok()?;
     let mode = match v.get("mode")?.as_str()? {
@@ -352,7 +352,7 @@ pub fn parse_apply_record(json: &str) -> Option<ApplyRecord> {
 /// 自動追従(`--follow`)が main へ追従しない理由。
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum StopReason {
-    /// この世代に適用の記録が無い(新しい hms で当てる前の世代)。
+    /// この世代に適用の記録がない(新しい hms で当てる前の世代)。
     NoRecord,
     /// 記録の世代といまの世代が違う(rollback や、hms を通さない switch)。
     ForeignGeneration,
@@ -376,7 +376,7 @@ pub struct FollowFacts<'a> {
     pub main_rev: Option<&'a str>,
     /// いまの世代の dotfiles の rev(`~/.local/share/dotfiles/rev`)。
     pub current_rev: Option<&'a str>,
-    /// いまの profile が指す store path(無ければ空)。
+    /// いまの profile が指す store path(なければ空)。
     pub current_generation: &'a str,
     pub record: Option<&'a ApplyRecord>,
     /// 前回の自動追従が失敗した main のコミット。
@@ -400,7 +400,7 @@ fn recorded_public_revision<'a>(
 /// main へ追従するか、止めるか、何もしないかを決める。
 ///
 /// 追従済みかを先に見る: 検証用の世代でも、たまたま main の先頭と同じなら、止める
-/// 理由を知らせる必要は無い。追従するのは、記録の世代がいまの世代と一致し、かつ
+/// 理由を知らせる必要はない。追従するのは、記録の世代がいまの世代と一致し、かつ
 /// 引数なしの `hms` が作った世代(`ApplyMode::Default`)だけ。
 pub fn follow_decision(f: &FollowFacts) -> FollowAction {
     let Some(main_rev) = f.main_rev else {
@@ -575,9 +575,9 @@ fn read_marker(name: &str) -> Option<String> {
 
 /// 既定の flake ref を解決する: マーカーファイルが先、DEFAULT_REF がフォールバック
 /// (ADR-0034。resolve_host・docs/agents/writing-style.md の style-hub マーカーと同じ
-/// 間接参照)。マーカーにより 1 ホストの `hms`(ref 無し)を、この repo のホスト
+/// 間接参照)。マーカーにより 1 ホストの `hms`(ref なし)を、このリポジトリのホスト
 /// module の上に private value module を重ねる private wrapper flake へ向けられる —
-/// この repo のソースがその flake を名指しすることなく。home-manager で宣言すると
+/// このリポジトリのソースがその flake を名指しすることなく。home-manager で宣言すると
 /// 同じ絶対パスが管理下(store symlink)のファイルに戻ってしまい間接参照が無意味に
 /// なるので、このマーカーは手置きで home-manager 管理にしない。
 fn resolve_default_ref() -> String {
@@ -632,7 +632,7 @@ fn readlink_f(p: &Path) -> String {
 /// [`try_capture`] の失敗。`detail` は診断用の 1 行(プログラム名と、起動失敗の
 /// 理由、または終了状態と stderr の要点)。
 struct CaptureFailure {
-    /// 子を起動できなかった(コマンドが無い・exec 失敗など)。非ゼロ終了ではない。
+    /// 子を起動できなかった(コマンドがない・exec 失敗など)。非ゼロ終了ではない。
     spawn_failed: bool,
     detail: String,
 }
@@ -760,7 +760,7 @@ fn profile_link() -> PathBuf {
 }
 
 /// 状態ディレクトリのファイルを丸ごと書く。一時ファイルに書いてから rename するので、
-/// 途中で落ちても読み手は完全な旧内容か完全な新内容のどちらかを見る。
+/// 途中で異常終了しても読み手は完全な旧内容か完全な新内容のどちらかを見る。
 fn write_state_file(name: &str, text: &str) -> std::io::Result<()> {
     let dir = state_dir();
     std::fs::create_dir_all(&dir)?;
@@ -1127,7 +1127,7 @@ fn apply(
     // private-hub 降格 guard (#567): このホストの直前の generation が既に wrapper
     // 経由で適用済み(home-files に .config/dotfiles/private-hub が存在する)なのに、
     // 今回の resolve_default_ref() が DEFAULT_REF(未登録)に縮退していて、かつ
-    // --public-only の明示指定も無いなら、wrapper が配る私的な value module
+    // --public-only の明示指定もないなら、wrapper が配る私的な value module
     // (bleep の denylist config 等)を無警告で撤去する適用になる。実際にこの手順で
     // 起きた事故(2026-09-29、#567)を機械的に検知して止める。
     let profile_link = process_env::home().join(".local/state/nix/profiles/home-manager");
@@ -1204,7 +1204,7 @@ fn apply(
 
     // ローカル適用の routing(ADR-0034 Amendment 2026-09-27): wrapper 登録ホストでの
     // ローカルパス適用は、そのパス単体を適用して private value module(bleep 自身の
-    // denylist config を含む)をすべて落とす代わりに、`dotfiles` をそのパスへ override
+    // denylist config を含む)をすべて除外する代わりに、`dotfiles` をそのパスへ override
     // した wrapper 経由にする。
     // Resolve once and use that exact public revision for build, eval, switch,
     // and the generation-bound record. A moving main must not change underneath
@@ -1229,7 +1229,7 @@ fn apply(
     // `dotfiles` input を持つ(wrapper、リモート/ローカル)なら、wrapper の lock を
     // 信用せず pushed main の解決済み revision で pin する。上の routing とは排他 —
     // routing は意図的に `dotfiles` をローカルパスに pin 済みで、pushed main の
-    // revision の出番は無い。
+    // revision の出番はない。
     if plan != ApplyPlan::Route && !ref_meta_json.is_empty() {
         let locked = wrapper_locked_dotfiles_rev(&ref_meta_json);
         if !locked.is_empty() {
@@ -1366,7 +1366,7 @@ fn apply(
         return ApplyOutcome::Done(rc);
     }
 
-    // switch の成功は「今回の世代が有効」の証拠にならない(別の適用が割り込みうる、#1025)。
+    // switch の成功は「今回の世代が有効」の証拠にならない(別の適用が割り込み得る、#1025)。
     // 目標の世代と profile・current-home を照合し、食い違えば後処理へ進まず非 0 で終える。
     let rc = verify::after_switch(&verified, &req.argv);
     if rc != 0 {
@@ -1375,7 +1375,7 @@ fn apply(
 
     // この世代をどの経路で作ったかを、後処理の前に記録する。後処理(Tailscale・
     // systemd・fcitx5)が失敗しても、照合を通った時点で世代は適用済み —
-    // 記録が無いと、hms が作った世代を「hms 以外で切り替えられた」と誤認する。
+    // 記録がないと、hms が作った世代を「hms 以外で切り替えられた」と誤認する。
     // 照合の後に置くのは、食い違ったとき profile は別の適用の世代を指しており、
     // その前に記録すると他人の世代をこの経路で作ったと書いてしまうため。
     // 記録できなくても適用は失敗にしない。
@@ -1401,7 +1401,7 @@ fn apply(
     }
 
     // systemd --user と fcitx5 unit は Linux 専用(ADR-0018)。darwin ホスト(altair 等)
-    // にはどちらも無いので後処理全体が no-op。
+    // にはどちらもないので後処理全体が no-op。
     if std::env::consts::OS != "linux" {
         println!("==> non-Linux host; skipping systemctl daemon-reload and fcitx5 restart.");
         println!("Done.");
@@ -1416,7 +1416,7 @@ fn apply(
 
     check_herdr_staleness();
 
-    // fcitx5 unit の後処理 — unit の無いホストではきれいにスキップ。
+    // fcitx5 unit の後処理 — unit のないホストではきれいにスキップ。
     if !status_ok(Command::new("systemctl").args(["--user", "cat", FCITX5_UNIT])) {
         println!("==> {FCITX5_UNIT} not present; skipping fcitx5 restart.");
         println!("Done.");
@@ -1483,7 +1483,7 @@ fn apply(
 fn notify(notice: &Notice) -> bool {
     eprintln!("hms --follow: {}: {}", notice.title(), notice.body());
     let Some(herdr) = command_path("herdr") else {
-        eprintln!("hms --follow: herdr が PATH に無いので、通知は出せません");
+        eprintln!("hms --follow: herdr が PATH にないので、通知は出せません");
         return false;
     };
     // herdr の通知の本文は短く切る(gpg-subkey remind と同じ 230 文字)。
@@ -2272,7 +2272,7 @@ mod tests {
         };
         assert!(f.body().contains("終了コード 3"));
         assert!(f.body().contains("journalctl --user -u hms-follow"));
-        // 短い rev でも落ちない。
+        // 短い rev でも失敗しない。
         assert_eq!(short_rev("abc"), "abc");
     }
 

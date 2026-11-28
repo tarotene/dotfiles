@@ -9,10 +9,10 @@
 //!
 //! シグナルは決定論的に取れるものだけ:
 //! - 最終 push からの経過日数(pushedAt)
-//! - 最終 tagged release からの経過日数(release が 1 件も無ければ計上しない)
-//! - 最も新しく更新された open issue の経過日数(open issue が無ければ計上
+//! - 最終 tagged release からの経過日数(release が 1 件もなければ計上しない)
+//! - 最も新しく更新された open issue の経過日数(open issue がなければ計上
 //!   しない — 0 件は停滞の証拠にならない)
-//! - CI の有無(無ければ +1)・直近の完了 run の成否(failure なら +1)
+//! - CI の有無(なければ +1)・直近の完了 run の成否(failure なら +1)
 
 use crate::model::{Detail, Finding, RepoGql, Verdict};
 use std::process::{Command, Stdio};
@@ -98,7 +98,7 @@ pub fn lifecycle_days_since(ts: &str, now: Option<&str>) -> Option<i64> {
 }
 
 /// bash: `judge_lifecycle`。`ci_conclusion` は直近の完了 run の conclusion
-/// (CI が無い・取得不能なら空)。
+/// (CI がない・取得不能なら空)。
 pub fn judge_lifecycle(
     pushed_at: &str,
     has_workflows: bool,
