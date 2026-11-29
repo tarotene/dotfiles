@@ -23,7 +23,7 @@ end    = "design-pin:end components.css"
 # 振る舞いの共有部品(config/web/behavior.js。ADR-1703 D2)。ショートカットのキーが `keyguard` を使う。
 # JavaScript の区間は、<script> の中に `/* design-pin:begin behavior.js */` と `/* design-pin:end behavior.js */` の行で挟む。
 [[file]]
-commit = "905ec927e5e348d434a55e0169a226de894ab6ea"
+commit = "fd4d428bacd82e7695b0e0abb871fe061881085a"
 name   = "behavior.js"
 sha256 = "3574c345ff308e94ca2f998f4f014e9af0e18983a606af8d1a731d73bfb6e4c3"
 path   = "config/agents/skills/inbox-adjudication/reference/verdict-page/template.html"
