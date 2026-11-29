@@ -345,6 +345,75 @@ save the direct `/tmp/...` writes, so the rule for `/tmp` itself is replaced.
     (`/var/folders/...`, swept after 3 days by `dirhelper`) — implementation
     intended, not yet done.
 
+## Disk space: what is swept, and what is not
+
+On 2026-11-29 arcturus' `/` was at 100 % (3 GiB free of 460 GiB) and `hms` could
+not build any more. Measured then (read-only, `du`), the space went to:
+
+| Where | Size | What |
+|---|---|---|
+| `~/.herdr/worktrees` | 190 GiB | 116 worktrees, almost all of it their Cargo `target/` |
+| `~/.ghr` (main checkouts) | 85 GiB | one `target/` alone was 49 GiB |
+| Cargo `target/`, all of them | 245 GiB | 234 directories; the last build was 7+ days ago for 205 GiB, 14+ days for 182 GiB, 30+ days for 159 GiB |
+| `/nix/store` | 48 GiB | 344 `nix profile` and 176 home-manager generations kept it alive |
+| `~/.cache` | 20 GiB | uv 7.5, `update-own-tools` 3.8, Copilot 1.6, puppeteer 1.3 |
+| `~/.rustup` | 13 GiB | 9 toolchains (`1.81` and `1.81.0`, `1.90` and `1.90.0` are the same release twice) |
+| `/tmp` | 16 GiB | 13 GiB under `/tmp/claude-1000` (already swept at 14 days, see above) |
+| other | | `.venv` 6.4, `~/.npm` 4.6, flatpak 4.7, `.mypy_cache` 4.2, a directory of experiment data 16 |
+
+The first two rows are the same bytes as the third: what dominates is Cargo's
+build output, which `cargo build` regenerates.
+
+### Swept automatically: Cargo `target/` (`home/modules/disk-sweep.nix`)
+
+Two daily user timers, `cargo-target-sweep-worktrees` and
+`cargo-target-sweep-checkouts` (a launchd agent of the same name on darwin), run
+[cargo-clean-all](https://github.com/dnlmlr/cargo-clean-all) over `~/.herdr/worktrees`
+and `~/.ghr` with `--keep-days 14 --yes`. A `target/` is deleted when nothing
+under it has been modified for 14 days (the same age as `~/Downloads` and `/tmp`);
+the source, `.git` and everything outside `target/` are untouched. A project built
+within the last 14 days is listed under "Ignoring" and kept.
+
+- **Why the modification time and not "last used".** `/` is `noatime`, so the
+  access time never moves. cargo-sweep reads exactly that time
+  (`src/fingerprint.rs`, `accessed()`) and its README says "currently
+  unmaintained"; with `noatime`, a dependency that was built once and has been
+  reused ever since looks old while in use. kondo also deletes `node_modules` and
+  `build`, so it cannot be limited to `target/`.
+- **Why age alone is enough** (unlike `git-auto-prune`, ADR-544): a worktree can
+  hold commits that exist nowhere else, so deleting one needs evidence. A
+  `target/` costs only the rebuild time when it goes.
+- **Cargo itself** sweeps only `~/.cargo/registry` and `~/.cargo/git` (automatic
+  since Rust 1.88, `cache.auto-clean-frequency`). The Cargo Book says tracking of
+  build artifacts "is not yet implemented" (rust-lang/cargo#13136), and
+  `cargo clean gc` is unstable (`-Zgc`), so it does not help for `target/`.
+- **cargo-clean-all is not in the pinned stable nixpkgs.** It comes from the
+  unstable overlay in `flake.nix` (`unstableUntil`); the
+  `unstable-overlay-removal` check fails once stable ships it, and the entry is
+  dropped in that flake-update PR.
+- **Running a sweep by hand / looking at what it would do:**
+
+  ```bash
+  nix shell --inputs-from . nixpkgs-unstable#cargo-clean-all \
+    --command cargo-clean-all clean-all --dry-run --keep-days 14 ~/.herdr/worktrees
+  systemctl --user list-timers 'cargo-target-sweep-*'
+  journalctl --user -u cargo-target-sweep-worktrees -n 50
+  ```
+
+### Deliberately not swept
+
+| What | Why it stays manual |
+|---|---|
+| `~/.rustup/toolchains` | rustup has no automatic removal of unused toolchains (not found in its book). Whether one is unused depends on every project's `rust-toolchain` file, which a timer cannot judge. Remove with `rustup toolchain uninstall <name>`. |
+| `~/.npm`, `.venv`, `.mypy_cache`, flatpak runtimes | Rebuilding is slow or needs the network, and a wipe is all-or-nothing (npm: `cache clean` needs `--force`; "it should never be necessary to clear the cache … other than reclaiming disk space"). Do it by hand when space is short. |
+| Experiment or measurement data | Not regenerable. Nothing here may delete it. |
+| `nix-collect-garbage -d`, `nix profile wipe-history` run by hand | They remove the rollback targets (Nix manual: "Deleting previous configurations makes rollbacks to them impossible"). |
+| `cargo clean` for a whole project | Deletes the entire `target/`, including a build that is in use. |
+
+What may be deleted without anyone looking is a closed list in one declaration
+(`cargoTargetRoots` in `disk-sweep.nix`): regenerable build output, by age. Anything
+that is not on it is not swept.
+
 ## Host-local marker files
 
 Four `${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/<name>` marker files let
