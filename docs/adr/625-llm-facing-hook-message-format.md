@@ -160,3 +160,21 @@ ADR-795 esa-index、`docs/agents/esa-mirror-context.md`)は `<hook-directive>` �
 
 - `crates/wrapup-stop-gate/tests/directive_scope.rs`
 - `crates/esa-index/src/lib.rs`
+
+## Amendment (2026-11-29 — resume-prompt-gate を範囲に加える)
+
+最終報告の再開用プロンプトの検査(`crates/resume-prompt-gate`、Stop。設計は
+`docs/agents/resume-prompt-gate.md`)は、差し戻しの指示文を `<hook-directive>` 外枠 + 英語本文で出す。
+この crate は `session-wrapup stop` が同一プロセスで、振り返りの後に呼ぶ部品(ADR-697 D5)で、
+出力の経路・読み手(モデル)・書式が既存の wrapup 系の Stop 出力(`kind="retro"`)と同じである。
+新規に書かれた crate なので、元の Decision が展開しない理由とした既存 hook の文言依存の selftest
+の移行コストは当てはまらない(esa-index の Amendment と同じ理由)。
+
+**範囲の境界は広がらない** — 既存 hook(`pr-gate`、deny 理由群、他の SessionStart)へは展開しない。
+許可リストに足すのは、wrapup の Stop の一部として呼ばれる新規 crate だけで、`directive_scope.rs` が
+引き続き他を検査する。
+
+### 執行点
+
+- `crates/session-wrapup/tests/directive_scope.rs`
+- `crates/resume-prompt-gate/src/lib.rs`
