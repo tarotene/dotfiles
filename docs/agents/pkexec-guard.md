@@ -357,9 +357,11 @@ polkit 124 の一次ソースを読むと、制限を外す道がある(いず�
   deny の理由に `install-packages.sh` の実行を案内する(機体ごとに安全側へ落ちる)。
 - **許可リストとの一致**: `.policy` の `exec.path` の集合 = `ALLOWED_TARGETS` を、`cargo test` が照合する(`include_str!`。Nix のビルドが読めるよう
   `flake.nix` の crane のソース絞りに足してある)。許可リストを増やすとき、`.policy` に action を足さないとテストが落ちる。
-- **未実測**: cosmic-osd(COSMIC の認証ダイアログ)が、長い文面を折り返すか切るか。ソースでは `.body(&self.params.message)` に全文を渡している
-  (pop-os/cosmic-osd master `src/components/polkit_dialog.rs`、取得 2026-11-27)が、描画は見ていない。`install-packages.sh` を実行した機体で、
-  100 文字を超える `pkexec` のダイアログを本人が見て確かめる(確認の台帳に書く)。切れるなら、この節の効果は無く、制限を戻す。
+- **実測した(arcturus、2026-11-29)**: cosmic-osd(COSMIC の認証ダイアログ)が、長い文面を切らずに出す。ソースは `.body(&self.params.message)` に
+  全文を渡している(pop-os/cosmic-osd master `src/components/polkit_dialog.rs`、取得 2026-11-27)。定義を置いた機体で、120 文字超の
+  `/usr/bin/pkexec /usr/bin/journalctl --no-pager -n 1 --since 2026-01-01 --until 2026-12-31 --output cat --no-hostname --quiet` を打つと、guard が通し、
+  ダイアログにコマンドの全文が省略なしで出た(本人が画面で確認)。polkit のログも、`action local.dotfiles.agent-root.journalctl`(専用の定義)での認証を示した
+  (定義を置く前の `install` は、既定の `org.freedesktop.policykit.exec`)。vega は、まだ置いていない。
 - **arcturus は勤務先の機体**。この action は既定の action と同じ強さで、新しい権限を足さないが、システム層のファイルを置くので、
   導入するかは機体ごとに本人が決める(`install-packages.sh` を実行するかどうか)。
 
