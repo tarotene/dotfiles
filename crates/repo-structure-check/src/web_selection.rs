@@ -1,16 +1,20 @@
 //! 選び方の対応表の不変条件: `config/web/selection.toml` は、作業の種類ごとに、ブラウザ標準・共有の部品・
-//! 外部ライブラリ・手書き・使わない、のどれを選ぶかを、閉じた語彙で持つ(ADR-1703)。
+//! 外部ライブラリ(同梱するファイル、または npm のパッケージ)・手書き・使わない、のどれを選ぶかを、
+//! 閉じた語彙で持つ(ADR-1703)。
 //!
 //! - 表のキーと値は閉じている。知らないキー・語彙の外の `way`・`reason`・重複した `id` は落ちる。
 //! - `platform` の行は、`baseline = "widely"` を持つ。Widely available でない機能は、標準の行にできない。
 //! - `shared` の行は、`config/web/` の下の、実在するファイルを `files` に持つ。
 //! - `external` の行は、版(`pin`)と、同梱するファイルの `sha256`(64 桁の 16 進)を持つ。
+//! - `package` の行は、npm のパッケージの名前(`package`)・完全な版(`pin`。`MAJOR.MINOR.PATCH` だけ)・
+//!   ロックファイルの `integrity`(`sha512-` と base64)を持つ。同じ `package` を持つ行は、同じ `pin` と
+//!   `integrity` を持つ(単一の正本)。
 //! - `not-used` の行は、`reason` が `requirement` なら、`page-types.toml` に実在する要件の ID を `req` に持ち、
 //!   `no-surface` なら `req` を持たない。
 //! - `handwritten` の行は、`reason = "few-surfaces"` を持つ。
 //! - 行ごとに、書けるキーが決まっている(`platform` の行に `files` を書けない、など)。
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -24,12 +28,31 @@ pub const SELECTION_PATH: &str = "config/web/selection.toml";
 pub const PAGE_TYPES_PATH: &str = "config/web/page-types.toml";
 
 /// 選び方(`way`)の語彙。
-const WAYS: [&str; 5] = ["platform", "shared", "external", "handwritten", "not-used"];
+const WAYS: [&str; 6] = [
+    "platform",
+    "shared",
+    "external",
+    "package",
+    "handwritten",
+    "not-used",
+];
 /// 理由(`reason`)の語彙。
 const REASONS: [&str; 3] = ["requirement", "no-surface", "few-surfaces"];
 /// 行が持てるキーの全体。
-const TASK_KEYS: [&str; 11] = [
-    "id", "title", "way", "use", "baseline", "files", "pin", "sha256", "reason", "req", "note",
+const TASK_KEYS: [&str; 13] = [
+    "id",
+    "title",
+    "way",
+    "use",
+    "baseline",
+    "files",
+    "pin",
+    "sha256",
+    "package",
+    "integrity",
+    "reason",
+    "req",
+    "note",
 ];
 
 fn violation(path: &str, detail: String) -> Violation {
@@ -45,6 +68,7 @@ fn keys_of(way: &str) -> (&'static [&'static str], &'static [&'static str]) {
         "platform" => (&["use", "baseline"], &["note"]),
         "shared" => (&["use", "files"], &["note"]),
         "external" => (&["use", "pin", "sha256"], &["note"]),
+        "package" => (&["use", "package", "pin", "integrity"], &["note"]),
         "handwritten" => (&["reason"], &["use", "note"]),
         // `not-used` の `req` は、`reason = "requirement"` のときだけ(別に検査する)。
         _ => (&["reason"], &["req", "note"]),
@@ -67,6 +91,47 @@ fn is_kebab(s: &str) -> bool {
 
 fn is_sha256(s: &str) -> bool {
     s.len() == 64 && s.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'))
+}
+
+/// npm のパッケージ名: `name` か `@scope/name`。各部分は小文字・数字・`-`・`.`・`_`・`~` で、`.` と `_` で始めない。
+fn is_npm_name(s: &str) -> bool {
+    fn part(p: &str) -> bool {
+        !p.is_empty()
+            && !p.starts_with(['.', '_'])
+            && p.chars().all(|c| {
+                c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '.' | '_' | '~')
+            })
+    }
+    match s.strip_prefix('@') {
+        Some(rest) => {
+            matches!(rest.split_once('/'), Some((scope, name)) if part(scope) && part(name))
+        }
+        None => part(s),
+    }
+}
+
+/// 完全な版: `MAJOR.MINOR.PATCH` の 3 つの数だけ(範囲・タグ・プレリリースは書けない。先頭の 0 も書けない)。
+fn is_exact_version(s: &str) -> bool {
+    let parts: Vec<&str> = s.split('.').collect();
+    parts.len() == 3
+        && parts.iter().all(|p| {
+            !p.is_empty()
+                && p.chars().all(|c| c.is_ascii_digit())
+                && (p.len() == 1 || !p.starts_with('0'))
+        })
+}
+
+/// npm のロックファイルの `integrity`: `sha512-` と、64 バイトの base64(88 文字。末尾は `==`)。
+fn is_sha512_integrity(s: &str) -> bool {
+    let Some(b64) = s.strip_prefix("sha512-") else {
+        return false;
+    };
+    b64.is_ascii()
+        && b64.len() == 88
+        && b64.ends_with("==")
+        && b64[..86]
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '/'))
 }
 
 /// 文字列だけの配列を取る。配列でない・文字列でない要素があれば `None`。
@@ -138,6 +203,8 @@ pub fn check_selection(
     }
 
     let mut seen: BTreeSet<String> = BTreeSet::new();
+    // `package` の行ごとの (版, integrity, 最初に書いた行の id)。同じ package の行は、同じ値を持つ。
+    let mut packages: BTreeMap<String, (String, String, String)> = BTreeMap::new();
     for (i, task) in tasks.iter().enumerate() {
         let Value::Table(task) = task else {
             out.push(violation(
@@ -195,7 +262,7 @@ pub fn check_selection(
             }
         }
         // 文字列であるべき欄が文字列でない形も落とす。
-        for key in ["use", "note", "pin"] {
+        for key in ["use", "note", "pin", "package", "integrity"] {
             if task.contains_key(key) && string_of(task, key).is_none_or(|s| s.trim().is_empty()) {
                 bad(format!("`{key}` は、空でない文字列で書く"));
             }
@@ -227,6 +294,34 @@ pub fn check_selection(
             "external" => {
                 if !string_of(task, "sha256").is_some_and(is_sha256) {
                     bad("`sha256` は、64 桁の小文字の 16 進で書く".to_string());
+                }
+            }
+            "package" => {
+                let package = string_of(task, "package").unwrap_or("");
+                let pin = string_of(task, "pin").unwrap_or("");
+                let integrity = string_of(task, "integrity").unwrap_or("");
+                if !is_npm_name(package) {
+                    bad("`package` は、npm のパッケージ名(`name` か `@scope/name`。小文字・数字・`-`・`.`・`_`・`~`)で書く".to_string());
+                }
+                if !is_exact_version(pin) {
+                    bad(format!(
+                        "`pin = \"{pin}\"`: 完全な版(`MAJOR.MINOR.PATCH` の 3 つの数だけ)で書く。範囲・タグ・プレリリースは書けない"
+                    ));
+                }
+                if !is_sha512_integrity(integrity) {
+                    bad("`integrity` は、ロックファイルの値(`sha512-` と、88 文字の base64。末尾は `==`)で書く".to_string());
+                }
+                match packages.get(package) {
+                    Some((p, i, first)) if p != pin || i != integrity => bad(format!(
+                        "`package = \"{package}\"` の `pin`・`integrity` が、task `{first}` と食い違う(同じ package は、同じ版と integrity を持つ)"
+                    )),
+                    Some(_) => {}
+                    None => {
+                        packages.insert(
+                            package.to_string(),
+                            (pin.to_string(), integrity.to_string(), id.to_string()),
+                        );
+                    }
                 }
             }
             "handwritten" => {
@@ -307,6 +402,15 @@ way = "external"
 use = "chart"
 pin = "1.2.3"
 sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+
+[[task]]
+id = "app-form-validation"
+title = "フォームの検証(app の面)"
+way = "package"
+use = "`@mantine/form` の `useForm`"
+package = "@mantine/form"
+pin = "9.8.3"
+integrity = "sha512-p6T0dKNiD82X2U3rllxYTC6SbRbsLyazWr2xgzVoTSLkKnYL07U+EiPulyK6r+SrkgWZ2WB9j/wBF9DCP3BrQQ=="
 
 [[task]]
 id = "tabs"
@@ -399,6 +503,96 @@ reason = "no-surface"
             "sha256 = \"ABC\"",
         ));
         assert!(bad_hash.contains("64 桁"), "{bad_hash}");
+    }
+
+    const FORM_INTEGRITY: &str = "sha512-p6T0dKNiD82X2U3rllxYTC6SbRbsLyazWr2xgzVoTSLkKnYL07U+EiPulyK6r+SrkgWZ2WB9j/wBF9DCP3BrQQ==";
+
+    #[test]
+    fn a_package_row_needs_a_name_a_pin_and_an_integrity() {
+        let lines = [
+            ("package", "package = \"@mantine/form\"".to_string()),
+            ("pin", "pin = \"9.8.3\"".to_string()),
+            ("integrity", format!("integrity = \"{FORM_INTEGRITY}\"")),
+        ];
+        for (key, line) in lines {
+            assert!(GOOD.contains(&format!("{line}\n")), "{line}");
+            let d = details(&GOOD.replace(&format!("{line}\n"), ""));
+            assert!(d.contains(&format!("`{key}` が要る")), "{key}: {d}");
+        }
+    }
+
+    #[test]
+    fn a_package_row_must_use_an_npm_name_an_exact_version_and_a_real_integrity() {
+        let name =
+            details(&GOOD.replace("package = \"@mantine/form\"", "package = \"Mantine Form\""));
+        assert!(name.contains("npm のパッケージ名"), "{name}");
+        // 範囲・短い版・プレリリースは、完全な版でない。
+        for pin in ["^9.8.3", "9.8", "9.8.3-rc.1", "latest", "09.8.3"] {
+            let d = details(&GOOD.replace("pin = \"9.8.3\"", &format!("pin = \"{pin}\"")));
+            assert!(d.contains("完全な版"), "{pin}: {d}");
+        }
+        // sha256 の値や、短い値や、末尾の `==` の無い値は、integrity でない。
+        for bad in [
+            "sha512-abc",
+            "sha256-p6T0dKNiD82X2U3rllxYTC6SbRbsLyazWr2xgzVoTSLkKnYL07U+EiPulyK6r+SrkgWZ2WB9j/wBF9DCP3BrQQ==",
+            &FORM_INTEGRITY.replace("==", "AA"),
+            &"0".repeat(64),
+        ] {
+            let d = details(&GOOD.replace(FORM_INTEGRITY, bad));
+            assert!(d.contains("`integrity` は"), "{bad}: {d}");
+        }
+    }
+
+    #[test]
+    fn a_package_row_cannot_carry_a_sha256_or_files() {
+        let sha = details(&GOOD.replace(
+            "pin = \"9.8.3\"",
+            &format!("pin = \"9.8.3\"\nsha256 = \"{}\"", "0".repeat(64)),
+        ));
+        assert!(
+            sha.contains("`sha256` は、`way = \"package\"` の行には書けない"),
+            "{sha}"
+        );
+        let files = details(&GOOD.replace(
+            "pin = \"9.8.3\"",
+            "pin = \"9.8.3\"\nfiles = [\"config/web/components.css\"]",
+        ));
+        assert!(
+            files.contains("`files` は、`way = \"package\"` の行には書けない"),
+            "{files}"
+        );
+    }
+
+    #[test]
+    fn rows_of_the_same_package_share_one_pin_and_integrity() {
+        let row = |id: &str, pin: &str, integrity: &str| {
+            format!(
+                "\n[[task]]\nid = \"{id}\"\ntitle = \"別の作業\"\nway = \"package\"\nuse = \"x\"\npackage = \"@mantine/form\"\npin = \"{pin}\"\nintegrity = \"{integrity}\"\n"
+            )
+        };
+        // 同じ値なら通る。
+        let same = format!("{GOOD}{}", row("app-form-again", "9.8.3", FORM_INTEGRITY));
+        assert_eq!(details(&same), "");
+        // 版が違う・integrity が違うと、食い違いとして落ちる。
+        let other_pin = format!("{GOOD}{}", row("app-form-again", "9.8.4", FORM_INTEGRITY));
+        assert!(
+            details(&other_pin).contains("task `app-form-validation` と食い違う"),
+            "{}",
+            details(&other_pin)
+        );
+        let other_integrity = format!(
+            "{GOOD}{}",
+            row(
+                "app-form-again",
+                "9.8.3",
+                &FORM_INTEGRITY.replace("p6T0", "p6T1")
+            )
+        );
+        assert!(
+            details(&other_integrity).contains("食い違う"),
+            "{}",
+            details(&other_integrity)
+        );
     }
 
     #[test]

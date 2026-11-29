@@ -218,8 +218,9 @@ ADR-1677 の範囲外)。空のツリーを読んで通ってしまわないよ�
 ### 選び方の対応表(`web_selection::check_tree`、ADR-1703)
 
 `config/web/selection.toml` は、作業の種類(ダイアログ・保存表示・トースト・タブなど)ごとに、ブラウザ標準・共有部品・外部
-ライブラリ・手書き・使わない、のどれを選ぶかを保持する。指定できる語彙は限定されている(`way` は `platform`・`shared`・`external`・`handwritten`・
-`not-used`、`reason` は `requirement`・`no-surface`・`few-surfaces`)。要件 ID の照合先は `config/web/page-types.toml` である。
+ライブラリ(同梱するファイル、または npm パッケージ)・手書き・使わない、のどれを選ぶかを保持する。指定できる語彙は限定されている(`way` は
+`platform`・`shared`・`external`・`package`・`handwritten`・`not-used`、`reason` は `requirement`・`no-surface`・`few-surfaces`)。要件 ID の
+照合先は `config/web/page-types.toml` である。
 
 | 検査 | 落ちる条件 |
 |---|---|
@@ -228,11 +229,12 @@ ADR-1677 の範囲外)。空のツリーを読んで通ってしまわないよ�
 | `platform` | `baseline` が `widely` でない(Baseline が widely でない機能は、標準の行にできない) |
 | `shared` | `files` が空、`config/web/` の下でない、または実在しないファイルを指す |
 | `external` | `sha256` が 64 桁の小文字の 16 進でない(`pin` と `use` が無い場合は「必須のキーが欠ける」) |
+| `package` | `package` が npm のパッケージ名(`name` か `@scope/name`)でない、`pin` が完全な版(`MAJOR.MINOR.PATCH` の 3 つの数だけ)でない、`integrity` が `sha512-` と 88 文字の base64(末尾 `==`)でない(必須のキーが欠ける場合は「必須のキーが欠ける」)。同じ `package` の行が、違う `pin` か `integrity` を持つ(ADR-0000) |
 | `not-used` | `reason` が `requirement` なのに、`req` が空、または `page-types.toml` に実在しない要件の ID を含む。`no-surface` なのに `req` がある |
 | `handwritten` | `reason` が `few-surfaces` でない |
 
 例外はない。`note` は人間が読むための補足であり、検査しない(Baseline の取得日や画面の実測値など、日付付きの事実を記述する)。空のツリーを読み込んで通過して
-しまわないよう、`tests/tree.rs` が、5 つの選択肢それぞれの行と、`dialog`・`toast` の行が読み込まれていることを検証する。
+しまわないよう、`tests/tree.rs` が、実物が持つ選び方(`external` の行は現在はない)それぞれの行と、`dialog`・`toast`・`app-dialog` の行が読み込まれていることを検証する。
 
 ### 原則の層(`web_principles::check_tree`、ADR-1708)
 

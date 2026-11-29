@@ -5,12 +5,18 @@
 # で、どれにも当てはまらない作業だけが、手書き(handwritten)か、使わない(not-used)になる。
 # 表に無い作業が出たら、行を足す(裁定を、この表に残す)。
 #
+# ただし、React と既製のライブラリで組む app の面(ADR-0000)は、表の末尾の、`app-` で始まる id の行(`package`)を、
+# 同じ作業の `platform`・`shared` の行より先に引く。app でない面は、上の順序のままである。
+#
 # way(選び方。閉じた語彙):
 #   platform     ブラウザ標準の要素で済ませる。`use` に使う要素、`baseline` に Baseline の状態を書く。
 #                `baseline` は `widely`(Widely available)だけ書ける。newly の機能は、この行にできない。
 #   shared       `config/web/` の共有の部品を使う。`files` に、使う共有のファイル(実在が検査される)。
 #   external     外部のライブラリを使う。`pin`(版)と `sha256`(同梱するファイルの値)が要る。
 #                読み込みは、同梱して自分のサイトから配る(第三者から読み込まない。ADR-1677 D6)。
+#   package      npm のパッケージを使う(app の面。ADR-0000)。`package`(名前)・`pin`(完全な版。範囲は書けない)・
+#                `integrity`(ロックファイルの値。`sha512-…`)が要る。同じ `package` の行は、同じ `pin` と `integrity`。
+#                ビルドに同梱して、自分のサイトから配る(第三者から読み込まない。ADR-1677 D6)。
 #   handwritten  手書きのまま残す。`reason = "few-surfaces"`(使う面が少なく、共有の部品にしない)。
 #                使う面が増えたら、共有にするかを裁定し直す。
 #   not-used     使わない。`reason` が `requirement` なら、`req` に、その選び方と向きが逆の要件(`page-types.toml` の ID)。
@@ -186,3 +192,42 @@ id = "syntax-highlight"
 title = "コードの構文ハイライト"
 way = "not-used"
 reason = "no-surface"
+
+# ---- app の面(React と既製のライブラリ。ADR-0000)--------------------------------------------
+# 下の行は、app の面で、上の同じ作業の `platform`・`shared` の行より先に引く。ページは `ssr = false`(Void なら、ページの
+# `.server.ts` に `export const ssr = false`)で出し、CSP は `style-src 'self' 'nonce-…'`(`style-src-attr` は足さない)。
+# nonce は、面の Worker のミドルウェアが応答ごとに作り、`MantineProvider` の `getStyleNonce` と、グローバルの
+# `__webpack_nonce__` の 2 か所に、同じ値を渡す(片方を渡さないと、モーダルを開くたびに `style-src-elem` の違反が出る)。
+# 測った条件: Mantine 9.8.3、Firefox 157.0、2026-11-30(非公開の検討記録)。`@mantine/dates`・`@mantine/notifications` は、
+# nonce と CSP の挙動を測るまで使わない(未確認)。ショートカットのキー(`@mantine/hooks` の `use-hotkeys`)は、ボタンの
+# Enter・Space を奪わないこと(要件 C12)を測っていないので、行を置かない(上の `shortcut-keys` の行のまま)。
+
+[[task]]
+id = "app-form-validation"
+title = "フォームの検証(app の面)"
+way = "package"
+use = "`@mantine/form` の `useForm`(`validate`・`validateInputOnBlur`)。エラーは欄の下に出て、`aria-invalid`・`aria-describedby` が付く"
+package = "@mantine/form"
+pin = "9.8.3"
+integrity = "sha512-p6T0dKNiD82X2U3rllxYTC6SbRbsLyazWr2xgzVoTSLkKnYL07U+EiPulyK6r+SrkgWZ2WB9j/wBF9DCP3BrQQ=="
+note = "2026-11-30 の実測: 空・長すぎる値の 2 つの検証と、保存の表示が、`ssr = false` のページで通った(Firefox 157.0)。`aria-invalid`・`aria-describedby` が付いた"
+
+[[task]]
+id = "app-dialog"
+title = "ダイアログ(app の面)"
+way = "package"
+use = "`@mantine/core` の `Modal`(`opened`・`onClose`)"
+package = "@mantine/core"
+pin = "9.8.3"
+integrity = "sha512-Ec+PLOh7tk+CRAAgCpgy8Ut31keF4+IIVsZxd4DeP7xJ7PYmI7l+Ct757RkuM+lcmigT3Q0QHSc1Wwsfqz7rxA=="
+note = "2026-11-30 の実測(Firefox 157.0、`ssr = false`): 開くとフォーカスが中に入り、Tab の閉じ込めは 6 回中 6 回、Esc・幕のクリック・確定で閉じ、閉じたあとフォーカスがきっかけの要素に戻った。`Modal` は `react-remove-scroll` を使い、`__webpack_nonce__` を読む(上の注意)"
+
+[[task]]
+id = "app-table"
+title = "表(app の面)"
+way = "package"
+use = "`@mantine/core` の `Table`(`Table.Thead`・`Table.Tbody` など)"
+package = "@mantine/core"
+pin = "9.8.3"
+integrity = "sha512-Ec+PLOh7tk+CRAAgCpgy8Ut31keF4+IIVsZxd4DeP7xJ7PYmI7l+Ct757RkuM+lcmigT3Q0QHSc1Wwsfqz7rxA=="
+note = "2026-11-30 の実測: 6 行の表に、行ごとの選択(`Select`)を置き、集計が更新された(Firefox 157.0、`ssr = false`)。狭い画面での組み替え(`.table-cards` の要件)は測っていない(未実測)"
