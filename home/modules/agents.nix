@@ -25,7 +25,8 @@
 #    `inbox/` に 1 件 1 ノートで溜まる(vault の無い機体では機体の jsonl)。Stop hook
 #    (`session-wrapup stop`)は気づきの起票を求めない。jsonl に残った行を vault へ移し、
 #    更新した feedback memory に `#N` が無いときと、振り返り・期限付き試行の未完了のときだけ
-#    終了コード 0 の JSON(`decision: "block"`、ADR-1472 D4)で指示する。それ以外は黙って exit 0(ADR-0005 の binary-existence
+#    終了コード 0 の JSON(`decision: "block"`、ADR-1472 D4)で指示する(振り返りと再開用プロンプトの差し戻しは、Claude には
+#    `additionalContext`、ADR-1472 Amendment)。それ以外は黙って exit 0(ADR-0005 の binary-existence
 #    gating に倣う)。裁定は本人が `/my-cleanup` で行い、Issue にするのは裁定で選んだものだけ。
 #    旧 `wrapup-stop-gate` / `wrapup-session-start` は互換入口として配備だけ残している
 #    (削除条件は docs/agents/tooling-migration.md)。詳細は docs/agents/wrapup-inbox.md。

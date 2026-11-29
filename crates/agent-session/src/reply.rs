@@ -12,7 +12,7 @@
 //! | PostToolUse | `hookSpecificOutput{hookEventName, additionalContext}`(判定は捨てる) | 入れ子(従来の adr-number と同じ) |
 //! | SessionStart | `hookSpecificOutput{hookEventName, additionalContext}`(判定は捨てる) | 平ら `{additionalContext}` |
 //! | PermissionRequest | deny だけ `hookSpecificOutput{hookEventName, decision{behavior, message}}` | 捨てる |
-//! | Stop | deny だけ、最上位の `decision: "block"` と `reason`(`hookSpecificOutput` は使わない) | 捨てる |
+//! | Stop | deny だけ、最上位の `decision: "block"` と `reason`(`hookSpecificOutput` は使わない)。ただし Claude の feedback(`StopOutcome::Feedback`)は `hookSpecificOutput{hookEventName, additionalContext}` | 捨てる |
 //!
 //! Copilot の SessionStart が最上位の `additionalContext` だけを読むことの出典: GitHub Docs,
 //! "GitHub Copilot hooks reference" の `sessionStart`(取得 2026-10-28)。
@@ -74,6 +74,13 @@ impl Reply {
                 system_message: notice,
             },
             Some(StopOutcome::Notice(text)) => Reply::system_message(text),
+            // 文脈(Claude の Stop は `additionalContext`)と、同じ文の deny(それ以外は `decision: "block"`)を
+            // 両方持たせ、描画がエージェントごとに選ぶ。
+            Some(StopOutcome::Feedback(text)) => Reply {
+                decision: Some(PermissionDecision::deny(text.clone())),
+                context: Some(text),
+                system_message: None,
+            },
         }
     }
 
@@ -137,6 +144,10 @@ impl Reply {
         match agent {
             // agy は、封筒もキーの並びも別(`antigravity::render`)。
             Agent::Antigravity => return crate::antigravity::render(self, event),
+            // Stop の feedback(文脈つき)。Claude だけが `additionalContext` で受ける。
+            Agent::Claude if event == HookEvent::Stop && self.context.is_some() => {
+                self.stop_feedback(&mut top)
+            }
             Agent::Claude | Agent::Codex if event == HookEvent::Stop => self.stop_fields(&mut top),
             Agent::Claude | Agent::Codex => {
                 if let Some(specific) = self.specific(event) {
@@ -163,6 +174,20 @@ impl Reply {
         {
             top.push(("decision", J::str("block")));
             top.push(("reason", J::str(d.reason.clone())));
+        }
+    }
+
+    /// Stop の feedback。`hookSpecificOutput` の `additionalContext` で、続けさせる指示を運ぶ
+    /// (利用者の画面に `hook error` の通知が出ない。[`StopOutcome::Feedback`])。
+    fn stop_feedback(&self, top: &mut Vec<(&'static str, J)>) {
+        if let Some(c) = &self.context {
+            top.push((
+                "hookSpecificOutput",
+                J::obj(vec![
+                    ("hookEventName", J::str(HookEvent::Stop.name())),
+                    ("additionalContext", J::str(c.clone())),
+                ]),
+            ));
         }
     }
 
@@ -602,5 +627,49 @@ mod tests {
     fn stop_has_no_copilot_shape() {
         let r = Reply::from_stop(Some(StopOutcome::block("r")));
         assert_eq!(r.render(Agent::Copilot, HookEvent::Stop), "");
+    }
+
+    // ---- Stop の feedback(利用者の画面に hook error の通知を出さない) ----
+
+    #[test]
+    fn stop_feedback_is_additional_context_for_claude() {
+        let r = Reply::from_stop(Some(StopOutcome::feedback("次を実行する\n2 行目")));
+        assert_eq!(
+            r.render(Agent::Claude, HookEvent::Stop),
+            "{\n  \"hookSpecificOutput\": {\n    \"hookEventName\": \"Stop\",\n    \"additionalContext\": \"次を実行する\\n2 行目\"\n  }\n}\n"
+        );
+        // block の形(`hook error` の通知になる)は出さない。
+        let out = r.render(Agent::Claude, HookEvent::Stop);
+        assert!(!out.contains("\"decision\""), "{out}");
+    }
+
+    #[test]
+    fn stop_feedback_stays_a_block_for_agents_that_do_not_read_stop_context() {
+        // Codex が Stop の `additionalContext` を読む記録は無い(未確認)ので、従来どおり block で運ぶ。
+        let r = Reply::from_stop(Some(StopOutcome::feedback("理由")));
+        assert_eq!(
+            r.render(Agent::Codex, HookEvent::Stop),
+            Reply::from_stop(Some(StopOutcome::block("理由")))
+                .render(Agent::Codex, HookEvent::Stop)
+        );
+        assert!(r
+            .render(Agent::Codex, HookEvent::Stop)
+            .contains("\"decision\": \"block\""));
+        // agy は deny として運ぶ(止めを阻む)。
+        assert!(r
+            .render(Agent::Antigravity, HookEvent::Stop)
+            .contains("\"decision\":\"continue\""));
+        assert_eq!(r.render(Agent::Copilot, HookEvent::Stop), "");
+    }
+
+    #[test]
+    fn stop_block_is_unchanged_for_claude() {
+        // 本物のエラー(pr-gate など)は、これまでどおり block で運ぶ。
+        let out =
+            Reply::from_stop(Some(StopOutcome::block("r"))).render(Agent::Claude, HookEvent::Stop);
+        assert_eq!(
+            out,
+            "{\n  \"decision\": \"block\",\n  \"reason\": \"r\"\n}\n"
+        );
     }
 }

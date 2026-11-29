@@ -83,3 +83,32 @@ Claude と Codex の block は、最上位の `decision: "block"` と `reason`(`
 - crates/pr-gate/src/state.rs
 - crates/session-wrapup/src/lib.rs
 - crates/issue-inbox/src/lib.rs
+
+## Amendment (2026-11-29 — Claude には、続けさせる指示を `additionalContext` で運ぶ, #1760)
+
+D3(Claude と Codex の block は、最上位の `decision: "block"`)に、`StopOutcome::Feedback` を足す。モデルへの指示を運ぶだけで、
+利用者に見せるものが無い差し戻し(振り返りと、最終報告の再開用プロンプトの出し直し)のためである。
+
+- **背景。** 直近 40 セッションで、Stop の差し戻し 48 回のうち 45 回が振り返りだった。`decision: "block"` は、利用者の
+  画面で `hook error` として表示される(Anthropic, Claude Code Hooks reference、<https://code.claude.com/docs/en/hooks>、
+  取得 2026-11-29)。本人の「ログが流れてうるさい」の一因になる。
+- **決定。** Claude には Stop の `hookSpecificOutput.additionalContext` で運ぶ(`Stop hook feedback` の表示で、`hook error` の
+  通知は出ない。ループ防止の `stop_hook_active` と連続 8 回の上限は、block と同じ)。Codex・Antigravity・Copilot の形は
+  変えない(Codex が Stop で `additionalContext` を読む記録が無く、未確認のため、従来どおり `decision: "block"`)。
+  `session-wrapup stop` が出力の相手を決める目印は、Codex の登録が既に持つ `WRAPUP_TRIAL_AGENT=codex`(登録するコマンドは
+  変えない。変えると Codex の hook を信頼し直す必要が出る)。
+- **対象は限る。** 振り返りと再開用プロンプトの差し戻しだけ。`pr-gate`・`main-checkout-guard`・feedback memory の `#N` の
+  指示など、本物のエラーや本人に見せる必要がある差し戻しは、これまでどおり block で運ぶ。
+- **実測(2026-11-29、Claude Code 2.1.322)。** 使い捨ての Stop hook が 1 回だけ `additionalContext` を返す設定で、
+  `claude -p` を 1 回実行した。モデルは続行して指示どおりに答え(2 つ目の応答)、2 回目の Stop の入力は
+  `stop_hook_active: true`、`last_assistant_message` を含み、記録は `hook_additional_context`(`hook_blocking_error` ではない)。
+  版が古いと、指示が黙って落ちて振り返りが走らなくなる恐れがある(実測した版より古い版は未確認)。
+
+軸: 還元 — 利用者に見せる必要のない指示の運搬に、エラー通知は要らない。D4(block は終了コード 0 の JSON)・D5・D6 は変えない。
+
+### 執行点
+
+- `crates/agent-session/src/outcome.rs`
+- `crates/agent-session/src/reply.rs`
+- `crates/session-wrapup/src/lib.rs`
+- `crates/session-wrapup/tests/resume_prompt.rs`

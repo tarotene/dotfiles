@@ -38,14 +38,23 @@ fn project(e: &Env) -> std::path::PathBuf {
     )
 }
 
+/// Claude への差し戻しは、`hook error` の通知を出さない `additionalContext` で届く。
 fn block_reason(r: &Run) -> String {
     let v: Value = serde_json::from_str(&r.stdout).unwrap_or_else(|_| panic!("{}", r.stdout));
-    assert_eq!(v["decision"], "block", "{}", r.stdout);
-    v["reason"].as_str().unwrap().to_owned()
+    assert!(v.get("decision").is_none(), "{}", r.stdout);
+    assert_eq!(
+        v["hookSpecificOutput"]["hookEventName"], "Stop",
+        "{}",
+        r.stdout
+    );
+    v["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap()
+        .to_owned()
 }
 
 #[test]
-fn a_report_without_a_resume_prompt_is_blocked_as_a_json_block() {
+fn a_report_without_a_resume_prompt_is_sent_back_as_additional_context() {
     let e = Env::new();
     let p = project(&e);
     let r = stop(&e, &p, false, Some(NO_PROMPT));
@@ -61,7 +70,7 @@ fn the_same_message_is_not_blocked_twice() {
     let p = project(&e);
     assert!(stop(&e, &p, false, Some(NO_PROMPT))
         .stdout
-        .contains("block"));
+        .contains("additionalContext"));
     let again = stop(&e, &p, false, Some(NO_PROMPT));
     assert_eq!(
         (again.code, again.stdout.as_str()),
@@ -130,4 +139,31 @@ fn the_retro_comes_first_and_the_report_is_checked_after_it() {
         .home()
         .join(".local/state/claude/wrapup/resume-prompt/rp1.count");
     assert!(!count.exists(), "{}", count.display());
+}
+
+#[test]
+fn codex_still_gets_a_decision_block() {
+    // Codex が Stop の `additionalContext` を読む記録は無い(未確認)ので、従来どおり block で運ぶ。
+    // Codex は同じコマンドを `WRAPUP_TRIAL_AGENT=codex` つきで呼ぶ(`home/modules/agents.nix`)。
+    let e = Env::new();
+    let p = project(&e);
+    let mut c = e.gate();
+    c.env("WRAPUP_TRIAL_AGENT", "codex");
+    let r = run_raw(c, &input(&p, false, Some(NO_PROMPT)));
+    assert_eq!(r.code, 0, "{}", r.stderr);
+    let v: Value = serde_json::from_str(&r.stdout).unwrap_or_else(|_| panic!("{}", r.stdout));
+    assert_eq!(v["decision"], "block", "{}", r.stdout);
+    assert!(v["reason"].as_str().unwrap().contains("resume-prompt-gate"));
+    assert!(v.get("hookSpecificOutput").is_none(), "{}", r.stdout);
+}
+
+#[test]
+fn the_retro_is_sent_back_the_same_quiet_way() {
+    let e = Env::new();
+    let p = project(&e);
+    let ledger = e.home().join(".claude/gh-edit-allow/state/rp1.ledger");
+    std::fs::create_dir_all(ledger.parent().unwrap()).unwrap();
+    std::fs::write(ledger, "pr acme/x 5\n").unwrap();
+    let r = stop(&e, &p, false, Some(WITH_PROMPT));
+    assert!(block_reason(&r).contains("kind=\"retro\""), "{}", r.stdout);
 }

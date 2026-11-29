@@ -30,6 +30,18 @@ fn cleanup_suggestion(pending: usize, oldest_age_days: Option<i64>) -> String {
         "\nThe wrap-up inbox of this project has piled up ({pending} open{age}). Propose running /my-cleanup to the user in one short sentence, and run it only if the user wants it; do not start it on your own."
     )
 }
+/// Stop の出力の相手。Codex は同じコマンドを `WRAPUP_TRIAL_AGENT=codex` つきで呼ぶ(`home/modules/agents.nix`)ので、
+/// その目印で選ぶ(登録するコマンドを変えると、Codex の hook を信頼し直す必要が出る)。
+/// 振り返りと再開用プロンプトの差し戻しは [`StopOutcome::Feedback`] で運ぶ。Claude には `additionalContext`
+/// (利用者の画面に `hook error` の通知が出ない)、Codex には従来どおり `decision: "block"` で届く。
+pub fn stop_agent() -> Agent {
+    if std::env::var("WRAPUP_TRIAL_AGENT").as_deref() == Ok("codex") {
+        Agent::Codex
+    } else {
+        Agent::Claude
+    }
+}
+
 /// Stop hook 本体。`Ok(None)` は素通り、`Ok(Some(Block))` は続けさせる指示、`Err(Fault)` はブロックしない
 /// hook エラー(入力が読めない、移行の失敗)。
 ///
@@ -73,7 +85,7 @@ pub fn stop_hook(self_path: &str, input: &str) -> StopResult {
             &proj,
             &transcript,
         ) {
-            return Ok(Some(StopOutcome::block(msg)));
+            return Ok(Some(StopOutcome::feedback(msg)));
         }
     }
     // 最終報告の再開用プロンプト。振り返りが済んだあとの、出し直された報告を検査するので、`stop_hook_active`
@@ -83,7 +95,7 @@ pub fn stop_hook(self_path: &str, input: &str) -> StopResult {
         .last_assistant_message()
         .and_then(|m| resume_prompt_gate::stop_check(&h.session_id(), &m))
     {
-        return Ok(Some(StopOutcome::block(msg)));
+        return Ok(Some(StopOutcome::feedback(msg)));
     }
     if !StopInput::new(input).permits(STOP_REENTRY) {
         return Ok(None);
