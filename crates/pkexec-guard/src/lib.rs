@@ -915,6 +915,26 @@ mod tests {
     }
 
     #[test]
+    fn denies_scripts_and_store_binaries_as_pkexec_targets() {
+        // スクリプトを root で走らせる案は採らない(docs/agents/pkexec-guard.md「スクリプトを root で
+        // 走らせる案は採らない」)。許可リストの外は、リポジトリのスクリプトも、/nix/store の実体も、
+        // 同じ理由で通さない: 読み込む入力(ホームの apt-packages.txt など)が書き換えられるため。
+        let fs = FakeFs::new()
+            .with("/nix", 0, 0o755)
+            .with("/nix/store", 0, 0o1775)
+            .with("/nix/store/aaaa-coreutils-9.12", 0, 0o555)
+            .with("/nix/store/aaaa-coreutils-9.12/bin", 0, 0o555)
+            .with("/nix/store/aaaa-coreutils-9.12/bin/id", 0, 0o555);
+        for cmd in [
+            "/usr/bin/pkexec /nix/store/aaaa-coreutils-9.12/bin/id",
+            "/usr/bin/pkexec /home/me/repo/scripts/install-packages.sh",
+            "/usr/bin/pkexec /usr/bin/bash /home/me/repo/scripts/install-packages.sh",
+        ] {
+            assert!(check_claude(cmd, &fs).is_some(), "{cmd}");
+        }
+    }
+
+    #[test]
     fn denies_pkexec_own_options() {
         let fs = FakeFs::new();
         assert!(check_claude("/usr/bin/pkexec --user root /usr/bin/apt", &fs).is_some());

@@ -363,6 +363,31 @@ polkit 124 の一次ソースを読むと、制限を外す道がある(いず�
 - **arcturus は勤務先の機体**。この action は既定の action と同じ強さで、新しい権限を足さないが、システム層のファイルを置くので、
   導入するかは機体ごとに本人が決める(`install-packages.sh` を実行するかどうか)。
 
+## スクリプトを root で走らせる案は採らない(2026-11-29、段 4)
+
+「承認 1 回で `scripts/install-packages.sh` のようなスクリプトを丸ごと root で走らせる」案(`/nix/store` の root 所有の実体として build し、
+GitHub 上の main の評価結果と一致するものだけを guard が通す)を、事前の実測まで進めて、採らないと裁定した(本人、2026-11-29)。
+
+**実測**(arcturus、2026-11-27〜29):
+
+- `/nix/store` は `root:nixbld` の 1775(sticky)。store の実体は root 所有で、書き込めない。
+- `/usr/bin/pkexec /nix/store/<hash>-coreutils-9.12/bin/id` が通り、`uid=0(root)` を返した(本人が端末で実行)。ダイアログの文面は未確認。
+- `git ls-remote` で main の SHA を取る 0.4 秒、空の `XDG_CACHE_HOME` での `nix eval --raw github:<owner>/<repo>/<SHA>#<attr>.outPath` が 7.8 秒で通った。
+  `~/.cache/nix` は同じ uid から書き換えられるので、空のキャッシュで評価する。
+
+**採らない理由**: 実体が main に結び付いても、スクリプトが読む**入力**が結び付かない。`install-packages.sh` は、ホームの
+`~/.config/dotfiles/apt-packages.txt`(この機体専用の追加パッケージ入り。同じ uid が書き換えられる)を読み、各行を検査せずに `apt-get install` へ渡す。
+`-o…` で始まる行は apt のオプションとして解釈され、root でコマンドを実行させられる。この機体専用の一覧は、非公開の設定リポジトリが作るので、
+公開の main には存在せず、結び付けられない。ほかにも、`$USER`・`$HOME` を使う(root では `root` になる)、外部の URL から鍵を取る、といった
+入力がある。「スクリプトを root で走らせる」ことは、その入力すべてを main に結び付けられるときだけ成立する。
+
+**代わりに**: 個別の命令(`apt-get install <パッケージ>`・`systemctl`・`ufw` など)は、段 3 で、省略なしの全文つきの承認 1 つずつで通せる。
+スクリプト全体の実行は、今までどおり本人が端末で行う(「変更しないもの」)。これは `ALLOWED_TARGETS`(許可リスト)が構造として担う: 許可リストの外の
+実行対象は、リポジトリのスクリプトも `/nix/store` の実体も通らない(`denies_scripts_and_store_binaries_as_pkexec_targets`)。
+
+**再訪の条件**: 入力がすべて flake(main)に閉じる作業が現れたとき。たとえば system-manager の適用(`switch --flake github:…/<SHA>#<host>`。宣言は公開の
+main にある)は、store の実体 + main との照合の形で通せる見込みがある(本人は案 B として提示を受け、案 A を選んだ。要るときに再検討する)。
+
 ## 先行例との差分
 
 - **`rulesets-write-guard`**: 同じ「`command_inspection::simple_shell::split` で語分割し、
