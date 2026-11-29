@@ -32,6 +32,13 @@ pub enum StopOutcome {
     },
     /// 止めない。利用者向けの注意書きだけ。
     Notice(String),
+    /// 続けさせる指示で、利用者の画面にエラーの通知を出さないもの。モデルへの指示を運ぶだけで、利用者に
+    /// 見せるものが無いとき(振り返り・最終報告の出し直し)に使う。Claude には Stop の
+    /// `hookSpecificOutput.additionalContext` で運ぶ(`Stop hook feedback` の表示で、`hook error` の通知が出ない。
+    /// Claude Code 2.1.322 で、使い捨ての `claude -p` が続行し、記録が `hook_additional_context` になることを
+    /// 実測した。2026-11-29)。ほかのエージェントは、Stop で `additionalContext` を読む記録が無いので、
+    /// [`StopOutcome::Block`] と同じ形(`decision: "block"`)で運ぶ。
+    Feedback(String),
 }
 
 impl StopOutcome {
@@ -51,6 +58,10 @@ impl StopOutcome {
 
     pub fn notice(text: impl Into<String>) -> StopOutcome {
         StopOutcome::Notice(text.into())
+    }
+
+    pub fn feedback(text: impl Into<String>) -> StopOutcome {
+        StopOutcome::Feedback(text.into())
     }
 }
 

@@ -16,7 +16,7 @@ fn main() {
             }
         }
         Some("stop") => i32::from(agent_session::entry::write_stop(
-            agent_session::Agent::Claude,
+            session_wrapup::stop_agent(),
             session_wrapup::stop_hook(&path, &session_wrapup::read_hook_stdin()),
         )),
         _ => {

@@ -117,6 +117,13 @@ PR を作らないセッション(メールの裁定・調査・机の作業)で
   2 回まで)。「作業の終わり」を機械で推測する案は採らない(#854、ADR-478 D1)ので、痕跡は最初の Stop で拾い、
   その後に書いたコードは開き直しで拾う。
 
+## 差し戻しの運び方(ADR-1472 Amendment、#1760)
+
+Stop の差し戻しは、Claude には `hookSpecificOutput.additionalContext` で届く(`Stop hook feedback` の表示で、`hook error` の
+通知が出ない)。Codex には従来どおり `decision: "block"`(Codex が Stop で `additionalContext` を読む記録が無い。未確認)。
+どちらに出すかは `session-wrapup stop` が、Codex の登録が持つ `WRAPUP_TRIAL_AGENT=codex` で決める。上限(3 回)・カウンタ・
+`stop_hook_active` の扱いは変わらない。版が古い Claude Code では、指示が黙って落ちる恐れがある(2.1.322 で実測した)。
+
 ## 待ちターンでは出さない(#854)
 
 作業の途中で、バックグラウンド処理(背景の Bash、非同期の Agent)の完了を待つターンは、

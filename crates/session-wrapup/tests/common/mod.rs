@@ -287,7 +287,7 @@ pub fn run_raw(c: Command, stdin: &str) -> Run {
     child.wait_with_output().unwrap().into()
 }
 
-/// 旧い観測形で返す: Stop の block は、標準出力の JSON(`decision: "block"`、終了コード 0)で出るが、
+/// 旧い観測形で返す: Stop の block(と Claude の feedback)は、標準出力の JSON(終了コード 0)で出るが、
 /// このテストの assert の多くは、終了コード 2 と標準エラー(理由 + 改行)で書かれている。
 /// 輸送そのものは `run_raw` と、`feedback_memory_check` の末尾が確かめる。
 pub fn run(c: Command, stdin: &str) -> Run {
@@ -295,10 +295,21 @@ pub fn run(c: Command, stdin: &str) -> Run {
     if raw.code != 0 {
         return raw;
     }
+    // Claude の Stop の feedback(振り返り・再開用プロンプトの差し戻し)は、`decision: "block"` でなく
+    // `hookSpecificOutput.additionalContext` で届く(利用者の画面に hook error の通知を出さないため)。
     let reason = serde_json::from_str::<serde_json::Value>(&raw.stdout)
         .ok()
-        .filter(|v| v["decision"] == "block")
-        .and_then(|v| v["reason"].as_str().map(str::to_string));
+        .and_then(|v| {
+            if v["decision"] == "block" {
+                v["reason"].as_str().map(str::to_string)
+            } else if v["hookSpecificOutput"]["hookEventName"] == "Stop" {
+                v["hookSpecificOutput"]["additionalContext"]
+                    .as_str()
+                    .map(str::to_string)
+            } else {
+                None
+            }
+        });
     match reason {
         Some(reason) => Run {
             code: 2,
