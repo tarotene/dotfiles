@@ -7,10 +7,11 @@
  *   クラス(`components.css` の `.status`・`.alert`・`.empty`・`.btn-link`)で行う。`innerHTML` も使わない(`textContent` だけ)。
  * - 失敗を握りつぶさない: 失敗は画面に出し、`save-failed`・`view-failed` のイベントにも載せる。
  *
- * `window.pageBehavior` に、次の 3 つを置く。
+ * `window.pageBehavior` に、次の 4 つを置く。
  *   saver(status, write, options)     保存の表示。`write(value)` が resolve したときだけ「保存済み」にする。
  *   keyguard(map, options)            ショートカットのキー。フォーカス中の要素の標準のキー操作を奪わない。
  *   viewstate(root, options)          読み込み中・失敗・空・中身の出し分け。失敗の出し先は、常に DOM にある。
+ *   confirmer(status, options)        確定の合図を、待っているセッションへ送る(Artifact のコメント)。使えるかを、確定の前に出す。
  */
 (function (root) {
   "use strict";
@@ -302,5 +303,157 @@
     };
   }
 
-  root.pageBehavior = { saver: saver, keyguard: keyguard, viewstate: viewstate };
+  // ── confirmer: 確定の合図を、待っているセッションへ送る ─────────────────────────
+
+  /** 送れない理由(`comments.canSendToClaude()` の返り値 → 画面に出す句)。 */
+  var CONFIRM_REASONS = {
+    writers_only: "編集できるアカウントで開いていないため",
+    no_session: "待っているセッションが見つからないため",
+    off: "この表示では使えないため",
+    unavailable: "コメントの機能が使えないため",
+    unknown: "使えるかを確かめられなかったため",
+  };
+
+  /** UTF-8 のバイト数。コメントの本文は 4 KiB まで(`comments` の契約)。 */
+  function utf8Length(s) {
+    return typeof TextEncoder === "function" ? new TextEncoder().encode(s).length : s.length * 3;
+  }
+
+  /**
+   * 確定の合図を、このページを見張っているセッションへ、コメントとして送る(Artifact の `comments.sendToClaude`)。
+   * 裁定ページで「確定」を押したあと、本人がセッションに戻って手で再開させる手間をなくす。
+   *  - `check()` が、確定の前に、使えるかを `status` に出す(使えない理由と、使えないときの代わりの手順を、確定の前に見せる)。
+   *  - `send()` が、確定の操作(クリック・キー)の中で、コメントを送る。**`send()` の前に `await` を挟まない**: `comments` の
+   *    書き込みは、利用者自身の直近の操作から呼ばれたものだけを受ける。使えると確かめていなければ、送らない。
+   *  - 失敗は、失敗の文と、再送の操作(`.btn-link`)で出す。送れなくても、裁定は保存先に残るので、失われない。
+   * 保存先の形は変えない。本文は、合図と、回の識別だけを書く(裁定の中身は入れない)。
+   * options:
+   *   comments  `await claude.use("comments")` の結果(または null)。Promise でもよい。
+   *   anchor    コメントを付ける要素、または、それを返す関数(`send()` のたびに呼ぶ)。既定は `status`。
+   *   text      コメントの本文(4 KiB まで)、または、それを返す関数。
+   *   labels    { ready, unavailable(reason), sending, sent, failed(code) }(文字列、または関数)、reasons(理由の句の上書き)
+   *   retryLabel, retry(既存の再送のボタン)
+   * 戻り値: { check() → Promise<boolean>, send() → Promise<boolean>, state(), retry }
+   *   state: null | "ready" | "unavailable" | "sending" | "sent" | "failed"
+   */
+  function confirmer(status, options) {
+    if (!status || status.nodeType !== 1) throw new TypeError("confirmer: status は要素");
+    var o = options || {};
+    var reasons = merge(CONFIRM_REASONS, o.reasons);
+    var labels = merge(
+      {
+        ready: "確定すると、待っているセッションが自動で再開します",
+        unavailable: function (reason) {
+          return "自動では再開しません(" + reason + ")。確定したら、セッションに「確定した」と伝えてください";
+        },
+        sending: "セッションへ知らせています…",
+        sent: "セッションへ知らせました。再開を待ってください",
+        failed: function (code) {
+          return "セッションへ知らせられませんでした(" + code + ")。「再送」を押すか、セッションに「確定した」と伝えてください";
+        },
+      },
+      o.labels
+    );
+    var retry = o.retry || null;
+    if (!retry) {
+      retry = make("button", "btn-link", o.retryLabel || "再送");
+      retry.type = "button";
+      retry.hidden = true;
+      status.insertAdjacentElement("afterend", retry);
+    }
+    if (!status.hasAttribute("role")) status.setAttribute("role", "status");
+
+    var ns = null; /* check() が読んだ comments の名前空間。確かめた後だけ入る */
+    var can = null; /* canSendToClaude() の返り値。"available" のときだけ送る */
+    var current = null;
+    var seq = 0;
+
+    function show(state, text) {
+      current = state;
+      status.setAttribute("data-state", state === "sending" ? "saving" : state === "sent" ? "saved" : state);
+      status.textContent = text;
+      retry.hidden = state !== "failed";
+    }
+    function unavailable(reason) {
+      show("unavailable", label(labels.unavailable, reason));
+      status.dispatchEvent(new CustomEvent("confirm-unavailable", { bubbles: true, detail: { reason: reason } }));
+      return false;
+    }
+
+    function check() {
+      var mine = ++seq;
+      return Promise.resolve(o.comments)
+        .then(function (c) {
+          ns = c || null;
+          if (!ns || typeof ns.canSendToClaude !== "function" || typeof ns.sendToClaude !== "function") {
+            ns = null;
+            return "unavailable";
+          }
+          return ns.canSendToClaude();
+        })
+        .catch(function () {
+          return "unknown";
+        })
+        .then(function (v) {
+          if (mine !== seq) return can === "available";
+          can = v;
+          if (v === "available") {
+            show("ready", label(labels.ready));
+            return true;
+          }
+          return unavailable(reasons[v] || reasons.unknown);
+        });
+    }
+
+    function send() {
+      if (can !== "available" || !ns) return Promise.resolve(unavailable(reasons[can] || reasons.unknown));
+      var mine = ++seq;
+      var el = typeof o.anchor === "function" ? o.anchor() : o.anchor || status;
+      var text = typeof o.text === "function" ? o.text() : o.text;
+      if (typeof text !== "string" || !text || utf8Length(text) > 4096) {
+        show("failed", label(labels.failed, "invalid"));
+        return Promise.resolve(false);
+      }
+      show("sending", label(labels.sending));
+      var done;
+      try {
+        /* anchorFor は、この呼び出しの中(操作の直後)で呼ぶ。await を挟まない */
+        done = Promise.resolve(ns.anchorFor(el)).then(function (anchor) {
+          return ns.sendToClaude({ anchor: anchor, text: text });
+        });
+      } catch (err) {
+        done = Promise.reject(err);
+      }
+      return done.then(
+        function (r) {
+          if (mine === seq) {
+            show("sent", label(labels.sent));
+            status.dispatchEvent(new CustomEvent("confirm-sent", { bubbles: true, detail: { result: r } }));
+          }
+          return true;
+        },
+        function (err) {
+          if (mine === seq) {
+            show("failed", label(labels.failed, err && err.code ? err.code : "error"));
+            status.dispatchEvent(new CustomEvent("confirm-failed", { bubbles: true, detail: { error: err } }));
+          }
+          return false;
+        }
+      );
+    }
+
+    retry.addEventListener("click", function () {
+      send();
+    });
+    return {
+      check: check,
+      send: send,
+      state: function () {
+        return current;
+      },
+      retry: retry,
+    };
+  }
+
+  root.pageBehavior = { saver: saver, keyguard: keyguard, viewstate: viewstate, confirmer: confirmer };
 })(typeof window !== "undefined" ? window : globalThis);

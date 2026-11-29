@@ -68,6 +68,53 @@
     byId("demo-key-clicks").textContent = "押された回数: " + clicks;
   });
 
+  // 確定の合図: Artifact の `comments` の代わりに、疑似を渡す。`anchorFor` の呼び出しが、操作と同じ tick で起きることを、試験が見る。
+  window.__confirmCalls = { anchor: 0, send: 0 };
+  var fakeComments = function (can, failFirst) {
+    var failed = false;
+    return {
+      canSendToClaude: function () {
+        return later(50, function () {
+          return can;
+        });
+      },
+      anchorFor: function () {
+        window.__confirmCalls.anchor += 1;
+        return later(50, function () {
+          return { path: "p", x: 0, y: 0 };
+        });
+      },
+      sendToClaude: function () {
+        window.__confirmCalls.send += 1;
+        return later(100, function () {
+          if (failFirst && !failed) {
+            failed = true;
+            var err = new Error("upstream");
+            err.code = "upstream_error";
+            throw err;
+          }
+          return { threadId: "t", commentId: "c" };
+        });
+      },
+    };
+  };
+  var confirmDemo = function (name, comments) {
+    var c = b.confirmer(byId("demo-confirm-" + name + "-status"), {
+      comments: comments,
+      anchor: function () {
+        return byId("demo-confirm-" + name);
+      },
+      text: "確定しました(見本)。",
+    });
+    c.check();
+    byId("demo-confirm-" + name).addEventListener("click", function () {
+      c.send();
+    });
+  };
+  confirmDemo("ok", fakeComments("available", false));
+  confirmDemo("none", fakeComments("no_session", false));
+  confirmDemo("fail", fakeComments("available", true));
+
   // 読み込み中・失敗・空の出し分け
   var view = b.viewstate(byId("demo-view"), {
     labels: { empty: "まだ項目がありません。上のボタンで読み込みます。" },

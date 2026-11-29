@@ -313,7 +313,7 @@ fn the_components_check_reads_what_it_is_about() {
 }
 
 /// 振る舞いの共有部品とその見本のスクリプトは、外部の URL・style の注入・HTML の注入・モジュールの構文・失敗の握りつぶしを持たず、
-/// 3 つの関数を公開して呼ぶ(ADR-1703 D2)。
+/// 4 つの関数を公開して呼ぶ(ADR-1703 D2)。
 #[test]
 fn the_shared_behavior_scripts_satisfy_the_invariants() {
     let violations = web_behavior::check_tree(&repo_root()).expect("read the behavior scripts");
@@ -335,6 +335,7 @@ fn the_behavior_check_reads_what_it_is_about() {
         "function saver(",
         "function keyguard(",
         "function viewstate(",
+        "function confirmer(",
         "pageBehavior",
     ] {
         assert!(behavior.contains(needle), "{needle} が読まれていない");

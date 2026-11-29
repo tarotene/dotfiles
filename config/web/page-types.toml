@@ -134,6 +134,12 @@ principles = ["gov-one", "nn-progressive", "gov-merge"]
 check = "audit"
 audit = "structure"
 
+[[type.requirement]]
+id = "F11"
+text = "確定は、待っているセッションを起こす合図を送る(共有部品 `pageBehavior.confirmer`)。送れるかを確定の前に画面へ出し、送れないときは、理由と代わりの手順(セッションに「確定した」と伝える)を、確定の前に書く。送れなかった失敗には、再送の操作を出す。"
+principles = ["nn-h1", "nn-h9"]
+check = "walkthrough"
+
 [[type]]
 id = "study"
 title = "学習・演習"

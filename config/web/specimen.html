@@ -347,6 +347,16 @@
   </div>
 
   <div class="demo">
+    <p class="demo-title">確定の合図をセッションへ送る(confirmer)。使えるかを、確定の前に出す。使えないときは、理由と、代わりの手順を出す。失敗には、再送の操作を出す(Artifact のコメントの代わりに、見本の疑似を使う)。</p>
+    <p><span class="status" id="demo-confirm-ok-status" role="status">確認中…</span></p>
+    <p><button type="button" class="btn btn-sub" id="demo-confirm-ok">確定する(送れる)</button></p>
+    <p><span class="status" id="demo-confirm-none-status" role="status">確認中…</span></p>
+    <p><button type="button" class="btn btn-sub" id="demo-confirm-none">確定する(待つセッションが無い)</button></p>
+    <p><span class="status" id="demo-confirm-fail-status" role="status">確認中…</span></p>
+    <p><button type="button" class="btn btn-sub" id="demo-confirm-fail">確定する(1 回目は失敗)</button></p>
+  </div>
+
+  <div class="demo">
     <p class="demo-title">スキップリンク(.skip-link)。ふだんは画面の外にあり、フォーカスすると現れる(この見本では、見えるように置いている)。</p>
     <a class="skip-link" href="#main">本文へ</a>
   </div>

@@ -78,6 +78,13 @@ use = "`pageBehavior.viewstate`(失敗の出し先は最初から DOM にあり�
 files = ["config/web/components.css", "config/web/behavior.js"]
 
 [[task]]
+id = "confirm-resume"
+title = "確定でセッションを再開する"
+way = "shared"
+use = "`pageBehavior.confirmer`(確定の合図を、待っているセッションへ Artifact のコメントで送る。送れるかを確定の前に出し、失敗には再送の操作を出す)"
+files = ["config/web/components.css", "config/web/behavior.js"]
+
+[[task]]
 id = "alert"
 title = "警告・エラーの文"
 way = "shared"
