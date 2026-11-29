@@ -121,3 +121,22 @@ D2 の行の語彙を改める。`mechanism` は `prose | script | gate | existi
 
 - `crates/session-retrospective/src/lib.rs`
 - `crates/wrapup-stop-gate/tests/retro.rs`
+
+## Amendment (2026-11-29 — 呼び出しを 1 回にまとめ、報告を最後に出し直す, #1760)
+
+Stop の差し戻し 48 回のうち 45 回がレトロだった(直近 40 セッション、27 セッション)。1 回あたりのツール呼び出しは
+中央値 6・最大 23 で、半分が 1 行 1 コマンドの `--retro-add` だった。差し戻しの後に呼び出しが何本も流れ、最終報告
+(結論・あなたの番)が画面の上へ流れる。発火条件(D1)・kind・語彙・上限(D7)は、この Amendment では変えない。
+
+- **`--retro-add` が JSON の配列を受ける。** 全行を検証してから追記する(不正な行が 1 件でもあれば 1 行も書かず exit 64。
+  途中までの台帳を作らない)。行 1 件のオブジェクトは従来どおり。手順書は「全行を 1 回の呼び出しで」と求める。
+  呼び出しは、手順書の取得・追記・close の 3 回前後になる(軸: 表現不可能 — 半端な台帳を作れない)。
+- **手順書の末尾に、閉じたあと最終報告を最後のメッセージとして出し直す手順を足す。** 本人は `/copy` で直前の応答を
+  写すので、振り返りの話が最後に来ると、最終報告(と、再開用プロンプト)が拾えない。出し直された報告は、同じ Stop の
+  `resume-prompt-gate` が読む(`session-wrapup stop` の中で、振り返りの後に呼ぶ。D5 の順序の保証と同じ理由)。
+
+### 執行点
+
+- `crates/session-retrospective/src/lib.rs`
+- `crates/session-wrapup/tests/retro.rs`
+- `config/agents/skills/retro/SKILL.md`

@@ -288,6 +288,10 @@ fn project_dir() -> String {
 
 /// `--retro-add <session_id> <json>`: 検証して追記し、`disposition: inbox` なら
 /// 既存の inbox にも流す。0 / 64(不正な行)。
+///
+/// `<json>` は行 1 件(オブジェクト)か、行の配列。配列は **全行を検証してから** 追記する(不正な行が
+/// 1 件でもあれば 1 行も書かない。途中までの台帳を作らない)。1 回の呼び出しで足せるので、振り返りの
+/// 呼び出しの数(画面に流れる行)が行の数に比例しない。
 pub fn retro_add(sid: &str, line: &str) -> i32 {
     let v: Value = match serde_json::from_str(line) {
         Ok(v) => v,
@@ -296,10 +300,40 @@ pub fn retro_add(sid: &str, line: &str) -> i32 {
             return 64;
         }
     };
-    if let Err(e) = validate_row(&v) {
-        eprintln!("wrapup-stop-gate: --retro-add: {e}");
+    let batch = v.is_array();
+    let rows: Vec<Value> = match v {
+        Value::Array(rows) => rows,
+        one => vec![one],
+    };
+    if rows.is_empty() {
+        eprintln!("wrapup-stop-gate: --retro-add: the array has no rows");
         return 64;
     }
+    for (i, row) in rows.iter().enumerate() {
+        if let Err(e) = validate_row(row) {
+            if batch {
+                eprintln!(
+                    "wrapup-stop-gate: --retro-add: row {} of {}: {e} (nothing was written)",
+                    i + 1,
+                    rows.len()
+                );
+            } else {
+                eprintln!("wrapup-stop-gate: --retro-add: {e}");
+            }
+            return 64;
+        }
+    }
+    for row in &rows {
+        let code = append_row(sid, row);
+        if code != 0 {
+            return code;
+        }
+    }
+    0
+}
+
+/// 検証済みの行 1 件を台帳に追記し、行き先(inbox・`issued` のノート)へ流す。
+fn append_row(sid: &str, v: &Value) -> i32 {
     let mut row = v.clone();
     row["ts"] = json!(iso_now());
     if rows_ledger().append(sid, &row.to_string()).is_err() {
@@ -684,9 +718,12 @@ Rows so far: {n_rows}. Step 1 and 2 may be repeated until every TODO is covered.
      `evidence` of at least one row (write the id verbatim):
 {ev}  2. The user's own messages in this session (shown so a correction is not
      overlooked; judge yourself which ones are corrections or complaints):
-{utter}  3. For each correction, insight, friction or gate hit, add one row:
-       '{q_self}' --retro-add {q_sid} '<json>'
-     json: {{"kind": "{kinds}",
+{utter}  3. Write one row for each correction, insight, friction or gate hit, and add ALL
+     of them with ONE call: a JSON array (every row is checked before any is written, so
+     one bad row writes nothing; fix it and send the whole array again). A single row may
+     be sent as a bare object.
+       '{q_self}' --retro-add {q_sid} '[<json>, <json>]'
+     json (one row): {{"kind": "{kinds}",
             "what": "<one line>", "evidence": "<event id, file, or the user's words>",
             "disposition": "inbox|issue:#<N>|none:<reason>",
             "mechanism": "{levels}|existing:<name>|none:<reason>",
@@ -733,6 +770,11 @@ Rows so far: {n_rows}. Step 1 and 2 may be repeated until every TODO is covered.
      it back before marking the retro done. Nothing is posted to GitHub. On a
      machine without a vault the rows stay in the local ledger and the retro is
      marked done.
+  5. After the close, send your final report again as the LAST message of the session
+     (the user copies it with /copy, and a message about the retro would bury it): the
+     same sections as before (結論 / あなたの番 / 済んだこと / 未確認・保留) and, when
+     `あなたの番` is `ありません`, a `再開用プロンプト` heading with ONE code block, or the line
+     `再開するものはありません`. Mention the retro in one line at most.
 </hook-directive>
 "#,
         n_rows = rows.len(),
@@ -932,7 +974,7 @@ pub fn cli(self_path: &str, args: &[String]) -> i32 {
     let run = || -> Result<i32, i32> {
         Ok(match args.first().map(String::as_str) {
             Some("--retro-add") => {
-                let text = "usage: wrapup-stop-gate --retro-add <session_id> <json>";
+                let text = "usage: wrapup-stop-gate --retro-add <session_id> <json-row-or-array>";
                 retro_add(need(1, text)?, need(2, text)?)
             }
             Some("--retro-close") => {

@@ -432,3 +432,74 @@ fn branch_fallback_for_agents_without_the_ledger() {
     );
     assert_eq!(stop(&e, &p, false).code, 2);
 }
+
+#[test]
+fn an_array_adds_every_row_in_one_call() {
+    let e = Env::new();
+    let p = project(&e);
+    let two = format!("[{ROW_OK},{ROW_OK}]");
+    let r = add_row(&e, &p, &two);
+    assert_eq!(r.code, 0, "{}", r.stderr);
+    let ledger = e.home().join(".local/state/claude/wrapup/retro/s1.jsonl");
+    assert_eq!(lines(&ledger), 2);
+}
+
+#[test]
+fn one_bad_row_in_an_array_writes_nothing() {
+    // 全行を検証してから書く: 途中までの台帳を作らない。
+    let e = Env::new();
+    let p = project(&e);
+    let bad = r#"{"kind":"friction","what":"w","evidence":"e","disposition":"inbox"}"#;
+    let mixed = format!("[{ROW_OK},{bad},{ROW_OK}]");
+    let r = add_row(&e, &p, &mixed);
+    assert_eq!(r.code, 64, "{}", r.stderr);
+    assert!(
+        r.stderr.contains("row 2 of 3") && r.stderr.contains("nothing was written"),
+        "{}",
+        r.stderr
+    );
+    let ledger = e.home().join(".local/state/claude/wrapup/retro/s1.jsonl");
+    assert_eq!(lines(&ledger), 0);
+    // 直した配列をそのまま送り直せる。
+    let fixed = format!("[{ROW_OK},{ROW_OK},{ROW_OK}]");
+    assert_eq!(add_row(&e, &p, &fixed).code, 0);
+    assert_eq!(lines(&ledger), 3);
+}
+
+#[test]
+fn an_empty_array_is_refused() {
+    let e = Env::new();
+    let p = project(&e);
+    let r = add_row(&e, &p, "[]");
+    assert_eq!(r.code, 64, "{}", r.stderr);
+    assert!(r.stderr.contains("no rows"), "{}", r.stderr);
+}
+
+#[test]
+fn a_user_correction_in_an_array_still_cannot_stay_in_the_inbox() {
+    let e = Env::new();
+    let p = project(&e);
+    let bad = r#"{"kind":"user-correction","what":"w","evidence":"e","disposition":"inbox","mechanism":"gate"}"#;
+    let r = add_row(&e, &p, &format!("[{ROW_OK},{bad}]"));
+    assert_eq!(r.code, 64, "{}", r.stderr);
+    let ledger = e.home().join(".local/state/claude/wrapup/retro/s1.jsonl");
+    assert_eq!(lines(&ledger), 0);
+}
+
+#[test]
+fn the_procedure_asks_for_one_call_and_a_final_report_after_the_close() {
+    let e = Env::new();
+    let p = project(&e);
+    pr_ledger(&e);
+    let mut c = e.gate();
+    c.env("CLAUDE_PROJECT_DIR", &p);
+    let r = run_args(c, &["--retro-procedure", SID]);
+    assert_eq!(r.code, 0, "{}", r.stderr);
+    let t = r.stdout;
+    assert!(t.contains("ONE call"), "{t}");
+    assert!(t.contains("[<json>, <json>]"), "{t}");
+    // close のあと、最終報告を最後のメッセージとして出し直させる(`/copy` は直前の応答を写す)。
+    assert!(t.contains("send your final report again"), "{t}");
+    assert!(t.contains("再開用プロンプト"), "{t}");
+    assert!(t.contains("再開するものはありません"), "{t}");
+}
