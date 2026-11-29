@@ -4,11 +4,11 @@
 //! 生成物(`examples/gen_schema.rs`、`tests/schema.rs` が一致を検証する)。
 //! 書き手(現状 tarotene/bleep のみ)はこの Schema に従って
 //! `agent-verdicts/<tool>.jsonl` に追記する。未知のフィールドは無視する
-//! (将来の書き手が拡張フィールドを足しても読み手は壊れない)。
+//! (将来の書き手が拡張フィールドを追加しても読み手は壊れない)。
 
 use serde::{Deserialize, Serialize};
 
-/// `verdict` フィールド。`pass` は書かれない(分母が要る集計は将来の拡張)。
+/// `verdict` フィールド。`pass` は書かれない(分母が必要な集計は将来の拡張)。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Verdict {
@@ -109,7 +109,7 @@ pub struct VerdictRecord {
     pub verdict: Verdict,
     pub reason_id: ReasonId,
     pub match_class: MatchClass,
-    /// マッチした語の HMAC ハッシュ(hex64)。マッチが無い判定では `null`。
+    /// マッチした語の HMAC ハッシュ(hex64)。マッチがない判定では `null`。
     pub term_hash: Option<String>,
     /// 呼ばれたツール名(例: `"Bash"`、MCP ツール名)。git pre-push など
     /// ツール呼び出しを経ない経路では空文字列。

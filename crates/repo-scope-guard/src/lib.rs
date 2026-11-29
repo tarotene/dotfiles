@@ -1,4 +1,4 @@
-//! repo-scope-guard — 個人の契約の機体で、別の側・表に無い持ち主の**非公開**リポジトリを読む
+//! repo-scope-guard — 個人の契約の機体で、別の側・表にない持ち主の**非公開**リポジトリを読む
 //! `gh` の呼び出しを、PreToolUse で拒否する判定(設計と根拠は docs/agents/repo-scope-guard.md)。
 //!
 //! 判定の規則(表と理由)は `repo-scope` が持つ。ここは、`gh` のコマンドから「どのリポジトリ・
@@ -13,14 +13,14 @@
 //!   `gh api repos/o/r/…`(`{owner}`・`{repo}` の置換は cwd の origin)。
 //! - リポジトリを指さない `pr`・`issue`・`run` などは、cwd の origin。
 //! - 横断検索(`gh search …`、`gh api search/…`): `--visibility public` か `is:public` で公開だけに
-//!   絞るか、`--owner`/`--repo`/`user:`/`org:`/`repo:` がすべて読んでよいものか。絞りが無ければ拒否。
+//!   絞るか、`--owner`/`--repo`/`user:`/`org:`/`repo:` がすべて読んでよいものか。絞りがなければ拒否。
 //! - 持ち主の単位(`gh repo list <持ち主>`、`gh api orgs/<持ち主>/…`、`gh status`)と、横断の一覧
 //!   (`gh api user/repos`・`issues`・`notifications`)。公開だけに絞れないので、同じ側の持ち主だけ可。
 //!
 //! 見ないもの(`docs/agents/repo-scope-guard.md` に書く): `gh api graphql` の本文、ブラウザ、WebFetch、
 //! `GH_REPO` 環境変数、`gh` を包む別の道具。これらは共有 AGENTS.md の規範が受け持つ。
 //!
-//! 逃げ道の環境変数は置かない。規則に例外が要るときは、持ち主の表を直す。
+//! 逃げ道の環境変数は置かない。規則に例外が必要なときは、持ち主の表を直す。
 
 use agent_session::hook::ToolCall;
 use agent_session::{Agent, Outcome};
@@ -118,7 +118,7 @@ struct Ctx<'a> {
 }
 
 const FOOTER: &str = "個人の契約は、入力を学習に使わないことを厳密には保証しません(会社の契約は保証します)。\
-そのため、個人の契約の機体では、別の側・表に無い持ち主の**非公開**リポジトリを読みません\
+そのため、個人の契約の機体では、別の側・表にない持ち主の**非公開**リポジトリを読みません\
 (共有 AGENTS.md「機体の契約の外にある非公開リポジトリを読まない」)。公開リポジトリは読めます: \
 `-R <持ち主>/<リポジトリ>`(公開と確かめられるもの)、`gh search … --visibility public`、検索語の `is:public`。\
 横断検索は `--owner <同じ側の持ち主>` で絞ります(同じ側の持ち主は `repo-scope` の表 \
@@ -258,7 +258,7 @@ fn url_repos(seg: &[String]) -> Vec<(String, String)> {
     seg.iter().filter_map(|t| repo_from_url(t)).collect()
 }
 
-/// `%3A` のような、検索語に入りうる % エスケープを戻す(ASCII だけ。壊れた並びはそのまま)。
+/// `%3A` のような、検索語に入り得る % エスケープを戻す(ASCII だけ。壊れた並びはそのまま)。
 fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
@@ -526,8 +526,8 @@ fn mentions_gh(cmd: &str) -> bool {
     })
 }
 
-/// hook 本体。`hook-router` が同じ関数を呼ぶ。入力が読めない・Bash でない・`gh` が無い・
-/// この機体に持ち主の表が無い(規則を配っていない)ときは `None`。
+/// hook 本体。`hook-router` が同じ関数を呼ぶ。入力が読めない・Bash でない・`gh` がない・
+/// この機体に持ち主の表がない(規則を配っていない)ときは `None`。
 pub fn hook(agent: Agent, raw: &str) -> Option<Outcome> {
     let call = ToolCall::parse(agent, raw)?;
     let cmd = call.bash_command()?;
@@ -567,7 +567,7 @@ mod tests {
     use super::*;
     use repo_scope::Owners;
 
-    // 試験に使う名前は、すべて架空(実在の持ち主の名前をここに書かない。ADR-0034)。
+    // テストに使う名前は、すべて架空(実在の持ち主の名前をここに書かない。ADR-0034)。
     const TABLE: &str = r#"
 [owners]
 me = "personal"

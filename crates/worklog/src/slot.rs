@@ -23,14 +23,14 @@ use std::sync::OnceLock;
 /// 語彙の正本(`config/agents/task-slot/vocabulary.json`)。
 const VOCABULARY_JSON: &str = include_str!("../../../config/agents/task-slot/vocabulary.json");
 
-/// この日付より前のノートは畳み込まない(kind を足した日)。
+/// この日付より前のノートは畳み込まない(kind を追加した日)。
 pub const SLOT_SINCE: &str = "2026-10-30";
 /// 鍵の最大文字数(予定データの予定 id を受けるので、短い id を前提にしない)。
 pub const SLOT_KEY_MAX_CHARS: usize = 128;
 
 // ---------------------------------------------------------------- 語彙
 
-/// 語彙 JSON(状態と出来事)。`mail` の語彙と同じ形で、タイマーだけが無い。
+/// 語彙 JSON(状態と出来事)。`mail` の語彙と同じ形で、タイマーだけがない。
 #[derive(Debug)]
 pub struct SlotVocabulary {
     pub events: Vec<EventDef>,
@@ -42,10 +42,10 @@ impl SlotVocabulary {
         let v: Value =
             serde_json::from_str(json).map_err(|e| format!("語彙が JSON でない: {e}"))?;
         let (states, events) = parse_states_events(&v)?;
-        // 無人で動く書き手(`mail sweep` に当たるもの)は無い。機械の出来事は置けない。
+        // 無人で動く書き手(`mail sweep` に当たるもの)はない。機械の出来事は置けない。
         if let Some(e) = events.iter().find(|e| e.by == "machine") {
             return Err(format!(
-                "出来事 {} は machine が書く。slot にタイマーは無い",
+                "出来事 {} は machine が書く。slot にタイマーはない",
                 e.id
             ));
         }
@@ -108,12 +108,12 @@ fn check_key(k: &str) -> Result<(), String> {
 
 /// `slot` の本文を解析し、文法と閉語彙を検査する。
 ///
-/// 書くのは出来事と鍵だけ。時間枠も要旨も個人名も持てない(持つ欄が無い)。
+/// 書くのは出来事と鍵だけ。時間枠も要旨も個人名も持てない(持つ欄がない)。
 pub fn parse_slot(text: &str) -> Result<SlotLine, String> {
     let vocab = SlotVocabulary::get();
     let (event, key) = text
         .split_once(": ")
-        .ok_or_else(|| format!("slot は出来事と鍵が要る。形は {FORM}"))?;
+        .ok_or_else(|| format!("slot は出来事と鍵が必要。形は {FORM}"))?;
     vocab.event(event).ok_or_else(|| {
         format!(
             "slot の出来事が閉語彙の外: '{event}'(使えるのは: {})",
@@ -281,7 +281,7 @@ pub fn load(vault: &Vault, until: i64) -> Result<(Vec<Ev>, Folded), String> {
 #[derive(Debug, PartialEq, Eq)]
 pub struct SlotAdded {
     pub path: PathBuf,
-    /// 同じ出来事が既に記録済み(行は足していない)。
+    /// 同じ出来事が既に記録済み(行は追加していない)。
     pub duplicate: bool,
 }
 

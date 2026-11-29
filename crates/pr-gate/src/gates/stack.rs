@@ -6,7 +6,7 @@
 //! たどり連結成分(chain)を求める — chain が自分だけ(size 1)なら stacked PR で
 //! はないので沈黙する。chain が 2 以上あるのに GitHub 上の stack
 //! (`gh api repos/<nwo>/stacks`)へリンクされていなければ block する。
-//! `gh-stack` 拡張が無い、または `stacks` API が取得できない(機能撤収・
+//! `gh-stack` 拡張がない、または `stacks` API が取得できない(機能撤収・
 //! ネットワーク障害)場合は判定不能として advisory に降格する — base
 //! チェーンの正しさ自体は作成時の stack-base-guard(docs/claude/
 //! stack-base-guard.md)が別途・全環境で強制しているため、この降格でも
@@ -52,7 +52,7 @@ pub fn parse_rows(prs_json: &str) -> Option<Vec<Row>> {
 /// bash 版は祖先方向のループに循環検出を持たず、base が循環した open PR 群
 /// (A の base が B、B の base が A)に当たると無限ループした。ここでは既に
 /// chain に入っている PR に戻った時点で打ち切る(終了しない hook は Stop の
-/// timeout 600 秒まで会話を止めるだけで、得るものが無いため)。
+/// timeout 600 秒まで会話を止めるだけで、得るものがないため)。
 pub fn chain(rows: &[Row], pr_num: &str, head_branch: &str, base: &str) -> Option<Vec<String>> {
     if rows.is_empty() || head_branch.is_empty() {
         return None;

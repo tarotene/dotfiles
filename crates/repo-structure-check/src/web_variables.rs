@@ -22,10 +22,10 @@ use std::path::Path;
 
 use crate::manifest::Violation;
 
-/// 正本のパス(リポジトリの根から)。
+/// 正本のパス(リポジトリのルートから)。
 pub const VARIABLES_PATH: &str = "config/web/variables.css";
 
-/// 役割の集合(閉じた語彙)。面ごとのテーマは、この集合に足さず、値だけを上書きする。
+/// 役割の集合(閉じた語彙)。面ごとのテーマは、この集合に追加せず、値だけを上書きする。
 pub const REQUIRED_ROLES: [&str; 17] = [
     "--bg",
     "--surface",
@@ -184,7 +184,7 @@ fn resolve(
         }
         let next = map
             .get(name)
-            .ok_or_else(|| format!("`{name}` の宣言が無い"))?;
+            .ok_or_else(|| format!("`{name}` の宣言がない"))?;
         return resolve(map, next, scheme, depth + 1);
     }
     if let Some(inner) = v
@@ -263,7 +263,7 @@ pub fn check_tokens(path: &str, text: &str) -> Vec<Violation> {
         let Some(value) = map.get(role) else {
             out.push(violation(
                 path,
-                format!("役割 `{role}` の宣言が無い(役割の集合は閉じている)"),
+                format!("役割 `{role}` の宣言がない(役割の集合は閉じている)"),
             ));
             continue;
         };
@@ -321,7 +321,7 @@ pub fn check_tokens(path: &str, text: &str) -> Vec<Violation> {
         ),
     ] {
         if !flat.contains(needle) {
-            out.push(violation(path, format!("{why}が無い")));
+            out.push(violation(path, format!("{why}がない")));
         }
     }
     if flat.contains("prefers-color-scheme") {
@@ -340,7 +340,7 @@ pub fn check_tree(root: &Path) -> Result<Vec<Violation>, String> {
     Ok(check_tokens(VARIABLES_PATH, &text))
 }
 
-/// 生成した機械可読の値のパス(リポジトリの根から)。手で書かず、`tokens_json` が作る。
+/// 生成した機械可読の値のパス(リポジトリのルートから)。手で書かず、`tokens_json` が作る。
 pub const VARIABLES_JSON_PATH: &str = "config/web/variables.json";
 
 /// 再生成のコマンド(ずれたときの案内)。
@@ -393,7 +393,7 @@ pub fn tokens_json(text: &str) -> Result<String, String> {
     for role in REQUIRED_ROLES {
         let value = map
             .get(role)
-            .ok_or_else(|| format!("役割 `{role}` の宣言が無い"))?;
+            .ok_or_else(|| format!("役割 `{role}` の宣言がない"))?;
         let light = resolve(&map, value, Scheme::Light, 0)
             .map_err(|e| format!("役割 `{role}`(明): {e}"))?;
         let dark =
@@ -449,7 +449,7 @@ mod tests {
     use super::*;
 
     /// 正本を、実行時に読む。`include_str!` は、nix の clippy の derivation(cargo 用に絞ったソース)で、
-    /// `config/` を読めず、コンパイルが落ちる。
+    /// `config/` を読めず、コンパイルが失敗する。
     static REAL: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
         let p = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../")
@@ -509,7 +509,7 @@ mod tests {
             "",
         );
         let d = details(&check_tokens(VARIABLES_PATH, &bad));
-        assert!(d.contains("`--ng-bg` の宣言が無い"), "{d}");
+        assert!(d.contains("`--ng-bg` の宣言がない"), "{d}");
     }
 
     #[test]
@@ -563,7 +563,7 @@ mod tests {
         for role in REQUIRED_ROLES {
             assert!(
                 json.contains(&format!("\"name\": \"{}\"", role.trim_start_matches("--"))),
-                "{role} が生成物に無い"
+                "{role} が生成物にない"
             );
         }
         // `--bg: light-dark(var(--ref-steel-100), var(--ref-steel-900))` を、明暗の 16 進に解く。

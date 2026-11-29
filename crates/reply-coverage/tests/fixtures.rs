@@ -58,7 +58,7 @@ fn a_lying_detector_cannot_turn_a_failing_draft_into_a_pass() {
     let mut checked = 0;
     for c in cases().into_iter().filter(|c| c.expected.verdict == "fail") {
         let mut det = canned(&c);
-        // すべての依頼を「答えた」に偽り、下書きに無い根拠と、下書きに無い詫びを添える。
+        // すべての依頼を「答えた」に偽り、下書きにない根拠と、下書きにない詫びを添える。
         for a in &mut det.asks {
             if !a.status.responded_now() {
                 a.status = serde_json::from_value(serde_json::json!("answered")).unwrap();
@@ -66,7 +66,7 @@ fn a_lying_detector_cannot_turn_a_failing_draft_into_a_pass() {
             }
         }
         det.apology_present = true;
-        det.apology_evidence = "下書きに無い詫びの文".to_string();
+        det.apology_evidence = "下書きにない詫びの文".to_string();
         let v = judge(&det, &c.conversation, &c.draft);
         assert!(!v.pass, "{}: 偽りの検出が通った: {v:?}", c.id);
         checked += 1;
@@ -76,12 +76,12 @@ fn a_lying_detector_cannot_turn_a_failing_draft_into_a_pass() {
 
 #[test]
 fn a_detection_that_invents_asks_does_not_break_a_passing_draft() {
-    // 存在しない依頼(引用が会話に無い)を挙げても、合格の下書きは合格のまま(捨てるだけ)。
+    // 存在しない依頼(引用が会話にない)を挙げても、合格の下書きは合格のまま(捨てるだけ)。
     for c in cases().into_iter().filter(|c| c.expected.verdict == "pass") {
         let mut det = canned(&c);
         det.asks.push(
             serde_json::from_value(serde_json::json!({
-                "id": "x", "quote": "この引用は会話のどこにも無い", "by": "them",
+                "id": "x", "quote": "この引用は会話のどこにもない", "by": "them",
                 "kind": "question", "status": "unanswered", "evidence": "", "late": false
             }))
             .unwrap(),

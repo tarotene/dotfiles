@@ -16,7 +16,7 @@
 //! `bash -c '<script>'` の中身は再帰して見る。トークン化できないコマンド・正規表現として読めない検索語は
 //! 判定不能として通す(fail-open)。
 //!
-//! 逃げ道: 正当な理由があるときは、コマンドに `PKILL_GUARD_ALLOW=1` の語を足す(呼び出し単位)。人が起動前に
+//! 逃げ道: 正当な理由があるときは、コマンドに `PKILL_GUARD_ALLOW=1` の語を追加する(呼び出し単位)。人が起動前に
 //! `SKIP_PKILL_GUARD=1` を設定してもよい(セッション単位)。名前と真偽は `agent_session::escape` の表が決める。
 //! コマンドに残るので、あとから読める。
 
@@ -300,7 +300,7 @@ mod tests {
             "pkill -f '[t]C/cl2/db'",
             "pgrep -f '[o]bsidian'",
             "pkill -9 -f '[f]oo'",
-            // `-f` が無い(プロセス名で探す)
+            // `-f` がない(プロセス名で探す)
             "pkill foo",
             "pkill -9 foo",
             "pgrep obsidian",

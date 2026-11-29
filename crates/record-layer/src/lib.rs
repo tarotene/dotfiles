@@ -2,7 +2,7 @@
 //!
 //! 個人のリポジトリに追跡されている記録を、効いている期間(入れ替わる速さ)で L0〜L4 に分ける。
 //! 宣言はリポジトリの `.config/record-layers.toml` で、「パス(glob)→ 層」の配列。語彙は
-//! L0〜L4 の閉集合で、1 パス 1 層。宣言の無いリポジトリでは、何も発火しない(opt-in)。
+//! L0〜L4 の閉集合で、1 パス 1 層。宣言のないリポジトリでは、何も発火しない(opt-in)。
 //!
 //! - この lib(宣言の読み込みと、パスの層の引き方): 単一ソース。
 //! - [`hook`]: Write の拒否の判定(`hook-router` の規則が呼ぶ)。
@@ -88,7 +88,7 @@ struct RawEntry {
 pub enum DeclarationError {
     /// TOML として読めない、未知の層・キーがある。
     Syntax(String),
-    /// `[[path]]` が 1 つも無い。すべてのパスが「宣言に無い」になるので、壊れた宣言として扱う。
+    /// `[[path]]` が 1 つもない。すべてのパスが「宣言にない」になるので、壊れた宣言として扱う。
     Empty,
     /// glob が書けない形(`/` や `./` で始まる、`..` を含む、構文の誤り)。
     BadGlob { glob: String, reason: String },
@@ -212,7 +212,7 @@ pub enum Defect {
 }
 
 /// 追跡されているファイル(`git ls-files`)の各々に、当たる glob がちょうど 1 つあるかを検査する。
-/// 重なりと漏れは、glob 同士の包含を調べず、実在のファイルへの当たり方に落として見つける。
+/// 重なりと漏れは、glob 同士の包含を調べず、実在のファイルへの当たり方で見て見つける。
 pub fn check_files<'a>(
     decl: &Declaration,
     files: impl IntoIterator<Item = &'a str>,

@@ -18,7 +18,7 @@ pub fn raw(v: &Value) -> String {
     }
 }
 
-/// `.key`。オブジェクトはフィールド(無ければ null)、null は null、他はエラー。
+/// `.key`。オブジェクトはフィールド(なければ null)、null は null、他はエラー。
 pub fn field(v: &Value, key: &str) -> Result<Value, JqError> {
     match v {
         Value::Object(m) => Ok(m.get(key).cloned().unwrap_or(Value::Null)),
@@ -55,7 +55,7 @@ pub fn eq(a: &Value, b: &Value) -> bool {
     }
 }
 
-/// jq の配列差 `$a - $b`(`$b` に等しい要素をすべて落とす)。
+/// jq の配列差 `$a - $b`(`$b` に等しい要素をすべて除く)。
 pub fn subtract(a: &[Value], b: &[Value]) -> Vec<Value> {
     a.iter()
         .filter(|x| !b.iter().any(|y| eq(x, y)))
@@ -75,7 +75,7 @@ pub fn join(items: &[Value], sep: &str) -> String {
         .join(sep)
 }
 
-/// `// default` 用: null と false を「無い」とみなす。
+/// `// default` 用: null と false を「ない」とみなす。
 pub fn truthy(v: &Value) -> Option<&Value> {
     match v {
         Value::Null | Value::Bool(false) => None,
@@ -83,7 +83,7 @@ pub fn truthy(v: &Value) -> Option<&Value> {
     }
 }
 
-/// `.[0].key // empty` を `jq -r` で取った文字列(無ければ `None`)。
+/// `.[0].key // empty` を `jq -r` で取った文字列(なければ `None`)。
 pub fn first_field(list: &Value, key: &str) -> Option<String> {
     let first = list.as_array().and_then(|a| a.first())?;
     truthy(first.get(key)?).map(raw)
@@ -103,7 +103,7 @@ fn rank(v: &Value) -> u8 {
 }
 
 /// `group_by(.)` 用の比較(文字列はコードポイント順、数値は値順。配列・
-/// オブジェクトは compact 表記で近似する — bucket に現れることは無い)。
+/// オブジェクトは compact 表記で近似する — bucket に現れることはない)。
 pub fn cmp(a: &Value, b: &Value) -> std::cmp::Ordering {
     rank(a).cmp(&rank(b)).then_with(|| match (a, b) {
         (Value::Number(x), Value::Number(y)) => x

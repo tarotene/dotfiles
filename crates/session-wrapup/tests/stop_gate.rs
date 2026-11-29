@@ -197,8 +197,8 @@ fn no_gh_passes() {
     assert_eq!((r.code, r.stderr.as_str()), (0, ""));
 }
 
-/// selftest: 「GitHub remote なしで素通り」「git repo 外で素通り」(指示が出る条件は、
-/// #N の無い feedback memory)。
+/// selftest: 「GitHub remote なしで素通り」「git リポジトリ外で素通り」(指示が出る条件は、
+/// #N のない feedback memory)。
 #[test]
 fn no_github_remote_or_no_repo_passes() {
     let e = Env::new();
@@ -222,7 +222,7 @@ fn no_github_remote_or_no_repo_passes() {
     assert_eq!(
         stop_in(&github).code,
         2,
-        "対照: GitHub の repo なら指示が出る"
+        "対照: GitHub のリポジトリなら指示が出る"
     );
     for p in [&norepo, &plain, &gitlab] {
         let r = stop_in(p);
@@ -232,7 +232,7 @@ fn no_github_remote_or_no_repo_passes() {
 
 /// selftest: 「scp 形式・大文字表記が同一 inbox に正規化される」
 /// 「ssh:// 形式も同一 inbox に正規化される」「--inbox-path は remote なしで
-/// 絶対パス slug を返す」「--inbox-path は git repo 外で絶対パス slug を返す」
+/// 絶対パス slug を返す」「--inbox-path は git リポジトリ外で絶対パス slug を返す」
 #[test]
 fn inbox_path_slugs() {
     let e = Env::new();
@@ -331,7 +331,7 @@ fn migrate_merges_legacy_inbox() {
 }
 
 /// 旧 inbox に重複行・改行無し末尾行がある場合の bash の挙動
-/// (`grep -Fvxf` は旧側の重複を両方足す、`while read` は改行無し末尾行を
+/// (`grep -Fvxf` は旧側の重複を両方追加する、`while read` は改行なし末尾行を
 /// 照合しない)を固定する。
 #[test]
 fn migrate_edge_lines() {
@@ -401,8 +401,8 @@ fn mark_filed_removes_first_match() {
     assert!(!none.parent().unwrap().exists());
 }
 
-/// bash の既知の癖を固定する: 末尾改行の無い inbox は、不一致でも awk が
-/// 改行を足すため「変化あり」と判定され、tombstone に対象行が書かれる。
+/// bash の既知の癖を固定する: 末尾改行のない inbox は、不一致でも awk が
+/// 改行を追加するため「変化あり」と判定され、tombstone に対象行が書かれる。
 #[test]
 fn mark_filed_missing_trailing_newline_quirk() {
     let e = Env::new();
@@ -519,7 +519,7 @@ echo ve-stderr >&2
     // verdict-escalate の stdout は、hook の stdout に流さない。Stop の stdout は JSON だけにする
     // (block を JSON で運ぶので、子の出力が前に混ざると読めなくなる。Codex は平文を無効とする)。
     assert_eq!(r.stdout, "");
-    // stdin は `$(cat)` 由来で末尾改行が落ちたものが渡る
+    // stdin は `$(cat)` 由来で末尾改行が除かれたものが渡る
     assert_eq!(read(&e.path().join("ve-bin/stdin.txt")), hook_input(&repo1));
     let inbox = inbox_path(&e, &repo1);
     assert!(read(Path::new(&inbox)).contains(r#""title":"escalated""#));
@@ -575,7 +575,7 @@ fn feedback_memory_check() {
     let unlinked = mem.join("unlinked.md");
     std::fs::write(
         &unlinked,
-        "---\nname: unlinked\ndescription: test\nmetadata:\n  type: feedback\n---\n\n本文に Issue 番号が無い。\n",
+        "---\nname: unlinked\ndescription: test\nmetadata:\n  type: feedback\n---\n\n本文に Issue 番号がない。\n",
     )
     .unwrap();
     let r = stop_fb();
@@ -657,7 +657,7 @@ fn feedback_only_even_with_an_inbox() {
     assert_eq!(r.stderr, format!("{}\n", feedback_block(&[&f1])));
 }
 
-/// project の解決: CLAUDE_PROJECT_DIR が無ければ `.cwd`、両方無ければ素通り。
+/// project の解決: CLAUDE_PROJECT_DIR がなければ `.cwd`、両方なければ素通り。
 #[test]
 fn project_from_cwd_and_empty() {
     let e = Env::new();

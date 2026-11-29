@@ -1,8 +1,8 @@
 //! plan-view の hook / CLI 経路(旧 `plan-view.sh --selftest` の全ケース、#412)。
 //!
 //! `PLAN_VIEW_UNDER_TEST` に実行ファイルのパスがあればそれを起動する(移植の段2:
-//! bash 版 `config/claude/hooks/plan-view.sh` に向けて緑にするため)。無ければ
-//! Rust 版。pandoc が無い環境では HTML 生成系のケースを skip する(bash 版と同じ)。
+//! bash 版 `config/claude/hooks/plan-view.sh` に向けて緑にするため)。なければ
+//! Rust 版。pandoc がない環境では HTML 生成系のケースを skip する(bash 版と同じ)。
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -671,7 +671,7 @@ fn cli_open_preconditions() {
     let out = e.run(c, "");
     assert_eq!(
         String::from_utf8_lossy(&out.stderr),
-        "plan-view: DISPLAY / WAYLAND_DISPLAY がありません（--no-open なら HTML だけ作れます）\n"
+        "plan-view: DISPLAY / WAYLAND_DISPLAY がありません(--no-open なら HTML だけ作れます)\n"
     );
     let mut c = e.cmd(&[t1.to_str().unwrap()]);
     c.env("PLAN_VIEW_UNAME_OVERRIDE", "Darwin")

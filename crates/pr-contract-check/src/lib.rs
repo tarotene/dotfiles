@@ -4,7 +4,7 @@
 //! 他リポジトリの CI が `pr-title-check`(タイトルの文法、別 crate)と並べてこの crate を
 //! sparse-checkout して `cargo build` するので、**依存ゼロ**(標準ライブラリだけ)を条件に
 //! する。GitHub への問い合わせは `gh api --jq` が出す行を読み、JSON は自前で読まず、
-//! 要るところは `jq` を呼ぶ。
+//! 必要な箇所は `jq` を呼ぶ。
 //!
 //! ```text
 //! pr-merge-settings-check <owner>/<repo>

@@ -95,7 +95,7 @@ fn pr_created_blocks_until_closed() {
     let p = project(&e);
     pr_ledger(&e);
 
-    // stop_hook_active でも抜けない(複数往復が要る)
+    // stop_hook_active でも抜けない(複数往復が必要)
     let r = stop(&e, &p, true);
     assert_eq!(r.code, 2);
     assert!(r.stderr.contains(r#"kind="retro""#));
@@ -107,7 +107,7 @@ fn pr_created_blocks_until_closed() {
     assert_eq!(r.code, 2);
     assert!(r.stderr.contains("rows recorded, not yet closed"));
 
-    // vault の無い機体: 台帳に残したまま完了になる(PR にはコメントしない)。
+    // vault のない機体: 台帳に残したまま完了になる(PR にはコメントしない)。
     let r = close(&e);
     assert_eq!(r.code, 0, "{}", r.stderr);
     assert!(r.stdout.contains("ledger only"), "{}", r.stdout);
@@ -237,7 +237,7 @@ fn close_writes_one_note_into_the_vault_and_reads_it_back() {
     let e = Env::new();
     let (p, v) = (project(&e), vault(&e));
     pr_ledger(&e);
-    assert_eq!(close_in(&e, &v, &p, SID).code, 1); // 行が無い
+    assert_eq!(close_in(&e, &v, &p, SID).code, 1); // 行がない
     let rows = [
         r#"{"kind":"friction","what":"a | b","evidence":"e","disposition":"inbox","mechanism":"prose","signal":"unclassified"}"#,
         r#"{"kind":"user-correction","what":"直された","evidence":"user: 違う","disposition":"issue:#12","mechanism":"gate","signal":"repeated-violation","existing":"拡張:pr-gate","searched":"pipeline-map,crates,skills,home-modules,inbox"}"#,
@@ -314,7 +314,7 @@ fn without_a_pr_the_note_is_named_by_the_session() {
     let notes = retro_notes(&v);
     assert_eq!(notes.len(), 1);
     let name = notes[0].file_name().unwrap().to_string_lossy().into_owned();
-    // PR が分からなければ、番号の代わりに `s<session の先頭 8 文字>`。repo は origin から。
+    // PR が分からなければ、番号の代わりに `s<session の先頭 8 文字>`。リポジトリは origin から。
     assert!(name.ends_with("-acme-x-ss1.md"), "{name}");
 }
 

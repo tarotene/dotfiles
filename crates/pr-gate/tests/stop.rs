@@ -65,7 +65,7 @@ fn g_push_blocks_unpushed_head() {
 }
 
 /// 輸送: block は、終了コード 0 の標準出力の JSON(`decision: "block"`)で出る。標準エラーには理由を出さない。
-/// 旧い観測形(終了コード 2)への読み替えは、ハーネスの `run_in` が持つ。
+/// 古い観測形(終了コード 2)への読み替えは、ハーネスの `run_in` が持つ。
 #[test]
 fn stop_block_travels_as_json_on_stdout() {
     let fx = Fx::new();
@@ -126,7 +126,7 @@ fn another_live_session_in_the_same_linked_worktree_is_not_blamed() {
     assert!(has(&r.stderr, "未 push"));
 }
 
-// --- G_unpushed (PR がまだ無いときの push 忘れ) ---
+// --- G_unpushed (PR がまだないときの push 忘れ) ---
 
 #[test]
 fn g_unpushed_blocks_when_commits_not_on_remote() {
@@ -140,7 +140,7 @@ fn g_unpushed_blocks_when_commits_not_on_remote() {
 
 #[test]
 fn g_unpushed_ignores_commits_already_on_a_lower_stack_branch() {
-    // upstream も origin/<branch> も無い新しい段のブランチ。下の段 (origin/lower) が
+    // upstream も origin/<branch> もない新しい段のブランチ。下の段 (origin/lower) が
     // c1 まで push 済みなら、未 push は c2 の 1 件だけ(origin/main..HEAD の 2 件ではない)。
     let fx = Fx::new();
     fx.set_origin_head("main", None);
@@ -156,14 +156,14 @@ fn g_unpushed_silent_when_every_commit_is_on_a_lower_stack_branch() {
     fx.set_origin_head("main", None);
     fx.git(&["update-ref", "refs/remotes/origin/lower", &fx.real_head]);
     let r = fx.stop("gu-stack-clean-sid", &[("PR_GATE_STUB_NO_PR", "1")]);
-    // 未 push は 0 件。(push 済みで PR が無い G_pr の指摘は別の gate の仕事で、ここでは見ない)
+    // 未 push は 0 件。(push 済みで PR がない G_pr の指摘は別の gate の仕事で、ここでは見ない)
     assert!(!has(&r.stderr, "未 push")); // ok   全 commit が下の段に載っている: 未 push と数えない
 }
 
 #[test]
 fn g_unpushed_silent_when_head_is_the_head_of_a_merged_pr() {
     // squash マージのあと、ローカルに元の commit が残る。upstream(origin/main)との差では 2 件
-    // 「未 push」だが、HEAD はマージ済みの PR の head と同じなので、push するものは無い。
+    // 「未 push」だが、HEAD はマージ済みの PR の head と同じなので、push するものはない。
     let fx = Fx::new();
     fx.set_upstream(&fx.rev("HEAD~2"));
     let head = fx.real_head.clone();
@@ -254,7 +254,7 @@ fn g_pr_silent_when_ahead_zero() {
     let fx = gpr_fixture();
     fx.set_origin_head("gate-test-default", Some(&fx.real_head));
     let r = fx.stop("gpr-ahead0-sid", &[("PR_GATE_STUB_NO_PR", "1")]);
-    assert_eq!(r.code, 0); // ok   ahead 0: exit 0(PR に値する commit が無い)
+    assert_eq!(r.code, 0); // ok   ahead 0: exit 0(PR に値する commit がない)
     assert_eq!(r.all(), ""); // ok   ahead 0: 出力なし
 }
 
@@ -347,7 +347,7 @@ const BG_STARTED: &str = r#"{"type":"user","toolUseResult":{"backgroundTaskId":"
 const BG_DONE: &str = r#"{"type":"attachment","attachment":{"type":"queued_command","prompt":"<task-notification>\n<task-id>bg1</task-id>\n<status>completed</status>\n</task-notification>"}}
 "#;
 
-/// `ci()` と同じ状況に、`transcript`(None なら `transcript_path` 自体を渡さない)を足して
+/// `ci()` と同じ状況に、`transcript`(None なら `transcript_path` 自体を渡さない)を追加して
 /// Stop を流す。
 fn ci_with_transcript(
     fx: &Fx,
@@ -398,7 +398,7 @@ fn g_ci_still_blocks_without_a_pending_background_task() {
     let r = ci_with_transcript(&fx, "bg-done-sid", CHECKS_PARTIAL_PENDING, Some(&done), &[]);
     assert_eq!(r.code, 2, "{}", r.stderr);
     assert!(has(&r.stderr, "pending"), "{}", r.stderr);
-    // transcript が無い・背景タスクの記録が無い
+    // transcript がない・背景タスクの記録がない
     let r = ci_with_transcript(&fx, "bg-none-sid", CHECKS_PARTIAL_PENDING, None, &[]);
     assert_eq!(r.code, 2, "{}", r.stderr);
     let r = ci_with_transcript(&fx, "bg-empty-sid", CHECKS_PARTIAL_PENDING, Some(""), &[]);
@@ -536,10 +536,10 @@ fn g_ci_stacked_pr_uses_default_branch_required() {
 fn g_link_missing_blocks_and_merges_with_visual() {
     let fx = Fx::new();
     let r = fx.glink("link-missing-sid", "本文に Issue への言及が一切ない PR。");
-    assert_eq!(r.code, 2); // ok   closing keyword も No-Issue: も無い: exit 2
+    assert_eq!(r.code, 2); // ok   closing keyword も No-Issue: もない: exit 2
     assert!(has(&r.stderr, "Closes #<番号>")); // ok   block メッセージが Closes を教える
     assert!(has(&r.stderr, "No-Issue: <理由>")); // ok   block メッセージが No-Issue: を教える
-                                                 // この body は視覚証跡も無いので、G_link と G_visual が 1 つの block に合流する。
+                                                 // この body は視覚証跡もないので、G_link と G_visual が 1 つの block に合流する。
     assert!(has(&r.stderr, "gh pr edit")); // ok   同じ block に --attach の案内も乗る
     assert!(has(&r.stderr, "No-Visual: <理由>")); // ok   同じ block に No-Visual: の案内も乗る
 }
@@ -552,7 +552,7 @@ fn g_link_mention_without_keyword_blocks() {
         "link-mention-only-sid",
         "関連: #30 の調査で見つけた問題を直す。",
     );
-    assert_eq!(r.code, 2); // ok   番号への言及はあるが keyword が無い: exit 2
+    assert_eq!(r.code, 2); // ok   番号への言及はあるが keyword がない: exit 2
 }
 
 #[test]
@@ -573,7 +573,7 @@ fn g_link_accepted_forms() {
         // ok   No-Issue: + 理由: 素通り(exit 0)
         (
             "link-noissue-sid",
-            "No-Issue: セッション中に生まれた作業で対応 Issue が無い\nNo-Visual: selftest",
+            "No-Issue: セッション中に生まれた作業で対応 Issue がない\nNo-Visual: selftest",
         ),
         // ok   コード外に本物があれば LINKED(exit 0)
         (
@@ -583,7 +583,7 @@ fn g_link_accepted_forms() {
         // ok   コード内 keyword + No-Issue: は No-Issue: が効く(exit 0)
         (
             "link-code-then-noissue-sid",
-            "`Closes #99` の書き方を説明する PR。\n\nNo-Issue: 規約を説明するだけで対応 Issue は無い\nNo-Visual: selftest",
+            "`Closes #99` の書き方を説明する PR。\n\nNo-Issue: 規約を説明するだけで対応 Issue はない\nNo-Visual: selftest",
         ),
     ];
     for (sid, body) in cases {
@@ -608,7 +608,7 @@ fn g_link_keyword_list_blocks_and_names_the_dropped_refs() {
 fn g_link_rejected_forms() {
     let fx = Fx::new();
     let cases = [
-        // ok   理由の無い No-Issue: は逃がさない(exit 2)
+        // ok   理由のない No-Issue: は逃がさない(exit 2)
         ("link-noissue-bare-sid", "No-Issue:"),
         // ok   インラインのコードスパン内の keyword は数えない(exit 2)
         (
@@ -677,7 +677,7 @@ fn g_link_offbase_without_origin_head_is_quiet() {
 
 // --- 中断ハンドオフ(Handoff: #N — G_link / G_CI の緩和) ---
 // CI が揃っていない(チェック 0 件、G_CI 単独なら block)状態で回し、Handoff
-// 成立時だけそれが advisory に落ちることを検査する。
+// 成立時だけそれが advisory に下がることを検査する。
 
 type Envs<'a> = &'a [(&'a str, &'a str)];
 
@@ -700,7 +700,7 @@ fn handoff_draft_open_relaxes_link_and_ci() {
     );
     assert_eq!(r.code, 0); // ok   draft+Handoff+open: 素通り(exit 0)
     assert!(has(&r.stderr, "中断")); // ok   closing keyword 省略を許容する advisory
-    assert!(has(&r.stderr, "G_CI: EMPTY")); // ok   G_CI も advisory に落ちる
+    assert!(has(&r.stderr, "G_CI: EMPTY")); // ok   G_CI も advisory に下がる
 }
 
 #[test]
@@ -734,10 +734,10 @@ fn handoff_not_relaxed_cases() {
             fenced,
             &[("PR_GATE_STUB_DRAFT", "true")],
         ),
-        // ok   draft だが Handoff 行自体が無い: G_link が block(exit 2)
+        // ok   draft だが Handoff 行自体がない: G_link が block(exit 2)
         (
             "handoff-none-sid",
-            "本文にはどの Issue への言及も無い。",
+            "本文にはどの Issue への言及もない。",
             &[("PR_GATE_STUB_DRAFT", "true")],
         ),
     ];
@@ -777,7 +777,7 @@ fn g_visual_accepted_forms() {
 fn g_visual_missing_blocks_with_guidance() {
     let fx = Fx::new();
     let r = fx.glink("visual-missing-sid", "Closes #1");
-    assert_eq!(r.code, 2); // ok   証跡が何も無い: exit 2
+    assert_eq!(r.code, 2); // ok   証跡が何もない: exit 2
     assert!(has(&r.stderr, "gh pr edit")); // ok   証跡なし: --attach の案内が出る
     assert!(has(&r.stderr, "No-Visual: <理由>")); // ok   証跡なし: No-Visual: の案内が出る
 }
@@ -786,7 +786,7 @@ fn g_visual_missing_blocks_with_guidance() {
 fn g_visual_rejected_forms() {
     let fx = Fx::new();
     let cases = [
-        // ok   理由の無い No-Visual: は逃がさない(exit 2)
+        // ok   理由のない No-Visual: は逃がさない(exit 2)
         ("visual-noissue-bare-sid", "Closes #1\nNo-Visual:"),
         // ok   インラインのコードスパン内の画像記法は数えない(exit 2)
         (
@@ -1048,7 +1048,7 @@ fn g_stack_without_extension_is_advisory() {
         "1",
     );
     assert_eq!(r.code, 0); // ok   gh-stack 拡張不在は advisory 降格・pass(exit 0)
-    assert!(has(&r.stderr, "gh-stack 拡張が無い")); // ok   拡張不在の advisory 文言
+    assert!(has(&r.stderr, "gh-stack 拡張がない")); // ok   拡張不在の advisory 文言
 }
 
 #[test]

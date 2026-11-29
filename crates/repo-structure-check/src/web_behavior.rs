@@ -18,7 +18,7 @@ use std::path::Path;
 
 use crate::manifest::Violation;
 
-/// 共有の振る舞いのパス(リポジトリの根から)。
+/// 共有の振る舞いのパス(リポジトリのルートから)。
 pub const BEHAVIOR_PATH: &str = "config/web/behavior.js";
 /// 動く見本のパス。
 pub const SPECIMEN_JS_PATH: &str = "config/web/specimen.js";
@@ -180,7 +180,7 @@ fn module_syntax_lines(text: &str) -> Vec<usize> {
         .collect()
 }
 
-/// スクリプト 1 つを検査する。`is_behavior` なら、共有の振る舞い本体の条件(`"use strict"`・`pageBehavior` と公開する関数)を足す。
+/// スクリプト 1 つを検査する。`is_behavior` なら、共有の振る舞い本体の条件(`"use strict"`・`pageBehavior` と公開する関数)を追加する。
 pub fn check_script(path: &str, text: &str, is_behavior: bool) -> Vec<Violation> {
     let mut out = Vec::new();
     let code = strip_js_comments(text);
@@ -239,7 +239,7 @@ pub fn check_script(path: &str, text: &str, is_behavior: bool) -> Vec<Violation>
 
     if is_behavior {
         if !code.contains("\"use strict\"") && !code.contains("'use strict'") {
-            out.push(violation(path, "`\"use strict\"` が無い".to_string()));
+            out.push(violation(path, "`\"use strict\"` がない".to_string()));
         }
         if !code.contains("root.pageBehavior =") {
             out.push(violation(
@@ -249,7 +249,7 @@ pub fn check_script(path: &str, text: &str, is_behavior: bool) -> Vec<Violation>
         }
         for name in API {
             if !code.contains(&format!("function {name}(")) {
-                out.push(violation(path, format!("関数 `{name}` が無い")));
+                out.push(violation(path, format!("関数 `{name}` がない")));
             }
             if !code.contains(&format!("{name}: {name}")) {
                 out.push(violation(
@@ -429,13 +429,13 @@ mod tests {
         let base = real(BEHAVIOR_PATH);
         let no_strict = base.replace("\"use strict\";", "");
         assert!(details(&check_script(BEHAVIOR_PATH, &no_strict, true))
-            .contains("`\"use strict\"` が無い"));
+            .contains("`\"use strict\"` がない"));
         let no_viewstate = base.replace("viewstate: viewstate", "other: viewstate");
         assert!(details(&check_script(BEHAVIOR_PATH, &no_viewstate, true))
             .contains("`pageBehavior` が `viewstate` を公開していない"));
         let no_fn = base.replace("function keyguard(", "function other(");
         assert!(
-            details(&check_script(BEHAVIOR_PATH, &no_fn, true)).contains("関数 `keyguard` が無い")
+            details(&check_script(BEHAVIOR_PATH, &no_fn, true)).contains("関数 `keyguard` がない")
         );
         let no_export = base.replace("root.pageBehavior =", "root.other =");
         assert!(details(&check_script(BEHAVIOR_PATH, &no_export, true))

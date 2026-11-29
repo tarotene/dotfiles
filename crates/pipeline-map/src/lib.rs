@@ -6,7 +6,7 @@
 //! からのポインタで網羅性を保つ:
 //!
 //! - Claude Code の hook 宣言(`home/modules/agents.nix` の `claudeHookDeclarations`)は
-//!   nix 属性 `node = "<id>";`。nix の評価時にも同じ検査が走るので、ポインタの無い
+//!   nix 属性 `node = "<id>";`。nix の評価時にも同じ検査が走るので、ポインタのない
 //!   宣言は適用(`hms`)に至らない。
 //! - それ以外の登録箇所は、登録の直前のコメントに `pipeline-node: <id>`。
 //!
@@ -22,7 +22,7 @@ use std::path::Path;
 
 pub mod render;
 
-/// 生成した図(`.d2` と `.svg`)の置き場所(repo root 相対、ADR-0028)。
+/// 生成した図(`.d2` と `.svg`)の置き場所(リポジトリのルート相対、ADR-0028)。
 pub const ASSET_DIR: &str = "docs/assets/pipeline-map";
 
 /// 実装スタック(ノードの色分け)。
@@ -365,7 +365,7 @@ fn scan_claude_decls(root: &Path, scan: &mut Scan) {
                         ids: vec![id],
                     }),
                     (Some(ev), None) => scan.problems.push(format!(
-                        "{HOOK_DECLARATIONS_NIX}:{ln}: hook 宣言(event = \"{ev}\")に node が無い"
+                        "{HOOK_DECLARATIONS_NIX}:{ln}: hook 宣言(event = \"{ev}\")に node がない"
                     )),
                     _ => {}
                 }
@@ -389,7 +389,7 @@ fn scan_claude_decls(root: &Path, scan: &mut Scan) {
 fn push_site(scan: &mut Scan, file: &str, line: usize, class: Class, ids: Vec<String>) {
     if ids.is_empty() {
         scan.problems.push(format!(
-            "{file}:{line}: {} に `{TOKEN} <id>` が無い",
+            "{file}:{line}: {} に `{TOKEN} <id>` がない",
             class.name()
         ));
     }
@@ -401,7 +401,7 @@ fn push_site(scan: &mut Scan, file: &str, line: usize, class: Class, ids: Vec<St
     });
 }
 
-/// `systemd.user.tmpfiles.rules =` の束縛行か。名前の無いリストなので、`timerNodes` では
+/// `systemd.user.tmpfiles.rules =` の束縛行か。名前のないリストなので、`timerNodes` では
 /// 対応付けられず、直前のコメントがポインタになる。
 fn is_tmpfiles_decl(t: &str) -> bool {
     t.starts_with("systemd.user.tmpfiles.rules") && t.contains('=')
@@ -574,7 +574,7 @@ fn scan_router_rules(root: &Path, scan: &mut Scan) {
     }
     if !found {
         scan.problems
-            .push(format!("{ROUTER_RULES}: 規則の表に `node:` が 1 つも無い"));
+            .push(format!("{ROUTER_RULES}: 規則の表に `node:` が 1 つもない"));
     }
 }
 
@@ -606,12 +606,12 @@ pub fn asset_problems(root: &Path, m: &Manifest) -> Vec<String> {
                 "{ASSET_DIR}/{d2_name}: manifest から作った内容と違う(`pipeline-map render` で作り直す)"
             )),
             Err(_) => problems.push(format!(
-                "{ASSET_DIR}/{d2_name}: 無い(`pipeline-map render` で作る)"
+                "{ASSET_DIR}/{d2_name}: ない(`pipeline-map render` で作る)"
             )),
         }
         if !dir.join(&svg_name).is_file() {
             problems.push(format!(
-                "{ASSET_DIR}/{svg_name}: 無い(`pipeline-map render` で作る)"
+                "{ASSET_DIR}/{svg_name}: ない(`pipeline-map render` で作る)"
             ));
         }
         expected.insert(d2_name);
@@ -697,7 +697,7 @@ pub fn audit(root: &Path, m: &Manifest) -> Report {
         p.push("hub = true のノードが 2 つ以上ある(エージェントセッションは 1 つ)".into());
     }
     if m.lane.iter().any(|l| l.session) && hubs.is_empty() {
-        p.push("session = true のレーンがあるのに hub = true のノードが無い".into());
+        p.push("session = true のレーンがあるのに hub = true のノードがない".into());
     }
     for h in &hubs {
         if h.auto {
@@ -761,22 +761,22 @@ pub fn audit(root: &Path, m: &Manifest) -> Report {
             }
         }
         // 孤立した hook を作らない(ADR-0007 §5)。hook のレーンの自動ノードは `doc` を持つ。
-        // timer・workflow など、ほかのレーンには広げない(孤立の再発の記録が無い)。
+        // timer・workflow など、ほかのレーンには広げない(孤立の再発の記録がない)。
         if n.auto && session_lanes.contains(n.lane.as_str()) && n.doc.is_none() {
             p.push(format!(
-                "{what}: hook(session = true のレーン `{}`)の自動ノードに doc が無い(設計を読める文書を 1 つ指す。ADR-0007 §5)",
+                "{what}: hook(session = true のレーン `{}`)の自動ノードに doc がない(設計を読める文書を 1 つ指す。ADR-0007 §5)",
                 n.lane
             ));
         }
     }
     for l in &m.lane {
         if !m.node.iter().any(|n| n.lane == l.id) {
-            p.push(format!("lane `{}`: 属する node が無い", l.id));
+            p.push(format!("lane `{}`: 属する node がない", l.id));
         }
     }
     for x in &m.pipeline {
         if !m.node.iter().any(|n| n.pipelines.contains(&x.id)) {
-            p.push(format!("pipeline `{}`: 属する node が無い", x.id));
+            p.push(format!("pipeline `{}`: 属する node がない", x.id));
         }
     }
     for e in &m.edge {
@@ -790,7 +790,7 @@ pub fn audit(root: &Path, m: &Manifest) -> Report {
         let eff = e.effective_pipelines(m);
         if eff.is_empty() {
             p.push(format!(
-                "{what}: 両端に共通の pipeline が無い(edge に pipelines を書く)"
+                "{what}: 両端に共通の pipeline がない(edge に pipelines を書く)"
             ));
         }
         for x in &eff {
@@ -819,7 +819,7 @@ pub fn audit(root: &Path, m: &Manifest) -> Report {
         for id in &site.ids {
             match nodes.get(id.as_str()) {
                 None => p.push(format!(
-                    "{}:{}: `{id}` は {MANIFEST} に定義が無い",
+                    "{}:{}: `{id}` は {MANIFEST} に定義がない",
                     site.file, site.line
                 )),
                 Some(n) if !n.auto => p.push(format!(
@@ -835,7 +835,7 @@ pub fn audit(root: &Path, m: &Manifest) -> Report {
     for n in m.node.iter().filter(|n| n.auto) {
         if !registered.contains_key(n.id.as_str()) {
             p.push(format!(
-                "node `{}`: auto = true だが、ポインタする登録箇所が 1 つも無い(機構が消えたなら node を消す。手動なら auto = false)",
+                "node `{}`: auto = true だが、ポインタする登録箇所が 1 つもない(機構が消えたなら node を消す。手動なら auto = false)",
                 n.id
             ));
         }
@@ -1007,7 +1007,7 @@ label = "blocks"
             &CLAUDE_OK.replace("      node = \"guard-b\";\n", ""),
         );
         let p = problems(d.path());
-        assert!(p.iter().any(|x| x.contains("に node が無い")), "{p:#?}");
+        assert!(p.iter().any(|x| x.contains("に node がない")), "{p:#?}");
     }
 
     #[test]
@@ -1021,7 +1021,7 @@ label = "blocks"
         let p = problems(d.path());
         assert!(
             p.iter()
-                .any(|x| x.contains("Codex/Copilot hook 登録") && x.contains("が無い")),
+                .any(|x| x.contains("Codex/Copilot hook 登録") && x.contains("がない")),
             "{p:#?}"
         );
     }
@@ -1051,7 +1051,7 @@ label = "blocks"
         let p = problems(d.path());
         assert_eq!(
             p.iter()
-                .filter(|x| x.contains("timer / launchd agent") && x.contains("が無い"))
+                .filter(|x| x.contains("timer / launchd agent") && x.contains("がない"))
                 .count(),
             1,
             "{p:#?}"
@@ -1070,7 +1070,7 @@ label = "blocks"
         let p = problems(d.path());
         assert!(
             p.iter().any(|x| x.contains("nope")),
-            "manifest に無い id: {p:#?}"
+            "manifest にない id: {p:#?}"
         );
         write(
             d.path(),
@@ -1086,7 +1086,7 @@ label = "blocks"
         write(
             d.path(),
             "home/modules/t.nix",
-            "message = ''\n  dotfiles.pipeline.timerNodes: 対応付けが無い\n'';\ndotfiles.pipeline.timerNodes.tick = \"tick\";\n# pipeline-node: tick\nsystemd.user.tmpfiles.rules = [ ];\n",
+            "message = ''\n  dotfiles.pipeline.timerNodes: 対応付けがない\n'';\ndotfiles.pipeline.timerNodes.tick = \"tick\";\n# pipeline-node: tick\nsystemd.user.tmpfiles.rules = [ ];\n",
         );
         let p = problems(d.path());
         assert!(p.is_empty(), "{p:#?}");
@@ -1105,7 +1105,7 @@ label = "blocks"
         let p = problems(d.path());
         for c in ["workflow", "git hook", "herdr command"] {
             assert!(
-                p.iter().any(|x| x.contains(c) && x.contains("が無い")),
+                p.iter().any(|x| x.contains(c) && x.contains("がない")),
                 "{c}: {p:#?}"
             );
         }
@@ -1122,7 +1122,7 @@ label = "blocks"
         let p = problems(d.path());
         assert!(
             p.iter()
-                .any(|x| x.contains("`nope`") && x.contains("定義が無い")),
+                .any(|x| x.contains("`nope`") && x.contains("定義がない")),
             "{p:#?}"
         );
         assert!(
@@ -1143,7 +1143,7 @@ label = "blocks"
         let p = problems(d.path());
         assert!(
             p.iter()
-                .any(|x| x.contains("`orphan`") && x.contains("登録箇所が 1 つも無い")),
+                .any(|x| x.contains("`orphan`") && x.contains("登録箇所が 1 つもない")),
             "{p:#?}"
         );
     }
@@ -1191,7 +1191,7 @@ label = "blocks"
     #[test]
     fn edge_pipeline_must_contain_both_endpoints() {
         let d = repo();
-        // guard-a は p1 だけに属するので、p2 を足した edge は両端が描けない。
+        // guard-a は p1 だけに属するので、p2 を追加した edge は両端が描けない。
         let m = MANIFEST_OK
             .replace("[[pipeline]]\nid = \"p1\"\nlabel = \"P1\"\norder = 1\n", "[[pipeline]]\nid = \"p1\"\nlabel = \"P1\"\norder = 1\n[[pipeline]]\nid = \"p2\"\nlabel = \"P2\"\norder = 2\n")
             .replace("label = \"blocks\"", "label = \"blocks\"\npipelines = [\"p2\"]");
@@ -1219,7 +1219,7 @@ label = "blocks"
     #[test]
     fn hub_and_session_lane_rules() {
         let d = repo();
-        // session のレーンがあるのに hub が無い
+        // session のレーンがあるのに hub がない
         let m = MANIFEST_OK.replace(
             "id = \"tool-call\"\nlabel = \"Tool call\"\norder = 1\n",
             "id = \"tool-call\"\nlabel = \"Tool call\"\norder = 1\nsession = true\n",
@@ -1227,7 +1227,7 @@ label = "blocks"
         write(d.path(), MANIFEST, &m);
         let p = problems(d.path());
         assert!(
-            p.iter().any(|x| x.contains("hub = true のノードが無い")),
+            p.iter().any(|x| x.contains("hub = true のノードがない")),
             "{p:#?}"
         );
         // hub が 2 つ、auto な hub
@@ -1366,7 +1366,7 @@ auto = {auto}
         let p = problems(d.path());
         assert!(
             p.iter()
-                .any(|x| x.contains("`guard-a`") && x.contains("doc が無い")),
+                .any(|x| x.contains("`guard-a`") && x.contains("doc がない")),
             "{p:#?}"
         );
     }
@@ -1381,7 +1381,7 @@ auto = {auto}
             &hook_manifest("doc = \"docs/agents/guard-a.md\"", true, true),
         );
         let p = problems(d.path());
-        assert!(!p.iter().any(|x| x.contains("doc が無い")), "{p:#?}");
+        assert!(!p.iter().any(|x| x.contains("doc がない")), "{p:#?}");
     }
 
     #[test]
@@ -1390,7 +1390,7 @@ auto = {auto}
         let d = repo();
         write(d.path(), MANIFEST, &hook_manifest("", false, true));
         let p = problems(d.path());
-        assert!(!p.iter().any(|x| x.contains("doc が無い")), "{p:#?}");
+        assert!(!p.iter().any(|x| x.contains("doc がない")), "{p:#?}");
     }
 
     #[test]
@@ -1399,14 +1399,14 @@ auto = {auto}
         let d = repo();
         write(d.path(), MANIFEST, &hook_manifest("", true, false));
         let p = problems(d.path());
-        assert!(!p.iter().any(|x| x.contains("doc が無い")), "{p:#?}");
+        assert!(!p.iter().any(|x| x.contains("doc がない")), "{p:#?}");
     }
 
     // ---- identity 専用・host 専用の module の登録箇所も走査する ----
 
     #[test]
     fn registrations_in_identity_and_host_directories_are_scanned() {
-        // 基準の repo は home/modules の t.nix で `tick` を 1 回登録している。
+        // 基準のリポジトリは home/modules の t.nix で `tick` を 1 回登録している。
         // 同じ id を、identity 専用と host 専用のディレクトリにも置くと、登録箇所が 2 つ増える。
         let d = repo();
         let before = scan(d.path()).sites.len();

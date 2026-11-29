@@ -18,7 +18,7 @@ pub const PLAYWRIGHT_MCP: &str = "@playwright/mcp@0.0.83";
 ///   もので、普段の Firefox のものを写すと複製が「使用中」に見える。
 /// - `user.js` / `prefs.js.playwright`: Playwright が複製の側に書く自動操作用の設定。
 ///   普段側に有っても写さず、複製側で消さない。
-/// - 残りは、複製に要らない一時的なもの(セッション復元、クラッシュ記録、計測、
+/// - 残りは、複製に不要な一時的なもの(セッション復元、クラッシュ記録、計測、
 ///   キャッシュ)。
 pub const EXCLUDES: &[&str] = &[
     "/lock",
@@ -70,7 +70,7 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Cli, Strin
         let mut value = |name: &str| {
             it.next()
                 .map(PathBuf::from)
-                .ok_or_else(|| format!("{name} に値が無い"))
+                .ok_or_else(|| format!("{name} に値がない"))
         };
         match a.to_str() {
             Some("--rsync") => rsync = Some(value("--rsync")?),
@@ -83,7 +83,7 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<Cli, Strin
                 passthrough.extend(it.by_ref());
                 break;
             }
-            _ => return Err(format!("知らない引数: {}", a.to_string_lossy())),
+            _ => return Err(format!("未知の引数: {}", a.to_string_lossy())),
         }
     }
     if chrome {
@@ -150,7 +150,7 @@ pub fn process_alive(pid: u32) -> bool {
 }
 
 /// 複製の `lock`(Firefox が起動中に張る symlink)が生きた process を指していれば
-/// その pid。`lock` が無い・読めない・pid が読めない・指す process が死んでいる
+/// その pid。`lock` がない・読めない・pid が読めない・指す process が死んでいる
 /// ときは `None`(使用中ではない)。
 pub fn lock_owner(clone: &Path) -> Option<u32> {
     let target = fs::read_link(clone.join("lock")).ok()?;
@@ -160,7 +160,7 @@ pub fn lock_owner(clone: &Path) -> Option<u32> {
 
 /// 複製の持ち主の記録の置き場(複製の隣の `<clone>.owner`)。起動するラッパーが、複製を使うと決めたとき、自分の pid を書く。
 /// Playwright MCP は、ブラウザを最初の操作まで起動しないので、ラッパーが同期を終えてから Firefox が `lock` を張るまでの間
-/// (分単位になりうる)は、`lock` だけでは使用中と分からない。その間に別のラッパーが同じ複製を選ぶと、あとから起動した
+/// (分単位になり得る)は、`lock` だけでは使用中と分からない。その間に別のラッパーが同じ複製を選ぶと、あとから起動した
 /// Firefox が `already running` で失敗した(F62)。持ち主の pid が生きている間は使用中とする。
 pub fn owner_path(clone: &Path) -> PathBuf {
     let mut s = clone.as_os_str().to_owned();
@@ -168,7 +168,7 @@ pub fn owner_path(clone: &Path) -> PathBuf {
     PathBuf::from(s)
 }
 
-/// 複製の持ち主の記録が、自分以外の生きた process(ラッパー)を指していれば、その pid。記録が無い・読めない・
+/// 複製の持ち主の記録が、自分以外の生きた process(ラッパー)を指していれば、その pid。記録がない・読めない・
 /// 死んだ pid・自分の pid のときは `None`(使用中ではない)。pid は、npx を `exec` で引き継ぐラッパー自身なので、
 /// その MCP が動く間は生きている。
 pub fn live_owner(clone: &Path, me: u32) -> Option<u32> {
@@ -353,7 +353,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let clone = d.path().join("firefox");
         let me = std::process::id();
-        // 記録が無い: 使用中ではない。
+        // 記録がない: 使用中ではない。
         assert_eq!(live_owner(&clone, me), None);
         // 生きた別の process(ここでは親)を指す: その pid。
         let other = std::os::unix::process::parent_id();
@@ -373,7 +373,7 @@ mod tests {
     #[test]
     fn lock_owner_follows_alive_pid_only() {
         let d = tempfile::tempdir().unwrap();
-        // lock が無い: 使用中ではない(従来どおり同期する)。
+        // lock がない: 使用中ではない(従来どおり同期する)。
         assert_eq!(lock_owner(d.path()), None);
         let lock = d.path().join("lock");
         // 死んだ pid を指す古い lock: 使用中ではない。

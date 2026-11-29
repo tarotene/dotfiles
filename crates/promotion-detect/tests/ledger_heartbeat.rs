@@ -37,7 +37,7 @@ struct World {
 
 impl World {
     /// 偽の `gh`・`herdr`・`issue-inbox`・`worklog`、vault、設定(`example/ledger`)を用意する。
-    /// `age_hours` は digest の最新のコメントの古さ(`None` ならコメントが無い)。
+    /// `age_hours` は digest の最新のコメントの古さ(`None` ならコメントがない)。
     fn new(age_hours: Option<i64>) -> World {
         let tmp = tempfile::tempdir().unwrap();
         let d = tmp.path();

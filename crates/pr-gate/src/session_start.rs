@@ -1,6 +1,6 @@
 //! SessionStart hook: 現在状態の一覧(PR・CI・Issue リンク・視覚証跡・base 追従・
 //! 未 push)と hygiene advisory を additionalContext で運ぶ。縮退はすべて exit 0
-//! (SessionStart には block/pass の概念が無い)。
+//! (SessionStart には block/pass の概念がない)。
 
 use crate::body::{self, Link, Visual};
 use crate::config::Config;
@@ -137,7 +137,7 @@ pub fn run(input: &str) -> i32 {
         // base がどれだけ遅れていても [gone] が何本あっても一切表示されなかった
         // (この worktree 自身が origin/main から 4 コミット遅れていて実際に無音
         // だったケース)。PR 有無自体は issue-index が示すので、ここでは
-        // hygiene の材料が無ければやはり無音にする。
+        // hygiene の材料がなければやはり無音にする。
         let default_br = git_repository::default_branch(&project).unwrap_or_default();
         let stale_line = repo::stale_base_line(&project, &default_br);
         let hygiene = join_lines(&[stale_line, gone_line, stale_wt_line]);
@@ -159,13 +159,13 @@ pub fn run(input: &str) -> i32 {
     let link_state = match body::judge_link(&pr_body) {
         Link::Linked => "closing keyword あり",
         Link::NoIssue => "No-Issue: 宣言あり",
-        Link::Missing => "なし — Closes #N か No-Issue: が要ります",
+        Link::Missing => "なし — Closes #N か No-Issue: が必要です",
     };
     let visual_state = match body::judge_visual(&pr_body) {
         Visual::Image => "画像あり",
         Visual::CodeBlock => "Before/After コードブロックあり",
         Visual::NoVisual => "No-Visual: 宣言あり",
-        Visual::Missing => "なし — Before/After 画像/コード対比か No-Visual: が要ります",
+        Visual::Missing => "なし — Before/After 画像/コード対比か No-Visual: が必要です",
     };
 
     let mut ctx = format!(

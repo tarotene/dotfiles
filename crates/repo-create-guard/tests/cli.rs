@@ -62,12 +62,12 @@ fn selftest_cases() {
     deny(
         "4 gh api -X POST user/repos",
         "gh api -X POST user/repos -f name=foo",
-        "repo 作成",
+        "リポジトリ作成",
     );
     deny(
         "5 gh api --method POST orgs/*/repos",
         "gh api --method POST orgs/acme/repos -f name=foo",
-        "repo 作成",
+        "リポジトリ作成",
     );
     pass("6 GET user/repos は一覧取得", "gh api -X GET user/repos");
     pass(
@@ -90,7 +90,9 @@ fn reason_texts_are_verbatim() {
         "やむを得ないときだけ、人が `SKIP_REPO_CREATE_GUARD=1` を設定して起動し直す(エージェントは設定できない)。"
     ));
     let api = deny("api", "gh api -X POST /orgs/acme/repos", "");
-    assert!(api.starts_with("`gh api` での repo 作成(/orgs/acme/repos)は使わないでください。\n\n"));
+    assert!(
+        api.starts_with("`gh api` でのリポジトリ作成(/orgs/acme/repos)は使わないでください。\n\n")
+    );
 }
 
 #[test]
@@ -108,10 +110,10 @@ fn compound_and_path_forms() {
     deny(
         "method 小文字",
         "gh api --method=post user/repos",
-        "repo 作成",
+        "リポジトリ作成",
     );
-    // 明示の POST が無ければ(既定メソッドは推測しない)通す
-    pass("method 無し", "gh api user/repos -f name=x");
+    // 明示の POST がなければ(既定メソッドは推測しない)通す
+    pass("method なし", "gh api user/repos -f name=x");
     pass("別の gh サブコマンド", "gh repo clone a/b");
     pass("unmatched quote は判定不能", "gh repo create 'x");
 }

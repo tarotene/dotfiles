@@ -1,4 +1,4 @@
-# --inbox が無ければ何もせず exit 0(fail-open)。
+# --inbox がなければ何もせず exit 0(fail-open)。
 bin.name = "verdict-escalate"
 args = []
 stdin = '{"hook_event_name":"Stop","session_id":"sess-1"}'

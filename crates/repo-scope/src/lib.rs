@@ -2,21 +2,21 @@
 //! 読んでよいリポジトリかを決める共通の判定(設計と根拠は docs/agents/repo-scope-guard.md)。
 //!
 //! 理由は、契約の非対称である。個人の契約は、入力を学習に使わないことを厳密には保証しない。
-//! 会社の契約は保証する。そこで、個人の契約の機体(personal)は、**別の側の持ち主・表に無い持ち主の
+//! 会社の契約は保証する。そこで、個人の契約の機体(personal)は、**別の側の持ち主・表にない持ち主の
 //! 非公開リポジトリ**を読まない。公開リポジトリは持ち主を問わず読んでよく、会社の契約の機体
 //! (company)は、個人側の非公開も読んでよい。
 //!
-//! | 機体の契約 | 同じ側の持ち主 | 別の側・表に無い持ち主 |
+//! | 機体の契約 | 同じ側の持ち主 | 別の側・表にない持ち主 |
 //! |---|---|---|
 //! | personal | 公開・非公開とも可 | 公開だけ可(非公開、可視性を確かめられないものは不可) |
 //! | company | 可 | 可 |
 //!
 //! 側は、持ち主の表(`~/.config/dotfiles/github-owners.toml`。公開側が宣言し、値は非公開の設定
-//! リポジトリが入れる。ADR-0034)で引く。表のファイルが無い機体は、この規則を配っていないので、
+//! リポジトリが入れる。ADR-0034)で引く。表のファイルがない機体は、この規則を配っていないので、
 //! 何も制限しない([`load_policy`] が `None`)。
 //!
 //! 純関数(表の解析・判定・URL の解析)と、環境に触れる部分(表のファイル・可視性の照会と
-//! その 1 日の写し・`git remote`)を分けてある。環境に触れる部分は、注入できる形にして試験する。
+//! その 1 日の写し・`git remote`)を分けてある。環境に触れる部分は、注入できる形にしてテストする。
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -69,7 +69,7 @@ pub struct Owners(BTreeMap<String, Side>);
 
 impl Owners {
     /// `[owners]` の表を読む。値は `personal` / `company` だけで、同じ持ち主を(大文字小文字を
-    /// 無視して)2 回書くとエラー。`[owners]` が無ければ空の表。
+    /// 無視して)2 回書くとエラー。`[owners]` がなければ空の表。
     pub fn parse(text: &str) -> Result<Owners, String> {
         let root: toml::Table = text
             .parse()
@@ -110,11 +110,11 @@ impl Owners {
 /// 判定が不可になった理由。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DenyReason {
-    /// 別の側・表に無い持ち主の、非公開リポジトリ(`owner/repo`)。
+    /// 別の側・表にない持ち主の、非公開リポジトリ(`owner/repo`)。
     NonPublic(String),
-    /// 別の側・表に無い持ち主のリポジトリ(`owner/repo`)で、公開か確かめられなかった。
+    /// 別の側・表にない持ち主のリポジトリ(`owner/repo`)で、公開か確かめられなかった。
     VisibilityUnknown(String),
-    /// 持ち主の単位(`gh repo list <owner>`・組織の API など)で、別の側・表に無い持ち主。
+    /// 持ち主の単位(`gh repo list <owner>`・組織の API など)で、別の側・表にない持ち主。
     /// リポジトリを指さないので、公開だけに絞れない。
     OtherSideOwner(String),
 }
@@ -172,7 +172,7 @@ impl Policy {
 }
 
 /// 機体の契約の側。`dotfiles-identity verify` が通って `company` のときだけ会社。通らない
-/// (宣言が無い・ログインと食い違う)ときは、個人として扱う(制限する側に倒す)。
+/// (宣言がない・ログインと食い違う)ときは、個人として扱う(制限する側に倒す)。
 pub fn machine_side() -> Side {
     match dotfiles_identity::verify_from_env() {
         Ok("company") => Side::Company,
@@ -187,7 +187,7 @@ pub fn owners_path() -> Option<PathBuf> {
         .map(|d| d.join("dotfiles").join("github-owners.toml"))
 }
 
-/// 表のファイルを読んで、方針を作る。ファイルが無い(この機体にこの規則を配っていない)なら
+/// 表のファイルを読んで、方針を作る。ファイルがない(この機体にこの規則を配っていない)なら
 /// `Ok(None)`。あるのに読めない・解析できないなら `Err`(呼び出し側は閉じる側に倒す)。
 pub fn load_policy(side: Side) -> Result<Option<Policy>, String> {
     let Some(path) = owners_path() else {
@@ -214,7 +214,7 @@ fn is_name_char(c: char) -> bool {
 }
 
 /// `owner/repo`、または `github.com/owner/repo` を (owner, repo) に。ほかの形は `None`。
-/// 末尾の `.git` は落とす。
+/// 末尾の `.git` は除く。
 pub fn split_nwo(s: &str) -> Option<(String, String)> {
     let s = s.strip_prefix("github.com/").unwrap_or(s);
     let (owner, repo) = s.split_once('/')?;
@@ -248,7 +248,7 @@ pub fn repo_of_remote_url(url: &str) -> Option<(String, String)> {
     split_nwo(path)
 }
 
-/// `dir` の `origin` の (持ち主, リポジトリ)。git の外・origin が無い・GitHub でないときは `None`。
+/// `dir` の `origin` の (持ち主, リポジトリ)。git の外・origin がない・GitHub でないときは `None`。
 pub fn origin_repo(dir: &Path) -> Option<(String, String)> {
     let out = Command::new("git")
         .arg("-C")
@@ -290,7 +290,7 @@ fn read_cache(path: &Path) -> serde_json::Map<String, serde_json::Value> {
 }
 
 /// `nwo`(小文字の `owner/repo`)の可視性。`now`(epoch 秒)から [`CACHE_TTL_SECS`] 以内の写しが
-/// あればそれを返し、無ければ `fetch` で引いて、引けたものだけを写しに書く(書けなくても無視)。
+/// あればそれを返し、なければ `fetch` で引いて、引けたものだけを写しに書く(書けなくても無視)。
 pub fn cached_visibility(
     cache: &Path,
     nwo: &str,
@@ -316,7 +316,7 @@ pub fn cached_visibility(
         Visibility::Public => "public",
         Visibility::NonPublic => "nonpublic",
     };
-    // 期限切れの行は、書き直すついでに落とす。
+    // 期限切れの行は、書き直すついでに除く。
     map.retain(|_, e| {
         e.get("at")
             .and_then(serde_json::Value::as_u64)
@@ -364,7 +364,7 @@ mod tests {
     use super::*;
     use std::cell::Cell;
 
-    // 試験に使う名前は、すべて架空(実在の持ち主の名前をここに書かない。ADR-0034)。
+    // テストに使う名前は、すべて架空(実在の持ち主の名前をここに書かない。ADR-0034)。
     const TABLE: &str = r#"
 [owners]
 me = "personal"

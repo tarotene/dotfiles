@@ -1,12 +1,12 @@
 //! 原則の層の不変条件: `config/web/principles.toml` は、ページの型の要件(`page-types.toml`)が、どの原則から
 //! 起こされたかを、閉じた語彙の表で持つ(ADR-1708)。
 //!
-//! - 表のキーと値は閉じている。知らないキー・語彙の外の `kind`・`scope`・重複した `id` は落ちる。
+//! - 表のキーと値は閉じている。未知のキー・語彙の外の `kind`・`scope`・重複した `id` は失敗する。
 //! - 原則は、出典(`source`)・原文を読んだ日(`retrieved`)・逐語の引用(`quote`)を持つ。
 //!   `kind = "principle"` の `source` は https の URL。`kind = "decision"` の `source` はリポジトリ内の
 //!   ファイルで、`quote` はそのファイルに、そのまま含まれる(機械で照合できる)。
 //! - すべての要件は、実在する原則の ID を 1 つ以上、`principles` に持つ。
-//! - どの要件にも使われない `scope = "general"` の原則は落ちる(死んだ原則を残さない)。
+//! - どの要件にも使われない `scope = "general"` の原則は失敗する(死んだ原則を残さない)。
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -16,7 +16,7 @@ use toml::{Table, Value};
 
 use crate::manifest::Violation;
 
-/// 原則の表のパス(リポジトリの根から)。
+/// 原則の表のパス(リポジトリのルートから)。
 pub const PRINCIPLES_PATH: &str = "config/web/principles.toml";
 /// 要件の一覧のパス。
 pub const PAGE_TYPES_PATH: &str = "config/web/page-types.toml";
@@ -84,7 +84,7 @@ pub fn requirements(page_types: &str) -> Result<Vec<Requirement>, String> {
         .parse()
         .map_err(|e| format!("{PAGE_TYPES_PATH} を TOML として読めない: {e}"))?;
     let Some(Value::Array(types)) = table.get("type") else {
-        return Err(format!("{PAGE_TYPES_PATH} に `[[type]]` が無い"));
+        return Err(format!("{PAGE_TYPES_PATH} に `[[type]]` がない"));
     };
     let mut out = Vec::new();
     for t in types {
@@ -116,8 +116,8 @@ pub fn requirements(page_types: &str) -> Result<Vec<Requirement>, String> {
     Ok(out)
 }
 
-/// 原則の表の文字列を、要件との結びつきに突き合わせて検査する。`read_source` は、リポジトリの根からの
-/// 相対パスのファイルの中身を答える(無ければ `None`)。
+/// 原則の表の文字列を、要件との結びつきに突き合わせて検査する。`read_source` は、リポジトリのルートからの
+/// 相対パスのファイルの内容を返す(なければ `None`)。
 pub fn check_principles(
     path: &str,
     text: &str,
@@ -133,16 +133,16 @@ pub fn check_principles(
         if key != "principle" {
             out.push(violation(
                 path,
-                format!("知らないキー `{key}` がある(表の先頭に書けるのは `[[principle]]` だけ)"),
+                format!("未知のキー `{key}` がある(表の先頭に書けるのは `[[principle]]` だけ)"),
             ));
         }
     }
     let Some(Value::Array(items)) = table.get("principle") else {
-        out.push(violation(path, "`[[principle]]` が 1 つも無い".to_string()));
+        out.push(violation(path, "`[[principle]]` が 1 つもない".to_string()));
         return out;
     };
     if items.is_empty() {
-        out.push(violation(path, "`[[principle]]` が 1 つも無い".to_string()));
+        out.push(violation(path, "`[[principle]]` が 1 つもない".to_string()));
     }
 
     // id → scope(使われているかの検査に使う)
@@ -166,12 +166,12 @@ pub fn check_principles(
 
         for key in p.keys() {
             if !PRINCIPLE_KEYS.contains(&key.as_str()) {
-                bad(format!("知らないキー `{key}` がある"));
+                bad(format!("未知のキー `{key}` がある"));
             }
         }
         for key in PRINCIPLE_KEYS {
             if string_of(p, key).is_none_or(|s| s.trim().is_empty()) {
-                bad(format!("`{key}` が無い、または空(空でない文字列で書く)"));
+                bad(format!("`{key}` がない、または空(空でない文字列で書く)"));
             }
         }
         if !id.is_empty() {
@@ -242,7 +242,7 @@ pub fn check_principles(
             _ => out.push(violation(
                 PAGE_TYPES_PATH,
                 format!(
-                    "要件 `{}`: `principles` が無い(原則の ID の、空でない配列で書く。どの原則にも結びつかない要件は置けない)",
+                    "要件 `{}`: `principles` がない(原則の ID の、空でない配列で書く。どの原則にも結びつかない要件は置けない)",
                     r.id
                 ),
             )),
@@ -341,7 +341,7 @@ check = "visual"
         assert_fails(
             &format!("bogus = 1\n{GOOD}"),
             PAGE_TYPES,
-            "知らないキー `bogus`",
+            "未知のキー `bogus`",
         );
         assert_fails(
             &GOOD.replace("kind = \"principle\"", "kind = \"opinion\""),
@@ -356,7 +356,7 @@ check = "visual"
         assert_fails(
             &GOOD.replace("title = \"色の使用\"", "title = \"色の使用\"\nextra = 1"),
             PAGE_TYPES,
-            "知らないキー `extra`",
+            "未知のキー `extra`",
         );
     }
 
@@ -368,7 +368,7 @@ check = "visual"
                 "",
             ),
             PAGE_TYPES,
-            "`quote` が無い",
+            "`quote` がない",
         );
         assert_fails(
             &GOOD.replace("id = \"adr-x\"", "id = \"wcag-1-4-1\""),
@@ -416,17 +416,17 @@ check = "visual"
         assert_fails(
             GOOD,
             &PAGE_TYPES.replace("principles = [\"wcag-1-4-1\", \"adr-x\"]\n", ""),
-            "要件 `C5`: `principles` が無い",
+            "要件 `C5`: `principles` がない",
         );
         assert_fails(
             GOOD,
             &PAGE_TYPES.replace("[\"wcag-1-4-1\", \"adr-x\"]", "[]"),
-            "要件 `C5`: `principles` が無い",
+            "要件 `C5`: `principles` がない",
         );
         assert_fails(
             GOOD,
             &PAGE_TYPES.replace("[\"wcag-1-4-1\", \"adr-x\"]", "[1]"),
-            "要件 `C5`: `principles` が無い",
+            "要件 `C5`: `principles` がない",
         );
     }
 
@@ -444,7 +444,7 @@ check = "visual"
 
     #[test]
     fn an_empty_or_unreadable_table_is_rejected() {
-        assert_fails("", PAGE_TYPES, "`[[principle]]` が 1 つも無い");
+        assert_fails("", PAGE_TYPES, "`[[principle]]` が 1 つもない");
         assert_fails("not = [toml", PAGE_TYPES, "TOML として読めない");
     }
 }

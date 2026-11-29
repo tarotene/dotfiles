@@ -1,4 +1,4 @@
-//! plan-view — プランを Markdown レンダリング済みの HTML にして Chrome の専用窓へ
+//! plan-view — プランを Markdown レンダリング済みの HTML にして Chrome の専用ウィンドウへ
 //! 飛ばす(旧 `config/claude/hooks/plan-view.sh`、ADR-0024 Stage 4b、#412)。
 //!
 //! 設計と根拠: docs/agents/plan-view.md
@@ -37,7 +37,7 @@ pub struct Config {
     pub highlight: String,
     pub retention_days: String,
     pub css_override: String,
-    /// 専用窓の開き方(ブラウザ・窓の大きさ・darwin の .app・OS の上書き)。show-image と共有する。
+    /// 専用ウィンドウの開き方(ブラウザ・ウィンドウの大きさ・darwin の .app・OS の上書き)。show-image と共有する。
     pub window: app_window::AppWindow,
     /// bash の `SCRIPT_DIR`(`argv[0]` のディレクトリ。シンボリックリンクは解決しない)。
     pub script_dir: PathBuf,
@@ -255,7 +255,7 @@ impl Config {
 }
 
 /// argv[0] のディレクトリ(`cd "$(dirname "$0")" && pwd` 相当、リンクは解決しない)。
-/// argv[0] に `/` が無ければ実行ファイルの親。
+/// argv[0] に `/` がなければ実行ファイルの親。
 fn script_dir(argv0: Option<OsString>) -> PathBuf {
     if let Some(a) = argv0 {
         let p = PathBuf::from(&a);
@@ -310,7 +310,7 @@ fn records(text: &[u8]) -> Vec<&[u8]> {
     body.split(|b| *b == b'\n').collect()
 }
 
-/// 本文の最初の h1 を返す(無ければ空文字)。フェンスの内側は見ない
+/// 本文の最初の h1 を返す(なければ空文字)。フェンスの内側は見ない
 /// (bash ブロック内の `# コメント` を h1 と取り違えないため)。
 pub fn extract_h1(text: &[u8]) -> String {
     let mut fence = false;
@@ -341,7 +341,7 @@ pub fn extract_h1(text: &[u8]) -> String {
     String::new()
 }
 
-/// メタ行(リポジトリ名 · 時刻)を h1 の直下に差し込む。h1 が無ければ先頭に置く。
+/// メタ行(リポジトリ名 · 時刻)を h1 の直下に差し込む。h1 がなければ先頭に置く。
 /// h1 とメタ行の間の空行は必須(詰めると gfm リーダが raw HTML を h1 の続きに飲み込む)。
 pub fn insert_meta(src: &[u8], meta: &str) -> Vec<u8> {
     let mut out = Vec::with_capacity(src.len() + meta.len() + 4);
@@ -403,7 +403,7 @@ pub fn mktemp(dir: &Path, prefix: &str, suffix: &str) -> Option<(PathBuf, fs::Fi
     Some((path, file))
 }
 
-/// 生成物はプラン本文そのものを含むため、既定 umask に任せず 077 に落とす。
+/// 生成物はプラン本文そのものを含むため、既定 umask に任せず 077 に制限する。
 pub fn restrict_umask() {
     // SAFETY: umask はプロセス全体の属性を書き換えるだけで、メモリ安全性に関わらない。
     unsafe {
@@ -414,7 +414,7 @@ pub fn restrict_umask() {
 const USAGE_BASE: &str = "使い方: plan-view [FILE|-] [--title T] [--no-open] [--out PATH]
 
   FILE      Markdown ファイル。`-` で標準入力。省略時は ~/.claude/plans/ の最新。
-  --title   <title> と表示タイトル。既定は本文の最初の h1、無ければファイル名。
+  --title   <title> と表示タイトル。既定は本文の最初の h1、なければファイル名。
   --no-open ブラウザを開かず HTML を作るだけ。
   --out     HTML の出力先。既定は ~/.claude/plan-views/ 配下。
 
@@ -445,7 +445,7 @@ fn latest_plan(cfg: &Config) -> Option<PathBuf> {
 }
 
 /// bash の `$PWD`(論理パス)。環境の PWD が今いる場所を指していればそれ、
-/// 無ければ getcwd。
+/// なければ getcwd。
 fn logical_pwd() -> PathBuf {
     let cwd = std::env::current_dir().unwrap_or_default();
     if let Some(pwd) = std::env::var_os("PWD").map(PathBuf::from) {
@@ -569,9 +569,7 @@ pub fn run_cli(cfg: &Config, args: &[String]) -> i32 {
             ));
         }
         if !cfg.has_display() {
-            return die(
-                "DISPLAY / WAYLAND_DISPLAY がありません（--no-open なら HTML だけ作れます）",
-            );
+            return die("DISPLAY / WAYLAND_DISPLAY がありません(--no-open なら HTML だけ作れます)");
         }
     }
 
@@ -600,7 +598,7 @@ pub fn run_hook(cfg: &Config, stdin: &str) {
     if !cfg.pandoc_available() || !cfg.browser_available() {
         return;
     }
-    // --- 画面が無いセッション(SSH 経由など)では何もしない ---
+    // --- 画面がないセッション(SSH 経由など)では何もしない ---
     if !cfg.has_display() {
         return;
     }

@@ -28,7 +28,7 @@ fn run(bin: &str, args: &[&str], stdin: &str) -> (i32, String, String) {
     )
 }
 
-/// 手順書(`--procedure`)と実行中の印(`--chores-*`)は無くなった。Stop hook として動いて素通りせず、拒否する。
+/// 手順書(`--procedure`)と実行中の印(`--chores-*`)はなくなった。Stop hook として動いて素通りせず、拒否する。
 #[test]
 fn the_removed_flags_are_refused_not_run_as_the_stop_hook() {
     for flag in ["--procedure", "--chores-begin", "--chores-end"] {

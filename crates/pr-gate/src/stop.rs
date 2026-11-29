@@ -58,7 +58,7 @@ pub fn run(input: &str) -> Option<StopOutcome> {
 
     let pr_json = gh::pr_for_branch(&nwo, &branch, "number,baseRefName,headRefOid,body,isDraft");
     // bash 版は gh の応答が JSON として読めないと jq の失敗(終了コード 2 = block 扱い
-    // になりうる)で異常終了していた。判定不能なので素通す。
+    // になり得る)で異常終了していた。判定不能なので素通す。
     let Ok(prs) = serde_json::from_str::<Value>(&pr_json) else {
         return None;
     };
@@ -81,7 +81,7 @@ pub fn run(input: &str) -> Option<StopOutcome> {
     }
 }
 
-/// hook 入力の `transcript_path`(無い・文字列でないときは空)。
+/// hook 入力の `transcript_path`(ない・文字列でないときは空)。
 fn transcript_path(input: &str) -> String {
     serde_json::from_str::<Value>(input)
         .ok()
@@ -102,18 +102,18 @@ fn head_is_merged_pr_head(project: &Path, nwo: &str, branch: &str) -> bool {
     gh::merged_head_oids(nwo, branch).is_some_and(|oids| oids.contains(&head))
 }
 
-/// PR がまだ無いブランチ: G_unpushed → G_pr。
+/// PR がまだないブランチ: G_unpushed → G_pr。
 ///
-/// G_push は open PR の headRefOid が無いと判定できない。以前はここで
+/// G_push は open PR の headRefOid がないと判定できない。以前はここで
 /// 無条件に完全沈黙していたため、コミットを積んで push せずに終わる
 /// セッションを何も止めなかった。PR を作るべきかには踏み込まず、
-/// 「積んだコミットが 1 個もリモートに無い」事実だけを見る(G_unpushed)。
+/// 「積んだコミットが 1 個もリモートにない」事実だけを見る(G_unpushed)。
 fn no_pr(st: &State, sid: &str, project: &Path, nwo: &str, branch: &str) -> Option<StopOutcome> {
     let unpushed = repo::unpushed_count(project, branch);
     let default_br = git_repository::default_branch(project).unwrap_or_default();
-    // いまの HEAD が、このブランチでマージ済みの PR の head と同じなら、push するものは無い。squash
+    // いまの HEAD が、このブランチでマージ済みの PR の head と同じなら、push するものはない。squash
     // マージのあと、ローカルに元の commit が残り、upstream(origin/<default>)との差では「未 push・
-    // PR 無し」に数えられて block する誤検知(2026-11-15 に同じセッションで 3 回)を避ける。gh が
+    // PR なし」に数えられて block する誤検知(2026-11-15 に同じセッションで 3 回)を避ける。gh が
     // 失敗したときは、判定できないので従来どおり数える。
     if positive(&unpushed) && head_is_merged_pr_head(project, nwo, branch) {
         return None;
@@ -130,7 +130,7 @@ fn no_pr(st: &State, sid: &str, project: &Path, nwo: &str, branch: &str) -> Opti
 
 push し、そのまま `gh pr create` まで実行してから終了してください
 (push.autoSetupRemote が upstream を自動で設定するので --set-upstream の
-指定は要りません)。本文は pr-description スキルの 5 節スケルトンに従い、
+指定は不要です)。本文は pr-description スキルの 5 節スケルトンに従い、
 1 行目に `Closes #<番号>` か `No-Issue: <理由>`、`## Before / After` に
 証跡(または `No-Visual: <理由>`)を入れてください。
 
@@ -139,7 +139,7 @@ push し、そのまま `gh pr create` まで実行してから終了してく�
         ));
     }
 
-    // G_pr — push 済みなのに PR が無いまま終わろうとする事故を塞ぐ。
+    // G_pr — push 済みなのに PR がないまま終わろうとする事故を塞ぐ。
     // G_unpushed は「push したか」しか見ないため、push 済みブランチが
     // PR を作らずに終わるケースはここまで無条件で完全沈黙していた
     // (詳細: docs/agents/pr-gate.md の G_pr 節)。判定できる場合だけ block し、
@@ -151,8 +151,8 @@ push し、そのまま `gh pr create` まで実行してから終了してく�
         return None;
     }
     let (ahead, _) = repo::ahead_behind(project, &default_br);
-    // ahead が非数値("?": origin/<default_br> が手元に無い)か 0
-    // (PR に値する commit が無い)なら判定できない/対象外として素通す。
+    // ahead が非数値("?": origin/<default_br> が手元にない)か 0
+    // (PR に値する commit がない)なら判定できない/対象外として素通す。
     if !positive(&ahead) {
         return None;
     }
@@ -282,7 +282,7 @@ fn with_pr(
 誰も気づきません。次のどちらかを本文に入れてください:
 
   Closes #<番号>          — 対応する Issue がある場合(複数なら各行に)
-  No-Issue: <理由>        — 対応する Issue が本当に無い場合
+  No-Issue: <理由>        — 対応する Issue が本当にない場合
   Handoff: #<番号>        — 中断ハンドオフの Draft PR で、対応する Issue が open な場合
 
   gh pr edit {pr_num} --body-file <file>
@@ -348,7 +348,7 @@ keyword は Issue ごとに書いてください(各行に `Closes #<番号>`)�
     if let Some(chain) = chain.filter(|c| c.len() >= 2) {
         if !gh::stack_extension_available() {
             advisory.push_str(
-                "\nstack: gh-stack 拡張が無いため `gh stack link` できません(base チェーン
+                "\nstack: gh-stack 拡張がないため `gh stack link` できません(base チェーン
        自体は stack-base-guard が別途強制しています)。導入するには
        `gh extension install github/gh-stack`。",
             );
@@ -395,7 +395,7 @@ GitHub 上の stack にリンクされていません。最下段から順に PR
         }
     }
 
-    // G_prior(ADR-543)。base ref が手元に無い等で判定不能なら何も起きない。
+    // G_prior(ADR-543)。base ref が手元にない等で判定不能なら何も起きない。
     let added = repo::added_files(project, &base);
     if !added.is_empty() {
         let missing = prior::judge(project, &pr_body, &added);

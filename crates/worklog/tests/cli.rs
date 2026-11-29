@@ -296,7 +296,7 @@ fn mail_is_validated_without_a_repo_reference_and_listed_by_kind() {
         &["add", "mail", "read: a@b.c [gmail:x/y]"][..],
         &["add", "mail", "skip: 読んだ [gmail:x/y]"][..],
         &["add", "mail", "read: 出典なし"][..],
-        &["add", "mail", "read: 旧い文法 [gmail:x]"][..],
+        &["add", "mail", "read: 古い文法 [gmail:x]"][..],
         &["add", "mail", "read: 読んだ [gmail:x/y]", "--ref", "1"][..],
     ] {
         let bad = run(&e, &e.repo, Some(&e.vault), args, "");
@@ -447,7 +447,7 @@ fn session_start_rejects_an_unknown_agent_or_argument() {
 
 #[test]
 fn a_vault_without_daily_note_settings_works_with_the_defaults() {
-    // #1363: `.obsidian/` はあるが `daily-notes.json` が無い vault を宣言した機体でも、exit 2 にならない。
+    // #1363: `.obsidian/` はあるが `daily-notes.json` がない vault を宣言した機体でも、exit 2 にならない。
     let e = env();
     std::fs::remove_file(e.vault.join(".obsidian/daily-notes.json")).unwrap();
     let o = run(&e, &e.repo, Some(&e.vault), &["session-start"], "{}");
@@ -537,7 +537,7 @@ fn slot_note(e: &Env, date: &str) -> String {
 #[test]
 fn slot_records_done_and_drop_and_closed_lists_them_in_the_order_written() {
     let e = env();
-    // 記録の無い枠には、予定データの予定 id で done を書ける。
+    // 記録のない枠には、予定データの予定 id で done を書ける。
     let d = slot_run(&e, 0, &["add", "slot", "done", "example-slot-20261101"]);
     assert_eq!(d.code, 0, "{}{}", d.stdout, d.stderr);
     assert!(d.stdout.starts_with("追記した: "), "{}", d.stdout);
@@ -580,7 +580,7 @@ fn slot_records_done_and_drop_and_closed_lists_them_in_the_order_written() {
             {"key": "other-slot-20261103", "state": "dropped", "day": "2026-11-03"},
         ])
     );
-    // 何も記録が無ければ、空の配列。
+    // 何も記録がなければ、空の配列。
     let empty = env();
     let none = slot_run(&empty, 0, &["slot", "closed", "--json"]);
     assert_eq!((none.code, none.stdout.trim()), (0, "[]"));

@@ -25,10 +25,10 @@ use std::sync::OnceLock;
 /// 語彙の正本(`config/agents/mail-lifecycle/vocabulary.json`)。
 const VOCABULARY_JSON: &str = include_str!("../../../config/agents/mail-lifecycle/vocabulary.json");
 
-/// この日付より前のノートの `mail` 行は、旧い文法(PR #1256)なので畳み込まない。
+/// この日付より前のノートの `mail` 行は、古い文法(PR #1256)なので畳み込まない。
 pub const MAIL_SINCE: &str = "2026-10-30";
 /// `mail` の出典の媒体(閉語彙)。`none` は件数をまとめた行など、特定のスレッドを指さない行。`slack` は、
-/// 会社側の連絡の媒体(ADR-1573。個人側には無い。語彙は両側で同じにそろえる)。Gmail 以外の媒体と同じく、
+/// 会社側の連絡の媒体(ADR-1573。個人側にはない。語彙は両側で同じにそろえる)。Gmail 以外の媒体と同じく、
 /// 受信は画面に出る受信日時(`YYYYMMDDTHHMM`)を書く。
 pub const MAIL_CHANNELS: [&str; 5] = ["gmail", "linkedin", "lapras", "slack", "none"];
 /// `mail` の要旨の最大文字数。
@@ -96,15 +96,15 @@ pub(crate) fn parse_states_events(v: &Value) -> Result<StatesEvents, String> {
         o.get(k)
             .and_then(Value::as_str)
             .map(str::to_string)
-            .ok_or(format!("'{k}' が無い"))
+            .ok_or(format!("'{k}' がない"))
     };
     let mut states = Vec::new();
-    for s in v["states"].as_array().ok_or("states が無い")? {
-        let terminal = s["terminal"].as_bool().ok_or("terminal が無い")?;
+    for s in v["states"].as_array().ok_or("states がない")? {
+        let terminal = s["terminal"].as_bool().ok_or("terminal がない")?;
         states.push((field(s, "id")?, terminal));
     }
     let mut events = Vec::new();
-    for e in v["events"].as_array().ok_or("events が無い")? {
+    for e in v["events"].as_array().ok_or("events がない")? {
         let id = field(e, "id")?;
         // 共通の形(vocabulary.schema.json)では `to` は常に配列。複数なら遷移先が選べる(握手の判定)が、
         // 書き込み口の出来事は遷移先を 1 つに決める。
@@ -153,11 +153,11 @@ impl Vocabulary {
             serde_json::from_str(json).map_err(|e| format!("語彙が JSON でない: {e}"))?;
         let (states, events) = parse_states_events(&v)?;
         let t = |k: &str| -> Result<i64, String> {
-            v["timers"][k].as_i64().ok_or(format!("timers.{k} が無い"))
+            v["timers"][k].as_i64().ok_or(format!("timers.{k} がない"))
         };
         let supersede_event = v["supersede_on_open"]["event"]
             .as_str()
-            .ok_or("supersede_on_open.event が無い")?
+            .ok_or("supersede_on_open.event がない")?
             .to_string();
         let supersede_state = events
             .iter()
@@ -175,7 +175,7 @@ impl Vocabulary {
         let decided_state = events
             .iter()
             .find(|e| e.id == "decide")
-            .ok_or("出来事 decide が無い")?
+            .ok_or("出来事 decide がない")?
             .to
             .clone();
         let agent_states = v["states"]
@@ -260,14 +260,14 @@ pub struct Tag {
     pub item: Option<ItemId>,
     pub due: Option<i64>,
     pub to: Option<Dest>,
-    /// `decide` の担い手(`me` | `agent`)。印の無い旧い行は `None`(エージェントの番として扱う)。
+    /// `decide` の担い手(`me` | `agent`)。印のない古い行は `None`(エージェントの番として扱う)。
     pub owner: Option<String>,
-    /// `decide` が、エージェントによる外部への送信であること(`owner:agent` のとき)。`apply` の前に `confirm` が要る。
+    /// `decide` が、エージェントによる外部への送信であること(`owner:agent` のとき)。`apply` の前に `confirm` が必要。
     pub send: bool,
 }
 
 impl Tag {
-    /// 項目の鍵 `<媒体>:<スレッド>/<受信>`。`[none]` の行には無い。
+    /// 項目の鍵 `<媒体>:<スレッド>/<受信>`。`[none]` の行にはない。
     pub fn key(&self) -> Option<String> {
         self.item.as_ref().map(|i| key_of(&self.channel, i))
     }
@@ -401,7 +401,7 @@ fn parse_tag(tag: &str) -> Result<Tag, String> {
     match (channel, &item) {
         ("none", Some(_)) => return Err("媒体 none には id を付けない(`[none]`)".into()),
         (c, None) if c != "none" => {
-            return Err(format!("媒体 {c} には `{c}:<スレッド>/<受信>` が要る"))
+            return Err(format!("媒体 {c} には `{c}:<スレッド>/<受信>` が必要"))
         }
         _ => {}
     }
@@ -463,13 +463,13 @@ pub fn parse_mail(text: &str) -> Result<MailLine, String> {
         .rfind('[')
         .filter(|_| text.ends_with(']'))
         .filter(|&i| text[..i].ends_with(' '))
-        .ok_or_else(|| format!("mail の末尾に出典の印が要る。形は {FORM}"))?;
+        .ok_or_else(|| format!("mail の末尾に出典の印が必要。形は {FORM}"))?;
     let head = text[..open].trim_end();
     let tag = parse_tag(&text[open + 1..text.len() - 1])?;
 
     let (event, summary) = head
         .split_once(": ")
-        .ok_or_else(|| format!("mail は出来事と要旨が要る。形は {FORM}"))?;
+        .ok_or_else(|| format!("mail は出来事と要旨が必要。形は {FORM}"))?;
     let def = vocab.event(event).ok_or_else(|| {
         format!(
             "mail の出来事が閉語彙の外: '{event}'(使えるのは: {})",
@@ -496,7 +496,7 @@ pub fn parse_mail(text: &str) -> Result<MailLine, String> {
         return Err("媒体 none は件数をまとめた `read` の行だけ".into());
     }
     match (event, &tag.to) {
-        ("move", None) => return Err("move には移し先 `to:<移し先>` が要る".into()),
+        ("move", None) => return Err("move には移し先 `to:<移し先>` が必要".into()),
         (e, Some(_)) if e != "move" => return Err("to: を付けられるのは move だけ".into()),
         _ => {}
     }
@@ -545,7 +545,7 @@ pub struct Item {
     pub summary: String,
     pub channel: String,
     pub id: ItemId,
-    /// 最後の `decide` の担い手(印の無い旧い行は `None`)。
+    /// 最後の `decide` の担い手(印のない古い行は `None`)。
     pub owner: Option<String>,
     /// 最後の `decide` が、エージェントによる外部への送信だった。
     pub send: bool,
@@ -572,7 +572,7 @@ impl Item {
             && !(self.state == v.decided_state && self.owner.as_deref() == Some("me"))
     }
 
-    /// 送信の裁定のあとで、`confirm` がまだ無い(`apply` を書けない。性質 S8)。
+    /// 送信の裁定のあとで、`confirm` がまだない(`apply` を書けない。性質 S8)。
     pub fn awaits_confirm(&self, v: &Vocabulary) -> bool {
         self.state == v.decided_state && self.send && !self.confirmed
     }
@@ -766,12 +766,12 @@ pub struct LedgerEntry {
 }
 
 impl Ledger {
-    /// `WORKLOG_STATE_DIR`、無ければ `~/.local/state/claude/worklog`。
+    /// `WORKLOG_STATE_DIR`、なければ `~/.local/state/claude/worklog`。
     pub fn from_env() -> Result<Ledger, String> {
         let dir = match std::env::var("WORKLOG_STATE_DIR") {
             Ok(d) if !d.is_empty() => PathBuf::from(d),
             _ => PathBuf::from(
-                std::env::var("HOME").map_err(|_| "HOME が無く、終端の控えの置き場が決まらない")?,
+                std::env::var("HOME").map_err(|_| "HOME がなく、終端の控えの置き場が決まらない")?,
             )
             .join(".local/state/claude/worklog"),
         };
@@ -823,7 +823,7 @@ impl Ledger {
                 .map_err(|e| format!("{} の行が JSON でない: {e}", self.path.display()))?;
             let key = v["key"]
                 .as_str()
-                .ok_or("控えの行に key が無い")?
+                .ok_or("控えの行に key がない")?
                 .to_string();
             if v["forgot"].as_bool() == Some(true) {
                 out.remove(&key);
@@ -833,11 +833,11 @@ impl Ledger {
                     LedgerEntry {
                         state: v["state"]
                             .as_str()
-                            .ok_or("控えの行に state が無い")?
+                            .ok_or("控えの行に state がない")?
                             .to_string(),
                         text: v["text"]
                             .as_str()
-                            .ok_or("控えの行に text が無い")?
+                            .ok_or("控えの行に text がない")?
                             .to_string(),
                     },
                 );
@@ -868,7 +868,7 @@ impl Ledger {
         Ok(path)
     }
 
-    /// 保存した下書きの写し。無ければ `None`。
+    /// 保存した下書きの写し。なければ `None`。
     pub fn draft(&self, key: &str) -> Result<Option<String>, String> {
         let path = self.draft_path(key)?;
         match fs::read_to_string(&path) {
@@ -878,7 +878,7 @@ impl Ledger {
         }
     }
 
-    /// 下書きの写しを捨てる(送信済みの照合を終えたあと)。無くてもよい。
+    /// 下書きの写しを捨てる(送信済みの照合を終えたあと)。なくてもよい。
     pub fn forget_draft(&self, key: &str) -> Result<bool, String> {
         let path = self.draft_path(key)?;
         match fs::remove_file(&path) {
@@ -890,7 +890,7 @@ impl Ledger {
 }
 
 /// 下書きと、送った版の本文の差。行ごとの差(`- ` が下書きだけにある行、`+ ` が送った版だけにある行)を、
-/// 並びの順に返す。改行の形(CRLF)・行末の空白・末尾の空行は無視する。差が無ければ空(何も出さない)。
+/// 並びの順に返す。改行の形(CRLF)・行末の空白・末尾の空行は無視する。差がなければ空(何も出さない)。
 pub fn draft_diff(draft: &str, sent: &str) -> Vec<String> {
     fn lines(s: &str) -> Vec<&str> {
         let mut v: Vec<&str> = s.lines().map(str::trim_end).collect();
@@ -927,7 +927,7 @@ pub fn draft_diff(draft: &str, sent: &str) -> Vec<String> {
     out
 }
 
-/// 控えにあるのにノートの畳み込みに同じ終端が無い鍵(終端の行が消えた)。`(鍵, 控えの状態, 今の状態)`。
+/// 控えにあるのにノートの畳み込みに同じ終端がない鍵(終端の行が消えた)。`(鍵, 控えの状態, 今の状態)`。
 pub fn deleted_terminals(
     folded: &Folded,
     ledger: &BTreeMap<String, LedgerEntry>,
@@ -964,7 +964,7 @@ pub struct MailAdded {
     /// 同じ出来事が既に記録済み。
     pub duplicate: bool,
     /// 開いている項目に、別の要旨の「開く出来事」が来て、書かずに畳んだとき、その項目の (状態, 記録済みの要旨)。
-    /// 語彙に、開いている項目の要旨を直す出来事が無いので、台帳の要旨は古いまま残る。読み直しだけ(同じ要旨)なら `None`。
+    /// 語彙に、開いている項目の要旨を直す出来事がないので、台帳の要旨は古いまま残る。読み直しだけ(同じ要旨)なら `None`。
     pub kept: Option<(String, String)>,
 }
 
@@ -1050,7 +1050,7 @@ pub fn add_mail(
             // 返したあとにしか `apply` で閉じない(性質 S8)。`confirm` は、その裁定のあとにだけ書く。
             if def.id == "apply" && item.awaits_confirm(vocab) {
                 return Err(format!(
-                    "{key} は送信の裁定(send:yes)で、confirm がまだ無い。送信直前の画面・全文・宛先を本人に見せて OK を得て、confirm を書いてから apply する"
+                    "{key} は送信の裁定(send:yes)で、confirm がまだない。送信直前の画面・全文・宛先を本人に見せて OK を得て、confirm を書いてから apply する"
                 ));
             }
             if def.id == "confirm" && (!item.send || item.confirmed) {
@@ -1180,20 +1180,20 @@ pub fn sweep_plan(folded: &Folded, skip: &BTreeSet<String>, today: i64) -> Vec<S
     out
 }
 
-/// `sweep` が行を書かずに知らせる、本人の手が要りそうな項目。
+/// `sweep` が行を書かずに知らせる、本人の手が必要そうな項目。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SweepFlag {
     pub key: String,
     pub message: String,
 }
 
-/// `decide` の後に反映(`apply`)も移し替え(`move`)も無いまま、前の日から `decided` で残っている未了を挙げる
+/// `decide` の後に反映(`apply`)も移し替え(`move`)もないまま、前の日から `decided` で残っている未了を挙げる
 /// (純関数。docs/agents/mail-lifecycle.md の「本人が行う作業の追い方」。同じ漏れが再発したので、散文の
 /// 規則から sweep の検出へ昇格した)。
 ///
 /// `decided` に居るのは、エージェントが反映する裁定(おまかせ、または本人が決めて反映するもの)だけのはずで、本人が
 /// 行う作業は `decide` を書かず、Issue を起票して `awaiting` から直接 `move` で `superseded` にする規則だが、行には
-/// 担当の印が無く、機械は本人担当の旧い書き方(`decide` を書いて `move` を忘れた)か、エージェントの反映待ちかを
+/// 担当の印がなく、機械は本人担当の古い書き方(`decide` を書いて `move` を忘れた)か、エージェントの反映待ちかを
 /// 見分けられない。どちらも `decided` のまま日をまたぐと追う先を失うので、区別せずに挙げる(説明に両方の直し方を書く)。
 /// 当日は、同じ日のうちに `apply` か `move` するまでの猶予として挙げない。
 /// 終端の行が消えた項目(`skip`)は、机で別に見せるので挙げない。
@@ -1247,7 +1247,7 @@ pub fn flags(vault: &Vault, ledger: &Ledger, days: i64) -> Result<Vec<SweepFlag>
     Ok(sweep_flags(&folded, &skip, days))
 }
 
-/// `Entry` から mail の行を取り出す(試験用)。
+/// `Entry` から mail の行を取り出す(テスト用)。
 pub fn mail_entries(rows: &[Row]) -> impl Iterator<Item = &Entry> {
     rows.iter()
         .map(|r| &r.entry)
@@ -1294,7 +1294,7 @@ mod tests {
         ledger.save_draft(key, "二版").unwrap();
         assert_eq!(ledger.draft(key).unwrap().as_deref(), Some("二版"));
         assert!(ledger.forget_draft(key).unwrap());
-        assert!(!ledger.forget_draft(key).unwrap(), "2 回目は無い");
+        assert!(!ledger.forget_draft(key).unwrap(), "2 回目はない");
         assert_eq!(ledger.draft(key).unwrap(), None);
         // 鍵の形が違えば、パスを作らず拒む(`../` で外へ出られない)。
         assert!(ledger.save_draft("gmail:../x/y", "x").is_err());
@@ -1359,7 +1359,7 @@ mod tests {
             ),
             ("move", "superseded", "decided")
         );
-        // `to` は配列(旧い形の文字列、複数要素は読まない)。
+        // `to` は配列(古い形の文字列、複数要素は読まない)。
         let ok_timers = r#""timers":{"remind_after_days":1,"agent_remind_after_days":1,"stale_after_remind_days":1,"remind_before_due_days":1}"#;
         let with_to = |to: &str| {
             format!(
@@ -1403,15 +1403,15 @@ mod tests {
             "read: a@b.c [gmail:t/m]",
             "skip: 読んだ [gmail:t/m]",
             "read: 出典なし",
-            "read: 旧い文法 [gmail:abc123]",
-            "read: 受信が無い [gmail:t/]",
+            "read: 古い文法 [gmail:abc123]",
+            "read: 受信がない [gmail:t/]",
             "draft: 受信日時が違う [linkedin:abc/2026-10-29]",
             "ask: Slack の受信は受信日時 [slack:C0123ABCD/1763012345.000100]",
             "ask: スレッドの ts の . は鍵に使えない [slack:C0123ABCD.1763012345/20261115T1432]",
             "ask: 媒体の語彙の外 [teams:t/20261115T1432]",
             "ask: 日付が違う [gmail:t/m due:2026-02-30]",
             "ask: to は move だけ [gmail:t/m to:example/repo#1]",
-            "move: 移し先が無い [gmail:t/m]",
+            "move: 移し先がない [gmail:t/m]",
             "apply: none は read だけ [none]",
             "read: none に印は付けない [none due:2026-11-01]",
             "ask: 未知の項目 [gmail:t/m x:1]",
@@ -1427,8 +1427,8 @@ mod tests {
         }
         let long = "あ".repeat(MAIL_SUMMARY_MAX_CHARS + 1);
         assert!(parse_mail(&format!("ask: {long} [gmail:t/m]")).is_err());
-        // decide の印: 誰がやるか(owner:)と、エージェントによる外部への送信か(send:yes)。印の無い旧い行も読める。
-        let old = parse_mail("decide: 旧い書き方 [gmail:t/m]").unwrap();
+        // decide の印: 誰がやるか(owner:)と、エージェントによる外部への送信か(send:yes)。印のない古い行も読める。
+        let old = parse_mail("decide: 古い書き方 [gmail:t/m]").unwrap();
         assert_eq!((old.tag.owner.as_deref(), old.tag.send), (None, false));
         let me = parse_mail("decide: 自分で送る [gmail:t/m owner:me]").unwrap();
         assert_eq!((me.tag.owner.as_deref(), me.tag.send), (Some("me"), false));
@@ -1493,7 +1493,7 @@ mod tests {
         ]);
         assert_eq!(state_of(&f4, "gmail:t1/m1"), "superseded");
         assert_eq!(f4.discrepancies.len(), 1, "{:?}", f4.discrepancies);
-        // owner:me の decided は本人の番、印の無い旧い decided とエージェントの instructed はエージェントの番。
+        // owner:me の decided は本人の番、印のない古い decided とエージェントの instructed はエージェントの番。
         let turn = |evs: &[Ev]| fold(evs).items["gmail:t1/m1"].is_agent_turn(v);
         assert!(!turn(&[
             ev(D, "ask: a [gmail:t1/m1]"),
@@ -1501,7 +1501,7 @@ mod tests {
         ]));
         assert!(turn(&[
             ev(D, "ask: a [gmail:t1/m1]"),
-            ev(D, "decide: 旧い [gmail:t1/m1]")
+            ev(D, "decide: 古い [gmail:t1/m1]")
         ]));
         assert!(turn(&[
             ev(D, "ask: a [gmail:t1/m1]"),
@@ -1605,7 +1605,7 @@ mod tests {
         assert!(plan(&base, D + 6).is_empty());
         let p = plan(&base, D + 7);
         assert_eq!((p.len(), p[0].event), (1, "remind"));
-        // remind が無いうちは、いくら日がたっても stale にならない(先に remind)。
+        // remind がないうちは、いくら日がたっても stale にならない(先に remind)。
         assert_eq!(plan(&base, D + 30)[0].event, "remind");
         let reminded = [
             ev(D, "ask: 方針 [gmail:t1/m1]"),
@@ -1621,7 +1621,7 @@ mod tests {
             ev(D + 7, "remind: 方針 [gmail:t1/m1]"),
             ev(D + 8, "decide: やる [gmail:t1/m1]"),
         ];
-        // 印の無い decide はエージェントの番で、周期は 3 日(D + 8 から数える)。
+        // 印のない decide はエージェントの番で、周期は 3 日(D + 8 から数える)。
         assert!(plan(&decided, D + 10).is_empty());
         assert_eq!(plan(&decided, D + 11)[0].event, "remind");
     }
@@ -1639,7 +1639,7 @@ mod tests {
         assert_eq!(f.len(), 1);
         assert_eq!(f[0].key, "gmail:t1/m1");
         assert!(f[0].message.contains("1 日たった"), "{}", f[0].message);
-        // 説明は、反映待ちの直し方(apply)と、本人担当の旧い書き方の直し方(Issue を起票して move)の両方を示す。
+        // 説明は、反映待ちの直し方(apply)と、本人担当の古い書き方の直し方(Issue を起票して move)の両方を示す。
         assert!(
             f[0].message.contains("apply")
                 && f[0].message.contains("move")

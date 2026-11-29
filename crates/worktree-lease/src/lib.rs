@@ -14,7 +14,7 @@
 //! - 別のセッションの lease が [`ACTIVE_SECS`] 秒以内に更新されているとき、HEAD を動かす git
 //!   ([`moves_head`])を deny する。読み取りは通し、相手の lease には触れない。
 //! - 古い lease(相手が終わった・長く止まっている)は黙って引き継ぐ。終了を知らせる hook が
-//!   無いので、生きているかは更新時刻だけで見る。
+//!   ないので、生きているかは更新時刻だけで見る。
 //! - 本物の checkout(main worktree)は対象外。そちらは `main-checkout-guard` の責務。
 
 use agent_session::{HookInput, Outcome};
@@ -166,7 +166,7 @@ fn git_call(words: &[String]) -> Option<(&str, &[String])> {
     Some((sub, &words[i + 1..]))
 }
 
-/// このコマンドが、HEAD・ブランチ・コミットを動かしうる git を含むか。展開などで解析できない文は、
+/// このコマンドが、HEAD・ブランチ・コミットを動かし得る git を含むか。展開などで解析できない文は、
 /// 文の中に `git` と該当のサブコマンドが現れるかで粗く見る。
 pub fn moves_head(cmd: &str) -> bool {
     const HEAD_MOVING: &[&str] = &[

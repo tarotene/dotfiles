@@ -53,7 +53,7 @@ impl T {
         fs::read_to_string(self.p("rsync.log")).unwrap_or_default()
     }
 
-    /// 既定の引数(rsync・複製・firefox-dir)に `extra` を足して起動する。
+    /// 既定の引数(rsync・複製・firefox-dir)に `extra` を追加して起動する。
     fn run(&self, extra: &[&str], envs: &[(&str, &str)]) -> Output {
         self.run_with_path(
             &format!("{}:/usr/bin:/bin", self.p("bin").display()),
@@ -270,13 +270,13 @@ fn clone_in_use_moves_to_a_new_generation() {
 }
 
 /// F62: Playwright MCP は、ブラウザを最初の操作まで起動しない。ラッパーが同期を終えてから Firefox が `lock` を張るまでの間も、
-/// 複製は別のラッパーのもの。持ち主(`<clone>.owner` の pid)が生きていれば、`lock` が無くても使用中として、新しい世代へ移る
+/// 複製は別のラッパーのもの。持ち主(`<clone>.owner` の pid)が生きていれば、`lock` がなくても使用中として、新しい世代へ移る
 /// (同じ複製だと、あとから起動した Firefox が `already running` で失敗した)。
 #[test]
 fn clone_claimed_by_a_live_wrapper_moves_to_a_new_generation_even_without_a_firefox_lock() {
     let t = T::new();
     fs::create_dir_all(t.clone_dir()).unwrap();
-    // 別のラッパー(ここでは、このテスト自身の pid)が持ち主。Firefox の `lock` はまだ無い。
+    // 別のラッパー(ここでは、このテスト自身の pid)が持ち主。Firefox の `lock` はまだない。
     let mut owner = t.clone_dir().into_os_string();
     owner.push(".owner");
     fs::write(&owner, format!("{}\n", std::process::id())).unwrap();

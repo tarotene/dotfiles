@@ -3,7 +3,7 @@
 // Claude Code と Codex CLI から同じ 1 バイナリを呼ぶ(#391、pkexec-guard と
 // 同じ型)。bash 版の「Claude 版エンジンを `source` する Codex adapter」
 // (config/codex/hooks/pr-confirm-guard.sh)の代わりに、`--agent claude|codex`
-// で切り替える。省略時は `claude`。Copilot 版は元から無い(依頼は Codex のみ)が、
+// で切り替える。省略時は `claude`。Copilot 版は元からない(依頼は Codex のみ)が、
 // `--agent copilot` は受ける(判定は何もしない)。入口(引数・標準入力・出力)は
 // `agent_session::entry` が持つ。
 //

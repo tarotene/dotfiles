@@ -29,7 +29,7 @@ pub fn is_excluded_path(path: &str) -> bool {
         .unwrap_or(false);
     // scratchpad の実パスは `/tmp/claude-<uid>/<project>/<session>/scratchpad/` で、`/scratchpad/` を
     // 含む。`/tmp/claude-` の接頭辞では除外しない: sandbox の TMPDIR(`/tmp/claude-<uid>`)の下に
-    // `tempfile` が作る一時リポジトリまで外れ、sandbox の中だけで試験が落ちた(2026-10-28)。
+    // `tempfile` が作る一時リポジトリまで外れ、sandbox の中だけでテストが失敗した(2026-10-28)。
     let in_scratchpad = lower.contains("/scratchpad/");
     in_test_dir || file_marks_test || in_scratchpad
 }
@@ -94,11 +94,11 @@ pub fn is_valid_kizon_line(line: &str) -> Result<(), &'static str> {
 }
 
 /// 承認された計画の `## 先行例との対比` の節にある、書式が正しい `既存手段:` 行(前後の空白と
-/// 行頭の `- ` を落としたもの、重複なし、出現順)。台帳は計画の派生で、正本は計画 —
+/// 行頭の `- ` を除いたもの、重複なし、出現順)。台帳は計画の派生で、正本は計画 —
 /// ExitPlanMode の承認後に、この行を台帳へ書けば、同じ行を手で `register` し直さずに済む。
 ///
 /// 別の節の行(設計メモ、検証など)と、書式が不正な行(`is_valid_kizon_line` を通らないもの、
-/// 例: 理由の無い `自前`)は拾わない。節は、見出し `## 先行例との対比` から、次の `## ` の
+/// 例: 理由のない `自前`)は拾わない。節は、見出し `## 先行例との対比` から、次の `## ` の
 /// 見出しの手前まで。
 pub fn kizon_lines_in_plan(plan: &str) -> Vec<String> {
     let mut in_section = false;
@@ -144,7 +144,7 @@ pub fn record_path(record: &str) -> Option<String> {
 
 /// `path` を `root`(git toplevel)からの相対パスに正規化する。絶対パスなら
 /// `root` の接頭辞を外し、相対パスなら先頭の `./` を外す。`root` の外の
-/// 絶対パスはそのまま返す(`pr-gate.sh` の G_prior が repo 相対で照合するのと
+/// 絶対パスはそのまま返す(`pr-gate.sh` の G_prior がリポジトリ相対で照合するのと
 /// 同じ書式に揃える — #661)。
 pub fn normalize_path(root: &std::path::Path, path: &str) -> String {
     let p = std::path::Path::new(path);
@@ -318,7 +318,7 @@ mod tests {
                 "既存手段: scripts/a.sh — 採用: jq".to_string(),
                 "既存手段: scripts/c.sh — 拡張: scripts/a.sh".to_string(),
             ],
-            "自前の理由なしは除く、別の節は除く、重複は 1 つ、行頭の `- ` は落とす"
+            "自前の理由なしは除く、別の節は除く、重複は 1 つ、行頭の `- ` は除く"
         );
         assert!(kizon_lines_in_plan("# 計画\n既存手段: x — 採用: y\n").is_empty());
     }

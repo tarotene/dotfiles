@@ -1,7 +1,7 @@
 //! hook-router の規則 `reply-coverage-gate`(PreToolUse)と `reply-thread-snapshot`(PostToolUse)の入口。
 //!
 //! 有効にした機体(`${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/reply-coverage` の目印がある機体。
-//! `home/modules/reply-coverage.nix` が置く)だけで働く。目印が無ければ何もしない。
+//! `home/modules/reply-coverage.nix` が置く)だけで働く。目印がなければ何もしない。
 //! ツール名と入力からの本文の取り出し(`ja_polish::gate::mcp_text`)は ja-polish が持つ正本で、
 //! 呼び出し側(hook-router)が `text_of` として渡す。
 
@@ -59,7 +59,7 @@ pub fn pre(agent: Agent, raw: &str, text_of: TextOf) -> Option<Outcome> {
     Outcome::deny(reason)
 }
 
-/// PostToolUse(記録役): Gmail の `get_thread` の応答から、会話の全文を保存する。出力は無い。
+/// PostToolUse(記録役): Gmail の `get_thread` の応答から、会話の全文を保存する。出力はない。
 pub fn post(agent: Agent, raw: &str) -> Option<Outcome> {
     if agent == Agent::Copilot || !enabled() {
         return None;

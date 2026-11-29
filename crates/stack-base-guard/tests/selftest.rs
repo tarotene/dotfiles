@@ -86,7 +86,7 @@ impl Run {
     }
 }
 
-/// 実験環境: github remote 付きの git repo。main <- stage1 <- stage2、main から
+/// 実験環境: github remote 付きの git リポジトリ。main <- stage1 <- stage2、main から
 /// 直接切った unrelated ブランチ、別 owner/repo の第 2 リポジトリ(#538)。
 struct Fx {
     tmp: tempfile::TempDir,
@@ -420,7 +420,7 @@ fn t03d_pr_create_help_is_not_judged() {
         let r = fx.decide("prs-stage1-only.json", cmd, &fx.repo, &[]);
         assert!(r.passed(), "{cmd}: {}", r.stdout);
     }
-    // 対照: --help の無い同じ形は、従来どおり deny される
+    // 対照: --help のない同じ形は、従来どおり deny される
     let r = fx.decide(
         "prs-stage1-only.json",
         "gh pr create --base main --title t --body b",
@@ -794,7 +794,7 @@ fn codex2_first_pr_passes() {
     assert_eq!(r.stdout, "");
 }
 
-// --- 追加: 旧 selftest に無かった分岐(bash オラクルで生成・確認済み) ---
+// --- 追加: 旧 selftest になかった分岐(bash オラクルで生成・確認済み) ---
 
 /// Claude の hook 経路の deny 出力(`emit_deny` と同じバイト列)。
 #[test]
@@ -888,7 +888,7 @@ fn hook_mcp_update_pull() {
 }
 
 /// 台帳は `<dir>/state/<sid>.chain` に 1 行 1 記録。新しい記録は `owner/repo:branch`
-/// だが、区切りの無い旧形式の行(bash 版が書いたもの)もそのまま読める(リポジトリ
+/// だが、区切りのない旧形式の行(bash 版が書いたもの)もそのまま読める(リポジトリ
 /// 不明なので、どのリポジトリにも一致するとみなす)。
 #[test]
 fn ledger_reads_legacy_unqualified_rows() {

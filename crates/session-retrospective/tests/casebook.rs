@@ -14,8 +14,8 @@ fn the_generated_section_matches_the_vocabulary() {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/agents/codify-signals.md");
     let doc = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("{} が読めない: {e}", path.display()));
-    let start = doc.find(BEGIN).expect("生成部の開始の印が無い") + BEGIN.len();
-    let end = start + doc[start..].find(END).expect("生成部の終了の印が無い");
+    let start = doc.find(BEGIN).expect("生成部の開始の印がない") + BEGIN.len();
+    let end = start + doc[start..].find(END).expect("生成部の終了の印がない");
     assert_eq!(
         &doc[start..end],
         Vocabulary::get().casebook_markdown(),

@@ -8,7 +8,7 @@
 // する。全失敗経路は fail-open(無出力 exit 0)。動かした場合だけ
 // `additionalContext` を stdout に出す。
 //
-// 環境変数: `CLAUDE_PROJECT_DIR`(無ければ stdin の `.cwd`)、
+// 環境変数: `CLAUDE_PROJECT_DIR`(なければ stdin の `.cwd`)、
 // `WORKTREE_FRESH_BASE_FETCH_TTL`(秒、既定 600: このフック自身が base を fetch
 // した時刻の印([`STAMP`])がこれより新しければ fetch を省く)。
 //

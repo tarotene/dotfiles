@@ -1,28 +1,28 @@
-//! `show-image <画像のパス>` — 本人にその場で見せたい図・画像を、手元の別窓(Chrome の専用窓)に出す入口。
+//! `show-image <画像のパス>` — 本人にその場で見せたい図・画像を、手元の別ウィンドウ(Chrome の専用ウィンドウ)に出す入口。
 //!
 //! 図・画像を見せるだけのために、Artifact などの Web ページを公開しない。エージェントの Bash には制御端末が
-//! 無く、出力はハーネスがファイルに捕まえるので、画像は端末に届かない。画像は別の窓に出す(ADR-1694)。
-//! 窓の出し方は `plan-view`(ExitPlanMode のプランの窓)と同じ `app-window` が持つ。
+//! なく、出力はハーネスがファイルに捕まえるので、画像は端末に届かない。画像は別ウィンドウに出す(ADR-1694)。
+//! ウィンドウの出し方は `plan-view`(ExitPlanMode のプランのウィンドウ)と同じ `app-window` が持つ。
 //!
 //! 外側の端末(Alacritty など)に依らない。画像対応の端末をホストごとに宣言する仕組みは持たない。
-//! GUI の Chrome は sandbox の中では窓を出せない(Unix ソケットを作れない。2026-11-24 に実測)ので、sandbox の
+//! GUI の Chrome は sandbox の中ではウィンドウを出せない(Unix ソケットを作れない。2026-11-24 に実測)ので、sandbox の
 //! 除外と許可は、この CLI の形(`show-image *`)だけに与える。受け取るのは画像のパス 1 つで、起動するのは固定の
 //! ブラウザ(環境変数では替えられない)、開くのは画像の拡張子を持つ実在のファイルだけである。
 //!
-//! 終了コード: 0 = 窓に出した / 2 = 使い方かパスの誤り / 3 = このホスト・この場所では出せない
-//! (画面が無い、ブラウザが無い、SVG を PNG にできない)。3 のとき、呼び出し側は従来の経路に落ちる。
+//! 終了コード: 0 = ウィンドウに出した / 2 = 使い方かパスの誤り / 3 = このホスト・この場所では出せない
+//! (画面がない、ブラウザがない、SVG を PNG にできない)。3 のとき、呼び出し側は従来の経路にフォールバックする。
 //!
-//! SVG は、そのまま窓に渡さず `rsvg-convert` で PNG にしてから開く。SVG を文書として直接開くと、
-//! スクリプトが走りうる(MDN "SVG as an image": 画像として使うときの制限は、直接開く場合には当たらない)。
+//! SVG は、そのままウィンドウに渡さず `rsvg-convert` で PNG にしてから開く。SVG を文書として直接開くと、
+//! スクリプトが走り得る(MDN "SVG as an image": 画像として使うときの制限は、直接開く場合には当たらない)。
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
-/// そのまま窓に渡す画像の拡張子。小文字で比べる。
+/// そのままウィンドウに渡す画像の拡張子。小文字で比べる。
 const RASTER_EXTENSIONS: [&str; 5] = ["png", "jpg", "jpeg", "gif", "webp"];
 const SVG_EXTENSION: &str = "svg";
-/// 窓の大きさ(`--window-size`)。固定。
+/// ウィンドウの大きさ(`--window-size`)。固定。
 const WINDOW_SIZE: &str = "1100,800";
 
 #[derive(Debug, PartialEq, Eq)]
@@ -54,7 +54,7 @@ enum Kind {
     Svg,
 }
 
-/// 実行環境から読む値(試験では組み立てて渡す)。
+/// 実行環境から読む値(テストでは組み立てて渡す)。
 struct Context {
     cache_dir: PathBuf,
 }
@@ -67,14 +67,14 @@ impl Context {
     }
 }
 
-/// 窓を出す(試験では偽物に替える)。
+/// ウィンドウを出す(テストでは偽物に替える)。
 trait Windows {
-    /// 窓を出せるか。出せないときは、その理由。
+    /// ウィンドウを出せるか。出せないときは、その理由。
     fn check(&self) -> Result<(), String>;
     fn open(&self, file: &Path);
 }
 
-/// SVG を PNG にする(試験では偽物に替える)。
+/// SVG を PNG にする(テストでは偽物に替える)。
 trait Rasterizer {
     fn svg_to_png(&self, svg: &Path, png: &Path) -> Result<(), String>;
 }
@@ -111,7 +111,7 @@ impl Windows for ChromeWindows {
         }
         if !self.window.has_display() {
             return Err(
-                "DISPLAY / WAYLAND_DISPLAY がありません(画面が無いセッションです)".to_owned(),
+                "DISPLAY / WAYLAND_DISPLAY がありません(画面がないセッションです)".to_owned(),
             );
         }
         Ok(())
@@ -211,7 +211,7 @@ fn run(
         Kind::Svg => rasterize(&path, ctx, rasterizer)?,
     };
     windows.open(&image);
-    Ok(format!("別窓に出しました: {}", image.display()))
+    Ok(format!("別ウィンドウに出しました: {}", image.display()))
 }
 
 fn main() -> ExitCode {
@@ -337,7 +337,7 @@ mod tests {
 
     #[test]
     fn a_path_with_odd_characters_is_accepted_because_the_url_is_escaped() {
-        // 以前はペインのシェルに打つので `'`・`\`・制御文字を拒否した。窓は URL で開くので、拒否しない。
+        // 以前はペインのシェルに打つので `'`・`\`・制御文字を拒否した。ウィンドウは URL で開くので、拒否しない。
         let f = fixture();
         for name in ["it's.png", "a b#c.png", "図.png"] {
             assert!(resolve_image(&image(&f, name)).is_ok(), "{name}");
@@ -375,10 +375,10 @@ mod tests {
 
     #[test]
     fn a_usage_error_wins_over_an_unavailable_window() {
-        // 画面が無いホストでも、パスの誤りは 2 で返す(呼び出し側が従来の経路に落ちる前に、直せる誤りを直す)。
+        // 画面がないホストでも、パスの誤りは 2 で返す(呼び出し側が従来の経路にフォールバックする前に、直せる誤りを直す)。
         let f = fixture();
         let windows = FakeWindows {
-            refuse: Some("画面が無い".to_owned()),
+            refuse: Some("画面がない".to_owned()),
             opened: RefCell::new(Vec::new()),
         };
         let e = run(

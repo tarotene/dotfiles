@@ -2,7 +2,7 @@
 
 use sha2::{Digest, Sha256};
 
-/// 空白の連なり(改行を含む)を 1 個の空白にし、前後を落とす。照合とハッシュの前に通す。
+/// 空白の連なり(改行を含む)を 1 個の空白にし、前後を除く。照合とハッシュの前に通す。
 pub fn normalize(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }

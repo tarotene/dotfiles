@@ -1,7 +1,7 @@
 //! その場で書いたコードの痕跡による retro の発火と開き直し(ADR-1276)の統合テスト。
 //!
 //! 痕跡は、セッション専用の scratchpad(`$CLAUDE_CODE_TMPDIR/<project>/<sid>/scratchpad`)のコードと、
-//! `cmd-hashes.jsonl`(HOME は隔離済み)の形つきのハッシュ。PR の台帳は置かない(PR の無いセッション)。
+//! `cmd-hashes.jsonl`(HOME は隔離済み)の形つきのハッシュ。PR の台帳は置かない(PR のないセッション)。
 
 mod common;
 
@@ -60,7 +60,7 @@ fn scratch(e: &Env, name: &str, body: &str) {
     std::fs::write(d.join(name), body).unwrap();
 }
 
-/// `cmd-hashes.jsonl` に 1 行足す。`shape` は閉じた語(無ければ古い形式の行)。
+/// `cmd-hashes.jsonl` に 1 行追加する。`shape` は閉じた語(なければ古い形式の行)。
 fn hash_line(e: &Env, hash: &str, shape: Option<&[&str]>) {
     let f = e.home().join(".local/state/claude/cmd-hashes.jsonl");
     std::fs::create_dir_all(f.parent().unwrap()).unwrap();
@@ -106,7 +106,7 @@ fn a_plain_repeat_without_a_shape_does_not_fire() {
     let p = project(&e);
     for _ in 0..5 {
         hash_line(&e, "aaaaaaaaaaaaaaaa", Some(&[])); // cargo test のやり直し
-        hash_line(&e, "bbbbbbbbbbbbbbbb", None); // 形を足す前の古い行
+        hash_line(&e, "bbbbbbbbbbbbbbbb", None); // 形を追加する前の古い行
     }
     let r = stop(&e, &p);
     assert_eq!((r.code, r.stderr.as_str()), (0, ""));
@@ -188,7 +188,7 @@ fn only_a_codify_row_clears_an_adhoc_event() {
     assert_eq!(add_row(&e, &p, &codify_row("adhoc:scratch:x.py")).code, 0);
     let r = close(&e);
     assert_eq!(r.code, 0, "{}", r.stderr);
-    // 閉じた後は、新しい痕跡が無ければ黙る。
+    // 閉じた後は、新しい痕跡がなければ黙る。
     let r = stop(&e, &p);
     assert_eq!((r.code, r.stderr.as_str()), (0, ""));
 }

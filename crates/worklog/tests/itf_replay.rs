@@ -7,7 +7,7 @@
 //! ことはこのテストが担う(docs/agents/mail-lifecycle.md)。
 //!
 //! 軌跡は nix の check `mail-lifecycle-itf` が作る。置き場を環境変数 `MAIL_LIFECYCLE_ITF_DIR` で渡す。
-//! 無ければ skip する(軌跡を作れない機体の `cargo test` を止めない)。あるのに軌跡が 0 件なら失敗する。
+//! なければ skip する(軌跡を作れない機体の `cargo test` を止めない)。あるのに軌跡が 0 件なら失敗する。
 
 use serde_json::Value;
 use std::path::PathBuf;
@@ -64,7 +64,7 @@ fn to_event(line: &Value) -> Ev {
 #[test]
 fn the_implementation_folds_the_specs_trace_lines_the_same_way() {
     let Ok(dir) = std::env::var("MAIL_LIFECYCLE_ITF_DIR") else {
-        eprintln!("MAIL_LIFECYCLE_ITF_DIR が無いので skip する(nix の check mail-lifecycle-itf が軌跡を作る)");
+        eprintln!("MAIL_LIFECYCLE_ITF_DIR がないので skip する(nix の check mail-lifecycle-itf が軌跡を作る)");
         return;
     };
     let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
@@ -73,7 +73,7 @@ fn the_implementation_folds_the_specs_trace_lines_the_same_way() {
         .filter(|p| p.to_string_lossy().ends_with(".itf.json"))
         .collect();
     files.sort();
-    assert!(!files.is_empty(), "{dir} に軌跡(*.itf.json)が無い");
+    assert!(!files.is_empty(), "{dir} に軌跡(*.itf.json)がない");
 
     let (mut states, mut nonempty, mut merged) = (0usize, 0usize, 0usize);
     for f in &files {
@@ -99,7 +99,7 @@ fn the_implementation_folds_the_specs_trace_lines_the_same_way() {
                 let (_, fo) = fos
                     .iter()
                     .find(|(k, _)| int(k) == m)
-                    .unwrap_or_else(|| panic!("fo に機体 {m} が無い"));
+                    .unwrap_or_else(|| panic!("fo に機体 {m} がない"));
                 for (k, acc) in map(&fo["a"]) {
                     let k = int(k);
                     let (key, _, _) = key_parts(k);
@@ -144,7 +144,7 @@ fn the_implementation_folds_the_specs_trace_lines_the_same_way() {
         }
     }
     // 空の軌跡だけを通して「一致した」と言わない。
-    assert!(nonempty > 0, "行のある状態が 1 つも無い({states} 状態)");
+    assert!(nonempty > 0, "行のある状態が 1 つもない({states} 状態)");
     eprintln!(
         "軌跡 {} 本、{states} 機体状態(行あり {nonempty}、superseded の項目 {merged})で一致",
         files.len()

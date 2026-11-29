@@ -181,7 +181,7 @@ fn quality_json_differing_from_the_canonical_file_is_reported() {
     assert!(r.err.contains("quality-json-not-canonical"), "{}", r.err);
 }
 
-/// 単一正本が読めない(CI で sparse-checkout した実体の隣には無い)ときは、その検査だけを飛ばす。
+/// 単一正本が読めない(CI で sparse-checkout した実体の隣にはない)ときは、その検査だけを飛ばす。
 #[test]
 fn unreadable_canonical_file_skips_only_that_check() {
     let s = Stub::new();
@@ -321,7 +321,7 @@ jobs:
         "{}",
         r.err
     );
-    // ワークフローの無いディレクトリは ci.yml の欠落。
+    // ワークフローのないディレクトリは ci.yml の欠落。
     let empty = checkout(&[]);
     let r = check_dir(&empty);
     assert_eq!(r.code, 1);

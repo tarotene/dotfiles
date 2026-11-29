@@ -124,7 +124,7 @@ impl Backend for ClaudeCli {
 }
 
 /// `--output-format json` の封筒から、検出の JSON を取り出す。`structured_output` を優先し、
-/// 無ければ `result`(文字列)を使う。封筒が `is_error` なら、その `result` を理由にして失敗にする。
+/// なければ `result`(文字列)を使う。封筒が `is_error` なら、その `result` を理由にして失敗にする。
 pub fn extract_output(stdout: &str) -> Result<String, BackendError> {
     let v: serde_json::Value = serde_json::from_str(stdout.trim())
         .map_err(|e| BackendError(format!("claude の出力が JSON ではありません: {e}")))?;

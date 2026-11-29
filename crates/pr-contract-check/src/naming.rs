@@ -3,7 +3,7 @@
 //! (`.github/actions/pr-title` の一 step)。
 //!
 //! 判定は [`crate::workflows::judge_workflows`] の単一正本(`crates/github-audit` の
-//! workflows ドメインと同じ関数)。この検査が足すのは、REST API から入力を集める層だけ。
+//! workflows ドメインと同じ関数)。この検査が追加するのは、REST API から入力を集める層だけ。
 
 use crate::gh::{self, Gh};
 use crate::verdict::Verdict;
@@ -24,7 +24,7 @@ github.event.pull_request.head.sha を明示的に渡す。
 
 --dir <path> は、REST API を使わず、手元のチェックアウト(<path>/.github/workflows/ と
 <path>/.github/rulesets/quality.json)を読む。push の前に、CI の PR title 検査と同じ
-判定を手元で回すための入口(gh も認証も要らない)。--ref とは同時に使えない。
+判定を手元で回すための入口(gh も認証も不要)。--ref とは同時に使えない。
 ";
 
 /// quality.json の `required_status_checks` の各要素を `context` 順に並べた compact な JSON。
@@ -38,11 +38,11 @@ fn quality_status_checks(text: &str) -> Option<String> {
 
 /// quality.json の単一正本の場所。`WORKFLOWS_CANONICAL_QUALITY_FILE` で差し替えられる。
 /// 既定は実行ファイルの実体(realpath)の 1 つ上からの相対パス — リポジトリの checkout の
-/// 中で動かしたときだけ実在し、CI で sparse-checkout した実体の隣には無い(その場合は
+/// 中で動かしたときだけ実在し、CI で sparse-checkout した実体の隣にはない(その場合は
 /// bash 版と同じく、この検査自体を飛ばす)。
 ///
 /// `--dir` で手元のチェックアウトを検査するときは、そのチェックアウト内の同じテンプレートを使う
-/// (`cargo run` した実行ファイルの隣には無いため)。
+/// (`cargo run` した実行ファイルの隣にはないため)。
 fn canonical_quality_file(local_dir: Option<&Path>) -> PathBuf {
     if let Some(p) = std::env::var_os("WORKFLOWS_CANONICAL_QUALITY_FILE").filter(|p| !p.is_empty())
     {
@@ -58,11 +58,11 @@ fn canonical_quality_file(local_dir: Option<&Path>) -> PathBuf {
     dir.join(format!("../{CANONICAL_QUALITY_REL}"))
 }
 
-/// 単一正本の、リポジトリの根からの相対パス。
+/// 単一正本の、リポジトリのルートからの相対パス。
 const CANONICAL_QUALITY_REL: &str =
     "config/agents/skills/repo-governance-common/templates/.github/rulesets/quality.json";
 
-/// 取れなかった(無い)ファイルは空文字。
+/// 取れなかった(ない)ファイルは空文字。
 fn file_text(gh: &Gh, owner_repo: &str, path: &str, git_ref: &str) -> String {
     let out = gh.raw_file(owner_repo, path, git_ref);
     if out.ok {
@@ -97,7 +97,7 @@ pub fn check_repo(gh: &Gh, owner_repo: &str, git_ref: &str) -> Verdict {
 }
 
 /// 手元のチェックアウト `dir` の workflow 命名を検査する(`--dir`。API を使わない)。
-/// 読めない・無いファイルは、API 版の「取れなかった」と同じく空文字として扱う。
+/// 読めない・ないファイルは、API 版の「取れなかった」と同じく空文字として扱う。
 pub fn check_dir(dir: &Path) -> Verdict {
     let read = |rel: &str| std::fs::read_to_string(dir.join(rel)).unwrap_or_default();
     let mut file_names: Vec<String> = std::fs::read_dir(dir.join(".github/workflows"))

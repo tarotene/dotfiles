@@ -1,6 +1,6 @@
 //! dotfiles 自身の宣言(`.config/record-layers.toml`)が、追跡されているファイルをちょうど 1 つの glob で
-//! 覆っていること。新しいパスを足したのに宣言を直さなかった PR は、ここで落ちる(CI の `cargo test`)。
-//! 重なりと漏れの検査は、glob 同士の包含を調べず、実在のファイルへの当たり方に落としている(ADR-1358 record-layers)。
+//! 覆っていること。新しいパスを追加したのに宣言を直さなかった PR は、ここで失敗する(CI の `cargo test`)。
+//! 重なりと漏れの検査は、glob 同士の包含を調べず、実在のファイルへの当たり方で調べている(ADR-1358 record-layers)。
 
 use record_layer::{check_files, Declaration, Layer, Lookup, DECLARATION_PATH};
 use std::path::Path;
@@ -15,7 +15,7 @@ fn declaration() -> Declaration {
 }
 
 /// 追跡されているファイルと、まだ追跡されていない(`.gitignore` の対象でない)ファイル。後者を含めるのは、
-/// 新しく足したファイルが add される前でも、同じ検査が落ちるようにするため。git が無い・リポジトリの外(nix の
+/// 新しく追加したファイルが add される前でも、同じ検査が失敗するようにするため。git がない・リポジトリの外(nix の
 /// ビルドの展開先など)では `None`。
 fn files() -> Option<Vec<String>> {
     let out = std::process::Command::new("git")

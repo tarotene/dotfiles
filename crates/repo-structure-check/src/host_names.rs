@@ -23,7 +23,7 @@ use crate::manifest::Violation;
 /// 検査する Nix のソース 1 つ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NixFile {
-    /// リポジトリの根からの相対パス(`/` 区切り)。
+    /// リポジトリのルートからの相対パス(`/` 区切り)。
     pub path: String,
     pub text: String,
 }
@@ -324,7 +324,7 @@ fn owner<'a>(path: &str, hosts: &'a [String]) -> Option<&'a str> {
         .map(String::as_str)
 }
 
-/// `dotfiles.host.name = "<name>";` の `<name>`。無ければ None。
+/// `dotfiles.host.name = "<name>";` の `<name>`。なければ None。
 fn declared_name(code: &str) -> Option<String> {
     let at = code.find(DECLARATION)?;
     let rest = code[at + DECLARATION.len()..].trim_start();
@@ -379,7 +379,7 @@ pub fn check_host_names(files: &[NixFile]) -> Vec<Violation> {
                 )),
                 None => out.push(violation(
                     &f.path,
-                    format!("`{DECLARATION} = \"{h}\";` が無い。機体は自分の名前を宣言する"),
+                    format!("`{DECLARATION} = \"{h}\";` がない。機体は自分の名前を宣言する"),
                 )),
             }
         }
@@ -393,7 +393,7 @@ pub fn check_host_names(files: &[NixFile]) -> Vec<Violation> {
         )),
         None => out.push(violation(
             MARKER_WRITER,
-            "ファイルが無い。マーカー(`~/.config/dotfiles/host`)を書く module が要る",
+            "ファイルがない。マーカー(`~/.config/dotfiles/host`)を書く module が必要",
         )),
     }
 
@@ -629,7 +629,7 @@ mod tests {
         let v = details(&check_host_names(&t));
         assert_eq!(v.len(), 1, "{v:?}");
         assert!(
-            v[0].contains("home/hosts/vega.nix") && v[0].contains("が無い"),
+            v[0].contains("home/hosts/vega.nix") && v[0].contains("がない"),
             "{v:?}"
         );
     }
@@ -658,7 +658,7 @@ mod tests {
             "# dotfiles.host.name = \"vega\";\n{ }\n",
         );
         let v = details(&check_host_names(&t));
-        assert!(v.iter().any(|m| m.contains("が無い")), "{v:?}");
+        assert!(v.iter().any(|m| m.contains("がない")), "{v:?}");
     }
 
     #[test]
@@ -681,7 +681,7 @@ mod tests {
         let mut t = ok_tree();
         t.retain(|f| f.path != MARKER_WRITER);
         let v = details(&check_host_names(&t));
-        assert!(v.iter().any(|m| m.contains("ファイルが無い")), "{v:?}");
+        assert!(v.iter().any(|m| m.contains("ファイルがない")), "{v:?}");
         let mut t = ok_tree();
         t[2] = nix(MARKER_WRITER, "{ }\n");
         let v = details(&check_host_names(&t));

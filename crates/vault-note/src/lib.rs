@@ -11,9 +11,9 @@
 //! - 排他ロックは vault の**外**に置く。rename でノートの inode が変わるので、ノート自体に
 //!   かけた flock では排他にならないため。
 //!
-//! vault の場所は hub-resolve の `OBSIDIAN_VAULT`(環境変数、無ければマーカー)で解く。
+//! vault の場所は hub-resolve の `OBSIDIAN_VAULT`(環境変数、なければマーカー)で解く。
 //! 宣言していない機体では [`VaultNotes::open`] が `None` を返し、呼び出し側は何もしないか
-//! 従来の経路に戻る。宣言しているのに読めないときは `Some(Err(_))` で、黙って落とさない。
+//! 従来の経路に戻る。宣言しているのに読めないときは `Some(Err(_))` で、黙って無視しない。
 
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -25,7 +25,7 @@ const NAME_MAX_BYTES: usize = 150;
 
 // ---------------------------------------------------------------- vault の解決
 
-/// 宣言されている vault の場所。`None` は宣言なし(環境変数もマーカーも無い)。
+/// 宣言されている vault の場所。`None` は宣言なし(環境変数もマーカーもない)。
 pub fn resolve_with(getenv: hub_resolve::Getenv) -> Option<Result<PathBuf, String>> {
     let hub = &hub_resolve::OBSIDIAN_VAULT;
     let env_set = getenv(hub.env_var).is_some_and(|v| !v.is_empty());
@@ -53,12 +53,12 @@ pub struct VaultNotes {
 }
 
 impl VaultNotes {
-    /// 宣言された vault を開く。宣言が無ければ `None`。
+    /// 宣言された vault を開く。宣言がなければ `None`。
     pub fn open(lock_dir: &Path) -> Option<Result<VaultNotes, String>> {
         Some(resolve()?.map(|root| VaultNotes::at(&root, lock_dir)))
     }
 
-    /// 場所を指定して開く(試験用、または呼び出し側が解決済みのとき)。
+    /// 場所を指定して開く(テスト用、または呼び出し側が解決済みのとき)。
     pub fn at(root: &Path, lock_dir: &Path) -> VaultNotes {
         VaultNotes {
             root: root.to_path_buf(),
@@ -108,7 +108,7 @@ impl Locked<'_> {
         Ok(self.vault.root.join(rel))
     }
 
-    /// 読む。無ければ `None`。
+    /// 読む。なければ `None`。
     pub fn read(&self, rel: &str) -> io::Result<Option<String>> {
         match fs::read_to_string(self.path(rel)?) {
             Ok(s) => Ok(Some(s)),
@@ -148,8 +148,8 @@ impl Locked<'_> {
         result.map(|()| true)
     }
 
-    /// 末尾に 1 行足す(`line` に改行は含めない)。無ければ作る。末尾に改行が無いファイルには、
-    /// 先に改行を足してから書く(行が前の行に連結しない)。
+    /// 末尾に 1 行追加する(`line` に改行は含めない)。なければ作る。末尾に改行がないファイルには、
+    /// 先に改行を追加してから書く(行が前の行に連結しない)。
     pub fn append_line(&self, rel: &str, line: &str) -> io::Result<()> {
         if line.contains(['\n', '\r']) {
             return Err(io::Error::new(
@@ -171,7 +171,7 @@ impl Locked<'_> {
         f.write_all(text.as_bytes())
     }
 
-    /// 消す。無ければ `false`。
+    /// 消す。なければ `false`。
     pub fn remove(&self, rel: &str) -> io::Result<bool> {
         match fs::remove_file(self.path(rel)?) {
             Ok(()) => Ok(true),
@@ -180,7 +180,7 @@ impl Locked<'_> {
         }
     }
 
-    /// ディレクトリ直下の `.md` ファイル名(拡張子つき)を、名前順で返す。無ければ空。
+    /// ディレクトリ直下の `.md` ファイル名(拡張子つき)を、名前順で返す。なければ空。
     /// 先頭が `.` のファイル(一時ファイル)は含めない。
     pub fn list_md(&self, rel_dir: &str) -> io::Result<Vec<String>> {
         let dir = self.path(rel_dir)?;
@@ -246,7 +246,7 @@ pub fn note_name(title: &str) -> String {
 // ---------------------------------------------------------------- frontmatter
 
 /// frontmatter(`---` で囲んだ先頭の `key: value` の列)と本文。値はすべて文字列として扱い、
-/// 書くときは JSON の二重引用符文字列にする(YAML としても正しい)。キーの順と、知らないキーは保つ。
+/// 書くときは JSON の二重引用符文字列にする(YAML としても正しい)。キーの順と、未知のキーは保つ。
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Note {
     pub front: Vec<(String, String)>,
@@ -267,7 +267,7 @@ fn parse_value(raw: &str) -> String {
 }
 
 impl Note {
-    /// 読む。先頭が `---` でなければ、frontmatter なしで全体を本文とする。閉じる `---` が無いときも同じ。
+    /// 読む。先頭が `---` でなければ、frontmatter なしで全体を本文とする。閉じる `---` がないときも同じ。
     pub fn parse(text: &str) -> Note {
         let Some(rest) = text.strip_prefix("---\n") else {
             return Note {
@@ -305,7 +305,7 @@ impl Note {
             .map(|(_, v)| v.as_str())
     }
 
-    /// 値を設定する。キーが無ければ末尾に足す。
+    /// 値を設定する。キーがなければ末尾に追加する。
     pub fn set(&mut self, key: &str, value: &str) {
         match self.front.iter_mut().find(|(k, _)| k == key) {
             Some((_, v)) => *v = value.to_string(),

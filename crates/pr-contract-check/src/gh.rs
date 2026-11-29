@@ -24,7 +24,7 @@ impl Gh {
         Gh { bin: bin.into() }
     }
 
-    /// 環境変数 `var` が非空ならその値、無ければ `gh`。
+    /// 環境変数 `var` が非空ならその値、なければ `gh`。
     pub fn from_env(var: &str) -> Gh {
         match std::env::var(var) {
             Ok(v) if !v.is_empty() => Gh::new(v),
@@ -54,7 +54,7 @@ impl Gh {
         }
     }
 
-    /// `gh api <path> <args>… --jq <expr>` の出力を行に分ける(末尾の改行は落とす)。
+    /// `gh api <path> <args>… --jq <expr>` の出力を行に分ける(末尾の改行は除く)。
     /// 失敗は `None`。成功して出力が空なら空の `Vec`。
     pub fn lines(&self, path: &str, args: &[&str], jq: &str) -> Option<Vec<String>> {
         let mut a: Vec<&str> = args.to_vec();
@@ -64,7 +64,7 @@ impl Gh {
     }
 
     /// `repos/<repo>/contents/<path>` の、`git_ref` 時点のファイルの中身(raw)。
-    /// ファイルが無い・取れないときは `ok = false`。
+    /// ファイルがない・取れないときは `ok = false`。
     pub fn raw_file(&self, repo: &str, path: &str, git_ref: &str) -> Out {
         let ref_arg = format!("ref={git_ref}");
         self.api(

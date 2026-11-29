@@ -2,7 +2,7 @@
 //!
 //! bash の `${VAR:-}`(未設定と空文字を同一視する)と、`${XDG_STATE_HOME:-$HOME/.local/state}` の形が、
 //! 約 20 の crate に手で複写されていた。複写ごとに、空文字の扱い(`XDG_STATE_HOME=""` を未設定として
-//! 扱うか)と、`HOME` が無いときの扱い(空のパス・エラー・panic)が少しずつ違った。ここに 1 つに集める。
+//! 扱うか)と、`HOME` がないときの扱い(空のパス・エラー・panic)が少しずつ違った。ここに 1 つに集める。
 //!
 //! 機能の永続状態のパス(`<基準>/claude/wrapup` など)は、各機能が持つ。ここは基準ディレクトリまでを解決する
 //! (`docs/agents/tooling-conventions.md` の境界)。
@@ -33,12 +33,12 @@ pub fn var_is_set(name: &str) -> bool {
     std::env::var_os(name).is_some()
 }
 
-/// `$HOME`。無ければ `None`。空文字は `Some("")`(空のパス)として返す。
+/// `$HOME`。なければ `None`。空文字は `Some("")`(空のパス)として返す。
 pub fn home_opt() -> Option<PathBuf> {
     std::env::var_os("HOME").map(PathBuf::from)
 }
 
-/// `$HOME`。無ければ空のパス(以降の `join` は相対パスになる)。
+/// `$HOME`。なければ空のパス(以降の `join` は相対パスになる)。
 pub fn home() -> PathBuf {
     home_opt().unwrap_or_default()
 }
@@ -74,7 +74,7 @@ impl Xdg {
     }
 
     /// `${XDG_*_HOME:-$HOME/<既定>}`。環境変数が空なら未設定として扱う。
-    /// 環境変数が無く、`HOME` も無いときだけ `None`。
+    /// 環境変数がなく、`HOME` もないときだけ `None`。
     pub fn resolve(self) -> Option<PathBuf> {
         self.resolve_with(|n| std::env::var_os(n))
     }
@@ -93,7 +93,7 @@ impl Xdg {
         }
     }
 
-    /// `resolve` と同じだが、`HOME` が無いときは空の `HOME` として続ける(結果は相対パスになる)。
+    /// `resolve` と同じだが、`HOME` がないときは空の `HOME` として続ける(結果は相対パスになる)。
     /// 失敗を返せない呼び出し側(`HOME` を `unwrap_or_default()` で読んでいた箇所)が、挙動を変えずに使う。
     pub fn resolve_lossy(self) -> PathBuf {
         self.resolve()
@@ -102,7 +102,7 @@ impl Xdg {
 }
 
 /// `${<var>:-$HOME/<fallback>}`。`var` が空・未設定なら `$HOME/<fallback>`。
-/// `Xdg` に無い変数(`XDG_RUNTIME_DIR` など)や、別の既定を持つものに使う。
+/// `Xdg` にない変数(`XDG_RUNTIME_DIR` など)や、別の既定を持つものに使う。
 pub fn xdg_dir(var: &str, fallback: &str) -> Option<PathBuf> {
     xdg_dir_with(var, fallback, |n| std::env::var_os(n))
 }

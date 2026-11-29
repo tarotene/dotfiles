@@ -49,7 +49,7 @@ pub fn hook(raw: &str) -> Option<Outcome> {
     }
     let ledger = default_ledger()?;
     // キーは `CLAUDE_PROJECT_DIR`(並列 worktree のサブエージェントでは親の
-    // リポジトリを指しうる)ではなく、書き込み先ファイルが属する worktree の
+    // リポジトリを指し得る)ではなく、書き込み先ファイルが属する worktree の
     // toplevel にする。`register` は cwd の toplevel をキーにするので、
     // 書き込み先と同じ worktree から register していれば必ず同じキーになる
     // (#661)。
@@ -67,9 +67,9 @@ pub fn hook(raw: &str) -> Option<Outcome> {
 
 /// 計画の `既存手段:` 行を、現在の worktree(git toplevel)の台帳へ書く。
 /// Claude は承認後、Codex は Plan 検査通過後に呼ぶ。記録は検討の証跡で、承認を表さない。
-/// 台帳は計画の派生で、正本は計画。手書きの `register` は、計画の無い作業の経路として残る。
-/// 計画が取れない・節が無い・git の外・台帳が書けない場合は、何もしない(記録は
-/// best-effort で、承認そのものに影響させない)。同じ行がすでにあれば足さない。
+/// 台帳は計画の派生で、正本は計画。手書きの `register` は、計画のない作業の経路として残る。
+/// 計画が取れない・節がない・git の外・台帳が書けない場合は、何もしない(記録は
+/// best-effort で、承認そのものに影響させない)。同じ行がすでにあれば追加しない。
 pub fn record_plan_lines(input: &HookInput) {
     let Some(plan) = agent_session::plan::plan_text(input) else {
         return;
@@ -100,7 +100,7 @@ pub fn record_plan_lines(input: &HookInput) {
 }
 
 /// 新規ファイル `file_path` が属する worktree の git toplevel。ファイルも
-/// 親ディレクトリもまだ無いことがあるので、実在する最も近い祖先で解決する。
+/// 親ディレクトリもまだないことがあるので、実在する最も近い祖先で解決する。
 /// 見つからなければ `fallback`(hook 入力の project dir)で解決する。
 fn write_target_toplevel(file_path: &str, fallback: &Path) -> Option<PathBuf> {
     let mut dir = Path::new(file_path).parent();

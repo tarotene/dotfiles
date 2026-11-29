@@ -8,7 +8,7 @@
 //! この gate は LLM を呼ばず、文字列と gh の応答だけで判定する純粋な judge。
 //!
 //!   経路A(Issue起点の実カバレッジ): ユーザー自身が書いたメッセージから参照
-//!     Issue を抽出し、子(sub-issues、無ければ本文の未チェック task-list)が
+//!     Issue を抽出し、子(sub-issues、なければ本文の未チェック task-list)が
 //!     2件以上ある Issue ごとに、プランが「実装対象として全子項目を処分」または
 //!     `Reference-Only: #N — <理由>` のどちらかを宣言しているかを検査する。
 //!   経路B(インベントリ内整合性): `## 要求インベントリ` 節が存在するときだけ、
@@ -16,7 +16,7 @@
 //!     重複処分がないかを検査する。
 //!
 //!   - いずれかで問題が見つかれば deny(欠落項目を列挙してプラン修正を促す)。
-//!   - 問題なし / gh 不在 / 認証エラー / ネットワーク不通 / 対象 Issue 無し
+//!   - 問題なし / gh 不在 / 認証エラー / ネットワーク不通 / 対象 Issue なし
 //!     → 何も決定しない(exit 0)。allow は決して返さない。
 //!
 //! 既知の限界(意図的な選択、docs/agents/requirements-inventory.md 参照):
@@ -61,7 +61,7 @@ static CHECKBOX_RE: LazyLock<Regex> =
 static CHECKBOX_PREFIX_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s*[-*]\s*\[\s\]\s*").unwrap());
 
-/// grep/awk/`read` と同じ行分割(`\n` 区切り、末尾の空要素は落とす)。
+/// grep/awk/`read` と同じ行分割(`\n` 区切り、末尾の空要素は除く)。
 pub fn lines(s: &str) -> Vec<&str> {
     let mut v: Vec<&str> = s.split('\n').collect();
     if v.last() == Some(&"") {
@@ -74,7 +74,7 @@ fn grep(re: &Regex, text: &str) -> bool {
     lines(text).iter().any(|l| re.is_match(l))
 }
 
-/// `$(…)` と同じく末尾の改行を落とす。
+/// `$(…)` と同じく末尾の改行を除く。
 pub fn trim_newlines(mut s: String) -> String {
     while s.ends_with('\n') {
         s.pop();
@@ -102,9 +102,9 @@ pub fn resolve_owner_repo(cwd: &Path) -> String {
 ///
 /// - `owner/repo#N` はそのまま。
 /// - `#N` と、番号だけの `N` は、カレントの origin(`owner_repo`、判定できなければ
-///   空を返す関数)から owner/repo を補う。補えなければその旨で落とす。
-/// - それ以外(`owner/repo1273` のように `#` が無い、`name#N` など)は、書式を案内して
-///   落とす。組み立てた誤った参照のまま gh を呼ぶと、書式の誤りが「gh 不在・未認証・
+///   空を返す関数)から owner/repo を補う。補えなければその旨で失敗にする。
+/// - それ以外(`owner/repo1273` のように `#` がない、`name#N` など)は、書式を案内して
+///   失敗にする。組み立てた誤った参照のまま gh を呼ぶと、書式の誤りが「gh 不在・未認証・
 ///   ネットワーク不通」に見えてしまう。
 pub fn normalize_issue_ref(
     arg: &str,
@@ -144,9 +144,9 @@ fn with_owner_repo(owner_repo: String, n: &str) -> Result<String, String> {
     }
 }
 
-/// "owner/repo#N" を重複無しで返す(バイト順)。
+/// "owner/repo#N" を重複なしで返す(バイト順)。
 ///
-/// "name#N"(スラッシュ無しの接頭辞付き、他リポジトリの略記)は自リポジトリの
+/// "name#N"(スラッシュなしの接頭辞付き、他リポジトリの略記)は自リポジトリの
 /// Issue 参照ではないため破棄する(#288)。裸の `#N` は既定の owner/repo を補う
 /// (既定が空なら破棄)。
 pub fn extract_issue_refs(text: &str, default: &str) -> Vec<String> {
@@ -233,7 +233,7 @@ const SUB_ISSUES_QUERY: &str = "
     }";
 
 /// 子項目を gh から取る。gh 不在・認証切れ・ネットワーク不通・不正な応答は
-/// `None`(呼び出し側はその参照だけを黙って諦める、fail-open)。理由が要る
+/// `None`(呼び出し側はその参照だけを黙って諦める、fail-open)。理由が必要な
 /// 呼び出し側は [`try_fetch_children`] を使う。
 pub fn fetch_children(r: &str) -> Option<Children> {
     try_fetch_children(r).ok()
@@ -319,7 +319,7 @@ pub fn try_fetch_children(r: &str) -> Result<Children, String> {
     })
 }
 
-/// `## 要求インベントリ` 節(見出し行込み、次の見出しの手前まで)。無ければ空。
+/// `## 要求インベントリ` 節(見出し行込み、次の見出しの手前まで)。なければ空。
 pub fn extract_inventory_section(plan: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut insec = false;
@@ -340,7 +340,7 @@ pub fn extract_inventory_section(plan: &str) -> Vec<&str> {
 }
 
 /// 節の行を項目に束ねる(#876)。`Rn` 行は、直後のインデントされた継続行(次の
-/// `Rn` 行・インデントの無い行・空行の手前まで)を `\n` でつないで 1 項目にする。
+/// `Rn` 行・インデントのない行・空行の手前まで)を `\n` でつないで 1 項目にする。
 /// 折り返した項目の処分(`— 段1で実装` など)が継続行にあっても、同じ項目として
 /// 読むため。`Rn` でない行は、それぞれ 1 項目。
 fn inventory_entries(section: &[&str]) -> Vec<String> {
@@ -472,7 +472,7 @@ pub fn judge_issue(r: &str, children: &Children, plan: &str) -> IssueJudgement {
     }
 }
 
-/// 経路B: `## 要求インベントリ` 節の整合性。節が無いプランでは何もしない。
+/// 経路B: `## 要求インベントリ` 節の整合性。節がないプランでは何もしない。
 pub fn judge_inventory(plan: &str) -> Vec<String> {
     let section = extract_inventory_section(plan);
     let mut out = Vec::new();
@@ -491,7 +491,7 @@ pub fn judge_inventory(plan: &str) -> Vec<String> {
         }
         if let Some(t) = OTHER_TAG_RE.captures(rest) {
             out.push(format!(
-                "R{id}: 閉じたタグ集合に無い棄却タグ({}:)が使われています",
+                "R{id}: 閉じたタグ集合にない棄却タグ({}:)が使われています",
                 &t[1]
             ));
         } else if let Some(l) = LETTER_STAGE_RE.captures(rest) {
@@ -675,7 +675,7 @@ mod tests {
     #[test]
     fn normalize_issue_ref_rejects_a_malformed_ref_with_the_expected_format() {
         let origin = || "tarotene/dotfiles".to_string();
-        // `owner/repo` と番号を連結した形(# が無い)・略記・空・数字以外。
+        // `owner/repo` と番号を連結した形(# がない)・略記・空・数字以外。
         for arg in [
             "o/r1273",
             "telepath#7",
@@ -775,7 +775,7 @@ mod tests {
             judge_issue(
                 "o/r#1",
                 &cb,
-                "計画本文には child item one two three four five six は載っているが、もう一方は無い"
+                "計画本文には child item one two three four five six は載っているが、もう一方はない"
             ),
             IssueJudgement::Missing(vec!["another distinct item text entirely".into()])
         );
@@ -792,7 +792,7 @@ mod tests {
             judge_inventory("## 要求インベントリ\n- R1: 段1で実装\n- R1: 段2でも実装\n- R2: Conflicts: 何か\n- R3: よくわからない項目\n"),
             vec![
                 "R1 が複数回処分されています",
-                "R2: 閉じたタグ集合に無い棄却タグ(Conflicts:)が使われています",
+                "R2: 閉じたタグ集合にない棄却タグ(Conflicts:)が使われています",
                 "R3: 処分(実装する段、または棄却タグ)が未記載です",
             ]
         );
@@ -812,12 +812,12 @@ mod tests {
             "## 要求インベントリ\n- R1: 長い逐語\n  さらに折り返し\n\t— Obsolete: もう不要\n- R2: 段2で実装\n"
         )
         .is_empty());
-        // 継続行に処分が無ければ、従来どおり未記載。次の Rn 行の処分は借りない。
+        // 継続行に処分がなければ、従来どおり未記載。次の Rn 行の処分は借りない。
         assert_eq!(
             judge_inventory("## 要求インベントリ\n- R1: 逐語\n  折り返しだけ\n- R2: 段2で実装\n"),
             vec!["R1: 処分(実装する段、または棄却タグ)が未記載です"]
         );
-        // 継続行は空行・インデントの無い行・見出しで終わる。
+        // 継続行は空行・インデントのない行・見出しで終わる。
         assert_eq!(
             judge_inventory("## 要求インベントリ\n- R1: 逐語\n\n  段1で実装\n"),
             vec!["R1: 処分(実装する段、または棄却タグ)が未記載です"]

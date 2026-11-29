@@ -206,7 +206,7 @@ fn machine_events_are_written_only_by_sweep_and_stale_always_follows_a_remind() 
     rejected(&add(&e, 0, "remind: 手で書く [gmail:t1/m1]"));
     rejected(&add(&e, 0, "stale: 手で書く [gmail:t1/m1]"));
 
-    // 6 日目は何も無い。dry-run は書かない。
+    // 6 日目は何もない。dry-run は書かない。
     assert_eq!(run(&e, 6, &["mail", "sweep"]).stdout, "");
     let dry = run(&e, 7, &["mail", "sweep", "--dry-run"]);
     ok(&dry);
@@ -301,7 +301,7 @@ fn forgetting_a_ledger_entry_closes_the_discrepancy_without_a_line() {
     assert_eq!(run(&e, 1, &["mail", "check"]).code, 1);
     ok(&run(&e, 1, &["mail", "forget", K1]));
     assert_eq!(run(&e, 1, &["mail", "check"]).code, 0);
-    // 控えに無い鍵は restore も forget もできない。
+    // 控えにない鍵は restore も forget もできない。
     rejected(&run(&e, 1, &["mail", "restore", "gmail:none/none"]));
 }
 
@@ -309,7 +309,7 @@ fn forgetting_a_ledger_entry_closes_the_discrepancy_without_a_line() {
 fn move_needs_a_destination_and_rejects_unknown_forms() {
     let e = env();
     ok(&add(&e, 0, "ask: 予算の方針 [gmail:t1/m1]"));
-    rejected(&add(&e, 0, "move: 移し先が無い [gmail:t1/m1]"));
+    rejected(&add(&e, 0, "move: 移し先がない [gmail:t1/m1]"));
     rejected(&add(&e, 0, "move: 移し先が違う [gmail:t1/m1 to:somewhere]"));
     ok(&add(
         &e,
@@ -332,7 +332,7 @@ fn lines_before_the_cutover_use_the_old_grammar_and_are_not_folded() {
     .unwrap();
     assert_eq!(run(&e, 0, &["mail", "check"]).code, 0);
     assert_eq!(run(&e, 0, &["mail", "open"]).stdout, "");
-    // 旧い行は list では今までどおり読める。
+    // 古い行は list では今までどおり読める。
     let l = run(
         &e,
         0,
@@ -381,7 +381,7 @@ fn a_clock_far_past_the_cutover_still_reads_within_the_range_limit() {
     assert!(!open.stdout.contains("gmail:old/m1"), "{}", open.stdout);
 }
 
-/// 本人担当の作業を `decide` したのに、Issue への `move` も `apply` も無いまま日をまたいだ項目を、
+/// 本人担当の作業を `decide` したのに、Issue への `move` も `apply` もないまま日をまたいだ項目を、
 /// sweep が(行を書かずに)挙げる。
 #[test]
 fn sweep_flags_a_decided_item_with_no_move_after_the_day_it_was_decided() {
@@ -424,7 +424,7 @@ fn lines_after_the_cutover_that_do_not_parse_are_reported() {
     std::fs::create_dir_all(p.parent().unwrap()).unwrap();
     std::fs::write(
         &p,
-        "## 作業ログ\n- 09:00 [mail] read: 旧い文法の行 [gmail:x]\n",
+        "## 作業ログ\n- 09:00 [mail] read: 古い文法の行 [gmail:x]\n",
     )
     .unwrap();
     let c = run(&e, 0, &["mail", "check"]);
@@ -498,7 +498,7 @@ fn a_send_decision_closes_only_after_confirm_and_instruct_hands_the_item_to_the_
         0,
         "decide: おまかせで送る [gmail:t1/m1 owner:agent send:yes]",
     ));
-    // confirm の前の apply は、書かずに止める(送信の前に、本人が画面・全文・宛先を見た記録が要る)。
+    // confirm の前の apply は、書かずに止める(送信の前に、本人が画面・全文・宛先を見た記録が必要)。
     let early = add(&e, 0, "apply: 送った [gmail:t1/m1]");
     rejected(&early);
     assert!(early.stderr.contains("confirm"), "{}", early.stderr);
@@ -520,7 +520,7 @@ fn a_send_decision_closes_only_after_confirm_and_instruct_hands_the_item_to_the_
         0,
         "decide: 調べてもらう [gmail:t2/m1 owner:agent]",
     ));
-    rejected(&add(&e, 0, "confirm: 要らない確認 [gmail:t2/m1]"));
+    rejected(&add(&e, 0, "confirm: 不要な確認 [gmail:t2/m1]"));
     ok(&add(&e, 0, "apply: 報告した [gmail:t2/m1]"));
 }
 
@@ -590,7 +590,7 @@ fn draft_snapshot_and_diff_work_without_a_vault_and_keep_the_copy_outside_git() 
         ]
     );
 
-    // 差が無ければ、何も出さない。
+    // 差がなければ、何も出さない。
     ok(&run(
         &e,
         0,
@@ -610,7 +610,7 @@ fn draft_snapshot_and_diff_work_without_a_vault_and_keep_the_copy_outside_git() 
     ok(&same);
     assert!(same.stdout.is_empty(), "{}", same.stdout);
 
-    // 写しの無い鍵と、形の違う鍵は失敗する。捨てたあとは、写しが無い。
+    // 写しのない鍵と、形の違う鍵は失敗する。捨てたあとは、写しがない。
     let none = run(
         &e,
         0,
@@ -624,7 +624,7 @@ fn draft_snapshot_and_diff_work_without_a_vault_and_keep_the_copy_outside_git() 
     );
     assert_ne!(none.code, 0);
     assert!(
-        none.stderr.contains("下書きの写しが無い鍵"),
+        none.stderr.contains("下書きの写しがない鍵"),
         "{}",
         none.stderr
     );

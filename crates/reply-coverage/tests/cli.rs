@@ -174,7 +174,7 @@ fn verify_without_a_saved_thread_says_to_read_the_conversation_first() {
 
 #[test]
 fn ready_checks_that_the_conversation_is_read_and_notification_threads_need_a_browser_import() {
-    // F70・#1620: 返信案を作る・見せる前の確認。保存が無ければ 1。ある会話は 0。
+    // F70・#1620: 返信案を作る・見せる前の確認。保存がなければ 1。ある会話は 0。
     let sb = Sandbox::new();
     let o = sb.run(&["ready", "--thread", "gmail:none"]);
     assert_eq!(code(&o), 1);
@@ -204,7 +204,7 @@ fn ready_checks_that_the_conversation_is_read_and_notification_threads_need_a_br
         text(&o.stdout)
     );
 
-    // 媒体の通知メールの会話は、ブラウザで読んだ会話の取り込みが無いと、1。verify も同じ理由で止まる。
+    // 媒体の通知メールの会話は、ブラウザで読んだ会話の取り込みがないと、1。verify も同じ理由で止まる。
     let notif = sb.write(
         "notif.txt",
         "# thread: gmail:t9\n## them 2026-11-19T10:00:00Z Someone via LinkedIn <messages-noreply@linkedin.com>\n新しいメッセージがあります。\n",
@@ -261,7 +261,7 @@ fn a_fabricated_pass_from_the_model_is_not_recorded_as_a_pass() {
     let sb = Sandbox::new();
     let thread = sb.write("thread.txt", THREAD);
     sb.run(&["import", "--id", "gmail:t1", "--file", &thread]);
-    // モデルが「答えた」と偽る(根拠が下書きに無い)。
+    // モデルが「答えた」と偽る(根拠が下書きにない)。
     sb.fake_claude(PASS_DETECTION, false);
     let d = sb.write("d.draft", "前向きに検討します。");
     let o = sb.run(&["check", "--thread", "gmail:t1", "--draft", &d]);

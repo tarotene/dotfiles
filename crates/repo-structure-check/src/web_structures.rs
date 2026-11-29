@@ -7,7 +7,7 @@
 //! - `scope = "structure"` の原則は、どれかのパターンか、どれかの要件が指す(死んだ原則を残さない)。
 //!
 //! 各 HTML(`<head>` の `<meta>`):
-//! - `page-structure` を宣言する(語彙にある構造)。無ければ落ちる。ページを足すとき、宣言を忘れられない。
+//! - `page-structure` を宣言する(語彙にある構造)。なければ失敗する。ページを追加するとき、宣言を忘れられない。
 //! - `page-axes`(`軸=値;軸=値`)は、語彙にある軸と値だけ。宣言した構造の `fits` に挙げた軸は、すべて宣言する。
 //! - 軸の値が、宣言した構造の `fits` の外にあるとき、または、既定の構造に合うのに別の構造を選ぶときは、
 //!   `page-structure-deviation` に理由を書く。
@@ -22,7 +22,7 @@ use toml::{Table, Value};
 use crate::manifest::Violation;
 use crate::web_assets;
 
-/// 構造の表のパス(リポジトリの根から)。
+/// 構造の表のパス(リポジトリのルートから)。
 pub const STRUCTURES_PATH: &str = "config/web/structures.toml";
 /// 原則の表のパス。
 pub const PRINCIPLES_PATH: &str = "config/web/principles.toml";
@@ -136,7 +136,7 @@ pub fn check_structures(
         if key != "axis" && key != "pattern" {
             out.push(violation(
                 path,
-                format!("知らないキー `{key}` がある(表の先頭に書けるのは `[[axis]]` と `[[pattern]]` だけ)"),
+                format!("未知のキー `{key}` がある(表の先頭に書けるのは `[[axis]]` と `[[pattern]]` だけ)"),
             ));
         }
     }
@@ -162,14 +162,14 @@ pub fn check_structures(
                 let mut bad = |d: String| out.push(violation(path, format!("{label}: {d}")));
                 for key in a.keys() {
                     if !["id", "title", "values"].contains(&key.as_str()) {
-                        bad(format!("知らないキー `{key}` がある"));
+                        bad(format!("未知のキー `{key}` がある"));
                     }
                 }
                 if !is_kebab(id) {
                     bad("`id` は小文字・数字・`-` だけで、小文字で始める".to_string());
                 }
                 if string_of(a, "title").is_none_or(|t| t.trim().is_empty()) {
-                    bad("`title` が無い、または空".to_string());
+                    bad("`title` がない、または空".to_string());
                 }
                 let values = a.get("values").and_then(string_array).unwrap_or_default();
                 if values.len() < 2 {
@@ -191,7 +191,7 @@ pub fn check_structures(
                 }
             }
         }
-        _ => out.push(violation(path, "`[[axis]]` が 1 つも無い".to_string())),
+        _ => out.push(violation(path, "`[[axis]]` が 1 つもない".to_string())),
     }
 
     // パターン
@@ -217,7 +217,7 @@ pub fn check_structures(
                 let mut bad = |d: String| out.push(violation(path, format!("{label}: {d}")));
                 for key in p.keys() {
                     if !PATTERN_KEYS.contains(&key.as_str()) {
-                        bad(format!("知らないキー `{key}` がある"));
+                        bad(format!("未知のキー `{key}` がある"));
                     }
                 }
                 if !is_kebab(id) {
@@ -226,7 +226,7 @@ pub fn check_structures(
                     bad("`id` が重複している".to_string());
                 }
                 if string_of(p, "title").is_none_or(|t| t.trim().is_empty()) {
-                    bad("`title` が無い、または空".to_string());
+                    bad("`title` がない、または空".to_string());
                 }
                 if let Some(m) = p.get("measure") {
                     match m {
@@ -250,14 +250,14 @@ pub fn check_structures(
                     Some(Value::Table(f)) => {
                         for (axis, v) in f {
                             let Some(allowed) = result.axes.get(axis) else {
-                                bad(format!("`fits` の軸 `{axis}` が、`[[axis]]` に無い"));
+                                bad(format!("`fits` の軸 `{axis}` が、`[[axis]]` にない"));
                                 continue;
                             };
                             match string_array(v) {
                                 Some(vals) if !vals.is_empty() => {
                                     for x in &vals {
                                         if !allowed.contains(x) {
-                                            bad(format!("`fits` の `{axis}` の値 `{x}` が、軸の語彙 {allowed:?} に無い"));
+                                            bad(format!("`fits` の `{axis}` の値 `{x}` が、軸の語彙 {allowed:?} にない"));
                                         }
                                     }
                                     fits.insert(axis.clone(), vals);
@@ -268,7 +268,7 @@ pub fn check_structures(
                             }
                         }
                     }
-                    _ => bad("`fits` が無い(何でも許すときは空の表 `{}` で書く)".to_string()),
+                    _ => bad("`fits` がない(何でも許すときは空の表 `{}` で書く)".to_string()),
                 }
                 if let Some(v) = p.get("principles") {
                     match string_array(v) {
@@ -295,7 +295,7 @@ pub fn check_structures(
                 }
             }
         }
-        _ => out.push(violation(path, "`[[pattern]]` が 1 つも無い".to_string())),
+        _ => out.push(violation(path, "`[[pattern]]` が 1 つもない".to_string())),
     }
     if defaults > 1 {
         out.push(violation(
@@ -352,7 +352,7 @@ fn attr(tag: &str, name: &str) -> Option<String> {
     None
 }
 
-/// 各 HTML の構造の宣言を、表に突き合わせて検査する。`files` は (リポジトリの根からのパス, 中身)。
+/// 各 HTML の構造の宣言を、表に突き合わせて検査する。`files` は (リポジトリのルートからのパス, 内容)。
 pub fn check_declarations(table: &Structures, files: &[(String, String)]) -> Vec<Violation> {
     let mut out = Vec::new();
     let default = table.patterns.iter().find(|p| p.default);
@@ -363,13 +363,13 @@ pub fn check_declarations(table: &Structures, files: &[(String, String)]) -> Vec
         }
         let mut bad = |d: String| out.push(violation(path, d));
         let Some(structure) = meta_content(html, "page-structure") else {
-            bad("`<meta name=\"page-structure\" content=\"...\">` が無い(ページの構造を宣言する。語彙は config/web/structures.toml)".to_string());
+            bad("`<meta name=\"page-structure\" content=\"...\">` がない(ページの構造を宣言する。語彙は config/web/structures.toml)".to_string());
             continue;
         };
         let Some(pattern) = table.patterns.iter().find(|p| p.id == structure) else {
             let ids: Vec<&str> = table.patterns.iter().map(|p| p.id.as_str()).collect();
             bad(format!(
-                "宣言した構造 `{structure}` が、構造の語彙 {ids:?} に無い"
+                "宣言した構造 `{structure}` が、構造の語彙 {ids:?} にない"
             ));
             continue;
         };
@@ -389,10 +389,10 @@ pub fn check_declarations(table: &Structures, files: &[(String, String)]) -> Vec
             };
             let (k, v) = (k.trim(), v.trim());
             match table.axes.get(k) {
-                None => bad(format!("`page-axes` の軸 `{k}` が、軸の語彙に無い")),
+                None => bad(format!("`page-axes` の軸 `{k}` が、軸の語彙にない")),
                 Some(allowed) if !allowed.iter().any(|x| x == v) => {
                     bad(format!(
-                        "`page-axes` の `{k}={v}`: 値が、軸の語彙 {allowed:?} に無い"
+                        "`page-axes` の `{k}={v}`: 値が、軸の語彙 {allowed:?} にない"
                     ));
                 }
                 Some(_) => {
@@ -549,14 +549,14 @@ fits = {}
 
     #[test]
     fn the_table_is_closed() {
-        assert_table_fails(&format!("bogus = 1\n{GOOD}"), "知らないキー `bogus`");
+        assert_table_fails(&format!("bogus = 1\n{GOOD}"), "未知のキー `bogus`");
         assert_table_fails(
             &GOOD.replace("measure = \"none\"", "measure = \"magic\""),
             "`measure` は",
         );
         assert_table_fails(
             &GOOD.replace("title = \"縦 1 枚\"", "title = \"縦 1 枚\"\nextra = 1"),
-            "知らないキー `extra`",
+            "未知のキー `extra`",
         );
         assert_table_fails(
             &GOOD.replace("values = [\"none\", \"needed\"]", "values = [\"none\"]"),
@@ -659,7 +659,7 @@ fits = {}
 
     #[test]
     fn leaving_the_fit_or_the_default_needs_a_reason() {
-        // step を宣言したが、比較が要る: 外れる理由が要る。
+        // step を宣言したが、比較が必要: 外れる理由が必要。
         assert_page_fails(
             page("step", "independence=independent;comparison=needed", ""),
             "許す値の外",
@@ -669,11 +669,11 @@ fits = {}
             page(
                 "step",
                 "independence=independent;comparison=needed",
-                "比較が要る"
+                "比較が必要"
             )
         )])
         .is_empty());
-        // 軸の値が既定(step)に合うのに、縦 1 枚を選ぶ: 理由が要る。
+        // 軸の値が既定(step)に合うのに、縦 1 枚を選ぶ: 理由が必要。
         assert_page_fails(
             page(
                 "single-column",
@@ -691,7 +691,7 @@ fits = {}
             )
         )])
         .is_empty());
-        // 軸の値が既定に合わない縦 1 枚は、理由が要らない。
+        // 軸の値が既定に合わない縦 1 枚は、理由が不要。
         assert!(pages(&[(
             "a.html",
             page(

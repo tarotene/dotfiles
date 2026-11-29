@@ -1,4 +1,4 @@
-//! `slot` kind の完了記録の畳み込み・遷移の試験(config/agents/task-slot/vocabulary.json)。
+//! `slot` kind の完了記録の畳み込み・遷移のテスト(config/agents/task-slot/vocabulary.json)。
 //! 語彙 JSON から読んだ遷移表を実装が守ることを、表の全マスで確かめる。fixture は架空の値。
 
 use worklog::slot::{self, SlotVocabulary};
@@ -26,17 +26,17 @@ fn fold_rows(rows: &[Row]) -> slot::Folded {
 fn sample(event: &str, key: &str) -> String {
     match event {
         "done" | "drop" => format!("{event}: {key}"),
-        other => panic!("見本が無い出来事: {other}"),
+        other => panic!("見本がない出来事: {other}"),
     }
 }
 
-/// `state` に入るまでの行(`none` は何も無い)。
+/// `state` に入るまでの行(`none` は何もない)。
 fn reach(state: &str, key: &str) -> Vec<String> {
     match state {
         "none" => vec![],
         "done" => vec![sample("done", key)],
         "dropped" => vec![sample("drop", key)],
-        other => panic!("到達の手順が無い状態: {other}"),
+        other => panic!("到達の手順がない状態: {other}"),
     }
 }
 
@@ -86,14 +86,14 @@ fn terminal_states_have_no_way_out_in_the_table() {
     for (s, terminal) in &v.states {
         assert!(
             *terminal,
-            "状態 {s} は終端でない。完了記録の語彙に未了は無い"
+            "状態 {s} は終端でない。完了記録の語彙に未了はない"
         );
         assert!(
             v.events.iter().all(|e| !e.from.contains(s)),
             "終端 {s} から出る出来事がある"
         );
     }
-    // 事象はどれも、まだ記録の無い枠(none)からだけ出て、終端に入る。
+    // 事象はどれも、まだ記録のない枠(none)からだけ出て、終端に入る。
     for e in &v.events {
         assert_eq!(e.from, ["none"], "{}", e.id);
         assert!(v.is_terminal(&e.to), "{}", e.id);
@@ -104,7 +104,7 @@ fn terminal_states_have_no_way_out_in_the_table() {
 fn the_vocabulary_has_exactly_the_events_the_grammar_knows() {
     let v = SlotVocabulary::get();
     for def in &v.events {
-        // 見本が文法を通る(語彙に出来事を足して文法を足し忘れると、ここで落ちる)。
+        // 見本が文法を通る(語彙に出来事を追加して文法を追記し忘れると、ここで失敗する)。
         slot::parse_slot(&sample(&def.id, "k")).unwrap();
         assert_ne!(def.by, "machine", "{}", def.id);
         // 済んだか・やめたかは本人にしか分からない。
@@ -254,7 +254,7 @@ fn add(v: &Vault, day: i64, text: &str) -> Result<slot::SlotAdded, String> {
 fn the_writer_refuses_a_second_terminal_and_is_idempotent_on_retries() {
     let d = tempfile::tempdir().unwrap();
     let v = vault(d.path());
-    // 記録の無い枠には、done も drop も書ける(予定データの予定 id が鍵)。
+    // 記録のない枠には、done も drop も書ける(予定データの予定 id が鍵)。
     assert!(!add(&v, D, "done: k").unwrap().duplicate);
     assert!(!add(&v, D, "drop: other").unwrap().duplicate);
     // 同じ事象の再実行は、日が変わっても記録済み。行は増えない。
@@ -265,7 +265,7 @@ fn the_writer_refuses_a_second_terminal_and_is_idempotent_on_retries() {
     let e = add(&v, D + 2, "drop: k").unwrap_err();
     assert!(e.contains("既に done") && e.contains("2026-11-01"), "{e}");
     assert!(add(&v, D + 2, "done: other").is_err());
-    // 出来事の語彙の外と、時間枠つきの旧い形は書けない。
+    // 出来事の語彙の外と、時間枠つきの古い形は書けない。
     for bad in [
         "plan: k [start:2026-11-02T10:00Z end:2026-11-02T12:00Z]",
         "resched: k [start:2026-11-02T10:00Z end:2026-11-02T12:00Z]",
