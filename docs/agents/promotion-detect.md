@@ -24,7 +24,7 @@ detect`)は、その「安定の兆候」を人間の想起に頼らず機械的
    置き場は gate ごとに違う(多くは `~/.claude/<gate>/skip`、`new-tool-guard` は
    `${XDG_STATE_HOME:-~/.local/state}/claude/new-tool-guard/skip`、`codex-plan-gate` は
    `~/.codex/codex-plan-gate/skip`)。一覧は `crates/promotion-detect/src/main.rs` の `SKIP_FILES` で、
-   逃げ道の表(`agent_session::escape::ALL`)で skip ファイルを持つ項目と一致することを試験が見る。
+   逃げ道の表(`agent_session::escape::ALL`)で skip ファイルを持つ項目と一致することをテストが見る。
 4. **降格(見直し候補・多発)**: `~/.local/state/claude/gate-events.jsonl`
    (新規 Rust gate の deny/skip イベント、`agent_session::gate_event` が記録)
    で、ある gate の skip 回数が3件以上のもの。

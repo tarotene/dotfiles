@@ -244,7 +244,7 @@ fn unknown_places(docs: &Path, problems: &mut Vec<String>) {
     }
 }
 
-/// 節ごとの文書。`Err` は索引を作れない理由(H1 の欠落、置き場の知らない文書)。
+/// 節ごとの文書。`Err` は索引を作れない理由(H1 の欠落、置き場が未知の文書)。
 pub fn scan(docs: &Path) -> Result<BTreeMap<&'static str, Vec<Doc>>, Vec<String>> {
     let mut problems = Vec::new();
     let mut out = BTreeMap::new();
@@ -377,7 +377,7 @@ pub fn apply(
             continue;
         };
         let Some((known, _)) = BLOCKS.iter().find(|(b, _)| *b == id) else {
-            problems.push(format!("知らない節 id: {id}"));
+            problems.push(format!("未知の節 id: {id}"));
             continue;
         };
         if seen.contains(known) {

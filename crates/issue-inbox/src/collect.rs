@@ -563,7 +563,7 @@ mod tests {
     }
 
     /// 写し先の `rec_option` が、すべて `options.json` の `task` の選択肢に実在する(選択肢の id を変えたのに、
-    /// ここを直し忘れて、ページが知らない id を推奨に指さない)。
+    /// ここを直し忘れて、ページが未知の id を推奨に指さない)。
     #[test]
     fn every_mapped_rec_option_exists_in_the_task_options() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(

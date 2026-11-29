@@ -542,7 +542,7 @@ pub fn parse_edit_args(args: &[String]) -> Result<EditArgs, String> {
                 ops.push(Op::Add { section, line });
             }
             "--out" => out = Some(value("--out", &mut it)?),
-            s if s.starts_with("--") => return Err(format!("知らない引数です: {s}")),
+            s if s.starts_with("--") => return Err(format!("未知の引数です: {s}")),
             s if host.is_none() => host = Some(s.to_string()),
             s => return Err(format!("機体の名前が 2 つあります: {s}")),
         }

@@ -329,7 +329,7 @@ EOF
   } > "$tjs"
   got=$(node "$tjs" "$OPTIONS_FILE" "$HERE/fixtures/valid.items.json" 2>&1); rm -f "$tjs"
   if [ -z "$got" ]; then ok "キー入力の仕様: 順が紙と同じで、表示するキーと効くキーがすべての状態で一致し、件数が合う"; else ng "キー入力の仕様: $got"; fi
-  # 画面の側が、上の関数だけを使っていること(試験した関数と、実際の挙動が別物にならない)。
+  # 画面の側が、上の関数だけを使っていること(テストした関数と、実際の挙動が別物にならない)。
   if grep -qF 'decideKey({ order: ORDER, cur, view }' "$TEMPLATE" && grep -qF 'keyState({ focused: document.hasFocus()' "$TEMPLATE" && ! grep -qE 'keysOn|showCursor|cursorbar|syncCursor' "$TEMPLATE"; then ok "テンプレート: キー入力と状態の行は、画面に触れない関数(decideKey・keyState)から導く"; else ng "テンプレート: キー入力か状態の行が、画面に触れない関数を使っていない(または古い名前が残っている)"; fi
   # ショートカットのキーが、ボタン・要約などの標準のキー操作(Enter・Space)を奪わないのは、共有の keyguard の仕事(C12)。手書きの keydown を足さない。
   if grep -qF 'window.pageBehavior.keyguard(' "$TEMPLATE" && [ "$(grep -c "addEventListener(\"keydown\"" "$TEMPLATE")" -le 2 ]; then ok "テンプレート: ショートカットのキーは、共有の keyguard で受ける"; else ng "テンプレート: keyguard を使っていない、または手書きの keydown が増えている"; fi
@@ -439,7 +439,7 @@ main() {
   if [ -z "$out" ]; then
     build "$data"
   else
-    # 検証に落ちたとき、既存の出力を壊さない。
+    # 検証に失敗したとき、既存の出力を壊さない。
     if build "$data" > "$out.tmp.$$"; then
       mv "$out.tmp.$$" "$out"
     else

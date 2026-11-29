@@ -21,7 +21,7 @@ use crate::decision::{Decision, PermissionDecision};
 use crate::event::HookEvent;
 use crate::reply::Reply;
 
-/// agy の道具名を、検査の語彙(Claude の名前)にする。知らない名前は、そのまま返す。
+/// agy の道具名を、検査の語彙(Claude の名前)にする。未知の名前は、そのまま返す。
 pub fn tool_name(agy: &str) -> &str {
     match agy {
         "run_command" => "Bash",

@@ -79,7 +79,7 @@ fn parse(args: &[String]) -> Result<Opts, String> {
             s if s.starts_with("--model=") && !s["--model=".len()..].trim().is_empty() => {
                 o.model = Some(s["--model=".len()..].to_string());
             }
-            s if s.starts_with("--") => return Err(format!("知らない引数です: {s}")),
+            s if s.starts_with("--") => return Err(format!("未知の引数です: {s}")),
             s => o.inputs.push(s.to_string()),
         }
     }
@@ -236,7 +236,7 @@ fn parse_bench(args: &[String]) -> Result<(String, Option<Vec<String>>), String>
                         .collect::<Vec<_>>(),
                 );
             }
-            s if s.starts_with("--") => return Err(format!("知らない引数です: {s}")),
+            s if s.starts_with("--") => return Err(format!("未知の引数です: {s}")),
             s if list.is_none() => list = Some(s.to_string()),
             s => return Err(format!("見本の一覧は 1 つだけ指定してください: {s}")),
         }

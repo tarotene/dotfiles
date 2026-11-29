@@ -1363,7 +1363,7 @@ fn sweep_cmd(args: &[String]) -> Code {
                 }
             },
             other => {
-                eprintln!("issue-inbox: --sweep: 知らない引数: {other}");
+                eprintln!("issue-inbox: --sweep: 未知の引数: {other}");
                 return 1;
             }
         }
