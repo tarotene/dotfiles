@@ -115,13 +115,13 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1608](adr/1608-repo-scope-by-machine-contract.md) — 個人の契約の機体は、別の側の持ち主の非公開リポジトリを読まない
 - [ADR-1660](adr/1660-personal-web-app-standard.md) — 入力と保存を持つ private な個人用 Web アプリは、Worker + D1 + Access を標準にし、マイグレーションと About の URL を共通 action に載せる
 - [ADR-1677](adr/1677-web-design-baseline.md) — Pages のデザインは、DADS を土台にした自分用の基準に従い、正本は公開のこのリポジトリに置き、第三者からの書体・スタイルの読み込みを禁じる
-- [ADR-1685](adr/1685-web-design-distribution.md) — Pages のデザインの正本は `config/web/` に置き、各面は commit で固定した URL と sha256 で複写を pin し、CI が検査する
-- [ADR-1687](adr/1687-web-components.md) — 共有の部品は正本の役割だけを参照し、主な操作を先に書いて、PC では右端・スマートフォンでは上に置く
+- [ADR-1685](adr/1685-web-design-distribution.md) — Pages のデザインの正本は `config/web/` に置き、各面は commit で固定した URL と sha256 で複写を pin し、CI が検査する (後続: 改訂 ADR-1778)
+- [ADR-1687](adr/1687-web-components.md) — 共有の部品は正本の役割だけを参照し、主な操作を先に書いて、PC では右端・スマートフォンでは上に置く (後続: 改訂 ADR-1778)
 - [ADR-1694](adr/1694-image-to-local-window.md) — 本人にその場で見せる図・画像は、Web ページを公開せず、手元の別窓(Chrome の専用窓)に出す
 - [ADR-1698](adr/1698-visual-before-after.md) — 見た目の変更は、基準の ref から取り出した Before と After を固定の行列で撮り、Diff つきの並べたページで本人に見せる
 - [ADR-1700](adr/1700-web-design-system-formalization.md) — デザインの正本は CSS の 1 つのまま、見て確かめる見本ページと、生成した機械可読の値と、1 枚だけの HTML が取り込む区間の pin を足す
 - [ADR-1701](adr/1701-web-page-type-requirements.md) — ページの型の要件は、検査の種別つきのデータに起こし、描画した HTML で測れるものだけを機械で検査し、測れないものを「通った」にしない
-- [ADR-1703](adr/1703-web-selection-order.md) — 部品と振る舞いは、ブラウザ標準 → 共有の部品 → 外部ライブラリの順に選び、対応表を閉じた語彙のデータにして検査する
+- [ADR-1703](adr/1703-web-selection-order.md) — 部品と振る舞いは、ブラウザ標準 → 共有の部品 → 外部ライブラリの順に選び、対応表を閉じた語彙のデータにして検査する (後続: 改訂 ADR-1778)
 - [ADR-1704](adr/1704-web-mobile-and-worst-case-requirements.md) — ページの型の要件に、最悪のデータでの描画・ホバーの囲い・入力欄の文字の大きさ・拡大の禁止を足す
 - [ADR-1708](adr/1708-web-principles-layer.md) — ページの型の要件を、原則の表に結びつける。要件が原則に結びつかなければ、検査が落とす
 - [ADR-1710](adr/1710-verdict-page-step-layout.md) — メール裁定ページの構造を、ステップ型(画面の枠・固定の格子・止まったときだけ理由を出す状態行)にし、デザインの正本に従わせる
@@ -132,6 +132,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1723](adr/1723-web-design-world-aircraft-markings.md) — Web の面の全体に通す見た目の世界を「機体のマーキング」に決め、色の役割に `--marker` を足す
 - [ADR-1761](adr/1761-resume-prompt-at-session-end.md) — セッションの終わりの最終報告に、再開用プロンプトを置く(本人の番が無いとき)
 - [ADR-1763](adr/1763-confirm-resume-trigger.md) — 裁定ページの確定を、待っているセッションの再開の合図にする(共有部品 `confirmer`)
+- [ADR-1778](adr/1778-app-surfaces-use-a-component-library.md) — app の面は、既製の部品ライブラリ(Mantine)を npm で入れて使い、選び方の表に `package` の行を足す
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)
