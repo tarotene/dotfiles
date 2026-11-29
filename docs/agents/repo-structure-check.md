@@ -229,7 +229,7 @@ ADR-1677 の範囲外)。空のツリーを読んで通ってしまわないよ�
 | `platform` | `baseline` が `widely` でない(Baseline が widely でない機能は、標準の行にできない) |
 | `shared` | `files` が空、`config/web/` の下でない、または実在しないファイルを指す |
 | `external` | `sha256` が 64 桁の小文字の 16 進でない(`pin` と `use` が無い場合は「必須のキーが欠ける」) |
-| `package` | `package` が npm のパッケージ名(`name` か `@scope/name`)でない、`pin` が完全な版(`MAJOR.MINOR.PATCH` の 3 つの数だけ)でない、`integrity` が `sha512-` と 88 文字の base64(末尾 `==`)でない(必須のキーが欠ける場合は「必須のキーが欠ける」)。同じ `package` の行が、違う `pin` か `integrity` を持つ(ADR-0000) |
+| `package` | `package` が npm のパッケージ名(`name` か `@scope/name`)でない、`pin` が完全な版(`MAJOR.MINOR.PATCH` の 3 つの数だけ)でない、`integrity` が `sha512-` と 88 文字の base64(末尾 `==`)でない(必須のキーが欠ける場合は「必須のキーが欠ける」)。同じ `package` の行が、違う `pin` か `integrity` を持つ(ADR-1778) |
 | `not-used` | `reason` が `requirement` なのに、`req` が空、または `page-types.toml` に実在しない要件の ID を含む。`no-surface` なのに `req` がある |
 | `handwritten` | `reason` が `few-surfaces` でない |
 

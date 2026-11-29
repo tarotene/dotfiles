@@ -5,7 +5,7 @@
 # で、どれにも当てはまらない作業だけが、手書き(handwritten)か、使わない(not-used)になる。
 # 表に無い作業が出たら、行を足す(裁定を、この表に残す)。
 #
-# ただし、React と既製のライブラリで組む app の面(ADR-0000)は、表の末尾の、`app-` で始まる id の行(`package`)を、
+# ただし、React と既製のライブラリで組む app の面(ADR-1778)は、表の末尾の、`app-` で始まる id の行(`package`)を、
 # 同じ作業の `platform`・`shared` の行より先に引く。app でない面は、上の順序のままである。
 #
 # way(選び方。閉じた語彙):
@@ -14,7 +14,7 @@
 #   shared       `config/web/` の共有の部品を使う。`files` に、使う共有のファイル(実在が検査される)。
 #   external     外部のライブラリを使う。`pin`(版)と `sha256`(同梱するファイルの値)が要る。
 #                読み込みは、同梱して自分のサイトから配る(第三者から読み込まない。ADR-1677 D6)。
-#   package      npm のパッケージを使う(app の面。ADR-0000)。`package`(名前)・`pin`(完全な版。範囲は書けない)・
+#   package      npm のパッケージを使う(app の面。ADR-1778)。`package`(名前)・`pin`(完全な版。範囲は書けない)・
 #                `integrity`(ロックファイルの値。`sha512-…`)が要る。同じ `package` の行は、同じ `pin` と `integrity`。
 #                ビルドに同梱して、自分のサイトから配る(第三者から読み込まない。ADR-1677 D6)。
 #   handwritten  手書きのまま残す。`reason = "few-surfaces"`(使う面が少なく、共有の部品にしない)。
@@ -193,7 +193,7 @@ title = "コードの構文ハイライト"
 way = "not-used"
 reason = "no-surface"
 
-# ---- app の面(React と既製のライブラリ。ADR-0000)--------------------------------------------
+# ---- app の面(React と既製のライブラリ。ADR-1778)--------------------------------------------
 # 下の行は、app の面で、上の同じ作業の `platform`・`shared` の行より先に引く。ページは `ssr = false`(Void なら、ページの
 # `.server.ts` に `export const ssr = false`)で出し、CSP は `style-src 'self' 'nonce-…'`(`style-src-attr` は足さない)。
 # nonce は、面の Worker のミドルウェアが応答ごとに作り、`MantineProvider` の `getStyleNonce` と、グローバルの

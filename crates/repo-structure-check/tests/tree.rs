@@ -362,7 +362,7 @@ fn the_selection_table_is_closed_and_consistent() {
 }
 
 /// 対応表を読めずに「違反なし」で通ってしまわないための番兵。6 つの選び方のうち、実物が持つ行(`external` の
-/// 行は、今は無い)が読まれている。app の面の `package` の行(ADR-0000)も、読まれている。
+/// 行は、今は無い)が読まれている。app の面の `package` の行(ADR-1778)も、読まれている。
 #[test]
 fn the_selection_check_reads_what_it_is_about() {
     let text = std::fs::read_to_string(repo_root().join(web_selection::SELECTION_PATH))

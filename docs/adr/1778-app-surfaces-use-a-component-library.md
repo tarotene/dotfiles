@@ -1,4 +1,4 @@
-# ADR-0000 — app の面は、既製の部品ライブラリ(Mantine)を npm で入れて使い、選び方の表に `package` の行を足す
+# ADR-1778 — app の面は、既製の部品ライブラリ(Mantine)を npm で入れて使い、選び方の表に `package` の行を足す
 
 - Status: Accepted
 - Date: 2026-11-30
@@ -13,10 +13,10 @@ ADR-1703 は部品と振る舞いを「ブラウザ標準 → 共有の部品(`c
 
 読んだ事実(2026-11-30。Firefox 157.0。Mantine 9.8.3、React Aria Components 1.22.1、Web Awesome 3.15.0。測定の記録は非公開):
 
-- 標準装備: フォームの検証・ダイアログ・表・キー操作・日付が揃うのは Mantine だけである(日付は別 package)。React Aria Components は、キー操作の登録用部品が無く、スタイルを持たない(同じ課題でスタイルの CSS を 70 行記述した)。Web Awesome は、表・日付・検証規則が無い。
-- CSP: クライアントだけで描くと、3 つとも、nonce つきの `style-src` で、3 つの課題が違反 0 件で動く。Mantine は、nonce を 2 か所(`MantineProvider` の `getStyleNonce` と、グローバルの `__webpack_nonce__`)に渡す必要があり、2 つ目を渡さないと、モーダルを開くたびに違反が出る。
-- サーバー描画: 既定のサーバー描画は、HTML に `style` 属性を出力する(Mantine 21 件、React Aria Components 12 件)。nonce のみの `style-src` では、この属性がブロックされる。ページを `ssr = false`(ブラウザ描画)にすると、サーバーの HTML に `style` 属性は出力されず、nonce のみで違反 0 件・見た目の差異(計算後スタイルの差)0 件であった(Void 1.12.2 上のローカル workerd)。
-- npm の依存の正本: npm のロックファイル(`package-lock.json`)の `integrity`(`sha512-…`)である。同梱するファイルは存在しないため、ADR-1703 の `external` の行(同梱ファイルの `sha256`)の形式では記述できない。
+- 標準装備: フォームの検証・ダイアログ・表・キー操作・日付が揃うのは Mantine だけである(日付は別 package)。React Aria Components はキー操作の登録用コンポーネントが無く、スタイルを持たない(同じ課題でスタイルの CSS を 70 行記述した)。Web Awesome は表・日付・検証規則が無い。
+- CSP: クライアント描画のみの場合、3 つとも nonce 付きの `style-src` で、3 つの課題が違反 0 件で動作する。Mantine は nonce を 2 か所(`MantineProvider` の `getStyleNonce` と、グローバルの `__webpack_nonce__`)に渡す必要があり、2 つ目を渡さないとモーダルを開くたびに違反が発生する。
+- サーバー描画: 既定のサーバー描画は HTML に `style` 属性を出力する(Mantine 21 件、React Aria Components 12 件)。nonce のみの `style-src` では、この属性がブロックされる。ページを `ssr = false`(ブラウザ描画)にすると、サーバーの HTML に `style` 属性は出力されず、nonce のみで違反 0 件、見た目の差異(計算後スタイルの差)0 件であった(Void 1.12.2 上のローカル workerd)。
+- npm 依存関係の正本: npm のロックファイル(`package-lock.json`)の `integrity`(`sha512-…`)である。同梱するファイルは存在しないため、ADR-1703 の `external` の行(同梱ファイルの `sha256`)の形式では記述できない。
 - 未実測: Chrome・Safari・スマートフォン、スクリーンリーダー、Mantine の別 package(`@mantine/dates`・`@mantine/notifications`)の nonce と CSP の挙動、Cloudflare 上の Worker、ISR のキャッシュと応答ごとの nonce の両立、Mantine の `use-hotkeys` がボタンの Enter・Space を奪わないこと(要件 C12)。
 
 ## Decision
