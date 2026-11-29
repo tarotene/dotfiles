@@ -34,6 +34,17 @@ impl StopInput {
         &self.raw
     }
 
+    /// 最終応答の本文(`last_assistant_message`)。transcript は書き込みが遅れて最終メッセージを
+    /// 含まないことがあるので、直前の応答を扱う検査はこちらを読む(Anthropic, Hooks reference, Stop)。
+    /// 項目が無い・文字列でない・読めない JSON のときは `None`。
+    pub fn last_assistant_message(&self) -> Option<String> {
+        serde_json::from_str::<Value>(&self.raw)
+            .ok()?
+            .get("last_assistant_message")?
+            .as_str()
+            .map(str::to_owned)
+    }
+
     /// この検査は、今回の呼び出しで検査してよいか。
     pub fn permits(&self, policy: Reentry) -> bool {
         match policy {
@@ -61,6 +72,28 @@ mod tests {
             let i = StopInput::new(raw);
             assert_eq!(i.permits(Reentry::Quiet), quiet_ok, "{raw}");
             assert!(i.permits(Reentry::Recheck), "{raw}");
+        }
+    }
+
+    #[test]
+    fn the_last_assistant_message_is_read_only_when_it_is_a_string() {
+        for (raw, want) in [
+            (
+                r#"{"last_assistant_message":"結論: 済み\nあなたの番: ありません"}"#,
+                Some("結論: 済み\nあなたの番: ありません"),
+            ),
+            (r#"{"last_assistant_message":""}"#, Some("")),
+            (r#"{"last_assistant_message":null}"#, None),
+            (r#"{"last_assistant_message":1}"#, None),
+            (r#"{}"#, None),
+            ("not json", None),
+            ("", None),
+        ] {
+            assert_eq!(
+                StopInput::new(raw).last_assistant_message().as_deref(),
+                want,
+                "{raw}"
+            );
         }
     }
 

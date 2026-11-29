@@ -15,6 +15,9 @@ const ALLOWED: &[&str] = &[
     "session-retrospective",
     "session-wrapup",
     "esa-mirror-context",
+    // 最終報告の再開用プロンプトの検査。`session-wrapup stop` が同一プロセスで呼ぶ部品で、
+    // 差し戻しの指示文を出す(ADR-625 Amendment 2026-11-29)。
+    "resume-prompt-gate",
 ];
 
 fn rust_sources(dir: &Path, out: &mut Vec<PathBuf>) {

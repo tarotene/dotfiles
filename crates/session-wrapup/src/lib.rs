@@ -76,6 +76,15 @@ pub fn stop_hook(self_path: &str, input: &str) -> StopResult {
             return Ok(Some(StopOutcome::block(msg)));
         }
     }
+    // 最終報告の再開用プロンプト。振り返りが済んだあとの、出し直された報告を検査するので、`stop_hook_active`
+    // では抜けない(上限と同一本文の再送の抑止は、検査自身が持つ)。振り返りの差し戻しがあるターンは、
+    // 上で返っているので、ここには来ない(順序は同一プロセスの中で保証する。ADR-697 D5)。
+    if let Some(msg) = StopInput::new(input)
+        .last_assistant_message()
+        .and_then(|m| resume_prompt_gate::stop_check(&h.session_id(), &m))
+    {
+        return Ok(Some(StopOutcome::block(msg)));
+    }
     if !StopInput::new(input).permits(STOP_REENTRY) {
         return Ok(None);
     }

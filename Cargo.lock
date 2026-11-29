@@ -2078,6 +2078,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "resume-prompt-gate"
+version = "0.1.0"
+dependencies = [
+ "agent-session",
+ "process-env",
+ "tempfile",
+]
+
+[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2288,6 +2297,7 @@ dependencies = [
  "agent-session",
  "feedback-trial",
  "issue-inbox",
+ "resume-prompt-gate",
  "serde_json",
  "session-retrospective",
  "tempfile",

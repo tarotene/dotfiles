@@ -131,6 +131,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1722](adr/1722-playwright-chrome-visible.md) — デザインの目視のために、画面に出る使い捨ての Chrome の Playwright を、ログイン用の Firefox と分けて足す
 - [ADR-1723](adr/1723-web-design-world-aircraft-markings.md) — Web の面の全体に通す見た目の世界を「機体のマーキング」に決め、色の役割に `--marker` を足す
 - [ADR-1763](adr/1763-confirm-resume-trigger.md) — 裁定ページの確定を、待っているセッションの再開の合図にする(共有部品 `confirmer`)
+- [ADR-0000](adr/0000-resume-prompt-at-session-end.md) — セッションの終わりの最終報告に、再開用プロンプトを置く(本人の番が無いとき)
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)
@@ -248,6 +249,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [`agents/repo-scope-guard.md`](agents/repo-scope-guard.md) — repo-scope-guard — 個人の契約の機体は、別の側の持ち主の非公開リポジトリを読まない
 - [`agents/repo-structure-check.md`](agents/repo-structure-check.md) — repo-structure-check — リポジトリ構造の不変条件を、`cargo test` で検査する
 - [`agents/requirements-inventory.md`](agents/requirements-inventory.md) — requirements-inventory — 依頼スコープの脱落を計画段階で塞ぐ
+- [`agents/resume-prompt-gate.md`](agents/resume-prompt-gate.md) — resume-prompt-gate — 最終報告に再開用プロンプトがあるかを、Stop で検査する
 - [`agents/retro.md`](agents/retro.md) — 作業終了時のレトロ(ADR-697)
 - [`agents/routines-write-guard.md`](agents/routines-write-guard.md) — routines-write-guard — 宣言外の cron routine 作成/更新を deny する
 - [`agents/rulesets-write-guard.md`](agents/rulesets-write-guard.md) — rulesets-write-guard — GitHub ruleset の直接書換を deny する
