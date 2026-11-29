@@ -1,6 +1,6 @@
 ---
 name: my-cleanup
-description: 本人が習慣として手で打つ「片付け」の入口(/my-cleanup)。wrap-up inbox(vault の inbox/ のノート。vault のない機体では jsonl)に溜まった未裁定の気づきと、open Issue 全件をまとめて triage し、裁定が要る項目は triage フェーズ内で AskUserQuestion により決着させたうえで、1 回の GO(ExitPlanMode)後は stacked PR で一括対処する手順。open Issue の親子の整理(sub-issue 化・腐った tracking Issue の清算・昇格候補の洗い出し)も、この手順の中の 1 段として行う。inbox 消化・wrapup 消化・chores をまとめて・雑務を片付けて・片付けて・溜まった Issue を一掃・Issue 整理・tracking Issue 整理・Issue を束ねる・sub-issue 化・tracking を清算、sweep the wrap-up inbox, batch chores PR, clean up wrapup issues, organize open issues, clean up stale tracking issue といった文脈で使う。新しい Tracking Issue を書く/更新する規約は `tracking-issue` スキルを使う。全リポジトリの監査結果のずれを一括で直すときは `github-audit-triage`、他リポジトリの Issue 参照の鮮度は `issue-ref-freshness` を、この手順の中から呼ぶ。
+description: 本人が習慣として手で打つ「片付け」の入口(/my-cleanup)。wrap-up inbox(vault の inbox/ のノート。vault のない機体では jsonl)に溜まった未裁定の気づきと、open Issue 全件をまとめて triage し、裁定が必要な項目は triage フェーズ内で AskUserQuestion により決着させたうえで、1 回の GO(ExitPlanMode)後は stacked PR で一括対処する手順。open Issue の親子の整理(sub-issue 化・腐った tracking Issue の清算・昇格候補の洗い出し)も、この手順の中の 1 段として行う。inbox 消化・wrapup 消化・chores をまとめて・雑務を片付けて・片付けて・溜まった Issue を一掃・Issue 整理・tracking Issue 整理・Issue を束ねる・sub-issue 化・tracking を清算、sweep the wrap-up inbox, batch chores PR, clean up wrapup issues, organize open issues, clean up stale tracking issue といった文脈で使う。新しい Tracking Issue を書く/更新する規約は `tracking-issue` スキルを使う。全リポジトリの監査結果のずれを一括で直すときは `github-audit-triage`、他リポジトリの Issue 参照の鮮度は `issue-ref-freshness` を、この手順の中から呼ぶ。
 ---
 
 `/my-cleanup` は、本人が習慣として手で打つ入口の 1 つ(もう 1 つは朝の机)である。旧名の

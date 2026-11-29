@@ -317,12 +317,12 @@ Unix socket を作れる実行環境が必要。
   [Configuration Reference](https://learn.chatgpt.com/docs/config-file/config-reference)(公開日不明)。
   差分: 一致。本人了承済みの標準設定を使う(軸: 還元 — 独自フィルタを作らない)。
 - D16: 合成資格情報で実際のツール実行とモデルへの送信内容を検査する。
-  [upstream の資格情報マスク試験](https://github.com/openai/codex/blob/rust-v0.164.0/codex-rs/core/tests/suite/scenarios_credential_masking.rs#L128-L193)、
+  [upstream の資格情報マスクテスト](https://github.com/openai/codex/blob/rust-v0.164.0/codex-rs/core/tests/suite/scenarios_credential_masking.rs#L128-L193)、
   [ネットワーク無効時の警告](https://github.com/openai/codex/blob/rust-v0.164.0/codex-rs/core/src/config/mod.rs#L4916-L4951)。
   差分: 中継を含む native app-server の実行で検査する(軸: 検出のみ — 外部バイナリの動作確認)。
 
 `tests/native_permissions.rs` は一時HOME、合成GitHub資格情報、ループバックの
-模擬Responsesを使う opt-in 試験。実トークンや有料推論は使わない。
+模擬Responsesを使う opt-in テスト。実トークンや有料推論は使わない。
 インストール済みのCodex 0.164.0、zsh、native sandboxを利用できるLinux上で実行する:
 
 ```sh

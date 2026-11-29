@@ -714,7 +714,7 @@ pub fn splice(file: &str, block: &str) -> Result<String, String> {
 pub fn block_of(file: &str) -> Result<&str, String> {
     let begin = file
         .find(BEGIN)
-        .ok_or_else(|| format!("catalog.toml に生成ブロックの開始行が無い: {BEGIN}"))?
+        .ok_or_else(|| format!("catalog.toml に生成ブロックの開始行がない: {BEGIN}"))?
         + BEGIN.len();
     let end = file[begin..]
         .find(END)

@@ -57,5 +57,5 @@ herdr 自身の互換判定を使う。両者が同じ条件で鳴るかは確�
 ## 登録
 
 - `home/modules/agents.nix`: SessionStart hook(Claude)、`home.file` の配備、Codex の SessionStart 登録。
-- 試験: `crates/herdr-status-advisory/tests/cli.rs` が、PATH の先頭に置いた偽の `herdr` で実バイナリを動かす
+- テスト: `crates/herdr-status-advisory/tests/cli.rs` が、PATH の先頭に置いた偽の `herdr` で実バイナリを動かす
   (互換なら無出力、食い違いなら文面、`herdr` がない・失敗・不正な出力・ハングなら無出力)。

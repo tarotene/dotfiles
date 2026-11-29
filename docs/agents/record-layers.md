@@ -81,7 +81,7 @@ PROMOTION_DETECT_GHR_DIR=~/.ghr promotion-detect --dry-run
 cargo test -p record-layer
 ```
 
-## 試験
+## テスト
 
 - `crates/record-layer/src/lib.rs`・`hook.rs`・`drift.rs` の単体テスト: 閉語彙、`*` の境界、重なりと漏れ、Write の判定(一時ディレクトリの git リポジトリ、
   linked worktree、`.gitignore`、リポジトリの外のパス、壊れた宣言)、変化の速さの数え方としきい値。
