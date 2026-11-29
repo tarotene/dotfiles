@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  agent-root: pkexec の認証ダイアログに、コマンドの全文を出すための polkit action(docs/agents/pkexec-guard.md)。
+
+  pkexec(1) は、専用の action が無いと org.freedesktop.policykit.exec を使い、ダイアログの文面に cmdline_short を
+  入れる。cmdline_short は 80 文字を超えると中央を省略する(polkit-org/polkit src/programs/pkexec.c、tag 124)ので、
+  承認する人の目に入らない引数が出る。exec.path の注釈で、プログラムごとに専用の action を割り当てると、文面は
+  この <message> になり、$(command_line)(省略なしの全文)を展開できる(pkexec.c の find_action_for_path と、
+  polkitbackendinteractiveauthority.c の get_localized_data_for_challenge)。
+
+  - 対象は crates/pkexec-guard の ALLOWED_TARGETS の 7 本だけ。cargo test が、この exec.path の集合と ALLOWED_TARGETS の
+    一致を検査する。
+  - defaults は 3 つとも auth_admin(auth_admin_keep ではない)。認証は毎回で、保持されない(ONE-SHOT)。
+    org.freedesktop.policykit.exec の既定(allow_active が auth_admin)と同じ強さで、緩めない。
+  - 置き場所: /usr/share/polkit-1/actions/local.dotfiles.agent-root.policy(scripts/install-packages.sh が置く。
+    polkitd はこのディレクトリを監視するので、再起動は要らない)。
+-->
+<policyconfig>
+  <vendor>dotfiles</vendor>
+
+  <action id="local.dotfiles.agent-root.apt-get">
+    <description>Run apt-get as root (requested by a coding agent)</description>
+    <message>Authentication is needed to run `$(command_line)' as the super user</message>
+    <message xml:lang="ja">`$(command_line)' をスーパーユーザーとして実行するには認証が必要です</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/apt-get</annotate>
+  </action>
+
+  <action id="local.dotfiles.agent-root.apt">
+    <description>Run apt as root (requested by a coding agent)</description>
+    <message>Authentication is needed to run `$(command_line)' as the super user</message>
+    <message xml:lang="ja">`$(command_line)' をスーパーユーザーとして実行するには認証が必要です</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/apt</annotate>
+  </action>
+
+  <action id="local.dotfiles.agent-root.dpkg">
+    <description>Run dpkg as root (requested by a coding agent)</description>
+    <message>Authentication is needed to run `$(command_line)' as the super user</message>
+    <message xml:lang="ja">`$(command_line)' をスーパーユーザーとして実行するには認証が必要です</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/dpkg</annotate>
+  </action>
+
+  <action id="local.dotfiles.agent-root.systemctl">
+    <description>Run systemctl as root (requested by a coding agent)</description>
+    <message>Authentication is needed to run `$(command_line)' as the super user</message>
+    <message xml:lang="ja">`$(command_line)' をスーパーユーザーとして実行するには認証が必要です</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/systemctl</annotate>
+  </action>
+
+  <action id="local.dotfiles.agent-root.journalctl">
+    <description>Run journalctl as root (requested by a coding agent)</description>
+    <message>Authentication is needed to run `$(command_line)' as the super user</message>
+    <message xml:lang="ja">`$(command_line)' をスーパーユーザーとして実行するには認証が必要です</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/journalctl</annotate>
+  </action>
+
+  <action id="local.dotfiles.agent-root.udevadm">
+    <description>Run udevadm as root (requested by a coding agent)</description>
+    <message>Authentication is needed to run `$(command_line)' as the super user</message>
+    <message xml:lang="ja">`$(command_line)' をスーパーユーザーとして実行するには認証が必要です</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/udevadm</annotate>
+  </action>
+
+  <action id="local.dotfiles.agent-root.ufw">
+    <description>Run ufw as root (requested by a coding agent)</description>
+    <message>Authentication is needed to run `$(command_line)' as the super user</message>
+    <message xml:lang="ja">`$(command_line)' をスーパーユーザーとして実行するには認証が必要です</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/sbin/ufw</annotate>
+  </action>
+</policyconfig>

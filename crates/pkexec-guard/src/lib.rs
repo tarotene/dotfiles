@@ -20,7 +20,9 @@
 //! 1. **ダイアログに映った文字列 = 実際に root で動く argv。** pkexec(1)
 //!    のダイアログは `cmdline_short`(80 文字を超えると中央を省略する、
 //!    polkit-org/polkit `src/programs/pkexec.c` tag 124)を表示する。
-//!    複合コマンド・展開・引用符・80 文字超はすべて deny する。
+//!    複合コマンド・展開・引用符・80 文字超はすべて deny する。ただし、全文を出す
+//!    専用の polkit action(`config/polkit/agent-root.policy`)が root 所有で入っている
+//!    機体では、`$(command_line)` の省略なしの全文が出るので、80 文字の制限を外す。
 //! 2. **パスワードは同じ uid のパイプを通らない。** `sudo -A`/`-S`/
 //!    `--askpass`/`--stdin`/`SUDO_ASKPASS` の再導入は agent を問わず deny
 //!    する。
@@ -69,8 +71,35 @@ const ALLOWED_TARGETS: &[&str] = &[
 ];
 
 /// pkexec のダイアログ(`cmdline_short`, `src/programs/pkexec.c` tag 124)が
-/// 省略なしで全文を表示できる長さの上限。
+/// 省略なしで全文を表示できる長さの上限。専用の action が入っていない機体の上限で、
+/// 入っている機体では [`full_command_dialog`] が外す。
 const MAX_DISPLAY_LEN: usize = 80;
+
+/// 全文を出す専用の polkit action の置き場所(`scripts/install-packages.sh` が
+/// `config/polkit/agent-root.policy` を置く)。polkitd はこのディレクトリの
+/// `*.policy` だけを読む(`polkitbackendactionpool.c`、tag 124)。
+const AGENT_ROOT_POLICY_PATH: &str = "/usr/share/polkit-1/actions/local.dotfiles.agent-root.policy";
+
+/// `target` に専用の action が割り当てられ、ダイアログが省略なしの全文
+/// (`$(command_line)`)を出す機体か。ポリシーのファイルが root 所有で、group/other から
+/// 書き込めず、`target` への `exec.path` の注釈と `$(command_line)` の展開を含むときだけ真。
+/// 入っていない機体は偽で、80 文字の制限が残る(安全側に落ちる)。
+fn full_command_dialog(target: &str, fs: &dyn PathMeta) -> bool {
+    let path = Path::new(AGENT_ROOT_POLICY_PATH);
+    if fs.uid(path).is_none() || !is_locked_down_chain(path, fs) {
+        return false;
+    }
+    let Some(text) = fs.read(path) else {
+        return false;
+    };
+    // 先頭の説明コメントに同じ語が出ても数えない(`<policyconfig>` より後だけを見る)。
+    let Some((_, text)) = text.split_once("<policyconfig>") else {
+        return false;
+    };
+    text.contains(&format!(
+        "<annotate key=\"org.freedesktop.policykit.exec.path\">{target}</annotate>"
+    )) && text.contains("$(command_line)")
+}
 
 /// group / other 書き込みビットのマスク(0o020 | 0o002)。
 const GROUP_OR_OTHER_WRITABLE: u32 = 0o022;
@@ -87,6 +116,8 @@ trait PathMeta {
     fn uid(&self, path: &Path) -> Option<u32>;
     /// 存在しなければ `None`。
     fn mode(&self, path: &Path) -> Option<u32>;
+    /// ファイルの中身。読めなければ `None`。
+    fn read(&self, path: &Path) -> Option<String>;
 }
 
 struct RealFs;
@@ -110,6 +141,10 @@ impl PathMeta for RealFs {
     fn mode(&self, path: &Path) -> Option<u32> {
         use std::os::unix::fs::MetadataExt;
         std::fs::symlink_metadata(path).ok().map(|m| m.mode())
+    }
+
+    fn read(&self, path: &Path) -> Option<String> {
+        std::fs::read_to_string(path).ok()
     }
 }
 
@@ -212,10 +247,12 @@ fn validate_pkexec(words: &[String], fs: &dyn PathMeta) -> Result<(), String> {
     }
 
     let display_len = words.iter().map(String::len).sum::<usize>() + words.len().saturating_sub(1);
-    if display_len > MAX_DISPLAY_LEN {
+    if display_len > MAX_DISPLAY_LEN && !full_command_dialog(target, fs) {
         return Err(format!(
             "コマンド表示が {display_len} 文字あり、pkexec の認証ダイアログの \
-             省略なし表示上限({MAX_DISPLAY_LEN} 文字)を超えています"
+             省略なし表示上限({MAX_DISPLAY_LEN} 文字)を超えています。全文を出す専用の \
+             polkit action({AGENT_ROOT_POLICY_PATH})がこの機体に無いので、上限が残っています \
+             (本人が scripts/install-packages.sh を実行すると入ります)"
         ));
     }
 
@@ -786,7 +823,15 @@ mod tests {
     use serde_json::json;
     use std::collections::HashMap;
 
-    struct FakeFs(HashMap<&'static str, (u32, u32)>);
+    /// `.0` は (所有者の uid, モード)、`.1` はファイルの中身。
+    struct FakeFs(
+        HashMap<&'static str, (u32, u32)>,
+        HashMap<&'static str, String>,
+    );
+
+    /// 全文を出す専用 action(`config/polkit/agent-root.policy`)の中身。実ファイルと
+    /// 同じものを、テストの入力にもする(`include_str!`)。
+    const AGENT_ROOT_POLICY: &str = include_str!("../../../config/polkit/agent-root.policy");
 
     impl FakeFs {
         fn new() -> Self {
@@ -800,11 +845,29 @@ mod tests {
             for t in ALLOWED_TARGETS {
                 m.insert(*t, (0, 0o755));
             }
-            FakeFs(m)
+            FakeFs(m, HashMap::new())
         }
 
         fn with(mut self, path: &'static str, uid: u32, mode: u32) -> Self {
             self.0.insert(path, (uid, mode));
+            self
+        }
+
+        /// 全文を出す専用 action を、root 所有の 0644 で置いた機体。
+        fn with_agent_root_policy(self, content: &str) -> Self {
+            self.with_file(AGENT_ROOT_POLICY_PATH, 0, 0o644, content)
+        }
+
+        fn with_file(mut self, path: &'static str, uid: u32, mode: u32, content: &str) -> Self {
+            for d in [
+                "/usr/share",
+                "/usr/share/polkit-1",
+                "/usr/share/polkit-1/actions",
+            ] {
+                self.0.entry(d).or_insert((0, 0o755));
+            }
+            self.0.insert(path, (uid, mode));
+            self.1.insert(path, content.to_string());
             self
         }
     }
@@ -815,6 +878,9 @@ mod tests {
         }
         fn mode(&self, path: &Path) -> Option<u32> {
             self.0.get(path.to_str()?).map(|(_, m)| *m)
+        }
+        fn read(&self, path: &Path) -> Option<String> {
+            self.1.get(path.to_str()?).cloned()
         }
     }
 
@@ -923,6 +989,96 @@ mod tests {
         let cmd = format!("/usr/bin/pkexec /usr/bin/systemctl {long_arg}");
         assert!(cmd.len() > 80);
         assert!(check_claude(&cmd, &fs).is_some());
+    }
+
+    fn long_systemctl_command() -> String {
+        let long_arg = "-".to_string() + &"x".repeat(120);
+        format!("/usr/bin/pkexec /usr/bin/systemctl {long_arg}")
+    }
+
+    #[test]
+    fn allows_a_long_command_when_the_full_text_action_is_installed() {
+        // 専用の action が入っている機体では、ダイアログが `$(command_line)` の全文を出すので、
+        // 80 文字の制限は要らない。
+        let fs = FakeFs::new().with_agent_root_policy(AGENT_ROOT_POLICY);
+        let cmd = long_systemctl_command();
+        assert!(cmd.len() > MAX_DISPLAY_LEN);
+        assert!(check_claude(&cmd, &fs).is_none());
+    }
+
+    #[test]
+    fn keeps_the_limit_when_the_full_text_action_is_missing() {
+        let fs = FakeFs::new();
+        let d = check_claude(&long_systemctl_command(), &fs).expect("deny されるはず");
+        let reason = format!("{d:?}");
+        assert!(reason.contains("install-packages.sh"), "{reason}");
+    }
+
+    #[test]
+    fn keeps_the_limit_when_the_policy_is_not_trusted() {
+        let cmd = long_systemctl_command();
+        // 所有者が root でない、group/other から書き込める。
+        let fs = FakeFs::new().with_file(AGENT_ROOT_POLICY_PATH, 1000, 0o644, AGENT_ROOT_POLICY);
+        assert!(check_claude(&cmd, &fs).is_some());
+        let fs = FakeFs::new().with_file(AGENT_ROOT_POLICY_PATH, 0, 0o666, AGENT_ROOT_POLICY);
+        assert!(check_claude(&cmd, &fs).is_some());
+        // 親のディレクトリが書き込める。
+        let fs = FakeFs::new()
+            .with_agent_root_policy(AGENT_ROOT_POLICY)
+            .with("/usr/share/polkit-1/actions", 0, 0o777);
+        assert!(check_claude(&cmd, &fs).is_some());
+    }
+
+    #[test]
+    fn keeps_the_limit_when_the_policy_does_not_cover_the_target() {
+        // 別の命令の action だけを持つポリシーや、全文を出さない文面は、制限を外さない。
+        let only_apt_get = r#"<policyconfig><annotate key="org.freedesktop.policykit.exec.path">/usr/bin/apt-get</annotate> $(command_line)"#;
+        let fs = FakeFs::new().with_agent_root_policy(only_apt_get);
+        assert!(check_claude(&long_systemctl_command(), &fs).is_some());
+        let no_expansion = r#"<policyconfig><annotate key="org.freedesktop.policykit.exec.path">/usr/bin/systemctl</annotate> $(cmdline_short)"#;
+        let fs = FakeFs::new().with_agent_root_policy(no_expansion);
+        assert!(check_claude(&long_systemctl_command(), &fs).is_some());
+    }
+
+    #[test]
+    fn agent_root_policy_covers_exactly_the_allowlist() {
+        // `config/polkit/agent-root.policy` の exec.path の集合 = ALLOWED_TARGETS(単一の許可リストの写し)。
+        // 先頭の説明コメントは数えない。
+        let body = AGENT_ROOT_POLICY
+            .split_once("<policyconfig>")
+            .expect("<policyconfig> がある")
+            .1;
+        let mut in_policy: Vec<&str> = body
+            .split("<annotate key=\"org.freedesktop.policykit.exec.path\">")
+            .skip(1)
+            .filter_map(|rest| rest.split_once("</annotate>").map(|(p, _)| p))
+            .collect();
+        in_policy.sort_unstable();
+        let mut allowed: Vec<&str> = ALLOWED_TARGETS.to_vec();
+        allowed.sort_unstable();
+        assert_eq!(in_policy, allowed);
+        // どの action も、省略なしの全文を展開し、毎回の認証(auth_admin。_keep ではない)を求める。
+        assert_eq!(body.matches("<message>").count(), ALLOWED_TARGETS.len());
+        assert_eq!(
+            body.matches("$(command_line)").count(),
+            2 * ALLOWED_TARGETS.len() // 英語と日本語の message
+        );
+        for key in ["allow_any", "allow_inactive", "allow_active"] {
+            assert_eq!(
+                body.matches(&format!("<{key}>auth_admin</{key}>")).count(),
+                ALLOWED_TARGETS.len(),
+                "{key}"
+            );
+        }
+        assert!(!body.contains("_keep"));
+    }
+
+    #[test]
+    fn every_allowed_target_is_covered_by_the_shipped_policy() {
+        for t in ALLOWED_TARGETS {
+            let fs = FakeFs::new().with_agent_root_policy(AGENT_ROOT_POLICY);
+            assert!(full_command_dialog(t, &fs), "{t}");
+        }
     }
 
     #[test]
