@@ -6,15 +6,15 @@
 //! - **生存の記録**: タイトル `ledger-heartbeat`・ラベル `ledger-status` の open な Issue の本文を、
 //!   [`render_body`] の書式で全面的に書き換える(`asof` と、wrap-up inbox の open 件数のプロジェクト別)。
 //! - **逆向きの確認**: タイトル `ledger-digest`・ラベル `ledger-status` の Issue の最新のコメントが
-//!   [`DIGEST_STALE_SECS`] より古い(Issue が無い・コメントが無いを含む)なら、Herdr で本人に知らせる。
+//!   [`DIGEST_STALE_SECS`] より古い(Issue がない・コメントがないを含む)なら、Herdr で本人に知らせる。
 //!   通知は 1 日 1 回([`Notified::AlreadyToday`])。
 //!
 //! 台帳のリポジトリは非公開で、名前はこのリポジトリに書かない。端末ローカルの設定
-//! (`$XDG_CONFIG_HOME/ledger-heartbeat/target`、無ければ `~/.config/ledger-heartbeat/target`、
-//! 1 行 `OWNER/REPO`)から読む。ファイルが無ければ機能は無効で、何もしない。
+//! (`$XDG_CONFIG_HOME/ledger-heartbeat/target`、なければ `~/.config/ledger-heartbeat/target`、
+//! 1 行 `OWNER/REPO`)から読む。ファイルがなければ機能は無効で、何もしない。
 //!
 //! 時刻と外部コマンド(`gh`・`herdr`)は引数で渡す。ここは判定と組み立てだけを持ち、プロセス起動は
-//! [`CommandGh`]・[`CommandHerdr`] に閉じる(試験は偽の実装を渡す)。失敗は標準エラーに 1 行出して続け、
+//! [`CommandGh`]・[`CommandHerdr`] に閉じる(テストでは偽の実装を渡す)。失敗は標準エラーに 1 行出して続け、
 //! 日次の他の処理を止めない。
 
 use serde::Deserialize;
@@ -127,7 +127,7 @@ pub fn render_body(now_unix: i64, counts: &BTreeMap<String, usize>) -> String {
     lines.join("\n")
 }
 
-/// 最新のコメントが 36 時間より古い(コメントが無い=`None` を含む)なら `true`。ちょうど 36 時間は古くない。
+/// 最新のコメントが 36 時間より古い(コメントがない=`None` を含む)なら `true`。ちょうど 36 時間は古くない。
 /// 未来の時刻(時計のずれ)は古くない。
 pub fn is_digest_stale(latest_comment_unix: Option<i64>, now_unix: i64) -> bool {
     latest_comment_unix.is_none_or(|t| now_unix - t > DIGEST_STALE_SECS)
@@ -153,7 +153,7 @@ pub fn notice_body(repo: &str, digest_issue: Option<u64>) -> String {
 }
 
 // ---------------------------------------------------------------------------
-// 外部コマンド(試験は偽の実装を渡す)
+// 外部コマンド(テストでは偽の実装を渡す)
 // ---------------------------------------------------------------------------
 
 /// `gh` の呼び出し。成功なら標準出力、失敗なら理由の 1 行。
@@ -219,7 +219,7 @@ pub enum Wrote {
     Written,
     /// 本文が同じなので書かなかった。
     Unchanged,
-    /// `ledger-heartbeat` の Issue が無い(端末側からは作らない)。
+    /// `ledger-heartbeat` の Issue がない(端末側からは作らない)。
     NoIssue,
     /// open 件数を数えられない(vault を宣言していない・読めない機体)ので、書かなかった。
     NoCounts,
@@ -230,13 +230,13 @@ pub enum Wrote {
 /// 逆向きの確認の結末。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Notified {
-    /// 最新のコメントが 36 時間以内で、通知は要らない。
+    /// 最新のコメントが 36 時間以内で、通知は不要。
     Fresh,
     /// 古いが、今日はもう通知した。
     AlreadyToday,
     /// 古く、通知した(Herdr が `shown: true` を返した)。
     Shown,
-    /// 古いが、Herdr が出せなかった(前面に無い・無効・起動できない)。次の実行で再試行する。
+    /// 古いが、Herdr が出せなかった(前面にない・無効・起動できない)。次の実行で再試行する。
     NotShown,
     /// 状態を読めなかった(`gh` の失敗など)ので、判断しなかった。
     Failed,
@@ -291,7 +291,7 @@ fn list_status_issues(gh: &dyn Gh, repo: &str) -> Result<Vec<RawIssue>, String> 
     serde_json::from_str(&out).map_err(|e| format!("Issue の一覧を読めない: {e}"))
 }
 
-/// Issue の最新のコメントの作成時刻(unix 秒)。コメントが無ければ `Ok(None)`。
+/// Issue の最新のコメントの作成時刻(unix 秒)。コメントがなければ `Ok(None)`。
 fn latest_comment(gh: &dyn Gh, repo: &str, number: u64) -> Result<Option<i64>, String> {
     let (owner, name) = repo
         .split_once('/')
@@ -314,14 +314,14 @@ fn latest_comment(gh: &dyn Gh, repo: &str, number: u64) -> Result<Option<i64>, S
     let nodes = v
         .pointer("/data/repository/issue/comments/nodes")
         .and_then(|n| n.as_array())
-        .ok_or_else(|| "コメントの応答に nodes が無い".to_string())?;
+        .ok_or_else(|| "コメントの応答に nodes がない".to_string())?;
     let Some(last) = nodes.last() else {
         return Ok(None);
     };
     let created = last
         .get("createdAt")
         .and_then(|c| c.as_str())
-        .ok_or_else(|| "コメントに createdAt が無い".to_string())?;
+        .ok_or_else(|| "コメントに createdAt がない".to_string())?;
     parse_utc(created)
         .map(Some)
         .ok_or_else(|| format!("createdAt を読めない: {created}"))
@@ -363,7 +363,7 @@ pub fn run_digest_check(r: &Run) -> Notified {
 
 fn write_heartbeat(r: &Run, issue: Option<&RawIssue>) -> Wrote {
     let Some(issue) = issue else {
-        eprintln!("promotion-detect: {HEARTBEAT_TITLE} の Issue が無い(端末側からは作らない)。生存の記録を書かない");
+        eprintln!("promotion-detect: {HEARTBEAT_TITLE} の Issue がない(端末側からは作らない)。生存の記録を書かない");
         return Wrote::NoIssue;
     };
     let Some(counts) = r.counts else {
@@ -445,7 +445,7 @@ fn check_digest(r: &Run, issue: Option<&RawIssue>) -> Notified {
 }
 
 // ---------------------------------------------------------------------------
-// 試験
+// テスト
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
@@ -515,7 +515,7 @@ mod tests {
             render_body(NOW, &counts),
             "asof: 2026-11-08T06:00:00Z\ninbox o/a: 1\ninbox o/b: 3"
         );
-        // 件数が 0 の項目は書かない。何も無ければ asof の 1 行だけ(末尾の改行なし)。
+        // 件数が 0 の項目は書かない。何もなければ asof の 1 行だけ(末尾の改行なし)。
         let mut zero = BTreeMap::new();
         zero.insert("o/z".to_string(), 0);
         assert_eq!(render_body(NOW, &zero), "asof: 2026-11-08T06:00:00Z");

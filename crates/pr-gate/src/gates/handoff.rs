@@ -9,7 +9,7 @@
 //! `isDraft == true` かつ本文に `Handoff: #N`(N が open な Issue)があるとき
 //! だけ「Handoff 成立」とみなし、G_link は LINKED 相当・G_CI の block は
 //! advisory に緩める。判定に使う外部状態(isDraft・Issue の open/closed)が
-//! 取得できないときは、緩めずに従来どおりの判定に落とす(fail-closed —
+//! 取得できないときは、緩めずに従来どおりの判定に制限する(fail-closed —
 //! 全ゲートを外す skip ファイルの代替として使われないため)。
 
 use crate::{body, gh};
@@ -18,7 +18,7 @@ use crate::{body, gh};
 pub enum Handoff {
     /// 成立。Issue 番号を持つ。
     Ok(String),
-    /// Handoff 行が無い。
+    /// Handoff 行がない。
     None,
     /// Handoff 行はあるが、Issue が open と確認できない(closed・API 失敗)。
     Unverified,

@@ -189,7 +189,7 @@ fn list_open_orders_by_recurrence_and_set_status_closes_the_cycle() {
     assert!(!serde_json::to_string(&l)
         .unwrap()
         .contains(v.to_str().unwrap()));
-    // text 形式は 回数 / repo / 題名。
+    // text 形式は 回数 / リポジトリ / 題名。
     let r = run_args(gate_in(&e, &v, &p), &["--list-open"]);
     assert_eq!(
         r.stdout,
@@ -229,7 +229,7 @@ fn list_open_orders_by_recurrence_and_set_status_closes_the_cycle() {
     assert!(list(&e, &v, &p, &["--repo", "example/other"]).is_empty());
 
     // 該当なしは失敗。
-    let r = run_args(gate_in(&e, &v, &p), &["--set-status", "無い", "dropped"]);
+    let r = run_args(gate_in(&e, &v, &p), &["--set-status", "ない", "dropped"]);
     assert_eq!(r.code, 1);
     assert!(r.stderr.contains("該当するノートがない"), "{}", r.stderr);
 }
@@ -295,7 +295,7 @@ fn session_start_counts_open_notes_and_leftover_lines_for_this_project() {
 }
 
 /// as-code 化の候補(兆候・手段・既存手段を構造で持つ)は、retro の行から Inbox のノートの frontmatter まで
-/// 構造のまま届き、`--list-open --json` に出る。捨てるには閉じた理由が要る(ADR-1276)。
+/// 構造のまま届き、`--list-open --json` に出る。捨てるには閉じた理由が必要(ADR-1276)。
 #[test]
 fn a_codify_candidate_keeps_its_structure_and_needs_a_reason_to_be_dropped() {
     let e = Env::new();
@@ -382,13 +382,13 @@ fn a_plain_finding_can_still_be_dropped_without_a_reason() {
         &e,
         &v,
         &p,
-        &line("旧い気づき", "d", "2026-10-09T09:00:00+09:00"),
+        &line("古い気づき", "d", "2026-10-09T09:00:00+09:00"),
     );
     let r = run_args(
         gate_in(&e, &v, &p),
-        &["--set-status", "旧い気づき", "dropped"],
+        &["--set-status", "古い気づき", "dropped"],
     );
     assert_eq!(r.code, 0, "{}", r.stderr);
-    let n = note(&v, "旧い気づき.md");
+    let n = note(&v, "古い気づき.md");
     assert!(!n.contains("drop_reason"), "{n}");
 }

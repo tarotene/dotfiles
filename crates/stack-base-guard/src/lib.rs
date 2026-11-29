@@ -211,7 +211,7 @@ pub fn parse_pr_tokens(tok: &[String], heredoc_bodies: &str) -> PrFlags {
     if has_hd && !heredoc_bodies.is_empty() {
         body_texts.push(heredoc_bodies.to_string());
     }
-    // `$(printf '%s\n' "${body_texts[@]}")` — 末尾の改行は落ちる。
+    // `$(printf '%s\n' "${body_texts[@]}")` — 末尾の改行は除かれる。
     if !body_texts.is_empty() {
         f.body_text = command_substitution(&body_texts.join("\n"));
     }
@@ -234,7 +234,7 @@ pub struct PrRow {
 
 static JSON_NULL: Value = Value::Null;
 
-/// jq の `.key`: null は null、object は値(無ければ null)、それ以外はエラー。
+/// jq の `.key`: null は null、object は値(なければ null)、それ以外はエラー。
 fn jq_index<'a>(v: &'a Value, k: &str) -> Result<&'a Value, ()> {
     match v {
         Value::Null => Ok(&JSON_NULL),
@@ -504,7 +504,7 @@ fn judge_merge(kind: Kind, project: &Path, tokens: &[String]) -> Option<String> 
 const CHAIN_SEP: char = ':';
 
 /// 台帳の 1 行から、`nwo` のリポジトリのブランチ名を取り出す。別リポジトリの行は
-/// None、区切りの無い行(リポジトリ不明の旧形式)はそのままブランチ名として返す。
+/// None、区切りのない行(リポジトリ不明の旧形式)はそのままブランチ名として返す。
 fn chain_branch_for(record: &str, nwo: &str) -> Option<String> {
     match record.split_once(CHAIN_SEP) {
         Some((repo, branch)) => (repo == nwo).then(|| branch.to_string()),
@@ -658,7 +658,7 @@ impl Guard {
             return None; // このセッションでの初回 PR -> 通す
         }
 
-        // 対象リポジトリの記録だけを読む。区切りの無い行は、この記録形式より前に
+        // 対象リポジトリの記録だけを読む。区切りのない行は、この記録形式より前に
         // 書かれたもの(リポジトリ不明)で、どのリポジトリにも一致するとみなす。
         let live: Vec<String> = ledger
             .records(self.sid())
@@ -803,7 +803,7 @@ fn find_nearest_ancestor_pr(
 /// 1. 対象のリポジトリが、手元のプロジェクトのリポジトリである(`-R` で別のリポジトリを指すときは、
 ///    同名のブランチが手元にあっても別物なので置き換えない)。
 /// 2. 対象 PR の head ブランチが、手元の現在のブランチである。
-/// 3. `HEAD` が push 済みである(上流の追跡 ref、無ければ `origin/<ブランチ>` と等しい)。載せ替えたが
+/// 3. `HEAD` が push 済みである(上流の追跡 ref、なければ `origin/<ブランチ>` と等しい)。載せ替えたが
 ///    まだ push していないときは、GitHub 上の PR の実体と食い違うので置き換えない。
 ///
 /// どれか 1 つでも成り立たなければ `row.oid` のまま(従来と同じ)。
@@ -890,12 +890,12 @@ fn in_work_tree(dir: &Path) -> bool {
 ///
 /// - Claude: project は `input.cwd`(git work tree のとき)→ `CLAUDE_PROJECT_DIR`
 ///   の順(#538: `CLAUDE_PROJECT_DIR` はセッション全体で固定なので、別
-///   リポジトリを scratchpad 等に clone して `--repo` 無しで `gh pr create`
+///   リポジトリを scratchpad 等に clone して `--repo` なしで `gh pr create`
 ///   すると元のプロジェクトのリモートへ誤解決していた)。`Bash` と
 ///   `mcp__github*` を見る。
 /// - Codex: project は `input.cwd` だけ。MCP tool 名の命名規則が Codex 側で
 ///   未確認(#161)なので `Bash` だけを見る。
-/// - Copilot: bash 版に adapter が無かったので何もしない。
+/// - Copilot: bash 版に adapter がなかったので何もしない。
 pub fn check(call: &ToolCall) -> Option<String> {
     let cwd = || {
         jq_r_path(&call.raw, &["cwd"])
@@ -1061,7 +1061,7 @@ mod tests {
         // 積みでない PR(chain が自分だけ)
         let single = r#"[{"number":9,"headRefName":"x","baseRefName":"main"}]"#;
         assert!(merge_verdict(single, "9", panics).is_none());
-        // 一覧に無い PR・読めない一覧は判定不能で通す
+        // 一覧にない PR・読めない一覧は判定不能で通す
         assert!(merge_verdict(CHAIN3, "99", panics).is_none());
         assert!(merge_verdict("not json", "3", panics).is_none());
         // stacks が取れなければ通す(fail-open)

@@ -85,7 +85,7 @@ fn is_code(path: &Path, exts: &[String]) -> bool {
 }
 
 /// `cmd-hashes.jsonl` のテキストから、このセッションの行を取り出す。sid の部分一致で先に絞ってから
-/// JSON を読む(ファイルは全セッション分で、数 MB まで育つ)。`shape` の欄が無い行は形なし。
+/// JSON を読む(ファイルは全セッション分で、数 MB まで育つ)。`shape` の欄がない行は形なし。
 pub fn parse_records(log: &str, sid: &str) -> Vec<Record> {
     log.lines()
         .filter(|l| l.contains(sid))
@@ -244,7 +244,7 @@ mod tests {
 
     #[test]
     fn a_plain_repeat_does_not_fire() {
-        // cargo test のやり直し: 同じハッシュが何回でも、形が無ければ痕跡ではない。
+        // cargo test のやり直し: 同じハッシュが何回でも、形がなければ痕跡ではない。
         let recs: Vec<Record> = (0..5).map(|_| rec("aaaaaaaaaaaaaaaa", &[])).collect();
         let t = Traces::analyze(vec![], &recs, v());
         assert!(!t.fires(v()));
@@ -323,7 +323,7 @@ mod tests {
         std::fs::write(clone.join("vite.config.ts"), "export default {}").unwrap();
         std::fs::write(clone.join("eslint.config.mjs"), "export default []").unwrap();
         assert!(scratch_code_files(d.path(), &exts).is_empty());
-        // clone でないディレクトリ(.git が無い)の中のコードは、従来どおり数える。
+        // clone でないディレクトリ(.git がない)の中のコードは、従来どおり数える。
         let own = d.path().join("own");
         std::fs::create_dir(&own).unwrap();
         std::fs::write(own.join("mine.py"), "print(1)").unwrap();

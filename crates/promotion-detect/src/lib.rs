@@ -255,7 +255,7 @@ pub fn repo_slug(nwo: &str) -> String {
 // ---------------------------------------------------------------------------
 
 /// `issue-inbox --add` に渡す1行JSON。`repo` を必ず付ける: timer から動くときは作業ディレクトリが
-/// `$HOME` で、`--add` が repo を取り違える(jsonl のファイル名由来の値になる)。
+/// `$HOME` で、`--add` がリポジトリを取り違える(jsonl のファイル名由来の値になる)。
 pub fn inbox_line(title: &str, detail: &str, repo: &str) -> String {
     serde_json::json!({ "title": title, "detail": detail, "repo": repo }).to_string()
 }
@@ -324,7 +324,7 @@ pub fn demotion_detail(c: &DemotionCandidate) -> String {
 
 use issue_inbox::codify::Vocabulary;
 
-/// Inbox のノートのうち、as-code 化の候補(`signal` を持つもの)の、較正に要る欄。
+/// Inbox のノートのうち、as-code 化の候補(`signal` を持つもの)の、較正に必要な欄。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SignalNote {
     pub signal: String,
@@ -364,10 +364,10 @@ fn reasons_text(notes: &[&SignalNote]) -> String {
 ///
 /// - 却下が続く兆候: 却下 `min_dropped` 件以上かつ却下率 `drop_ratio` 以上、または `misread-signal` が
 ///   `misread_min` 件以上 → 兆候の定義(`look_for`・既定の段)を直す候補。
-/// - `unclassified` が `unclassified_min` 件以上 → 語彙に足す候補。
+/// - `unclassified` が `unclassified_min` 件以上 → 語彙に追加する候補。
 /// - `existing-suffices` の却下が全兆候で `existing_suffices_min` 件以上 → 既存手段の探索が浅い。
 ///
-/// 兆候の `since` より前に初出のノートは数えない(定義を直したら数え直す)。語彙に無い兆候は無視する。
+/// 兆候の `since` より前に初出のノートは数えない(定義を直したら数え直す)。語彙にない兆候は無視する。
 /// 本文には件数と理由の id だけを書く(ノートの中身は書かない)。
 pub fn calibrate(notes: &[SignalNote], vocab: &Vocabulary) -> Vec<(String, String)> {
     let cal = &vocab.calibration;
@@ -388,10 +388,10 @@ pub fn calibrate(notes: &[SignalNote], vocab: &Vocabulary) -> Vec<(String, Strin
             let mine: Vec<&SignalNote> = mine.into_iter().filter(|n| n.status == "open").collect();
             if mine.len() >= cal.unclassified_min as usize {
                 out.push((
-                    "語彙に足す兆候の候補: どれにも入らない気づきが溜まっています(ADR-1276)".to_string(),
+                    "語彙に追加する兆候の候補: どれにも入らない気づきが溜まっています(ADR-1276)".to_string(),
                     format!(
                         "兆候 `unclassified`(どれにも入らない)の候補が {} 件あります。同じ種類のものがあれば、\
-                         `config/agents/codify-signals/vocabulary.json` に兆候として足す。",
+                         `config/agents/codify-signals/vocabulary.json` に兆候として追加する。",
                         mine.len()
                     ),
                 ));
@@ -507,7 +507,7 @@ pub fn mail_check_detail(items: &[MailDiscrepancy]) -> String {
     )
 }
 
-/// 検査そのものを実行できなかった(道具が無い・vault を読めない・食い違いの行を読めない)。
+/// 検査そのものを実行できなかった(道具がない・vault を読めない・食い違いの行を読めない)。
 /// 黙って飛ばすと、検査が回っていないことに誰も気づかないので、候補として出す。
 pub fn mail_check_failed_title() -> String {
     "vault の mail の状態の整合を読めませんでした(`worklog mail check` の失敗)".to_string()
@@ -598,14 +598,14 @@ mod tests {
 
     #[test]
     fn parse_mail_check_reads_only_the_discrepancy_lines() {
-        let out = "食い違い\tgmail:t1/r1\t遷移が語彙に無い\nread\tgmail:t2/r2\t別の行\n食い違い\tgmail:t3/r3\t終端の行が消えた(控え: closed / 今: -)\n食い違い\t欠けた行\n";
+        let out = "食い違い\tgmail:t1/r1\t遷移が語彙にない\nread\tgmail:t2/r2\t別の行\n食い違い\tgmail:t3/r3\t終端の行が消えた(控え: closed / 今: -)\n食い違い\t欠けた行\n";
         let items = parse_mail_check(out);
         assert_eq!(
             items,
             vec![
                 MailDiscrepancy {
                     key: "gmail:t1/r1".to_string(),
-                    message: "遷移が語彙に無い".to_string()
+                    message: "遷移が語彙にない".to_string()
                 },
                 MailDiscrepancy {
                     key: "gmail:t3/r3".to_string(),
@@ -807,7 +807,7 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&line).unwrap();
         assert_eq!(v["title"], "t");
         assert_eq!(v["detail"], "d");
-        // timer から動くとき、`--add` が repo を取り違えないように、行に repo を持たせる。
+        // timer から動くとき、`--add` がリポジトリを取り違えないように、行にリポジトリを持たせる。
         assert_eq!(v["repo"], "o/r");
     }
 
@@ -902,7 +902,7 @@ mod tests {
         assert!(calibrate(&many(4, "unclassified", "open", ""), vocab).is_empty());
         let found = calibrate(&many(5, "unclassified", "open", ""), vocab);
         assert_eq!(found.len(), 1);
-        assert!(found[0].0.contains("語彙に足す"), "{found:?}");
+        assert!(found[0].0.contains("語彙に追加する"), "{found:?}");
     }
 
     #[test]

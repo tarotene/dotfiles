@@ -47,7 +47,7 @@ fn the_check_reads_the_members_it_is_about() {
     {
         assert!(
             names.contains(&expected),
-            "{expected} が members に無い: {names:?}"
+            "{expected} が members にない: {names:?}"
         );
     }
     assert!(names.len() > 90, "members が少なすぎる: {}", names.len());
@@ -231,7 +231,7 @@ fn the_process_env_check_reads_what_it_is_about() {
         );
     }
     for (path, _) in XDG_EXCEPTIONS.iter().chain(HELPER_EXCEPTIONS) {
-        assert!(sources.iter().any(|s| s.path == *path), "{path} が無い");
+        assert!(sources.iter().any(|s| s.path == *path), "{path} がない");
     }
 }
 
@@ -382,7 +382,7 @@ fn the_selection_check_reads_what_it_is_about() {
 }
 
 /// 原則の表は、語彙が閉じていて、決定の引用は出典のファイルにそのまま含まれ、すべての要件が実在する原則を
-/// 指し、どの要件にも使われない一般の原則が無い(ADR-1708)。
+/// 指し、どの要件にも使われない一般の原則がない(ADR-1708)。
 #[test]
 fn the_principles_table_is_closed_and_every_requirement_is_grounded() {
     let violations = web_principles::check_tree(&repo_root()).expect("read the principles");
@@ -425,7 +425,7 @@ fn the_principles_check_reads_what_it_is_about() {
 }
 
 /// 構造の表は語彙が閉じていて、リポジトリ内のすべての HTML が、語彙にある構造と、整合する軸を宣言する。
-/// 宣言の無いページを足せない(ADR-1711)。
+/// 宣言のないページを追加できない(ADR-1711)。
 #[test]
 fn the_structures_table_is_closed_and_every_html_declares_its_structure() {
     let violations = web_structures::check_tree(&repo_root()).expect("read the structures");

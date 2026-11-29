@@ -13,8 +13,8 @@ pub const CLEANUP_PENDING_THRESHOLD: usize = 10;
 pub const CLEANUP_STALE_DAYS: i64 = vault::LAPSE_AFTER_DAYS / 2;
 
 /// 未裁定の件数 `pending` と、最後の行からいちばん日数がたっている未裁定の経過日数
-/// `oldest_age_days`(vault が無ければ `None`)から、片付けを提案するかを決める。
-/// 前回いつ片付けたかの記録は持たない(新しい記録を足さず、既存の inbox の記録から導く)。
+/// `oldest_age_days`(vault がなければ `None`)から、片付けを提案するかを決める。
+/// 前回いつ片付けたかの記録は持たない(新しい記録を追加せず、既存の inbox の記録から導く)。
 pub fn should_suggest_cleanup(pending: usize, oldest_age_days: Option<i64>) -> bool {
     pending >= CLEANUP_PENDING_THRESHOLD || oldest_age_days.is_some_and(|d| d >= CLEANUP_STALE_DAYS)
 }
@@ -45,7 +45,7 @@ pub fn stop_agent() -> Agent {
 /// Stop hook 本体。`Ok(None)` は素通り、`Ok(Some(Block))` は続けさせる指示、`Err(Fault)` はブロックしない
 /// hook エラー(入力が読めない、移行の失敗)。
 ///
-/// 再入(`stop_hook_active`)の扱いは、段ごとに違う: 振り返りは見ずに検査する(複数往復が要る。上限は
+/// 再入(`stop_hook_active`)の扱いは、段ごとに違う: 振り返りは見ずに検査する(複数往復が必要。上限は
 /// セッション単位のカウンタ)、wrap-up inbox の判定部は立っていたら黙る([`STOP_REENTRY`])。
 pub fn stop_hook(self_path: &str, input: &str) -> StopResult {
     let h = HookJson::parse(input);
@@ -69,7 +69,7 @@ pub fn stop_hook(self_path: &str, input: &str) -> StopResult {
     if let Err(error) = trial::hook(&trial_path, input, false) {
         eprintln!("trial: {error}; pending state retained, retry next input/resume");
     }
-    // レトロは stop_hook_active で抜けない(複数往復が要る。上限はセッション単位の
+    // レトロは stop_hook_active で抜けない(複数往復が必要。上限はセッション単位の
     // カウンタ)。PR を作っていないセッションでは台帳を 1 つ読むだけで何も起きない。
     {
         let sid = h.session_id();
@@ -199,7 +199,7 @@ pub fn gate_main(self_path: &str, args: &[String]) -> i32 {
             | "--set-status"
             | "--mark-filed",
         ) => issue_inbox::gate_main(self_path, args),
-        // 起票の手順書と実行中の印は無くなった(気づきは vault に入り、裁定は my-cleanup)。
+        // 起票の手順書と実行中の印はなくなった(気づきは vault に入り、裁定は my-cleanup)。
         // 未知のフラグは Stop hook として動いてしまうので、無言で通さず、はっきり断る。
         Some(flag @ ("--procedure" | "--chores-begin" | "--chores-end")) => {
             eprintln!(
@@ -248,7 +248,7 @@ mod tests {
         assert!(s.contains("12 open"), "{s}");
         assert!(s.contains("8 day(s) ago"), "{s}");
         assert!(s.contains("only if the user wants it"), "{s}");
-        // vault が無く経過日数を持たないときは、日数の句を出さない。
+        // vault がなく経過日数を持たないときは、日数の句を出さない。
         assert!(!cleanup_suggestion(10, None).contains("day(s)"));
     }
 }

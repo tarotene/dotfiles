@@ -329,7 +329,7 @@ fn a_signal_dropped_again_and_again_is_flagged_from_the_vault() {
     assert!(stdout.contains("form-check の定義を直す候補"), "{stdout}");
     assert!(stdout.contains("one-off×3"), "{stdout}");
     assert!(stdout.contains(r#""repo":"tarotene/dotfiles""#), "{stdout}");
-    // vault が無ければ、較正は何も出さない。
+    // vault がなければ、較正は何も出さない。
     let out = w.run(&[], true);
     assert!(
         out.stdout.is_empty(),
@@ -353,7 +353,7 @@ fn a_mail_discrepancy_in_the_vault_is_flagged() {
         &w.p("worklog"),
         &w.p("worklog.log"),
         1,
-        "食い違い\tgmail:t1/r1\t遷移が語彙に無い\n食い違い\tgmail:t2/r2\t終端の行が消えた(控え: closed / 今: -)\n",
+        "食い違い\tgmail:t1/r1\t遷移が語彙にない\n食い違い\tgmail:t2/r2\t終端の行が消えた(控え: closed / 今: -)\n",
         "",
     );
     let vault = declare_vault(&w);
@@ -400,7 +400,7 @@ fn a_machine_without_a_vault_never_runs_the_mail_check() {
     );
     assert!(
         w.worklog_calls().is_empty(),
-        "vault が無い機体で worklog を呼んだ"
+        "vault がない機体で worklog を呼んだ"
     );
 }
 
@@ -443,7 +443,7 @@ fn an_unchanged_discrepancy_is_not_added_again_on_the_next_day() {
         &w.p("worklog"),
         &w.p("worklog.log"),
         1,
-        "食い違い\tgmail:t1/r1\t遷移が語彙に無い\n",
+        "食い違い\tgmail:t1/r1\t遷移が語彙にない\n",
         "",
     );
     let vault = declare_vault(&w);
@@ -548,7 +548,7 @@ fn a_lapsed_candidate_that_is_still_detected_is_added_again() {
     let vault_str = declare_vault(&w);
     w.run(&[("OBSIDIAN_VAULT", &vault_str)], false);
     assert_eq!(w.add_log().lines().count(), 1, "{}", w.add_log());
-    // 翌日: 変化が無ければ入れ直さない。
+    // 翌日: 変化がなければ入れ直さない。
     w.run(&[("OBSIDIAN_VAULT", &vault_str)], false);
     assert_eq!(w.add_log().lines().count(), 1, "{}", w.add_log());
     // 同じ題の気づきが、open のまま 20 日放置されている。

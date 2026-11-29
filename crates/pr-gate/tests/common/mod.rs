@@ -2,8 +2,8 @@
 //!
 //! 対象は、cargo がビルドした bin。
 //!
-//! 旧 selftest は 1 つの repo を順に書き換えながら全ケースを流していた。ここでは
-//! ケースごとに同じ初期状態の repo を作り直し、そのケースが前提にしていた状態
+//! 旧 selftest は 1 つのリポジトリを順に書き換えながら全ケースを流していた。ここでは
+//! ケースごとに同じ初期状態のリポジトリを作り直し、そのケースが前提にしていた状態
 //! (origin/HEAD・upstream 設定など)だけを明示的に再現する。
 
 #![allow(dead_code)]
@@ -349,7 +349,7 @@ impl Fx {
     }
 
     /// 対象を呼ぶ。`sub` は "stop" / "session-start"。
-    /// 旧い観測形で返す: Stop の block は、標準出力の JSON(`decision: "block"`、終了コード 0)で出るが、
+    /// 古い観測形で返す: Stop の block は、標準出力の JSON(`decision: "block"`、終了コード 0)で出るが、
     /// このテストの約 110 の assert は、終了コード 2 と標準エラー(理由 + 改行)で書かれている。
     /// 輸送そのものは `run_in_raw` と、`stop_block_travels_as_json_on_stdout` が確かめる。
     pub fn run_in(&self, project: &Path, sub: &str, stdin: &str, envs: &[(&str, &str)]) -> Run {

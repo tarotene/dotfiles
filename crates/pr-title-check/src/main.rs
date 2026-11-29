@@ -27,7 +27,7 @@ fn main() -> ExitCode {
 
     let mut title: Vec<u8> = arg.map(OsStringExt::into_vec).unwrap_or_default();
     if title.is_empty() && !std::io::stdin().is_terminal() {
-        // bash の `title="$(cat)"`: NUL は落ち、末尾の改行は全部落ちる。
+        // bash の `title="$(cat)"`: NUL は除かれ、末尾の改行はすべて除かれる。
         let mut buf = Vec::new();
         let _ = std::io::stdin().read_to_end(&mut buf);
         buf.retain(|b| *b != 0);

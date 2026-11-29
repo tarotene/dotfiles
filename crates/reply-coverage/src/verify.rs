@@ -4,11 +4,11 @@
 use crate::store::{Store, StoredThread};
 use crate::text;
 
-/// 保存した会話の有効な新しさ(24 時間)。これより古い全文では、相手の新しい返信を見落としうる。
+/// 保存した会話の有効な新しさ(24 時間)。これより古い全文では、相手の新しい返信を見落とし得る。
 pub const MAX_THREAD_AGE_SECS: u64 = 24 * 3600;
 
 /// 求人・スカウトなどのメッセージを、通知メールで知らせる媒体の差出人の目印(小文字で、差出人の文字列に含まれる語)。
-/// 通知から返信を組むと、Gmail のスレッドには、本人が媒体で送った文が無い(F70)。
+/// 通知から返信を組むと、Gmail のスレッドには、本人が媒体で送った文がない(F70)。
 pub const NOTIFIER_MARKERS: &[&str] = &["linkedin", "lapras", "findy"];
 
 /// Gmail の会話(`gmail:` の id)のうち、相手のメッセージの差出人が、媒体の通知メールのものか。返すのは、当たった目印。
@@ -40,9 +40,9 @@ pub enum Failure {
     NoThread,
     /// 保存した全文が古い。
     StaleThread { age_secs: u64 },
-    /// 媒体(LinkedIn など)の通知メールの会話で、ブラウザで開いた会話の取り込みが無い(F70)。
+    /// 媒体(LinkedIn など)の通知メールの会話で、ブラウザで開いた会話の取り込みがない(F70)。
     NotificationOnly { marker: &'static str },
-    /// この下書き(とこの全文)の検査の記録が無い。
+    /// この下書き(とこの全文)の検査の記録がない。
     Unchecked,
     /// 検査したが不合格だった。
     Failed { unanswered: Vec<String> },
@@ -217,7 +217,7 @@ mod tests {
 
     #[test]
     fn a_media_notification_thread_needs_a_recent_browser_import() {
-        // F70: 通知メールの Gmail のスレッドだけでは、本人が媒体で送った文が無い。ブラウザで読んだ会話の取り込みを求める。
+        // F70: 通知メールの Gmail のスレッドだけでは、本人が媒体で送った文がない。ブラウザで読んだ会話の取り込みを求める。
         let dir = tempfile::tempdir().unwrap();
         let s = Store::at(dir.path());
         let t = thread_from(

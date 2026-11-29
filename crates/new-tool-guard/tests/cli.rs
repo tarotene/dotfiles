@@ -12,7 +12,7 @@ fn git(dir: &Path, args: &[&str]) {
         .arg(dir)
         .arg("-c")
         .arg("core.hooksPath=")
-        // 利用者のグローバル設定(署名など)を拾わない。sandbox の中では `No secret key` で落ちる。
+        // 利用者のグローバル設定(署名など)を拾わない。sandbox の中では `No secret key` で失敗する。
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .args(args)
         .stdout(Stdio::null())
@@ -236,7 +236,7 @@ fn register_rejects_invalid_grammar() {
     assert!(!out.status.success());
 }
 
-/// `run_hook` に環境変数を足せる版。
+/// `run_hook` に環境変数を追加できる版。
 fn run_hook_env(
     repo: &Path,
     home: &Path,
@@ -314,7 +314,7 @@ fn hook_passes_after_register_in_parallel_worktree_with_parent_project_dir() {
 }
 
 /// #661: 相対パスで register しても、絶対パスの Write と一致する。deny 文の
-/// 例も repo 相対で出る(pr-gate.sh の G_prior と同じ書式)。
+/// 例もリポジトリ相対で出る(pr-gate.sh の G_prior と同じ書式)。
 #[test]
 fn hook_matches_relative_register_and_shows_relative_path_in_deny() {
     let repo = init_repo();
@@ -322,7 +322,7 @@ fn hook_matches_relative_register_and_shows_relative_path_in_deny() {
     let repo_path = repo.path().canonicalize().unwrap();
     let target = repo_path.join("scripts/new.sh");
 
-    // 未登録 → deny、メッセージの例は repo 相対。
+    // 未登録 → deny、メッセージの例はリポジトリ相対。
     let stdin = hook_stdin(
         &repo_path,
         target.to_str().unwrap(),
@@ -408,11 +408,11 @@ fn approved_plan_registers_its_existing_means_lines() {
     );
     assert!(
         denied(&run_hook(repo.path(), home.path(), &write)),
-        "対照: 登録が無ければ新規の Cargo.toml は deny される"
+        "対照: 登録がなければ新規の Cargo.toml は deny される"
     );
 
     let plan = format!(
-        "# 計画\n\n## 先行例との対比\n\n- D1: 新しい crate を足す\n  本命: なし — 理由\n  既存手段: {target} — 拡張: crates/herdr-status-advisory(型)\n  軸: 還元 — 句\n\n## 検証\n- テスト\n"
+        "# 計画\n\n## 先行例との対比\n\n- D1: 新しい crate を追加する\n  本命: なし — 理由\n  既存手段: {target} — 拡張: crates/herdr-status-advisory(型)\n  軸: 還元 — 句\n\n## 検証\n- テスト\n"
     );
     let out = run_hook(repo.path(), home.path(), &plan_stdin(repo.path(), &plan));
     assert!(out.stdout.is_empty(), "記録は無出力");
@@ -464,7 +464,7 @@ fn plan_without_the_section_or_other_tools_record_nothing() {
         home.path(),
         &plan_stdin(repo.path(), "# 計画\n\n既存手段: scripts/x.sh — 採用: jq\n"),
     );
-    assert!(ledger_lines(home.path()).is_empty(), "節が無い計画は対象外");
+    assert!(ledger_lines(home.path()).is_empty(), "節がない計画は対象外");
 
     let other = serde_json::json!({
         "hook_event_name": "PostToolUse",

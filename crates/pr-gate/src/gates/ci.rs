@@ -1,7 +1,7 @@
 //! G_CI: 期待集合の取得と判定、および待ち(`pr-checks-wait` と Stop の共通部)。
 //!
 //! 中心不変条件は「揃っていない集合を緑と読まないこと」。次の 3 経路で
-//! `gh pr checks` は「チェックが無い/揃っていない」を「exit 0」で返す。どの経路でも
+//! `gh pr checks` は「チェックがない/揃っていない」を「exit 0」で返す。どの経路でも
 //! 判定をその exit code に置かない — 期待集合をサーバから取り、判定は
 //! [`decide`] が `--json` の取り直しに対して行う:
 //!   1. push 直後で check run がまだ API に現れていない (cli/cli#7401)
@@ -15,7 +15,7 @@
 //! 問わず、赤 1 件で即時)、OK は**期待集合 E**(required の context)の全件が緑に
 //! なった時点で即時(required でないチェックの pending は待たない)。
 //! `gh pr checks --required --watch --fail-fast` では、集約ジョブ(`CI passed`)が
-//! 全ジョブの完了後にしか結果を出さないため、先に落ちたジョブの NG が遅れる。
+//! 全ジョブの完了後にしか結果を出さないため、先に失敗したジョブの NG が遅れる。
 
 use crate::config::Config;
 use crate::jqv::JqError;
@@ -65,11 +65,11 @@ impl Outcome {
 }
 
 /// サーバの ruleset から base ブランチの required_status_checks の context 名一覧を
-/// 取る。`Ok(空)` は ruleset に required_status_checks が無い/base がスコープ外の
+/// 取る。`Ok(空)` は ruleset に required_status_checks がない/base がスコープ外の
 /// 場合(= quiesce モードで報告された全チェックを判定材料にする、区別不要)。
 /// gh api 呼び出し自体の失敗、または応答が非空なのにパースに失敗した場合は
 /// `Err` — 呼び出し側はこれを quiesce に縮退させず block する(#135: この区別が
-/// 無いと、required が実在する状態で一時的な API 障害が起きたとき、揃って
+/// ないと、required が実在する状態で一時的な API 障害が起きたとき、揃って
 /// いない集合を黙って緑と読んでしまう)。
 pub fn expected_contexts(nwo: &str, base: &str) -> Result<Vec<Value>, JqError> {
     let raw = gh::branch_rules(nwo, base).ok_or(JqError)?;
@@ -100,7 +100,7 @@ pub fn parse_expected(raw: &str) -> Result<Vec<Value>, JqError> {
 static RUN_ID_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"/runs/([0-9]+)(?:/|$)").expect("RUN_ID_RE"));
 
-/// チェックの `link` にある workflow run の ID。外部の status context など、無ければ `None`。
+/// チェックの `link` にある workflow run の ID。外部の status context など、なければ `None`。
 fn run_id(check: &Value) -> Option<u64> {
     let link = check.get("link")?.as_str()?;
     RUN_ID_RE.captures(link)?[1].parse().ok()
@@ -111,7 +111,7 @@ fn run_id(check: &Value) -> Option<u64> {
 /// 同じ head に run が重なる(base ブランチの更新で `synchronize` が重ねて飛ぶ)と、先の run は
 /// concurrency で cancel され、その集約ジョブ(`CI passed`)は fail で報告される。新しい run の
 /// 同名のチェックがまだ作られていない間、その古い fail を NG と読むと誤報になる(#1157 で
-/// 実際に起きた)。re-run は同じ run ID のままなので、これで落ちない。run ID の無いチェックは、最新の側に入れる。
+/// 実際に起きた)。re-run は同じ run ID のままなので、これで誤判定しない。run ID のないチェックは、最新の側に入れる。
 fn split_runs(all: Vec<Value>) -> (Vec<Value>, Vec<Value>) {
     let mut newest: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
     for c in &all {
@@ -201,7 +201,7 @@ pub fn stale_failure_note(reported: &str, expected: &[Value]) -> String {
 
 /// 失敗・取消のチェックが、すべて「取り消された run」のものか。`conclusion` は run の ID から run の
 /// conclusion を引く(`cancelled` なら、同じ head の新しい run に置き換えられた run)。失敗の中に、run の
-/// 無いもの(外部の status)が 1 つでもあれば `false`。失敗・取消が 1 つも無ければ `false`。
+/// ないもの(外部の status)が 1 つでもあれば `false`。失敗・取消が 1 つもなければ `false`。
 pub fn failures_are_only_cancelled_runs(
     reported: &str,
     conclusion: impl Fn(u64) -> Option<String>,
@@ -259,7 +259,7 @@ pub enum Verdict {
 ///   即時 NG にはしない: E が全緑なら `Pass`、pending が残る間は待ち、pending が 0 になって
 ///   なお cancel が残るときに `Failed`。
 /// - `expected` が非空で、E ⊆ 報告 かつ E の全件の bucket が pass / skipping なら `Pass`。
-///   E に無いチェックの pending はここでは見ない。
+///   E にないチェックの pending はここでは見ない。
 /// - それ以外は `Wait`。`expected` が空(base が ruleset の対象外)のときは `Pass` を
 ///   返さない — 「揃った」の近似(静止)は状態を持つ [`wait`] の仕事。
 /// - 配列として読めない・要素がオブジェクトでない報告は、緑と読まず `Wait` に倒す
@@ -334,7 +334,7 @@ pub fn decide(expected: &[Value], reported: &str) -> Verdict {
 /// pending が残るなら `Missing`(判定不能)にせず、呼び出し側が `Pending`(待てば変わる)にする
 /// (2026-11-11、25 分かかるジョブの間に時間切れとなり UNKNOWN を返したが、実際はその後に全緑だった)。
 ///
-/// 報告が 1 件も無い間(`reported == 0`)も同じで、出現待ちの上限では確定しない(F77)。PR を作った直後は、
+/// 報告が 1 件もない間(`reported == 0`)も同じで、出現待ちの上限では確定しない(F77)。PR を作った直後は、
 /// workflow が 1 つも登録されていないことがあり、「他のチェックも出ていない」のは出ない証拠にならない
 /// (2026-11-18、PR 作成の直後に実行して、required が報告される前に判定不能で終わった。直後に読むと全緑だった)。
 /// 確定は、全体の時間切れまで待つ。一方、報告が 1 件以上あり、pending が 0 のまま required だけが出ないときは、
@@ -441,7 +441,7 @@ pub fn wait(
         let t = Instant::now();
         let verdict = decide(&expected, &reported);
         // 失敗が、すべて取り消された run(同じ head の新しい run に置き換えられた run)のものなら、
-        // 新しい run のチェックが現れるまで待つ(強制 push の直後は、新しい run のチェックがまだ無く、
+        // 新しい run のチェックが現れるまで待つ(強制 push の直後は、新しい run のチェックがまだなく、
         // 古い run の取消だけが見える)。猶予を過ぎても新しい run が来なければ、本当の NG とする。
         if verdict == Verdict::Failed
             && t < deadline
@@ -593,7 +593,7 @@ mod tests {
         // pending が 0 のまま、出現待ちの上限か時間切れを過ぎたら、起動していないと確定する(報告が 1 件以上)。
         assert!(missing_is_final(&m, 0, 5, true, false));
         assert!(missing_is_final(&m, 0, 5, false, true));
-        // 上限の前は確定しない。未出現が無ければ確定の対象が無い。
+        // 上限の前は確定しない。未出現がなければ確定の対象がない。
         assert!(!missing_is_final(&m, 0, 5, false, false));
         assert!(!missing_is_final(&[], 0, 5, true, true));
     }
@@ -654,7 +654,7 @@ mod tests {
 
     #[test]
     fn stale_run_results_are_ignored() {
-        // 古い run(100)の CI passed は fail、新しい run(200)にはまだ CI passed が無い。
+        // 古い run(100)の CI passed は fail、新しい run(200)にはまだ CI passed がない。
         let e = vec![json!("job-a"), json!("CI passed")];
         let r = r#"[
           {"name":"CI passed","bucket":"fail","link":"https://x/runs/100/job/1","workflow":"CI"},
@@ -673,7 +673,7 @@ mod tests {
           {"name":"x","bucket":"fail","link":"https://x/runs/5/job/1","workflow":"Darwin"},
           {"name":"job-a","bucket":"pass","link":"https://x/runs/200/job/3","workflow":"CI"}]"#;
         assert_eq!(decide(&[json!("job-a")], r), Verdict::Failed);
-        // run ID の無いチェック(外部の status)は残す。
+        // run ID のないチェック(外部の status)は残す。
         let r = r#"[{"name":"ext","bucket":"fail","link":"https://ci.example/b/1","workflow":""}]"#;
         assert_eq!(decide(&[], r), Verdict::Failed);
     }
@@ -711,7 +711,7 @@ mod tests {
         let note = stale_failure_note(r, &e);
         assert!(note.contains("CI passed(run 100)"), "{note}");
         assert!(note.contains("gh run rerun --failed 100"), "{note}");
-        // required でない名前の古い失敗、古い run の無い報告には、注記を付けない。
+        // required でない名前の古い失敗、古い run のない報告には、注記を付けない。
         let r = r#"[
           {"name":"Build","bucket":"fail","link":"https://x/runs/100/job/1","workflow":"CI"},
           {"name":"job-a","bucket":"pass","link":"https://x/runs/200/job/3","workflow":"CI"},
@@ -733,7 +733,7 @@ mod tests {
             "failure".into()
         )));
         assert!(!failures_are_only_cancelled_runs(r, |_| None));
-        // 失敗の中に、run の無いもの(外部の status)が混じる、または失敗が無いなら、待たない。
+        // 失敗の中に、run のないもの(外部の status)が混じる、または失敗がないなら、待たない。
         let r = r#"[
           {"name":"CI passed","bucket":"fail","link":"https://x/runs/100/job/1","workflow":"CI"},
           {"name":"ext","bucket":"fail","link":"https://ci.example/b/1","workflow":""}]"#;

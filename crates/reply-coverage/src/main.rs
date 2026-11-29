@@ -39,7 +39,7 @@ struct Args {
     multi: Vec<(String, String)>,
 }
 
-/// `--flag value` の取り出し。知らない引数は理由つきで失敗にする。
+/// `--flag value` の取り出し。未知の引数は理由つきで失敗にする。
 fn parse(args: &[String], single: &[&str], multi: &[&str]) -> Result<Args, String> {
     let mut out = Args {
         single: std::collections::HashMap::new(),
@@ -47,9 +47,7 @@ fn parse(args: &[String], single: &[&str], multi: &[&str]) -> Result<Args, Strin
     };
     let mut it = args.iter();
     while let Some(a) = it.next() {
-        let name = a
-            .strip_prefix("--")
-            .ok_or(format!("知らない引数です: {a}"))?;
+        let name = a.strip_prefix("--").ok_or(format!("未知の引数です: {a}"))?;
         let val = it
             .next()
             .ok_or(format!("--{name} に値がありません"))?
@@ -61,7 +59,7 @@ fn parse(args: &[String], single: &[&str], multi: &[&str]) -> Result<Args, Strin
         } else if multi.contains(&name) {
             out.multi.push((name.to_string(), val));
         } else {
-            return Err(format!("知らない引数です: {a}"));
+            return Err(format!("未知の引数です: {a}"));
         }
     }
     Ok(out)
@@ -71,11 +69,11 @@ fn need<'a>(
     m: &'a std::collections::HashMap<String, String>,
     k: &str,
 ) -> Result<&'a String, String> {
-    m.get(k).ok_or(format!("--{k} が要ります"))
+    m.get(k).ok_or(format!("--{k} が必要です"))
 }
 
 fn open_store() -> Result<Store, String> {
-    Store::from_env().ok_or("状態の置き場を決められません(HOME が無い)".to_string())
+    Store::from_env().ok_or("状態の置き場を決められません(HOME がない)".to_string())
 }
 
 fn read(path: &str) -> Result<String, String> {
@@ -133,7 +131,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                     println!("保存しました: {saved}");
                     Ok(ExitCode::SUCCESS)
                 }
-                None => Err("get_thread の応答として読めません(messages が無い)".to_string()),
+                None => Err("get_thread の応答として読めません(messages がない)".to_string()),
             }
         }
         "check" => {
@@ -211,7 +209,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
                 dirs.push(PathBuf::from(d));
             }
             if dirs.is_empty() {
-                return Err("--cases(か REPLY_COVERAGE_PRIVATE_CASES)が要ります".to_string());
+                return Err("--cases(か REPLY_COVERAGE_PRIVATE_CASES)が必要です".to_string());
             }
             let mut cases = Vec::new();
             for d in &dirs {
@@ -258,7 +256,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             Ok(ExitCode::SUCCESS)
         }
         "-h" | "--help" => Err(String::new()),
-        other => Err(format!("知らないサブコマンドです: {other}")),
+        other => Err(format!("未知のサブコマンドです: {other}")),
     }
 }
 

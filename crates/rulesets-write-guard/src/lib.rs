@@ -15,7 +15,7 @@
 //!
 //! `crates/gh-edit-allow` と同じ「gh コマンド文字列を静的に解析し、判定
 //! できない入力は素通しに倒す」設計を踏襲する(ADR-0024: github-audit の
-//! ような巨大な既存 bash 資産を source する必要が無い hook は Rust が既定)。
+//! ような巨大な既存 bash 資産を source する必要がない hook は Rust が既定)。
 //! 語分割は `command_inspection::simple_shell::split` を共有する。
 
 use agent_session::escape::RULESETS_WRITE_GUARD;

@@ -12,7 +12,7 @@
 //! (`<repo>/.github/rulesets/quality.json`)と live な branch ruleset の
 //! `required_status_checks` を丸ごと対象にする — required context の正本を対象
 //! リポジトリ自身の宣言に一本化した以上(D1)、実測との整合を検査する対象も
-//! PR title だけに留める理由が無い。
+//! PR title だけに留める理由がない。
 //!
 //! 読むのは `repos/{owner}/{repo}/contents/.github/rulesets/quality.json`、
 //! `repos/{owner}/{repo}/contents/.github/workflows/`(一覧と各ファイル。`ref` は head_sha)、
@@ -27,7 +27,7 @@ pub const USAGE: &str = "\
 usage: rulesets-context-check <owner>/<repo> <head_sha> <default_branch>
 
 <head_sha> の .github/workflows/ 配下の全 workflow から読んだ job の名前(`name:`、
-無ければ job id。matrix・式・reusable workflow の呼び出しは取りうる名前に展開)と、
+なければ job id。matrix・式・reusable workflow の呼び出しは取り得る名前に展開)と、
 次の 2 つを静的に突合する(待たない):
 
   - 宣言: <owner>/<repo>@<head_sha> の .github/rulesets/quality.json の
@@ -63,7 +63,7 @@ pub type Names = BTreeSet<String>;
 const REQUIRED_CONTEXTS_JQ: &str = "[.rules[]? | select(.type == \"required_status_checks\") \
 | .parameters.required_status_checks[]?.context] | unique | .[]";
 
-/// 宣言の context。`Ok(None)` はファイルが無い(404 — まだ播いていない正常な状態で、
+/// 宣言の context。`Ok(None)` はファイルがない(404 — まだ播いていない正常な状態で、
 /// github-audit の rulesets-declaration-missing が担当するので fail-closed にしない)、
 /// `Err` はそれ以外の取得失敗。
 pub fn fetch_declared(gh: &Gh, owner_repo: &str, sha: &str) -> Result<Option<Names>, FetchFailed> {
@@ -105,8 +105,8 @@ pub fn plan_free_private(gh: &Gh, owner_repo: &str) -> bool {
         })
 }
 
-/// `sha` の `.github/workflows/` 配下の全 workflow を読み、job が報告しうる名前を集める。
-/// ディレクトリが無い(404)ときは空。一覧・各ファイルの取得に失敗したら `Err`(fail-closed)。
+/// `sha` の `.github/workflows/` 配下の全 workflow を読み、job が報告し得る名前を集める。
+/// ディレクトリがない(404)ときは空。一覧・各ファイルの取得に失敗したら `Err`(fail-closed)。
 pub fn fetch_job_names(gh: &Gh, owner_repo: &str, sha: &str) -> Result<JobNames, FetchFailed> {
     let ref_arg = format!("ref={sha}");
     let list = gh.api(
@@ -177,7 +177,7 @@ pub fn judge(declared: Option<&Names>, live: &Names, jobs: &JobNames, plan_free:
                     );
                     bullets(&mut v.err, missing);
                     v.err.push(
-                        "  head の .github/workflows/ 配下の job 名(`name:`、無ければ job id)に、この context と一致するものがありません。"
+                        "  head の .github/workflows/ 配下の job 名(`name:`、なければ job id)に、この context と一致するものがありません。"
                             .into(),
                     );
                     v.code = 1;

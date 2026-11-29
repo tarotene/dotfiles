@@ -178,7 +178,7 @@ fn unset_origin_head_is_ignored() {
     assert_eq!(out, "", "origin/HEAD 未設定: 出力なし");
 }
 
-// --- bash 版 selftest に無い配線の回帰(追加)---------------------------------
+// --- bash 版 selftest にない配線の回帰(追加)---------------------------------
 
 #[test]
 fn project_dir_falls_back_to_stdin_cwd() {
@@ -265,7 +265,7 @@ fn a_failed_fetch_says_so_when_the_worktree_is_behind_the_local_tracking_ref() {
 fn a_failed_fetch_is_silent_when_nothing_is_known_to_be_behind() {
     let tmp = tempfile::tempdir().unwrap();
     let (_up, wt) = new_repo_pair(tmp.path(), "nofetch-quiet");
-    // 手元の追跡 ref も HEAD と同じ(遅れの根拠が無い)。fetch できなくても黙る。
+    // 手元の追跡 ref も HEAD と同じ(遅れの根拠がない)。fetch できなくても黙る。
     git(
         &wt,
         &["remote", "set-url", "origin", "/nonexistent-upstream-xyz"],

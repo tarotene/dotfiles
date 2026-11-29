@@ -10,7 +10,7 @@
 //!
 //! - **Stop の block と再入**: Stop の block(`"decision": "block"`)を手で書く文字列と、`stop_hook_active` を読む
 //!   文字列は、`agent-session`(`Reply::render` と `StopInput`)だけが持つ。ほかの crate の `src/` は、
-//!   `StopOutcome` を返し、再入は `Reentry` を宣言する。例外は無い。
+//!   `StopOutcome` を返し、再入は `Reentry` を宣言する。例外はない。
 //!
 //! 検査は、コメントの行と、ファイル末尾のテストの節(`#[cfg(test)]` から後)を読まない。
 //! 例外の一覧は、いずれも**恒久**の例外である。例外のファイルが、もう違反の形を持たないときは、
@@ -30,7 +30,7 @@ const STDIN_CALL: &str = "io::stdin()";
 /// 端末かどうかを調べるだけの行は、読みではない。
 const TERMINAL_CHECK: &str = "is_terminal";
 
-/// 封筒の文字列を持ってよい crate のソース(リポジトリの根からの相対パス)と、その理由。
+/// 封筒の文字列を持ってよい crate のソース(リポジトリのルートからの相対パス)と、その理由。
 /// どれも、返答を**書く**のでなく、外から来た JSON を読む・読み替える。
 pub const ENVELOPE_EXCEPTIONS: &[(&str, &str)] = &[
     (
@@ -78,7 +78,7 @@ pub const STDIN_EXCEPTIONS: &[(&str, &str)] = &[
 /// 検査する Rust のソース 1 つ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Source {
-    /// リポジトリの根からの相対パス(`/` 区切り)。
+    /// リポジトリのルートからの相対パス(`/` 区切り)。
     pub path: String,
     pub text: String,
 }
@@ -108,7 +108,7 @@ fn exception(list: &[(&str, &str)], path: &str) -> bool {
     list.iter().any(|(p, _)| *p == path)
 }
 
-/// 返答の封筒の文字列が、`agent-session` と例外のほかに無いことを検査する。
+/// 返答の封筒の文字列が、`agent-session` と例外のほかにないことを検査する。
 pub fn check_envelope_literals(sources: &[Source]) -> Vec<Violation> {
     let mut out = Vec::new();
     for s in sources.iter().filter(|s| !is_owner(&s.path)) {
@@ -123,7 +123,7 @@ pub fn check_envelope_literals(sources: &[Source]) -> Vec<Violation> {
             (None, true) => out.push(violation(
                 &s.path,
                 format!(
-                    "ENVELOPE_EXCEPTIONS にあるが、`{ENVELOPE_KEY}` の文字列がもう無い。例外から消す"
+                    "ENVELOPE_EXCEPTIONS にあるが、`{ENVELOPE_KEY}` の文字列がもうない。例外から消す"
                 ),
             )),
             _ => {}
@@ -133,7 +133,7 @@ pub fn check_envelope_literals(sources: &[Source]) -> Vec<Violation> {
         if !sources.iter().any(|s| s.path == *path) {
             out.push(violation(
                 path,
-                "ENVELOPE_EXCEPTIONS にあるが、ファイルが無い。例外から消す",
+                "ENVELOPE_EXCEPTIONS にあるが、ファイルがない。例外から消す",
             ));
         }
     }
@@ -149,7 +149,7 @@ fn writes_stop_block(line: &str) -> bool {
 /// `stop_hook_active` を読む文字列。
 const REENTRY_KEY: &str = "stop_hook_active";
 
-/// Stop の block を手で書く文字列と、`stop_hook_active` の読みが、`agent-session` のほかに無いことを検査する。
+/// Stop の block を手で書く文字列と、`stop_hook_active` の読みが、`agent-session` のほかにないことを検査する。
 pub fn check_stop_literals(sources: &[Source]) -> Vec<Violation> {
     let mut out = Vec::new();
     for s in sources.iter().filter(|s| !is_owner(&s.path)) {
@@ -206,12 +206,12 @@ pub fn check_stdin_reads(sources: &[Source]) -> Vec<Violation> {
             (Some(n), false) => out.push(violation(
                 &s.path,
                 format!(
-                    "{n} 行目で標準入力を直接読んでいる。agent_session::entry::read_stdin を呼ぶ(hook でない CLI は STDIN_EXCEPTIONS に理由つきで足す)"
+                    "{n} 行目で標準入力を直接読んでいる。agent_session::entry::read_stdin を呼ぶ(hook でない CLI は STDIN_EXCEPTIONS に理由つきで追加する)"
                 ),
             )),
             (None, true) => out.push(violation(
                 &s.path,
-                "STDIN_EXCEPTIONS にあるが、標準入力の直読みがもう無い。例外から消す",
+                "STDIN_EXCEPTIONS にあるが、標準入力の直読みがもうない。例外から消す",
             )),
             _ => {}
         }
@@ -220,7 +220,7 @@ pub fn check_stdin_reads(sources: &[Source]) -> Vec<Violation> {
         if !sources.iter().any(|s| s.path == *path) {
             out.push(violation(
                 path,
-                "STDIN_EXCEPTIONS にあるが、ファイルが無い。例外から消す",
+                "STDIN_EXCEPTIONS にあるが、ファイルがない。例外から消す",
             ));
         }
     }
@@ -288,7 +288,7 @@ mod tests {
         }
     }
 
-    /// 例外のファイルを、違反の形で足した一覧(例外の「もう無い」「ファイルが無い」を出さないため)。
+    /// 例外のファイルを、違反の形で追加した一覧(例外の「もうない」「ファイルがない」を出さないため)。
     fn with_exceptions(mut v: Vec<Source>, list: &[(&str, &str)], text: &str) -> Vec<Source> {
         for (p, _) in list {
             v.push(src(p, text));
@@ -326,7 +326,7 @@ mod tests {
         assert_eq!(check_envelope_literals(&v), vec![]);
     }
 
-    // ---- 返答の封筒: 負例(検査が実際に落ちること) ----
+    // ---- 返答の封筒: 負例(検査が実際に失敗すること) ----
 
     #[test]
     fn a_handwritten_envelope_is_a_violation() {
@@ -420,7 +420,7 @@ mod tests {
         assert_eq!(check_stop_literals(&v), vec![]);
     }
 
-    // ---- Stop の block と再入: 負例(検査が実際に落ちること) ----
+    // ---- Stop の block と再入: 負例(検査が実際に失敗すること) ----
 
     #[test]
     fn a_handwritten_stop_block_is_a_violation() {

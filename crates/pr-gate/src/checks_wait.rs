@@ -2,7 +2,7 @@
 //!
 //! 判定は Stop の G_CI と同じ [`ci::wait`] を使う(判定の正本は 1 か所)。
 //! `gh pr checks --watch` は使わない: `--required --watch --fail-fast` は、集約ジョブ
-//! (`CI passed`)が全ジョブの完了後にしか結果を出さないので、先に落ちたジョブの NG が
+//! (`CI passed`)が全ジョブの完了後にしか結果を出さないので、先に失敗したジョブの NG が
 //! 遅れ、`--required` を外すと required でないチェックの完了まで待つ(docs/agents/pr-gate.md)。
 //!
 //! 終了コード: 0 = OK、1 = NG、8 = 時間切れで pending(gh の pending と同じ値)、
@@ -134,12 +134,12 @@ pub fn execute(args: &[String], cwd: &Path, cfg: &Config) -> (i32, String) {
     let still_running = ci::pending_names(&w.reported, &[]);
     let o = &w.outcome;
     match o.status {
-        // required が 0 件のとき、Pass は「報告された件数が止まり、pending が無い」だけの quiesce の
+        // required が 0 件のとき、Pass は「報告された件数が止まり、pending がない」だけの quiesce の
         // 結果である。待つ側が「全緑」と読み違えないよう、成功(exit 0)にせず判定不能にする(#1343)。
         // Stop の G_CI は同じ `ci::wait` を使うので、ここだけで分ける。
         Status::Pass if w.expected.is_empty() => unknown(format!(
             "PR #{pr} — required のチェックが 0 件です(base {base} にも既定ブランチにも ruleset の required が\
-             ありません)。報告された {n} 件は pending が無い状態で止まっていますが、required の全緑ではないので\
+             ありません)。報告された {n} 件は pending がない状態で止まっていますが、required の全緑ではないので\
              成功とは読みません。`gh pr checks {pr}` で現在の状態を読んでください"
         )),
         Status::Pass => {

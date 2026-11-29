@@ -1,5 +1,5 @@
 //! `pr-checks-wait`(赤 1 件で即 NG、required 全緑で即 OK の待ち)の統合テスト。
-//! gh はスタブ(tests/common)。`gh pr checks --watch` を呼ぶとスタブが exit 97 で落ちる。
+//! gh はスタブ(tests/common)。`gh pr checks --watch` を呼ぶとスタブが exit 97 で失敗する。
 
 mod common;
 

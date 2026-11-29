@@ -21,7 +21,7 @@ fn main() -> ExitCode {
             if worktree_lease::release(&dir) {
                 println!("lease を外しました");
             } else {
-                println!("外す lease はありません(linked worktree ではないか、lease が無い)");
+                println!("外す lease はありません(linked worktree ではないか、lease がない)");
             }
             ExitCode::SUCCESS
         }

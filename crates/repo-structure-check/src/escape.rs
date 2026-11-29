@@ -8,7 +8,7 @@
 //!   ツリーのどこにも残っていない(参照元を同じ段で直した、という完了の恒久の保証)。旧名は別名として読まない。
 //!
 //! 検査は、`hook_io` と同じく、コメントの行と、ファイル末尾のテストの節を読まない(退役した名前の検査は、
-//! テストとコメントも含めて、ファイル全体を読む)。例外は無い。
+//! テストとコメントも含めて、ファイル全体を読む)。例外はない。
 
 use std::fs;
 use std::path::Path;
@@ -29,7 +29,7 @@ pub const RETIRED: &[(&str, &str)] = &[
     ("--check-plan", "--check"),
 ];
 
-/// 退役した名前を探さない場所(リポジトリの根からの相対パスの接頭辞)。ADR は受理後に変えない履歴で、
+/// 退役した名前を探さない場所(リポジトリのルートからの相対パスの接頭辞)。ADR は受理後に変えない履歴で、
 /// この検査の crate は、退役した名前を列挙する側である。
 const RETIRED_EXEMPT: &[&str] = &["docs/adr/", "crates/repo-structure-check/"];
 
@@ -93,7 +93,7 @@ fn assignment_names(line: &str) -> Vec<String> {
     out
 }
 
-/// 逃げ道の名前の直書きと、`join("skip")` が、`agent-session` のほかに無いことを検査する。
+/// 逃げ道の名前の直書きと、`join("skip")` が、`agent-session` のほかにないことを検査する。
 pub fn check_hatch_literals(sources: &[Source]) -> Vec<Violation> {
     let mut out = Vec::new();
     for s in sources.iter().filter(|s| !is_owner(&s.path)) {
@@ -123,7 +123,7 @@ pub fn check_hatch_literals(sources: &[Source]) -> Vec<Violation> {
     out
 }
 
-/// 検査する 1 ファイル(リポジトリの根からの相対パスと、テキスト全体)。
+/// 検査する 1 ファイル(リポジトリのルートからの相対パスと、テキスト全体)。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TextFile {
     pub path: String,
@@ -168,7 +168,7 @@ pub fn read_text_files(root: &Path) -> Vec<TextFile> {
     out
 }
 
-/// 退役した名前が、ADR とこの検査のほかに無いことを検査する。
+/// 退役した名前が、ADR とこの検査のほかにないことを検査する。
 pub fn check_retired_names(files: &[TextFile]) -> Vec<Violation> {
     let mut out = Vec::new();
     for f in files
@@ -247,7 +247,7 @@ mod tests {
         assert_eq!(check_hatch_literals(&v), vec![]);
     }
 
-    // ---- 表の外の綴り: 負例(検査が実際に落ちること) ----
+    // ---- 表の外の綴り: 負例(検査が実際に失敗すること) ----
 
     #[test]
     fn a_hatch_name_literal_is_a_violation() {
@@ -270,7 +270,7 @@ mod tests {
     fn a_name_equals_one_in_a_message_is_a_violation() {
         let vs = check_hatch_literals(&[src(
             "crates/x/src/lib.rs",
-            "let m = \"やむを得ないときだけ、コマンドに FOO_GUARD_ALLOW=1 を足してください。\";\n",
+            "let m = \"やむを得ないときだけ、コマンドに FOO_GUARD_ALLOW=1 を追加してください。\";\n",
         )]);
         assert_eq!(vs.len(), 1, "{vs:?}");
         assert!(vs[0].detail.contains("FOO_GUARD_ALLOW"), "{}", vs[0].detail);

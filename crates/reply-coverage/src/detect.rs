@@ -1,9 +1,9 @@
 //! 検出: 会話の全文と下書きから、相手の依頼の一覧と、各依頼への応答の有無を出す。
 //!
 //! モデルの出力([`Detection`])は信用せず、[`judge`] が引用の逐語照合で検証してから判定する:
-//! - 依頼の引用が会話の全文に無い → その依頼は捨てる(存在しない依頼に、人が動けない)。
-//! - 「答えた・断った・保留した」の根拠が下書きに無い → 未回答に戻す(根拠の無い「答えた」を通さない)。
-//! - 「先に答え済み・相手が撤回した」の根拠が会話の全文に無い → 未回答に戻す。
+//! - 依頼の引用が会話の全文にない → その依頼は捨てる(存在しない依頼に、人が動けない)。
+//! - 「答えた・断った・保留した」の根拠が下書きにない → 未回答に戻す(根拠のない「答えた」を通さない)。
+//! - 「先に答え済み・相手が撤回した」の根拠が会話の全文にない → 未回答に戻す。
 //!
 //! 見落とし(相手の依頼を挙げ損ねる)は、この照合では防げない。検出の質は `bench` で測る。
 
@@ -44,7 +44,7 @@ pub const SYSTEM: &str = "あなたは、返信の下書きの検査係です。
 - 挙げるのは、**返信の文面で応えるべきもの**: 日程の候補の提示(どれかを選んでほしい)、日程の候補を出してほしいという依頼、質問、書類・情報の送付の依頼、返答の期限。\
 お礼・あいさつ・単なる報告のほか、「ご一読ください」「ご確認ください」「お待ちしております」「当日はよろしくお願いします」のように、返信で触れなくてよい行動の依頼・結びの言葉は挙げません\
 (返信で「確認しました」と答えるよう求めているときを除く)。\n\
-- 会話の最新の 1 通だけでなく、最初のメッセージから全部を読んでください。最初のメッセージの依頼を落とさないこと。\n\
+- 会話の最新の 1 通だけでなく、最初のメッセージから全部を読んでください。最初のメッセージの依頼を取りこぼさないこと。\n\
 - quote は、<thread> からの逐語の抜粋(連続した 1 か所、200 字以内)。言い換え・要約・省略記号は使わないでください。\n\
 - by は依頼した側。本人(me)が出した依頼は by=me にしてください(検査の対象外になります)。\n\
 - status: answered=下書きが答える、declined=下書きが断る、deferred=下書きが「あとで」と理由・時期つきで保留する、\
@@ -114,7 +114,7 @@ pub struct Ask {
 pub struct Verdict {
     pub pass: bool,
     pub asks: Vec<Ask>,
-    /// 引用が会話の全文に無く、捨てた依頼の数。
+    /// 引用が会話の全文になく、捨てた依頼の数。
     pub dropped: usize,
     pub apology_needed: bool,
     pub apology_present: bool,
@@ -133,7 +133,7 @@ impl Verdict {
     }
 }
 
-/// 検出を照合し、合否を決める。合格は、未回答が無く、かつ詫びが要るのに無い、でないこと。
+/// 検出を照合し、合否を決める。合格は、未回答がなく、かつ詫びが必要なのにない、でないこと。
 pub fn judge(det: &Detection, thread_text: &str, draft: &str) -> Verdict {
     let mut asks = Vec::new();
     let mut dropped = 0;
@@ -170,7 +170,7 @@ pub fn judge(det: &Detection, thread_text: &str, draft: &str) -> Verdict {
     let apology_needed = asks.iter().any(|a| a.late && a.status.responded_now());
     let apology_present = det.apology_present && contains_verbatim(draft, &det.apology_evidence);
     // 詫びの有無は助言(`Verdict::apology_missing`)で、合否に入れない。本人の言葉は「軽く詫びてもよい」で、必須ではない。
-    // `late` の判定は検出(LLM)の判断で、実物の会話の計測(2026-11-15)で、保留を「落とした」と読む誤りが出た。
+    // `late` の判定は検出(LLM)の判断で、実物の会話の計測(2026-11-15)で、保留を「取りこぼした」と読む誤りが出た。
     // 誤りで正しい下書きを止めるより、助言として出すほうがよい。
     let pass = asks.iter().all(|a| a.status != Status::Unanswered);
     Verdict {
@@ -277,12 +277,12 @@ mod tests {
 
     #[test]
     fn answered_without_evidence_in_the_draft_is_downgraded() {
-        // 検出が「全部答えた」と偽っても、根拠が下書きに無ければ未回答に戻る。
+        // 検出が「全部答えた」と偽っても、根拠が下書きになければ未回答に戻る。
         let d = det(
             json!([ask(
                 "来週の火曜か水曜に、30 分ほどお電話できますか。",
                 "answered",
-                "下書きに無い文",
+                "下書きにない文",
                 false
             )]),
             None,
@@ -334,7 +334,7 @@ mod tests {
             None,
         );
         let v = judge(&no, thread, draft);
-        // 詫びが要るのに無い → 助言(合否には入れない)。
+        // 詫びが必要なのにない → 助言(合否には入れない)。
         assert!(v.apology_needed && v.apology_missing() && v.pass);
 
         let yes = det(
@@ -344,10 +344,10 @@ mod tests {
         let v = judge(&yes, thread, draft);
         assert!(v.pass && !v.apology_missing());
 
-        // 詫びの根拠が下書きに無ければ、詫びていないものとして扱う(助言が残る)。
+        // 詫びの根拠が下書きになければ、詫びていないものとして扱う(助言が残る)。
         let fake = det(
             json!([ask(q, "answered", "火曜日 10 時でお願いします", true)]),
-            Some("下書きに無い詫び"),
+            Some("下書きにない詫び"),
         );
         assert!(judge(&fake, thread, draft).apology_missing());
     }
@@ -376,7 +376,7 @@ mod tests {
             .unwrap();
         for s in statuses {
             let parsed: Result<Status, _> = serde_json::from_value(s.clone());
-            assert!(parsed.is_ok(), "{s} がスキーマにあるが Status に無い");
+            assert!(parsed.is_ok(), "{s} がスキーマにあるが Status にない");
         }
         assert_eq!(statuses.len(), 6);
     }

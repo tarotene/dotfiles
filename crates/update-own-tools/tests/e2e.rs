@@ -6,12 +6,12 @@ use std::path::Path;
 use std::process::Command;
 
 fn git(dir: &Path, args: &[&str]) -> String {
-    // `-c core.hooksPath=`(空文字)でこの一時 repo に対する git hooks を
+    // `-c core.hooksPath=`(空文字)でこの一時リポジトリに対する git hooks を
     // 常に無効化する(#428): home-manager がホストの ~/.gitconfig に
     // configure する protected-branch guard が `core.hooksPath` 経由で
-    // 効いている環境だと、`main` への直接 commit がこの一時 repo でも
-    // ブロックされ、テストが spurious に落ちる。CI は home-manager 由来の
-    // hook が無いホームで走るため再現しないが、ローカルでは常に効かせる。
+    // 効いている環境だと、`main` への直接 commit がこの一時リポジトリでも
+    // ブロックされ、テストが spurious に失敗する。CI は home-manager 由来の
+    // hook がないホームで走るため再現しないが、ローカルでは常に効かせる。
     let out = Command::new("git")
         .arg("-C")
         .arg(dir)
@@ -23,7 +23,7 @@ fn git(dir: &Path, args: &[&str]) -> String {
             "-c",
             "core.hooksPath=",
             // ホストの ~/.gitconfig が署名を要求していると、gpg-agent に届かない sandbox の中で、
-            // この一時 repo の commit が `No secret key` で落ちる(2026-10-30)。
+            // この一時リポジトリの commit が `No secret key` で失敗する(2026-10-30)。
             "-c",
             "commit.gpgsign=false",
         ])
@@ -169,7 +169,7 @@ fn unknown_name_and_missing_registry_fail() {
 #[test]
 fn url_repo_is_mirrored_into_cache() {
     let f = fixture(r#"["cp", "{dir}/Cargo.toml", "{cache}.installed"]"#);
-    // repo を clone のパスではなく upstream の file:// URL に差し替える
+    // リポジトリを clone のパスではなく upstream の file:// URL に差し替える
     let up = f.clone.parent().unwrap().join("upstream.git");
     let reg = f.home.join(".config/update-own-tools/registry.toml");
     let text = std::fs::read_to_string(&reg).unwrap().replace(

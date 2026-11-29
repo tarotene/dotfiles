@@ -6,7 +6,7 @@
 //!   スクリプトは、同一オリジンの `behavior.js`・`specimen.js` だけを、本体の空の `<script src>` で読み込む(ADR-1703 D2)。
 //! - 第三者の URL(`http://`・`https://`)を持たない。
 //! - 役割の集合(`REQUIRED_ROLES`)のすべてを `data-role` の見本に並べ、`specimen.css` が `var(--役割)` で塗る。
-//! - `components.css` のセレクタが使うクラスのすべてを、見本の HTML が使う(部品を足して見本に載せ忘れない)。
+//! - `components.css` のセレクタが使うクラスのすべてを、見本の HTML が使う(部品を追加して見本に載せ忘れない)。
 //! - `specimen.css` は、色を 16 進で直書きせず、`var()` の名前はすべて正本に宣言がある。
 //! - `lang`・viewport・`title`・`main`・`h1` を持つ。
 
@@ -18,7 +18,7 @@ use crate::manifest::Violation;
 use crate::web_components::{hex_color_lines, var_references, COMPONENTS_PATH};
 use crate::web_variables::{declarations, strip_comments, REQUIRED_ROLES, VARIABLES_PATH};
 
-/// 見本のパス(リポジトリの根から)。
+/// 見本のパス(リポジトリのルートから)。
 pub const HTML_PATH: &str = "config/web/specimen.html";
 /// 見本の配置の CSS。
 pub const CSS_PATH: &str = "config/web/specimen.css";
@@ -163,7 +163,7 @@ pub fn check_specimen(html: &str, css: &str, variables: &str, components: &str) 
         ("<h1", "`<h1>`"),
     ] {
         if !html.contains(needle) {
-            out.push(violation(HTML_PATH, format!("{why}が無い")));
+            out.push(violation(HTML_PATH, format!("{why}がない")));
         }
     }
 
@@ -174,14 +174,14 @@ pub fn check_specimen(html: &str, css: &str, variables: &str, components: &str) 
         if !html.contains(&format!("data-role=\"{short}\"")) {
             out.push(violation(
                 HTML_PATH,
-                format!("役割 `{role}` の見本(`data-role=\"{short}\"`)が無い"),
+                format!("役割 `{role}` の見本(`data-role=\"{short}\"`)がない"),
             ));
         }
         let rule = format!(".swatch[data-role=\"{short}\"] .chip {{ background: var({role}); }}");
         if !flat_css.contains(&rule) {
             out.push(violation(
                 CSS_PATH,
-                format!("役割 `{role}` を `var({role})` で塗る規則が無い"),
+                format!("役割 `{role}` を `var({role})` で塗る規則がない"),
             ));
         }
     }
@@ -200,7 +200,7 @@ pub fn check_specimen(html: &str, css: &str, variables: &str, components: &str) 
         if !declared.contains(&name) {
             out.push(violation(
                 CSS_PATH,
-                format!("{line} 行目: `{name}` は正本 `{VARIABLES_PATH}` に宣言が無い"),
+                format!("{line} 行目: `{name}` は正本 `{VARIABLES_PATH}` に宣言がない"),
             ));
         }
     }
@@ -288,7 +288,7 @@ mod tests {
             "",
         );
         let d = details(&check_specimen(&h, &bad_css, &v, &k));
-        assert!(d.contains("`--ng` を `var(--ng)` で塗る規則が無い"), "{d}");
+        assert!(d.contains("`--ng` を `var(--ng)` で塗る規則がない"), "{d}");
     }
 
     #[test]
@@ -331,7 +331,7 @@ mod tests {
     #[test]
     fn only_the_two_same_origin_scripts_with_an_empty_body_are_allowed() {
         let (h, c, v, k) = real();
-        // 別の名前のスクリプト、外部のスクリプト、インラインの本体は、どれも落ちる。
+        // 別の名前のスクリプト、外部のスクリプト、インラインの本体は、どれも失敗する。
         for bad_script in [
             "<script src=\"other.js\" defer></script>",
             "<script src=\"//cdn.example.com/a.js\" defer></script>",

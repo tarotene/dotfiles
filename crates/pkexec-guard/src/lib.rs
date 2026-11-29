@@ -59,7 +59,7 @@ const PKEXEC_PATH: &str = "/usr/bin/pkexec";
 /// root で実行してよい対象バイナリの閉じた許可リスト(絶対パス)。実装時に
 /// このホスト(vega)で実在を確認済み。`tailscale` は載せない: 導入後に
 /// 実パス(/usr/bin/tailscale)を確認したが、`--operator` 設定済みで日常の
-/// 操作に root が要らないため(docs/agents/pkexec-guard.md、2026-10-07)。
+/// 操作に root が不要なため(docs/agents/pkexec-guard.md、2026-10-07)。
 const ALLOWED_TARGETS: &[&str] = &[
     "/usr/bin/apt-get",
     "/usr/bin/apt",
@@ -151,7 +151,7 @@ impl PathMeta for RealFs {
 /// `path` から `/` まで祖先をたどり、実在する構成要素がすべて root 所有
 /// かつ group/other 書き込み不可であることを確かめる。存在しない構成要素
 /// (これから作られるファイルの親)は読み飛ばす。1 つも実在する構成要素が
-/// 無ければ、何も検証できていないので `false`。
+/// なければ、何も検証できていないので `false`。
 fn is_locked_down_chain(path: &Path, fs: &dyn PathMeta) -> bool {
     let mut checked_any = false;
     for ancestor in path.ancestors() {
@@ -421,7 +421,7 @@ fn contains_pkexec_word(cmd: &str) -> bool {
 /// ケース)まで拾ってしまわないようにするため、[`contains_pkexec_word`]
 /// の語境界判定よりさらに厳密にしている。
 ///
-/// 解析できなかった(複合コマンド等で `words` が無い)場合は、語単位の
+/// 解析できなかった(複合コマンド等で `words` がない)場合は、語単位の
 /// 完全一致を取れないので、[`contains_pkexec_word`] の語境界一致まで
 /// 許容範囲を広げる——`cd /tmp && pkexec ...` のような compound を fail
 /// closed 側に倒す(軸: 検出のみ)ための安全網であり、精度より安全側に
@@ -433,7 +433,7 @@ fn mentions_pkexec(cmd: &str, words: Option<&[String]>) -> bool {
     }
 }
 
-/// 引用符付きヒアドキュメントの本文を、受け手が解釈して実行しうるコマンド
+/// 引用符付きヒアドキュメントの本文を、受け手が解釈して実行し得るコマンド
 /// (シェル類)。これらに流し込む本文は「データ」ではなくコードなので、
 /// [`strip_quoted_heredoc_bodies`] は本文を残す(従来どおり判定の対象)。
 const SHELL_CONSUMERS: &[&str] = &[
@@ -599,7 +599,7 @@ fn strip_quoted_heredoc_bodies(cmd: &str) -> String {
                     for p in pending.drain(..) {
                         loop {
                             if i >= n {
-                                // 終端が無い。何も取り除かない。
+                                // 終端がない。何も取り除かない。
                                 return cmd.to_string();
                             }
                             let line_end = cmd[i..].find('\n').map_or(n, |q| i + q);
@@ -629,7 +629,7 @@ fn strip_quoted_heredoc_bodies(cmd: &str) -> String {
 }
 
 /// `b[start]`(開きの引用符)から、エスケープされていない `close` までを
-/// `out` へ写し、次に読む位置を返す。閉じが無ければ末尾まで写す。
+/// `out` へ写し、次に読む位置を返す。閉じがなければ末尾まで写す。
 fn copy_until_unescaped(b: &[u8], start: usize, close: u8, out: &mut Vec<u8>) -> usize {
     let n = b.len();
     out.push(b[start]);
@@ -1145,7 +1145,7 @@ mod tests {
         // #548 で仕様変更: クォート内の "pkexec" は、その文自体が(展開・
         // リダイレクト無しで)正しく解析できるなら、複合コマンドであっても
         // fail closed にしない——引用符全体が1つの語になり "pkexec" 単体とは
-        // 完全一致しないため、実際の呼び出しに見える文が無いと判定できる。
+        // 完全一致しないため、実際の呼び出しに見える文がないと判定できる。
         // (旧テスト名 denies_pkexec_mention_inside_unrelated_but_unparseable_
         // command。実装時に shell::split_segments を導入した結果、この文は
         // そもそも「解析不能」ではなく「解析できたが完全一致しない」に
@@ -1172,7 +1172,7 @@ mod tests {
     #[test]
     fn still_denies_compound_with_a_genuine_pkexec_invocation_segment() {
         // #548 は誤検知の解消であり、不変条件1(複合コマンド中の実際の
-        // pkexec 呼び出しはダイアログの目に入らない他の文を隠しうる)は
+        // pkexec 呼び出しはダイアログの目に入らない他の文を隠し得る)は
         // 変えない——validate_pkexec が通る文でも、複合の中にある限り deny。
         let fs = FakeFs::new();
         assert!(
@@ -1419,7 +1419,7 @@ mod tests {
             let cmd = format!("{first}\n{DATA_LINE}\nEOF\n");
             assert!(check_claude(&cmd, &fs).is_some(), "{first}");
         }
-        // 終端が無ければ、何も取り除かず従来どおり判定する。
+        // 終端がなければ、何も取り除かず従来どおり判定する。
         let cmd = format!("cat <<'EOF'\n{DATA_LINE}\n");
         assert!(check_claude(&cmd, &fs).is_some());
     }

@@ -2,7 +2,7 @@
 //!
 //! 使い方: `pr-hygiene-check [--json] [--owner <持ち主>]...`
 //!
-//! 終了コード: 0 = すべて clean、1 = 汚れあり、2 = 判定できない(確かな汚れが無く、判定できないものだけが残った。
+//! 終了コード: 0 = すべて clean、1 = 汚れあり、2 = 判定できない(確かな汚れがなく、判定できないものだけが残った。
 //! 持ち主の表・`gh` の失敗・引数の誤りも 2)。
 
 use pr_hygiene_check::{render_json, render_table, run, RealGh, Retry};
@@ -34,9 +34,9 @@ fn main() -> ExitCode {
             "--json" => json = true,
             "--owner" => match args.next() {
                 Some(v) => requested.push(v),
-                None => return fail("--owner に値が無い"),
+                None => return fail("--owner に値がない"),
             },
-            other => return fail(&format!("知らない引数: {other}\n{USAGE}")),
+            other => return fail(&format!("未知の引数: {other}\n{USAGE}")),
         }
     }
 
@@ -58,21 +58,21 @@ fn main() -> ExitCode {
                     .map(String::from)
                     .collect();
                 if same.is_empty() {
-                    return fail("持ち主の表に、この機体の側の持ち主が無い");
+                    return fail("持ち主の表に、この機体の側の持ち主がない");
                 }
                 same
             } else {
                 requested
             }
         }
-        // 持ち主の表を配っていない機体: 規則が無いので、指定された持ち主、無ければログイン中のアカウント自身。
+        // 持ち主の表を配っていない機体: 規則がないので、指定された持ち主、なければログイン中のアカウント自身。
         Ok(None) => {
             if requested.is_empty() {
                 match github_command::exec::gh_ok(&["api", "user", "--jq", ".login"]) {
                     Some(login) if !login.is_empty() => vec![login],
                     _ => {
                         return fail(
-                            "持ち主の表が無く、ログイン名も引けなかった(--owner で指定する)",
+                            "持ち主の表がなく、ログイン名も引けなかった(--owner で指定する)",
                         )
                     }
                 }

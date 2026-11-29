@@ -13,9 +13,9 @@
 //!   hook として: stdin JSON(PreToolUse)
 //!   手動 e2e:   stack-base-guard --check '<コマンド文字列>' [<project-dir>]
 //!               deny なら `deny: <理由>` を出して exit 1、通すなら `pass`。
-//!               セッション ID は環境変数 `SESSION_ID`(無ければ unknown)。
+//!               セッション ID は環境変数 `SESSION_ID`(なければ unknown)。
 //!
-//! 縮退(ADR-0005 の binary-existence gating に倣う): 不正 JSON・git/gh が無い・
+//! 縮退(ADR-0005 の binary-existence gating に倣う): 不正 JSON・git/gh がない・
 //! 判定できない場合は何も出さず exit 0。
 
 use agent_session::cli::{self, Verdict};

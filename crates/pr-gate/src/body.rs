@@ -13,7 +13,7 @@ use std::sync::LazyLock;
 /// よい(`Closes: #10` も公式に解釈される)ので、いずれも受理する。
 /// 出典: docs.github.com「Linking a pull request to an issue」
 ///
-/// issue URL 形式は上記の表には無いが、書かれていれば意図は明白で、これを
+/// issue URL 形式は上記の表にはないが、書かれていれば意図は明白で、これを
 /// MISSING と判定すると gate が誤って止める側に倒れる。受理する。
 static CLOSING_KEYWORD_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
@@ -80,7 +80,7 @@ fn any_line(text: &str, re: &Regex) -> bool {
 
 /// GitHub は **コード内の closing keyword を解釈しない**。fenced code block の中も、
 /// `` `Closes #30` `` のようなインラインのコードスパンの中も無視される。判定前に
-/// 両方落としておかないと、ゲートが「閉じないのに LINKED」と読む — つまり G_link
+/// 両方を除いておかないと、ゲートが「閉じないのに LINKED」と読む — つまり G_link
 /// が防ごうとしているまさにその事故(マージしても Issue が open のまま)を、ゲート
 /// 自身が見逃す側に倒れる。
 ///
@@ -135,7 +135,7 @@ pub enum Link {
 
 /// G_link の判定。
 ///
-/// 「言及があるのに keyword が無い」だけを見る形にはしない。#28/#29 を実質解決
+/// 「言及があるのに keyword がない」だけを見る形にはしない。#28/#29 を実質解決
 /// した PR は Issue に一切言及していなかった — 観測された失敗そのものを通す判定には
 /// 意味がない。参照先 Issue の実在確認もしない(捕まえられるのは「存在しない番号」
 /// だけで、より起きやすい「存在するが別の Issue」は捕まえられない一方、API 呼び出し
@@ -336,7 +336,7 @@ mod tests {
         }
     }
 
-    // --- 以下は移植時に足した、bash の grep/awk との対応の固定 ---
+    // --- 以下は移植時に追加した、bash の grep/awk との対応の固定 ---
 
     #[test]
     fn strip_code_spans_drops_fences_and_spans() {

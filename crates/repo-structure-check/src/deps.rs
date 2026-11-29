@@ -5,11 +5,11 @@
 //!
 //! - **ライブラリ**([`LIBRARIES`])への依存。名前で列挙する(依存される目的の crate)。
 //! - **集約役**([`AGGREGATORS`])からの依存。複数の機能を 1 つの入口にまとめる crate で、名前で列挙する。
-//! - **既知の例外**([`EXCEPTIONS`])。理由つきで、1 件ずつ列挙する。解消したら、例外のほうが落ちる
-//!   (鮮度の検査)。新しい違反を足すには、例外に書くか、共有の仕事をライブラリへ移す。
+//! - **既知の例外**([`EXCEPTIONS`])。理由つきで、1 件ずつ列挙する。解消したら、例外のほうが失敗する
+//!   (鮮度の検査)。新しい違反を追加するには、例外に書くか、共有の仕事をライブラリへ移す。
 //!
 //! 対象は `[dependencies]` と `[build-dependencies]` の `path` の依存(workspace 内)。`[dev-dependencies]` は
-//! 試験の道具なので対象外。
+//! テストの道具なので対象外。
 
 use crate::manifest::Violation;
 use std::collections::BTreeSet;
@@ -20,7 +20,7 @@ use toml::{Table, Value};
 pub const LIBRARIES: &[&str] = &[
     // 責務表の 11 ライブラリ
     "agent-session",
-    // Chrome の専用窓(`--app`)を切り離して開く。`plan-view` と `show-image` が共有する。
+    // Chrome の専用ウィンドウ(`--app`)を切り離して開く。`plan-view` と `show-image` が共有する。
     "app-window",
     "civil-time",
     "command-inspection",
@@ -54,7 +54,7 @@ pub const AGGREGATORS: &[&str] = &[
     "wrapup-stop-gate",
 ];
 
-/// 既知の例外 `(依存する crate, 依存される crate, 理由)`。解消したら消す(鮮度の検査が落ちる)。
+/// 既知の例外 `(依存する crate, 依存される crate, 理由)`。解消したら消す(鮮度の検査が失敗する)。
 pub const EXCEPTIONS: &[(&str, &str, &str)] = &[
     (
         "cmd-hash-log",
@@ -187,7 +187,7 @@ pub fn check(edges: &[(String, String)], members: &[String]) -> Vec<Violation> {
         if !member_set.contains(name) {
             out.push(violation(
                 name,
-                "列挙した crate が workspace に無い(列挙から外す)",
+                "列挙した crate が workspace にない(列挙から外す)",
             ));
         }
     }
@@ -199,7 +199,7 @@ pub fn check(edges: &[(String, String)], members: &[String]) -> Vec<Violation> {
             out.push(violation(
                 from,
                 format!(
-                    "機能 crate `{to}` に依存している(機能 crate は、他の機能 crate に依存しない)。共有の仕事を `docs/agents/agent-libraries.md` のライブラリへ移すか、`deps::EXCEPTIONS` に理由つきで足す"
+                    "機能 crate `{to}` に依存している(機能 crate は、他の機能 crate に依存しない)。共有の仕事を `docs/agents/agent-libraries.md` のライブラリへ移すか、`deps::EXCEPTIONS` に理由つきで追加する"
                 ),
             ));
         }
@@ -270,11 +270,11 @@ t = { path = "../t" }
             member("feature-a", &["feature-b"]),
             member("feature-b", &[]),
         ];
-        // 列挙した crate が実在しないという別の違反を避けるため、列挙の名前を足す。
+        // 列挙した crate が実在しないという別の違反を避けるため、列挙の名前を追加する。
         for n in LIBRARIES.iter().chain(AGGREGATORS) {
             m.push(member(n, &[]));
         }
-        // 例外の鮮度の違反は、この試験の関心の外なので、辺を足して満たす。
+        // 例外の鮮度の違反は、このテストの関心の外なので、辺を追加して満たす。
         let mut e = edges(&m);
         for (f, t, _) in EXCEPTIONS {
             e.push((f.to_string(), t.to_string()));
@@ -310,7 +310,7 @@ t = { path = "../t" }
         for n in LIBRARIES.iter().chain(AGGREGATORS) {
             m.push(member(n, &[]));
         }
-        // 例外の辺が 1 つも無い
+        // 例外の辺が 1 つもない
         let v = check(&edges(&m), &names(&m));
         assert_eq!(v.len(), EXCEPTIONS.len(), "{v:?}");
         assert!(
@@ -323,7 +323,7 @@ t = { path = "../t" }
     fn an_unlisted_library_name_is_a_violation() {
         let v = check(&[], &["only-this".to_string()]);
         assert!(
-            v.iter().any(|x| x.detail.contains("workspace に無い")),
+            v.iter().any(|x| x.detail.contains("workspace にない")),
             "{v:?}"
         );
     }

@@ -52,7 +52,7 @@ fn is_scope_byte(b: u8) -> bool {
 
 /// 1 行が `^(TYPE)(\(SCOPE\))?!?: [^[:space:]]` に合うか。
 ///
-/// type 同士に接頭辞関係が無く、scope の文字クラスが `,` `)` を含まないので、
+/// type 同士に接頭辞関係がなく、scope の文字クラスが `,` `)` を含まないので、
 /// 正規表現のバックトラックは起きず先頭から決定的に読める。
 fn line_has_header(line: &[u8]) -> bool {
     let Some(ty) = TYPES.iter().find(|t| line.starts_with(t.as_bytes())) else {
@@ -90,7 +90,7 @@ fn line_has_header(line: &[u8]) -> bool {
     }
 }
 
-/// bash の `${title#*: }`(最短一致の接頭辞除去)。`": "` が無ければ全体。
+/// bash の `${title#*: }`(最短一致の接頭辞除去)。`": "` がなければ全体。
 fn subject_of(title: &[u8]) -> &[u8] {
     title
         .windows(2)

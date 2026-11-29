@@ -5,7 +5,7 @@
 //! この crate は ja-polish に依存しない。呼び出し側が本文を渡す。
 //!
 //! 対象は Gmail の MCP だけ(段2)。Slack・ブラウザの媒体・GitHub は搬送路が違い、docs/agents/reply-coverage.md の表のとおり。
-//! 判定不能(状態の置き場が無い、入力の形が違う)は、拒否に変えず通す(fail-open)。止めるのは、
+//! 判定不能(状態の置き場がない、入力の形が違う)は、拒否に変えず通す(fail-open)。止めるのは、
 //! 「返信だと分かり、会話を読んでいない / 検査していない」と確かめられたときだけ。
 
 use crate::store::{self, Store, StoredThread};
@@ -236,7 +236,7 @@ mod tests {
             reply_target("mcp__claude_ai_Gmail__update_draft", &reply).as_deref(),
             Some("m1")
         );
-        // 返信先の無い下書き(新規)・送信・転送・Gmail 以外は対象外。
+        // 返信先のない下書き(新規)・送信・転送・Gmail 以外は対象外。
         assert_eq!(reply_target(CREATE, &json!({"body":"x"})), None);
         assert_eq!(
             reply_target("mcp__claude_ai_Gmail__send_message", &reply),

@@ -69,7 +69,7 @@ fn fetch_failure_is_fail_closed() {
     assert!(r.err.contains("取得に失敗しました"), "{}", r.err);
 }
 
-/// GITHUB_TOKEN 相当: `security_and_analysis` ブロックが丸ごと欠落(admin 権限が無い
+/// GITHUB_TOKEN 相当: `security_and_analysis` ブロックが丸ごと欠落(admin 権限がない
 /// レスポンス)していても、他の全項目が満たされていれば ok(dependabot-security-updates-enabled
 /// は除外対象)。
 #[test]
@@ -147,7 +147,7 @@ fn usage_and_exit_codes() {
     let r = run(BIN, &[], &["not-a-repo"]);
     assert_eq!(r.code, 2);
     assert!(r.err.starts_with("usage:"));
-    // 実行時の --selftest は無い(ADR-0024: cases は #[test])。未知の引数として扱う。
+    // 実行時の --selftest はない(ADR-0024: cases は #[test])。未知の引数として扱う。
     let r = run(BIN, &[], &["--selftest"]);
     assert_eq!(r.code, 2);
     assert!(r.err.starts_with("usage:"));

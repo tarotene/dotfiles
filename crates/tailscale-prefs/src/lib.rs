@@ -20,7 +20,7 @@
 //! `apply` は `hms` が switch のたびに呼ぶ(herdr-staleness 検査と同じ
 //! warn-only: Tailscale が未導入・未認証でも switch を失敗させない)。純粋で
 //! テスト可能な核が [`build_set_args`] で、閉語彙の外のキーは hard fail する
-//! — その失敗を `apply` が警告に落とす。
+//! — その失敗を `apply` が警告に抑える。
 //!
 //! 唯一の差: bash 版の `--selftest` は持たない(テストは `tests/*.rs`、
 //! `cargo test -p tailscale-prefs`)。
@@ -64,7 +64,7 @@ pub fn build_set_args(prefs_file: &Path) -> Result<Vec<String>, BuildError> {
     })?;
     let text = String::from_utf8_lossy(&bytes);
     // bash の `while IFS= read -r line || [[ -n $line ]]`: 末尾改行なしの最終行も
-    // 読み、CR は取らない(`str::lines` は CR を落とすので使わない)。
+    // 読み、CR は取らない(`str::lines` は CR を除くので使わない)。
     let mut pieces: Vec<&str> = text.split('\n').collect();
     if pieces.last() == Some(&"") {
         pieces.pop();
@@ -94,8 +94,8 @@ pub fn build_set_args(prefs_file: &Path) -> Result<Vec<String>, BuildError> {
             "exit_node_allow_lan_access" => format!("--exit-node-allow-lan-access={value}"),
             "shields_up" => format!("--shields-up={value}"),
             "ssh" => format!("--ssh={value}"),
-            // KNOWN_KEYS 検査を通ったキーだけがここへ来る。語彙にキーを足して
-            // この match を直し忘れたら、暗黙に別の flag へ流れず落ちる。
+            // KNOWN_KEYS 検査を通ったキーだけがここへ来る。語彙にキーを追加して
+            // この match を直し忘れたら、暗黙に別の flag へ流れず失敗する。
             other => unreachable!("key {other} is in KNOWN_KEYS but has no flag mapping"),
         });
     }
@@ -118,7 +118,7 @@ fn default_prefs_file() -> PathBuf {
         .join("tailscale-prefs")
 }
 
-/// `tailscale-prefs apply`。どの縮退経路も exit 0(hms を落とさない)。
+/// `tailscale-prefs apply`。どの縮退経路も exit 0(hms を失敗させない)。
 pub fn cmd_apply(args: &[String]) -> i32 {
     let mut prefs_file = default_prefs_file();
     let mut it = args.iter();

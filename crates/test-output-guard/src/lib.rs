@@ -2,15 +2,15 @@
 //! PreToolUse で止める判定(設計と根拠は docs/agents/test-output-guard.md)。
 //!
 //! `cargo test … | head -10` は、失敗を示す行(`FAILED`・`panicked`)が先頭 10 行の外に出ると見えず、
-//! 落ちるテストを見落とす。さらにパイプの終了コードは `head` のものになり、失敗が成功に見える。
-//! 2026-10-28 に、これで落ちるテストを PR #1199 に載せた(wrap-up の気づき)。止めるのは「切る」形だけで、
+//! 失敗を示す行(`FAILED`・`panicked`)が切れた範囲の外に出ると見えず、失敗するテストを見落とす。さらにパイプの終了コードは `head` のものになり、失敗が成功に見える。
+//! 2026-10-28 に、これで失敗するテストを PR #1199 に載せた(wrap-up の気づき)。止めるのは「切る」形だけで、
 //! `| grep -E 'FAILED|panicked|test result'` のように必要な行を拾う形や、ファイルに書いて読む形は通す。
 //!
 //! 検出はトークン単位(`command_inspection`)。クォートされた文字列は 1 トークンになるので、
 //! `echo "cargo test | head"` や コミットメッセージの中の文言には当たらない。heredoc の本文は見ない。
 //! `bash -c '<script>'` の中身は再帰して見る。トークン化できないコマンドは判定不能として通す(fail-open)。
 //!
-//! 逃げ道: 切り詰めが要る正当な理由があるときは、コマンドに `TEST_OUTPUT_GUARD_ALLOW=1` の語を足す
+//! 逃げ道: 切り詰めが必要な正当な理由があるときは、コマンドに `TEST_OUTPUT_GUARD_ALLOW=1` の語を追加する
 //! (呼び出し単位)。人が起動前に `SKIP_TEST_OUTPUT_GUARD=1` を設定してもよい(セッション単位)。名前と真偽は
 //! `agent_session::escape` の表が決める。コマンドに残るので、あとから読める。
 
@@ -38,11 +38,11 @@ const PASS_THROUGH: &[&str] = &["tee", "cat"];
 const TRANSPARENT: &[&str] = &["do", "then", "else", "!", "time", "exec", "{"];
 
 const HINT_BASE: &str = "`cargo test` / `cargo nextest` の出力を `| head` / `| tail` で切りません。\
-失敗を示す行(`FAILED`・`panicked`)が切れた範囲の外に出ると見えず、落ちるテストを見落とします\
+失敗を示す行(`FAILED`・`panicked`)が切れた範囲の外に出ると見えず、失敗するテストを見落とします\
 (パイプの終了コードは `head` / `tail` のものなので、失敗が成功に見えます。2026-10-28、PR #1199)。\
 絞るなら `cargo test … 2>&1 | grep -E 'FAILED|panicked|test result'` のように必要な行を拾うか、\
 出力をファイルに書いて(`> $TMPDIR/test.log 2>&1`)終了コードを別に確かめ、必要な行だけを読んでください。\
-切り詰めが要る正当な理由は、ほぼありません。";
+切り詰めが必要な正当な理由は、ほぼありません。";
 
 fn hint() -> String {
     format!(

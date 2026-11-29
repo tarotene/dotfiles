@@ -28,7 +28,7 @@ static NWO_RE: LazyLock<Regex> = LazyLock::new(|| {
 ///
 /// bash 版: `awk '/github\.com/{print $2; exit}'` →
 /// `sed -nE 's#.*github\.com[:/]+([^/]+)/([^/.]+)(\.git)?/?$#\1/\2#p'`。
-/// `crates/issue-index` の `owner_repo` とは repo 名にドットを許さない点が違う
+/// `crates/issue-index` の `owner_repo` とはリポジトリ名にドットを許さない点が違う
 /// (bash 版のコメントは「同一式の複製」と書いていたが実際には異なっていた)。
 /// ここは pr-gate.sh の式に合わせる。
 pub fn owner_repo_from_remote_v(remote_v: &str) -> Option<String> {
@@ -51,7 +51,7 @@ pub fn allowlisted(allowlist: &Path, nwo: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// origin/<base> に対する (ahead, behind)。origin/<base> が手元に無い/不明なら
+/// origin/<base> に対する (ahead, behind)。origin/<base> が手元にない/不明なら
 /// ("?", "?")。
 pub fn ahead_behind(project: &Path, base: &str) -> (String, String) {
     let unknown = ("?".to_string(), "?".to_string());
@@ -91,14 +91,14 @@ fn as_positive(s: &str) -> Option<u64> {
 }
 
 // --- hygiene advisories(事故①古い base / 事故④残骸): PR の有無を問わず計算できる ---
-// 以下は API を叩かず git だけで求まる。SessionStart は「PR が無ければ完全沈黙」
+// 以下は API を叩かず git だけで求まる。SessionStart は「PR がなければ完全沈黙」
 // だったため、この worktree 自身が origin/main から複数コミット遅れていても、
 // [gone] ブランチが溜まっていても一切表示されなかった。PR の有無に関わらず
 // 単独の SessionStart advisory として出す(Stop の advisory は既存どおり
 // 「他の block に相乗り、単独では終了を止めない」のままにする — 履歴改変を
 // 自動化しない判断は変えない)。
 
-/// stale base 行。base が空、origin/<base> が手元に無い、behind が 0 のいずれか
+/// stale base 行。base が空、origin/<base> が手元にない、behind が 0 のいずれか
 /// なら空文字(判定できないことを断定に変えない)。
 pub fn stale_base_line(project: &Path, base: &str) -> String {
     if base.is_empty() {
@@ -169,14 +169,14 @@ pub fn stale_worktrees_line(project: &Path) -> String {
 }
 
 // --- G_unpushed(PR 未作成時の push 忘れ): 事故③のうち G_push が届かない領域 -----
-// PR を作るべきかには踏み込まず、「積んだコミットが 1 個もリモートに無い」事実
+// PR を作るべきかには踏み込まず、「積んだコミットが 1 個もリモートにない」事実
 // だけを見る。解消は git push 1 回(push.autoSetupRemote が upstream を自動で
-// 張るので --set-upstream の指定は要らない) — 履歴改変は伴わない。
+// 張るので --set-upstream の指定は不要) — 履歴改変は伴わない。
 
-/// upstream(無ければ origin/`<branch>`)に対して未 push のコミット数。どちらも無い
-/// 新しいブランチ(origin/`<default>` は有る)では、`origin` のどの ref にも無い
+/// upstream(なければ origin/`<branch>`)に対して未 push のコミット数。どちらもない
+/// 新しいブランチ(origin/`<default>` はある)では、`origin` のどの ref にもない
 /// コミットを数える。`origin/<default>..HEAD` で数えると、同じ stack の下段の PR が
-/// 既に push 済みのコミットまで「未 push・PR 無し」に数えて block する(#1093 の再発)。
+/// 既に push 済みのコミットまで「未 push・PR なし」に数えて block する(#1093 の再発)。
 /// 比較先が決まらなければ "?"。
 pub fn unpushed_count(project: &Path, branch: &str) -> String {
     let mut upstream = git_ok(
@@ -218,7 +218,7 @@ pub fn unpushed_count(project: &Path, branch: &str) -> String {
     }
 }
 
-/// `head_oid..HEAD` のコミット数(head_oid が手元に無ければ "?")。
+/// `head_oid..HEAD` のコミット数(head_oid が手元になければ "?")。
 pub fn unpushed_since(project: &Path, head_oid: &str) -> String {
     if !git_succeeds(project, &["cat-file", "-e", head_oid]) {
         return "?".to_string();
@@ -251,7 +251,7 @@ pub fn added_files(project: &Path, base: &str) -> Vec<String> {
     };
     out.split('\n')
         .filter(|l| !l.is_empty())
-        // `cut -f2-`: 最初のタブより後ろ(タブが無い行は行全体)。
+        // `cut -f2-`: 最初のタブより後ろ(タブがない行は行全体)。
         .map(|l| l.split_once('\t').map_or(l, |(_, rest)| rest).to_string())
         .collect()
 }
@@ -271,7 +271,7 @@ mod tests {
             owner_repo_from_remote_v("o\tgit@github.com:a/b (fetch)").as_deref(),
             Some("a/b")
         );
-        // pr-gate.sh の式は repo 名にドットを許さない。
+        // pr-gate.sh の式はリポジトリ名にドットを許さない。
         assert_eq!(
             owner_repo_from_remote_v("o\thttps://github.com/a/b.c.git (fetch)"),
             None

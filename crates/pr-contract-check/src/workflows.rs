@@ -7,7 +7,7 @@
 //!
 //! ci.yml の job 構造は汎用 YAML パーサではなく行ベースの走査で読む(ADR-543
 //! Q1: rulesets / github-audit 系はどれも yq に依存しておらず、汎用パーサは
-//! この狭い検査に要る以上の仕事をしている)。対象は自リポジトリのテンプレートで
+//! この狭い検査に必要以上の仕事をしている)。対象は自リポジトリのテンプレートで
 //! 書式を統制できる ci.yml に限り、2 スペース刻み・`jobs:` が末尾という前提を
 //! 置く(崩れれば、ここのテストが壊れて検出する)。
 //!
@@ -35,16 +35,16 @@ pub fn is_space(c: char) -> bool {
 /// `parse_ci_yaml` の結果。
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CiYaml {
-    /// 先頭の `name:`(無ければ `None`)。
+    /// 先頭の `name:`(なければ `None`)。
     pub workflow_name: Option<String>,
     /// `jobs:` 直下の job(出現順、id と `name:`)。
     pub jobs: Vec<CiJob>,
-    /// `ci-passed` job の `needs: [...]`(行が無ければ `None`)。
+    /// `ci-passed` job の `needs: [...]`(行がなければ `None`)。
     pub ci_passed_needs: Option<Vec<String>>,
-    /// `ci-passed` job 直下の `if:` の値(行が無ければ `None`)。ADR-591 D3 は
+    /// `ci-passed` job 直下の `if:` の値(行がなければ `None`)。ADR-591 D3 は
     /// gate job が skipped でも判定させるため `always()` を要求する。
     pub ci_passed_if: Option<String>,
-    /// `ci-passed` job のどこかに、落ちた・取り消された job を失敗に変える式
+    /// `ci-passed` job のどこかに、失敗した・取り消された job を失敗に変える式
     /// (`needs.*.result` と `failure` を含む行、コメント行を除く)があるか。
     pub ci_passed_failure_step: bool,
 }
@@ -66,7 +66,7 @@ fn strip_quotes(v: &str) -> &str {
 }
 
 /// `needs:` の 1 項目(ブロックの `- job` の `job`、またはスカラー形式の値)。行末のコメントと
-/// 前後の空白・引用符を落とす。
+/// 前後の空白・引用符を除く。
 fn clean_needs_item(raw: &str) -> String {
     let v = raw.split(" #").next().unwrap_or("");
     let v = v.trim_matches([' ', '\t', '\r']);
@@ -288,7 +288,7 @@ pub fn judge_workflows(
     let mut missing: Vec<String> = Vec::new();
 
     // 基準 7: titles/renovate/rulesets と違い not-applicable にしない —
-    // workflow を 1 本も持たない repo も ci.yml を持つべき。
+    // workflow を 1 本も持たないリポジトリも ci.yml を持つべき。
     let has_ci = i.file_names.iter().any(|n| n == "ci.yml");
     if !has_ci {
         missing.push("ci-yml-missing".into());
@@ -353,8 +353,8 @@ pub fn judge_workflows(
                     }
                 }
                 // ADR-591 D1/D3 の判定の形。gate job が 1 つ以上あるのに、`always()`
-                // が無いと gate job が落ちた時に ci-passed 自体が skipped になり、
-                // 失敗判定 step が無いと gate job が落ちても緑になる(required が空振りする)。
+                // がないと gate job が失敗した時に ci-passed 自体が skipped になり、
+                // 失敗判定 step がないと gate job が失敗しても緑になる(required が空振りする)。
                 if has_gate_jobs {
                     if !parsed
                         .ci_passed_if
@@ -372,7 +372,7 @@ pub fn judge_workflows(
     }
 
     // quality.json ≡ 単一正本(D12: repo-governance-common テンプレートを実行時に
-    // 読む)。quality.json 自体が無い repo は rulesets の
+    // 読む)。quality.json 自体がないリポジトリは rulesets の
     // rulesets-declaration-missing が既に拾うので二重に報告しない。
     if let Some(canonical_text) = i.canonical_quality_text {
         let canonical = quality_status_checks(canonical_text).unwrap_or_else(|| "[]".to_string());
@@ -401,12 +401,12 @@ pub fn judge_workflows(
     missing
 }
 
-/// `ci.yml` に gate job(`ci-passed` 以外の job)が 1 つも無いか(`ci-gate-empty`)。
+/// `ci.yml` に gate job(`ci-passed` 以外の job)が 1 つもないか(`ci-gate-empty`)。
 ///
 /// [`judge_workflows`] には入れない: PR ごとの required check にすると、gate job を
 /// まだ持たないリポジトリの PR が全部止まる。github-audit の workflows ドメインだけが
-/// 足す(ADR-0020 §3 の `ci-absent` と同じく、黙認せず triage に見せ続ける)。
-/// `ci.yml` が読めない・`ci-passed` が無い場合は、別の finding が既に出るので `false`。
+/// 追加する(ADR-0020 §3 の `ci-absent` と同じく、黙認せず triage に見せ続ける)。
+/// `ci.yml` が読めない・`ci-passed` がない場合は、別の finding が既に出るので `false`。
 pub fn ci_gate_empty(ci_text: &str) -> bool {
     if ci_text.is_empty() {
         return false;
@@ -474,7 +474,7 @@ mod tests {
         assert_eq!(needs_of("    needs:\r\n      - a\r\n      - b\r\n"), want);
         // スカラー形式(1 件)。
         assert_eq!(needs_of("    needs: a\n"), Some(vec!["a".to_string()]));
-        // 項目の無いブロックは空の一覧(`needs: []` と同じ。行が無いのは None)。
+        // 項目のないブロックは空の一覧(`needs: []` と同じ。行がないのは None)。
         assert_eq!(needs_of("    needs:\n"), Some(vec![]));
         assert_eq!(needs_of(""), None);
     }
@@ -584,7 +584,7 @@ mod tests {
             judge(&files, CI_OK, "", "A", Some("B")),
             ["quality-json-not-canonical"]
         );
-        // 対象リポジトリに quality.json が無い、または単一正本を読めない: 検査しない。
+        // 対象リポジトリに quality.json がない、または単一正本を読めない: 検査しない。
         assert!(judge(&files, CI_OK, "", "", Some("B")).is_empty());
         assert!(judge(&files, CI_OK, "", "A", None).is_empty());
     }

@@ -3,7 +3,7 @@
 //! - **XDG の基準ディレクトリ**: `XDG_CONFIG_HOME`・`XDG_STATE_HOME`・`XDG_CACHE_HOME`・`XDG_DATA_HOME` の名前の文字列は、
 //!   `process-env`(`Xdg`)だけが持つ。ほかの crate の `src/` は、`process_env::Xdg::<種類>.resolve()` などで基準を
 //!   解決する。環境変数が空のときを未設定として扱う規則(bash の `${VAR:-}`)が、約 20 の crate に手で複写され、
-//!   複写ごとに空の扱いと `HOME` が無いときの扱いが違っていた。
+//!   複写ごとに空の扱いと `HOME` がないときの扱いが違っていた。
 //!   例外は [`XDG_EXCEPTIONS`] (解決でなく、子プロセスへ引き渡す変数の名前の一覧)。
 //! - **補助関数の複写**: `env_nonempty`・`non_empty_env`・`nonempty_env`・`xdg_dir`・`xdg_state_home`・`config_home`・
 //!   `env_path`・`home` という名前の関数を、`process-env` の外に定義しない。非空の環境変数を読むのは
@@ -89,7 +89,7 @@ fn helper_hit(text: &str) -> Option<(usize, &'static str)> {
     })
 }
 
-/// XDG の変数名の文字列が、`process-env` と例外のほかに無いことを検査する。
+/// XDG の変数名の文字列が、`process-env` と例外のほかにないことを検査する。
 pub fn check_xdg_literals(sources: &[Source]) -> Vec<Violation> {
     let mut out = Vec::new();
     for s in sources.iter().filter(|s| !is_owner(&s.path)) {
@@ -102,7 +102,7 @@ pub fn check_xdg_literals(sources: &[Source]) -> Vec<Violation> {
             )),
             (None, true) => out.push(violation(
                 &s.path,
-                "XDG_EXCEPTIONS にあるが、XDG の変数名の文字列がもう無い。例外から消す",
+                "XDG_EXCEPTIONS にあるが、XDG の変数名の文字列がもうない。例外から消す",
             )),
             _ => {}
         }
@@ -111,7 +111,7 @@ pub fn check_xdg_literals(sources: &[Source]) -> Vec<Violation> {
         if !sources.iter().any(|s| s.path == *path) {
             out.push(violation(
                 path,
-                "XDG_EXCEPTIONS にあるが、ファイルが無い。例外から消す",
+                "XDG_EXCEPTIONS にあるが、ファイルがない。例外から消す",
             ));
         }
     }
@@ -131,7 +131,7 @@ pub fn check_helper_definitions(sources: &[Source]) -> Vec<Violation> {
             )),
             (None, true) => out.push(violation(
                 &s.path,
-                "HELPER_EXCEPTIONS にあるが、その名前の定義がもう無い。例外から消す",
+                "HELPER_EXCEPTIONS にあるが、その名前の定義がもうない。例外から消す",
             )),
             _ => {}
         }
@@ -140,7 +140,7 @@ pub fn check_helper_definitions(sources: &[Source]) -> Vec<Violation> {
         if !sources.iter().any(|s| s.path == *path) {
             out.push(violation(
                 path,
-                "HELPER_EXCEPTIONS にあるが、ファイルが無い。例外から消す",
+                "HELPER_EXCEPTIONS にあるが、ファイルがない。例外から消す",
             ));
         }
     }
@@ -166,7 +166,7 @@ mod tests {
         }
     }
 
-    /// 例外のファイルを、違反の形で足した一覧(例外の「もう無い」「ファイルが無い」を出さないため)。
+    /// 例外のファイルを、違反の形で追加した一覧(例外の「もうない」「ファイルがない」を出さないため)。
     fn with_exceptions(mut v: Vec<Source>, list: &[(&str, &str)], text: &str) -> Vec<Source> {
         for (p, _) in list {
             v.push(src(p, text));
@@ -204,7 +204,7 @@ mod tests {
         assert_eq!(check_xdg_literals(&v), vec![]);
     }
 
-    // ---- XDG の変数名: 負例(検査が実際に落ちること) ----
+    // ---- XDG の変数名: 負例(検査が実際に失敗すること) ----
 
     #[test]
     fn a_handwritten_xdg_resolution_is_a_violation() {
@@ -224,10 +224,10 @@ mod tests {
     fn a_stale_xdg_exception_is_a_violation() {
         let v = vec![src(XDG_EXCEPTIONS[0].0, "fn no_longer_names_it() {}\n")];
         let got = check_xdg_literals(&v);
-        assert!(got.iter().any(|x| x.detail.contains("もう無い")), "{got:?}");
+        assert!(got.iter().any(|x| x.detail.contains("もうない")), "{got:?}");
         assert!(check_xdg_literals(&[])
             .iter()
-            .any(|x| x.detail.contains("ファイルが無い")));
+            .any(|x| x.detail.contains("ファイルがない")));
     }
 
     // ---- 補助関数: 正例 / 負例 ----
@@ -269,6 +269,6 @@ mod tests {
     fn a_stale_helper_exception_is_a_violation() {
         let v = vec![src(HELPER_EXCEPTIONS[0].0, "pub fn other() {}\n")];
         let got = check_helper_definitions(&v);
-        assert!(got.iter().any(|x| x.detail.contains("もう無い")), "{got:?}");
+        assert!(got.iter().any(|x| x.detail.contains("もうない")), "{got:?}");
     }
 }

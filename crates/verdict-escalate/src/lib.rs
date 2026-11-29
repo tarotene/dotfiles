@@ -394,7 +394,7 @@ mod tests {
     #[test]
     fn key_id_is_a_short_fingerprint_of_the_key_file() {
         let dir = tempfile::tempdir().unwrap();
-        assert_eq!(key_id(dir.path()), None); // 鍵が無い
+        assert_eq!(key_id(dir.path()), None); // 鍵がない
         std::fs::write(dir.path().join("hmac-key"), "secret").unwrap();
         let id = key_id(dir.path()).unwrap();
         assert_eq!(id.len(), 8);

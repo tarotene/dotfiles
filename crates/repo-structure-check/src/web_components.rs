@@ -2,7 +2,7 @@
 //! だけを参照し、操作部の大きさと置き方の裁定(ADR-1687)を守る。
 //!
 //! - 色を 16 進で直書きしない(面のテーマが役割を上書きしても、部品が追従するため)。
-//! - `var(--名前)` の名前は、すべて `variables.css` に宣言がある(部品が、正本に無い値を作らない)。
+//! - `var(--名前)` の名前は、すべて `variables.css` に宣言がある(部品が、正本にない値を作らない)。
 //! - 必須の部品(`.btn-main`・`.btn-sub`・`.btn-link`・`.actions`・`.choice`・`.status`・`.alert-ng`・`.empty`・
 //!   `.skip-link`・`.table-cards`・`:focus-visible`)がある。
 //! - `.btn` は `min-height: var(--target)`(操作部の大きさ)を持つ。
@@ -16,7 +16,7 @@ use std::path::Path;
 use crate::manifest::Violation;
 use crate::web_variables::{declarations, strip_comments};
 
-/// 部品のパス(リポジトリの根から)。
+/// 部品のパス(リポジトリのルートから)。
 pub const COMPONENTS_PATH: &str = "config/web/components.css";
 
 /// 必須の部品の綴り。
@@ -137,13 +137,13 @@ pub fn check_components(path: &str, css: &str, declared: &BTreeSet<String>) -> V
         if !declared.contains(&name) {
             out.push(violation(
                 path,
-                format!("{line} 行目: `{name}` は正本 `config/web/variables.css` に宣言が無い"),
+                format!("{line} 行目: `{name}` は正本 `config/web/variables.css` に宣言がない"),
             ));
         }
     }
     for needle in REQUIRED {
         if !stripped.contains(needle) {
-            out.push(violation(path, format!("必須の部品 `{needle}` が無い")));
+            out.push(violation(path, format!("必須の部品 `{needle}` がない")));
         }
     }
     let flat: String = stripped.split_whitespace().collect::<Vec<_>>().join(" ");

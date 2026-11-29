@@ -74,7 +74,7 @@ pub fn intersect_files(changed: &str, plan: &str) -> Vec<String> {
         .build(&patterns)
         .expect("valid patterns");
     let mut seen: BTreeSet<&str> = BTreeSet::new();
-    // grep は行単位で走査する(パターンは改行を含まないので行を跨いだ一致は無い)。
+    // grep は行単位で走査する(パターンは改行を含まないので行を跨いだ一致はない)。
     for line in lines(plan) {
         for m in ac.find_iter(line) {
             seen.insert(patterns[m.pattern().as_usize()]);

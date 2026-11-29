@@ -24,8 +24,8 @@ pub struct Config {
     pub fetch_ttl: u64,
     /// `PR_GATE_MAX_BLOCKS`(既定 6): escalate までの block 回数。
     ///
-    /// 上限が 5 でなく 6 なのは G_stack を足したから: 最悪の連鎖(push → G_pr →
-    /// 本文修正 → stack link → CI 待ち)が正当に 5 回 block しうるので、5 のままだと
+    /// 上限が 5 でなく 6 なのは G_stack を追加したから: 最悪の連鎖(push → G_pr →
+    /// 本文修正 → stack link → CI 待ち)が正当に 5 回 block し得るので、5 のままだと
     /// 最後の 1 回が escalate に化ける(4→5 に上げた G_pr 追加時と同じ論法)。なお
     /// G_unpushed の block メッセージは push と `gh pr create` を 1 往復に
     /// まとめて案内するため、この最悪連鎖は実際には起きにくい。

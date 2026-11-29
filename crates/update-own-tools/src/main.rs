@@ -72,7 +72,7 @@ fn main() -> ExitCode {
         .collect();
     for n in &names {
         if !reg.tools.iter().any(|t| &t.name == n) {
-            eprintln!("update-own-tools: レジストリに無い名前です: {n}");
+            eprintln!("update-own-tools: レジストリにない名前です: {n}");
             return ExitCode::FAILURE;
         }
     }

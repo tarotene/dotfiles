@@ -76,7 +76,7 @@ fn valid_disposition(s: &str) -> bool {
 
 /// `mechanism` の値の分類。段(eliminate|unrepresentable|gate|tool|prose)は語彙が正本(codify-signals)。
 enum Mechanism<'a> {
-    /// 段。`signal` / `existing` / `searched` が要る。
+    /// 段。`signal` / `existing` / `searched` が必要。
     Level(&'a str),
     /// すでにある仕組みが漏らした。名前は `what` に書く。
     Existing(&'a str),
@@ -241,7 +241,7 @@ fn level_names() -> String {
 }
 
 /// 段を持つ行の必須欄: `signal`(兆候)・`existing`(既存手段)・`searched`(探した範囲)。
-/// 兆候の既定の段と違う段を選ぶなら `level_reason` も要る。
+/// 兆候の既定の段と違う段を選ぶなら `level_reason` も必要。
 fn validate_level_row(o: &serde_json::Map<String, Value>, level: &str) -> Result<(), String> {
     let vocab = Vocabulary::get();
     let signal_ids: Vec<&str> = vocab.signals.iter().map(|s| s.id.as_str()).collect();
@@ -260,7 +260,7 @@ fn validate_level_row(o: &serde_json::Map<String, Value>, level: &str) -> Result
             signal.default_level
         ));
     }
-    // 文章(prose)には「新しく作る物」が無いので、既存手段の探索は求めない。
+    // 文章(prose)には「新しく作る物」がないので、既存手段の探索は求めない。
     // 上位の段を選ばなかった理由は、`level_reason`(既定の段と違うとき必須)が残す。
     if level == "prose" {
         for k in ["existing", "searched"] {
@@ -366,8 +366,8 @@ fn append_row(sid: &str, v: &Value) -> i32 {
         // user-correction は feedback なので Inbox には流さず Issue にする(ADR-697)。そのままだと
         // signal・mechanism が Inbox のノートに載らず、兆候ごとの採用・却下の集計(ADR-1276 D6)に
         // 入らない。Issue にしたときは、同じ行を状態 `issued` のノートとして vault に残す
-        // (集計は `issued` を採用と数える)。`issue:#N` は作業中のプロジェクトの repo の Issue と読む。
-        // 集計の入力を足すだけなので、書けなくても retro は止めない。
+        // (集計は `issued` を採用と数える)。`issue:#N` は作業中のプロジェクトのリポジトリの Issue と読む。
+        // 集計の入力を追加するだけなので、書けなくても retro は止めない。
         let number = v["disposition"]
             .as_str()
             .and_then(|d| d.strip_prefix("issue:#"))
@@ -495,8 +495,8 @@ fn ledger_pr(sid: &str) -> Option<(String, String)> {
         })
 }
 
-/// 台帳が無い環境(Codex)向け: 現ブランチの PR に、セッション開始 stamp より
-/// 後に作られたものがあれば、その番号(無ければ空文字)。`gh pr list` の各行は
+/// 台帳がない環境(Codex)向け: 現ブランチの PR に、セッション開始 stamp より
+/// 後に作られたものがあれば、その番号(なければ空文字)。`gh pr list` の各行は
 /// `<createdAt>` か `<createdAt> <number>`。
 fn branch_pr(sid: &str, project: &str) -> Option<String> {
     let since = fs::metadata(feedback_stamp_file(sid))
@@ -590,7 +590,7 @@ fn reopen(sid: &str) -> bool {
 }
 
 /// Stop 時の判定。block するなら指示文を返す。`stop_hook_active` では抜けない
-/// (複数往復が要るので pr-gate と同じカウンタ方式)。判定不能は黙って通す。
+/// (複数往復が必要なので pr-gate と同じカウンタ方式)。判定不能は黙って通す。
 ///
 /// 発火は、このセッションで PR を作った、またはその場で書いたコードの痕跡がしきい値を超えた、のどちらか。
 /// 検査は軽い順(閉じた印 → PR の台帳 → scratchpad とハッシュのログ → `gh pr list`)に行う。
@@ -823,7 +823,7 @@ fn cell(s: &str) -> String {
     s.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
 
-/// 台帳の `mechanism` の表示。旧い `script` は今の `tool` と読み、元の値も残す
+/// 台帳の `mechanism` の表示。古い `script` は今の `tool` と読み、元の値も残す
 /// (過去の台帳は書き換えない。ADR-697 の語彙の改訂で段の名前が変わった)。
 fn display_mechanism(m: Option<&str>) -> String {
     let Some(m) = m else { return "-".into() };
@@ -953,7 +953,7 @@ pub fn retro_close(sid: &str) -> i32 {
                 "wrapup-stop-gate: --retro-close: 読み戻した内容がノートと一致しない({rel}): {}",
                 other.map_or_else(
                     |e| e.to_string(),
-                    |o| o.map_or("無い".into(), |_| "違う".into())
+                    |o| o.map_or("ない".into(), |_| "違う".into())
                 )
             );
             return 3;

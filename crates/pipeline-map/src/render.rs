@@ -290,7 +290,7 @@ fn node_shape(n: &Node) -> Option<&'static str> {
 
 // ----------------------------------------------------------------- 概観
 
-/// 概観のノード = (レーン, group)。group が無ければノード自身。ハブは含めない(コンテナになる)。
+/// 概観のノード = (レーン, group)。group がなければノード自身。ハブは含めない(コンテナになる)。
 struct Group<'a> {
     key: String,
     members: Vec<&'a Node>,
@@ -450,7 +450,7 @@ pub fn overview(m: &Manifest) -> String {
     for f in &flow {
         out.push_str(f);
     }
-    // 段を縦に積む(辺が無いと、ELK は段を横に並べて図が横長になる)。
+    // 段を縦に積む(辺がないと、ELK は段を横に並べて図が横長になる)。
     for w in rows.windows(2) {
         out.push_str(&format!(
             "row{} -> row{}: {{\n  style.opacity: 0\n}}\n",
@@ -609,7 +609,7 @@ pub fn detail(m: &Manifest, pipeline: &str) -> String {
             .collect()
     };
 
-    // ハブ: セッション内のレーンを内側に持つコンテナ(内側が無ければ普通の箱)
+    // ハブ: セッション内のレーンを内側に持つコンテナ(内側がなければ普通の箱)
     if let Some(h) = hub.filter(|h| in_pipeline(h, pipeline)) {
         out.push_str(&format!(
             "{}: \"{}\" {{\n  class: session\n",
@@ -754,7 +754,7 @@ edge = [
             o.contains("row1: \"\" {") && o.contains("row2: \"\" {"),
             "{o}"
         );
-        // 流れの矢印は セッション -> ci だけ。ハブとの間のエッジは無い。
+        // 流れの矢印は セッション -> ci だけ。ハブとの間のエッジはない。
         assert!(o.contains("row1.session -> row1.l_ci:"), "{o}");
         assert!(!o.contains("blocks"), "{o}");
         // 状態ファイルは円柱。
@@ -801,7 +801,7 @@ edge = [
             "{p2}"
         );
         assert!(!p2.contains("n_guard_a"), "{p2}");
-        // セッション内の node が無いパイプラインでは、ハブは普通の箱になる。
+        // セッション内の node がないパイプラインでは、ハブは普通の箱になる。
         assert!(
             p2.contains("n_session: \"Session\" {\n  class: session\n}"),
             "{p2}"

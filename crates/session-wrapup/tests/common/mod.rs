@@ -4,8 +4,8 @@
 //! (session-wrapup、issue-inbox、session-retrospective、feedback-trial)をまたぐ。`gate()` と
 //! `session_start()` は、引数が決まる前の見かけの入口(旧 `wrapup-stop-gate` と同じ使い方)で、
 //! 実行の直前(`run_raw` か `routed`)に、最初の引数で正本の bin へ振り分ける。session-wrapup 以外の 3 つは
-//! 別 package の bin で `CARGO_BIN_EXE_*` が無いので、同じ target のディレクトリに置かれたものを探し、
-//! 無ければ一度だけ `cargo build` で作る(`cargo test --workspace` では、最初から揃っている)。
+//! 別 package の bin で `CARGO_BIN_EXE_*` がないので、同じ target のディレクトリに置かれたものを探し、
+//! なければ一度だけ `cargo build` で作る(`cargo test --workspace` では、最初から揃っている)。
 
 #![allow(dead_code)]
 
@@ -55,7 +55,7 @@ fn session_wrapup_bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_session-wrapup"))
 }
 
-/// 同じ target に置かれた、他の package の bin。無ければ一度だけ作る。
+/// 同じ target に置かれた、他の package の bin。なければ一度だけ作る。
 pub fn sibling(name: &str) -> PathBuf {
     static BUILD: Once = Once::new();
     let dir = session_wrapup_bin().parent().unwrap().to_path_buf();
@@ -85,7 +85,7 @@ pub fn sibling(name: &str) -> PathBuf {
             assert!(c.status().expect("cargo build").success(), "cargo build");
         });
     }
-    assert!(path.is_file(), "{} が無い", path.display());
+    assert!(path.is_file(), "{} がない", path.display());
     path
 }
 
@@ -177,7 +177,7 @@ pub fn git(dir: &Path, args: &[&str]) {
     assert!(st.success(), "git {args:?}");
 }
 
-/// remote 付き(または無し)の git repo を作る。
+/// remote 付き(またはなし)の git リポジトリを作る。
 pub fn repo(dir: &Path, remote: Option<&str>) -> PathBuf {
     std::fs::create_dir_all(dir).unwrap();
     git(dir, &["init", "-q"]);
@@ -287,7 +287,7 @@ pub fn run_raw(c: Command, stdin: &str) -> Run {
     child.wait_with_output().unwrap().into()
 }
 
-/// 旧い観測形で返す: Stop の block(と Claude の feedback)は、標準出力の JSON(終了コード 0)で出るが、
+/// 古い観測形で返す: Stop の block(と Claude の feedback)は、標準出力の JSON(終了コード 0)で出るが、
 /// このテストの assert の多くは、終了コード 2 と標準エラー(理由 + 改行)で書かれている。
 /// 輸送そのものは `run_raw` と、`feedback_memory_check` の末尾が確かめる。
 pub fn run(c: Command, stdin: &str) -> Run {
@@ -353,7 +353,7 @@ pub fn backdate(p: &Path) {
     f.set_modified(t).unwrap();
 }
 
-/// Stop が指示を出す唯一の条件(#N の無い feedback memory)を用意する。セッション `sid` の
+/// Stop が指示を出す唯一の条件(#N のない feedback memory)を用意する。セッション `sid` の
 /// stamp を作って過去に戻し、その後に更新された `type: feedback` のメモを置く。メモのパスを返す。
 pub fn arm_feedback(e: &Env, sid: &str) -> PathBuf {
     let r = run_args(e.gate(), &["--stamp-feedback-session", sid]);
@@ -364,7 +364,7 @@ pub fn arm_feedback(e: &Env, sid: &str) -> PathBuf {
     let f = mem.join("unlinked.md");
     std::fs::write(
         &f,
-        "---\nname: unlinked\nmetadata:\n  type: feedback\n---\n\nIssue 番号が無い。\n",
+        "---\nname: unlinked\nmetadata:\n  type: feedback\n---\n\nIssue 番号がない。\n",
     )
     .unwrap();
     f

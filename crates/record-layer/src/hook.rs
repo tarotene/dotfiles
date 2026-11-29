@@ -1,10 +1,10 @@
 //! Write の拒否(PreToolUse)。`hook-router` の規則が `hook(raw)` を呼ぶ。
 //!
 //! 宣言(`.config/record-layers.toml`)のあるリポジトリで、次の Write を拒否する:
-//! - 宣言に無いパス(どの glob にも当たらない): 作る瞬間に層を決めさせる。
+//! - 宣言にないパス(どの glob にも当たらない): 作る瞬間に層を決めさせる。
 //! - L3・L4 と宣言したパス: Git に置かない層。
 //!
-//! 素通りにするもの(fail-open): 宣言の無いリポジトリ・git の外、宣言が壊れている(読めない・空・glob の誤り)、
+//! 素通りにするもの(fail-open): 宣言のないリポジトリ・git の外、宣言が壊れている(読めない・空・glob の誤り)、
 //! 宣言のどの glob にも重なって当たる(宣言の欠陥)、`.gitignore` の対象、`.git/` の中。
 //! 宣言の欠陥は、日次のずれ検出(`promotion-detect`)と `cargo test` の網羅検査が拾う。
 //!
@@ -70,7 +70,7 @@ fn message(verdict: &Verdict, rel: &str) -> String {
             "`{rel}` は、記録の層の宣言(`{DECLARATION_PATH}`)のどの glob にも当たりません。\n\
              作る前に、この記録が現在の事実として効く期間で層を決めてください: \
              L0 不変(追記のみ)・L1 年〜月・L2 週は Git に、L3 日〜都度・L4 機械生成は Git の外に置きます。\n\
-             Git に置く層なら、宣言に `[[path]] glob = \"…\" layer = \"L1\"` のように足してから Write し直してください \
+             Git に置く層なら、宣言に `[[path]] glob = \"…\" layer = \"L1\"` のように追加してから Write し直してください \
              (宣言ファイル自身への Write は通ります)。\n\
              L3・L4 なら、Git の外(L3 は Obsidian Vault、L4 は vault の外)に置いてください。"
         ),
@@ -89,8 +89,8 @@ fn message(verdict: &Verdict, rel: &str) -> String {
 }
 
 /// 書き込み先 `file_path` が属する git toplevel と、その toplevel からの相対パス(`/` 区切り)。
-/// ファイルも親ディレクトリもまだ無いことがあるので、実在する最も近い祖先で解決する。
-/// git の外・toplevel の外に出るパスは `None`(セッションの project dir には落とさない:
+/// ファイルも親ディレクトリもまだないことがあるので、実在する最も近い祖先で解決する。
+/// git の外・toplevel の外に出るパスは `None`(セッションの project dir にはフォールバックしない:
 /// 別のリポジトリへの Write を、project dir の宣言で裁かないため)。
 fn locate(file_path: &str, cwd: Option<&Path>) -> Option<(PathBuf, String)> {
     let abs = normalize(&if Path::new(file_path).is_absolute() {
@@ -117,7 +117,7 @@ fn locate(file_path: &str, cwd: Option<&Path>) -> Option<(PathBuf, String)> {
     None
 }
 
-/// `.` と `..` を字面で畳む(ファイルがまだ無いので `canonicalize` は使えない)。
+/// `.` と `..` を字面で畳む(ファイルがまだないので `canonicalize` は使えない)。
 fn normalize(p: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for c in p.components() {

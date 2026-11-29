@@ -80,7 +80,7 @@ pub fn run_conclusion(nwo: &str, run_id: u64) -> Option<String> {
 }
 
 /// gh-stack 拡張が導入済みか。`--version` がバイナリの唯一の存在確認手段
-/// (サブコマンド一覧に "installed" フラグは無い)。
+/// (サブコマンド一覧に "installed" フラグはない)。
 pub fn stack_extension_available() -> bool {
     matches!(gh(&["stack", "--version"]), Some((true, _)))
 }

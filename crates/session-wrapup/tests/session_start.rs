@@ -65,7 +65,7 @@ fn injects_context_and_pending_count() {
 }
 
 /// `.cwd` から project を解決し、旧 inbox の自己修復マージと
-/// feedback stamp の刻印も行う。project が無ければ何も出さない。
+/// feedback stamp の刻印も行う。project がなければ何も出さない。
 #[test]
 fn migrates_and_stamps() {
     let e = Env::new();
@@ -85,7 +85,7 @@ fn migrates_and_stamps() {
 
     let r = run(e.session_start(), r#"{"session_id":"x"}"#);
     assert_eq!((r.code, r.stdout.as_str()), (0, ""));
-    // session_id が無ければ "unknown"
+    // session_id がなければ "unknown"
     let r = run(
         e.session_start(),
         &format!(r#"{{"cwd":"{}"}}"#, repo.display()),
@@ -115,7 +115,7 @@ fn days_ago(n: u64) -> String {
     issue_inbox::vault::jst_date(now - n * 86_400)
 }
 
-/// vault を宣言し、`rows` の日付の行を持つ open なノートを 1 枚置く。repo は `example/vaulted`。
+/// vault を宣言し、`rows` の日付の行を持つ open なノートを 1 枚置く。リポジトリは `example/vaulted`。
 fn put_note(vault: &Path, title: &str, first_seen: &str, rows: &[String]) {
     std::fs::create_dir_all(vault.join(".obsidian")).unwrap();
     std::fs::write(vault.join(".obsidian/app.json"), "{}").unwrap();

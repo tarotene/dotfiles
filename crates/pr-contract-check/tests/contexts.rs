@@ -130,7 +130,7 @@ fn contexts_spread_over_separate_workflows_are_all_found() {
     assert_eq!(r.code, 0, "{}", r.both());
     assert!(r.out.contains("rulesets-context-check: OK"));
 
-    // ci.yml だけを読んでいたら落ちる構成: pr-title.yml が無ければ `PR title` は見つからない。
+    // ci.yml だけを読んでいたら失敗する構成: pr-title.yml がなければ `PR title` は見つからない。
     let wfs = vec![wf("ci.yml", &["CI passed"])];
     let r = check(&s, &case("tarotene/one-file", q, live, wfs), false);
     assert_eq!(r.code, 1);
@@ -244,7 +244,7 @@ fn dotfiles_self_application_single_name() {
 fn no_workflows_after_the_directory_404s_is_red() {
     let s = Stub::new();
     let c = case("tarotene/no-workflows", QUALITY_OK, LIVE_OK, Vec::new());
-    // 一覧そのものが 404(ディレクトリが無い)。
+    // 一覧そのものが 404(ディレクトリがない)。
     let r = {
         let repo = c.owner_repo;
         s.put(
@@ -330,7 +330,7 @@ fn live_ruleset_fetch_failure_is_fail_closed() {
     );
 }
 
-/// `name:` の無い呼び出し側 job の連結名は一致しない(ADR-591 D3 の前の形)。
+/// `name:` のない呼び出し側 job の連結名は一致しない(ADR-591 D3 の前の形)。
 #[test]
 fn unnamed_caller_job_is_a_plain_mismatch() {
     let s = Stub::new();
@@ -371,7 +371,7 @@ fn reusable_caller_with_a_name_matches_the_joined_context() {
     assert_eq!(r.code, 0, "{}", r.both());
 }
 
-/// matrix・式のある名前は、取りうる名前に展開して照合する。
+/// matrix・式のある名前は、取り得る名前に展開して照合する。
 #[test]
 fn matrix_names_match_expanded_contexts() {
     let s = Stub::new();

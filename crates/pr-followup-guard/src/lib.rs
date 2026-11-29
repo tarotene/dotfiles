@@ -24,7 +24,7 @@
 //! - (ii) 「要確認」を含む見出しの配下の各トップレベル項目(フェンス外・列頭の
 //!   `- ` / `* ` / `N. ` で始まる行から次の列頭マーカーまたは節末まで)が
 //!   Issue への参照(`#<番号>` または `github.com/<owner>/<repo>/issues/<番号>`)
-//!   を 1 つ以上持つこと。見出しが無い・項目が無いなら pass
+//!   を 1 つ以上持つこと。見出しがない・項目がないなら pass
 //!
 //! (i)(ii) の違反は 1 つの deny メッセージに合流させる(`gh pr edit` 1 回で
 //! 両方直せる)。「払い出し先の Issue が実在し妥当か」は判定せず、
@@ -124,8 +124,8 @@ pub fn body_has_unchecked_task(body: &str) -> bool {
 
 /// bash の `find_confirm_section`: 「要確認」を含む見出し行(`^#+[[:space:]]`)の
 /// 次行から、次の見出し行の手前まで(見出しレベルの追跡はしない)。見出しが
-/// 複数あれば該当する節を連結する。見出しが無い・節が空白だけなら `None`
-/// (bash は `$(…)` が末尾の改行を落とすので `[[ -n $section ]]` が偽になる)。
+/// 複数あれば該当する節を連結する。見出しがない・節が空白だけなら `None`
+/// (bash は `$(…)` が末尾の改行を除くので `[[ -n $section ]]` が偽になる)。
 pub fn find_confirm_section(body: &str) -> Option<String> {
     let mut insec = false;
     let mut out = String::new();
@@ -216,8 +216,8 @@ fn is_cross_repo_ref(b: &[u8], hash: usize) -> bool {
 }
 
 /// `ISSUE_REF_RE='(^|[^[:alnum:]/])#[0-9]+|github\.com/[^/[:space:]]+/[^/[:space:]]+/issues/[0-9]+'`
-/// を 1 行に対して調べる(grep は行単位)。bash 版に無い `owner/repo#N` も数える(F44。GitHub が他リポジトリの
-/// Issue として解釈する書き方で、URL の形に書き直させる往復が要った)。
+/// を 1 行に対して調べる(grep は行単位)。bash 版にない `owner/repo#N` も数える(F44。GitHub が他リポジトリの
+/// Issue として解釈する書き方で、URL の形に書き直させる往復が必要だった)。
 fn line_has_issue_ref(line: &str) -> bool {
     let b = line.as_bytes();
     // `#<番号>`: 直前が行頭か、英数字でも `/` でもない 1 バイト。または、直前が `owner/repo`。
@@ -259,8 +259,8 @@ pub fn item_has_issue_ref(item: &str) -> bool {
     strip_code_spans(item).iter().any(|l| line_has_issue_ref(l))
 }
 
-/// bash の `judge_confirm_section`: `## 要確認` の項目のうち Issue 参照が無い
-/// ものを 1 行 1 件にしたもの。見出し・項目が無い、全項目に参照があるなら `None`。
+/// bash の `judge_confirm_section`: `## 要確認` の項目のうち Issue 参照がない
+/// ものを 1 行 1 件にしたもの。見出し・項目がない、全項目に参照があるなら `None`。
 pub fn judge_confirm_section(body: &str) -> Option<String> {
     let section = find_confirm_section(body)?;
     let items = collect_items(&section);
@@ -283,13 +283,13 @@ pub fn judge_confirm(body: &str) -> Option<String> {
     let mut violations: Vec<String> = Vec::new();
     if body_has_unchecked_task(body) {
         violations.push(
-            "未チェックの task list(`- [ ]`)が本文にあります。完了して\nいれば `[x]` に倒し、人の確認が要るなら後続 Issue へ払い出して\n`## 要確認` に `- #N — <一言>` の形で参照してください。"
+            "未チェックの task list(`- [ ]`)が本文にあります。完了して\nいれば `[x]` に倒し、人の確認が必要なら後続 Issue へ払い出して\n`## 要確認` に `- #N — <一言>` の形で参照してください。"
                 .to_string(),
         );
     }
     if let Some(section_out) = judge_confirm_section(body) {
         violations.push(format!(
-            "`## 要確認` に Issue 参照の無い項目があります:\n{section_out}"
+            "`## 要確認` に Issue 参照のない項目があります:\n{section_out}"
         ));
     }
     if violations.is_empty() {
@@ -367,7 +367,7 @@ mod tests {
     fn body_file_with_backticks_is_still_judged() {
         let dir = tempfile::tempdir().unwrap();
         let bad = dir.path().join("bad.md");
-        std::fs::write(&bad, "## 要確認\n\n- [ ] 人の確認が要る `項目` です\n").unwrap();
+        std::fs::write(&bad, "## 要確認\n\n- [ ] 人の確認が必要な `項目` です\n").unwrap();
         let cmd =
             |p: &std::path::Path| format!("gh pr create --title t --body-file {}", p.display());
         assert!(decide(&cmd(&bad), false).is_some());

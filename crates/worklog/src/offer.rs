@@ -11,7 +11,7 @@
 //!   同じ表を読み、遷移の可否はその表で決める。状態・事象は閉じた enum で、`match` は網羅的に書く。
 //! - ジャーナルは `~/.local/state/claude/slot-offer/<提案 id>.json`(`WORKLOG_OFFER_DIR` で置き場を上書き)。
 //!   追記でなく原子的な置換(一時ファイルに書いて `rename`)で、提案ごとのロックの下で読み書きする。
-//!   読み込みは `deny_unknown_fields` で、壊れた・知らない状態のジャーナルは読み込みで落ちる。
+//!   読み込みは `deny_unknown_fields` で、壊れた・未知の状態のジャーナルは読み込みで失敗する。
 //! - メール本文・個人名・宛先の氏名は書かない。持つのは、提案 id・スレッドの識別子・スロットの日時・
 //!   押さえの予定 id だけ。
 
@@ -42,7 +42,7 @@ pub const MAX_SLOTS: usize = 50;
 
 // ---------------------------------------------------------------- 状態と事象
 
-/// 提案の状態(語彙の `states` と 1 対 1。試験が突き合わせる)。
+/// 提案の状態(語彙の `states` と 1 対 1。テストが突き合わせる)。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum State {
@@ -82,7 +82,7 @@ impl State {
     }
 }
 
-/// 提案に起きる事象(語彙の `events` と 1 対 1。試験が突き合わせる)。
+/// 提案に起きる事象(語彙の `events` と 1 対 1。テストが突き合わせる)。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Event {
     Intend,
@@ -148,11 +148,11 @@ impl OfferVocabulary {
     }
 }
 
-/// `state`(まだ無ければ `None`)で `ev` が起きたときの次の状態。語彙の表にない遷移は `Err`。
+/// `state`(まだなければ `None`)で `ev` が起きたときの次の状態。語彙の表にない遷移は `Err`。
 pub fn apply(state: Option<State>, ev: Event) -> Result<State, String> {
     let def = OfferVocabulary::get()
         .event(ev.id())
-        .ok_or_else(|| format!("語彙に事象 {} が無い", ev.id()))?;
+        .ok_or_else(|| format!("語彙に事象 {} がない", ev.id()))?;
     let from = state.map_or("none", State::name);
     if !def.from.iter().any(|f| f == from) {
         let state_label = state.map_or("(提案なし)", State::name);
@@ -175,7 +175,7 @@ pub fn hold_title() -> &'static str {
             .as_array()
             .and_then(|a| a.iter().find(|s| s["id"] == "candidate"))
             .and_then(|s| s["token"].as_str())
-            .expect("握手の語彙に candidate の token が無い")
+            .expect("握手の語彙に candidate の token がない")
             .to_string()
     })
 }
@@ -190,7 +190,7 @@ pub struct Slot {
     pub n: u32,
     pub start: String,
     pub end: String,
-    /// 最後の読み戻しで見つかった押さえの予定 id。無ければ `None`。
+    /// 最後の読み戻しで見つかった押さえの予定 id。なければ `None`。
     pub event_id: Option<String>,
 }
 
@@ -294,7 +294,7 @@ impl Journal {
         }
         match self.state {
             State::Held if self.slots.iter().any(|s| s.event_id.is_none()) => {
-                return Err("held なのに、押さえの予定 id が無いスロットがある".into());
+                return Err("held なのに、押さえの予定 id がないスロットがある".into());
             }
             State::Cancelled if self.slots.iter().any(|s| s.event_id.is_some()) => {
                 return Err("cancelled なのに、押さえの予定 id が残っている".into());
@@ -302,7 +302,7 @@ impl Journal {
             State::Held | State::Cancelled | State::Intended | State::Offered | State::Chosen => {}
         }
         match (self.state, self.chosen.is_empty()) {
-            (State::Chosen, true) => return Err("chosen なのに、選ばれたスロットが無い".into()),
+            (State::Chosen, true) => return Err("chosen なのに、選ばれたスロットがない".into()),
             (State::Chosen, false) => {}
             (State::Intended | State::Held | State::Offered | State::Cancelled, false) => {
                 return Err(format!(
@@ -314,7 +314,7 @@ impl Journal {
         }
         for n in &self.chosen {
             if !self.slots.iter().any(|s| s.n == *n) {
-                return Err(format!("選ばれたスロット {n} がジャーナルに無い"));
+                return Err(format!("選ばれたスロット {n} がジャーナルにない"));
             }
         }
         Ok(())
@@ -357,12 +357,12 @@ pub enum Began {
 }
 
 impl Store {
-    /// `WORKLOG_OFFER_DIR`、無ければ `~/.local/state/claude/slot-offer`。
+    /// `WORKLOG_OFFER_DIR`、なければ `~/.local/state/claude/slot-offer`。
     pub fn from_env() -> Result<Store, String> {
         let dir = match std::env::var("WORKLOG_OFFER_DIR") {
             Ok(d) if !d.is_empty() => PathBuf::from(d),
             _ => PathBuf::from(
-                std::env::var("HOME").map_err(|_| "HOME が無く、ジャーナルの置き場が決まらない")?,
+                std::env::var("HOME").map_err(|_| "HOME がなく、ジャーナルの置き場が決まらない")?,
             )
             .join(".local/state/claude/slot-offer"),
         };
@@ -377,7 +377,7 @@ impl Store {
         self.dir.join(format!("{id}.json"))
     }
 
-    /// 提案ごとのロックを取る。落とす(スコープを出る)と外れる。
+    /// 提案ごとのロックを取る。解放する(スコープを出る)と外れる。
     fn lock(&self, id: &str) -> Result<File, String> {
         fs::create_dir_all(&self.dir)
             .map_err(|e| format!("{} を作れない: {e}", self.dir.display()))?;
@@ -393,7 +393,7 @@ impl Store {
         Ok(f)
     }
 
-    /// 読む。無ければ `None`。壊れている・知らない状態や項目があるときは `Err`。
+    /// 読む。なければ `None`。壊れている・未知の状態や項目があるときは `Err`。
     pub fn load(&self, id: &str) -> Result<Option<Journal>, String> {
         check_id(id)?;
         let p = self.path(id);
@@ -418,7 +418,7 @@ impl Store {
 
     fn require(&self, id: &str) -> Result<Journal, String> {
         self.load(id)?.ok_or_else(|| {
-            format!("提案 {id} のジャーナルが無い(`worklog offer begin` で意図を記録する)")
+            format!("提案 {id} のジャーナルがない(`worklog offer begin` で意図を記録する)")
         })
     }
 
@@ -582,10 +582,10 @@ pub fn record_offered(store: &Store, id: &str) -> Result<Journal, String> {
 pub fn record_chosen(store: &Store, id: &str, chosen: &[u32]) -> Result<Journal, String> {
     store.update(id, |j| {
         if chosen.is_empty() {
-            return Err("選ばれたスロットの番号が要る".into());
+            return Err("選ばれたスロットの番号が必要".into());
         }
         if let Some(n) = chosen.iter().find(|n| !j.slots.iter().any(|s| s.n == **n)) {
-            return Err(format!("スロット {n} は提案に無い"));
+            return Err(format!("スロット {n} は提案にない"));
         }
         j.state = apply(Some(j.state), Event::Choose)?;
         j.chosen = chosen.to_vec();
@@ -626,7 +626,7 @@ pub fn record_cancelled(
 fn check_holds_slots(j: &Journal, holds: &BTreeMap<u32, String>) -> Result<(), String> {
     for (n, e) in holds {
         if !j.slots.iter().any(|s| s.n == *n) {
-            return Err(format!("スロット {n} は提案に無い"));
+            return Err(format!("スロット {n} は提案にない"));
         }
         check_token("押さえの予定 id", e)?;
     }
@@ -663,7 +663,7 @@ pub enum Action {
         event_id: Option<String>,
         marker: String,
     },
-    /// 押さえを読み戻す(`search` を説明欄に持つ予定)。`expect` のスロットがすべて揃い、それ以外が無いこと。
+    /// 押さえを読み戻す(`search` を説明欄に持つ予定)。`expect` のスロットがすべて揃い、それ以外がないこと。
     ReadBackHolds { search: String, expect: Vec<u32> },
     /// 送信済みの画面を読み戻して、提示の文面が出ているかを確かめる。
     ReadBackSent {},
@@ -675,7 +675,7 @@ pub enum Action {
     Finalize { chosen: Vec<u32> },
     /// 結果をジャーナルに返す。
     Record { kind: RecordKind, command: String },
-    /// することが無い。
+    /// することがない。
     Nothing { reason: String },
 }
 
@@ -688,7 +688,7 @@ pub struct Plan {
 }
 
 impl Plan {
-    /// 手の種類の並び(試験用)。
+    /// 手の種類の並び(テスト用)。
     pub fn tags(&self) -> Vec<&'static str> {
         self.actions
             .iter()
@@ -785,7 +785,7 @@ fn ask(reason: &str) -> Action {
     }
 }
 
-/// 欠けた押さえを作り直し、読み戻して記録するまでの手。欠けが無ければ空。
+/// 欠けた押さえを作り直し、読み戻して記録するまでの手。欠けがなければ空。
 fn fill_holds(j: &Journal, holds: &BTreeMap<u32, String>) -> Vec<Action> {
     let missing: Vec<u32> = j
         .slots
@@ -802,7 +802,7 @@ fn fill_holds(j: &Journal, holds: &BTreeMap<u32, String>) -> Vec<Action> {
     a
 }
 
-/// 取り消す手(押さえを消す → 残りが無いことを読み戻す → 記録)。`targets` は消す押さえ。
+/// 取り消す手(押さえを消す → 残りがないことを読み戻す → 記録)。`targets` は消す押さえ。
 fn teardown(j: &Journal, targets: &BTreeMap<u32, Option<String>>, record: bool) -> Vec<Action> {
     let mut a: Vec<Action> = targets
         .iter()
@@ -952,7 +952,7 @@ pub fn recover(j: &Journal, sent: Sent, holds: &BTreeMap<u32, String>) -> Result
         (State::Offered, Sent::No) => {
             let mut a = fill_holds(j, holds);
             a.push(ask(
-                "提示済みと記録しているが、送信済みの画面に文面が無い。押さえは残す。取り下げる(`abort --retract`)か、送り直すかを本人に聞く",
+                "提示済みと記録しているが、送信済みの画面に文面がない。押さえは残す。取り下げる(`abort --retract`)か、送り直すかを本人に聞く",
             ));
             a
         }
@@ -1001,7 +1001,7 @@ const USAGE: &str = "worklog offer begin <提案 id> --thread <識別子> --slot
 fn flag<'a>(it: &mut impl Iterator<Item = &'a String>, name: &str) -> Result<&'a str, String> {
     it.next()
         .map(String::as_str)
-        .ok_or_else(|| format!("{name} に値が要る"))
+        .ok_or_else(|| format!("{name} に値が必要"))
 }
 
 /// `none` か `n=予定id,n=予定id`。
@@ -1049,7 +1049,7 @@ fn require_id<'a>(args: &'a [String], what: &str) -> Result<&'a str, String> {
     let id = args
         .first()
         .map(String::as_str)
-        .ok_or_else(|| format!("{what} に提案 id が要る\n  {USAGE}"))?;
+        .ok_or_else(|| format!("{what} に提案 id が必要\n  {USAGE}"))?;
     check_id(id)?;
     Ok(id)
 }
@@ -1073,7 +1073,7 @@ pub fn cli(args: &[String], store: &Store) -> Result<String, String> {
                     other => return Err(format!("begin に未知の引数: '{other}'\n  {USAGE}")),
                 }
             }
-            let thread = thread.ok_or("--thread が要る")?;
+            let thread = thread.ok_or("--thread が必要")?;
             match store.begin(id, &thread, &slots)? {
                 Began::Created(p) => Ok(format!("意図を記録した: {}", p.display())),
                 Began::Duplicate(p) => Ok(format!("既に記録済み: {}", p.display())),
@@ -1130,8 +1130,8 @@ pub fn cli(args: &[String], store: &Store) -> Result<String, String> {
                     other => return Err(format!("recover に未知の引数: '{other}'\n  {USAGE}")),
                 }
             }
-            let sent = sent.ok_or("--sent yes|no|unknown が要る(読めなかったときは unknown)")?;
-            let holds = holds.ok_or("--holds が要る(押さえが 1 件も見つからなければ none)")?;
+            let sent = sent.ok_or("--sent yes|no|unknown が必要(読めなかったときは unknown)")?;
+            let holds = holds.ok_or("--holds が必要(押さえが 1 件も見つからなければ none)")?;
             Ok(recover(&store.require(id)?, sent, &holds)?.to_json())
         }
         "record" => {
@@ -1139,7 +1139,7 @@ pub fn cli(args: &[String], store: &Store) -> Result<String, String> {
             let what = rest
                 .get(1)
                 .map(String::as_str)
-                .ok_or_else(|| format!("record に対象が要る\n  {USAGE}"))?;
+                .ok_or_else(|| format!("record に対象が必要\n  {USAGE}"))?;
             let mut holds = None;
             let (mut slots, mut retracted) = (None, false);
             let mut it = rest[2..].iter();
@@ -1161,15 +1161,15 @@ pub fn cli(args: &[String], store: &Store) -> Result<String, String> {
                 "holds" => record_holds(
                     store,
                     id,
-                    &holds.ok_or("--holds が要る(1 件も見つからなければ none)")?,
+                    &holds.ok_or("--holds が必要(1 件も見つからなければ none)")?,
                 )?,
                 "offered" => record_offered(store, id)?,
-                "chosen" => record_chosen(store, id, &slots.ok_or("--slots が要る")?)?,
+                "chosen" => record_chosen(store, id, &slots.ok_or("--slots が必要")?)?,
                 "cancelled" => record_cancelled(
                     store,
                     id,
                     retracted,
-                    &holds.ok_or("--holds none が要る(押さえが残っていないことの読み戻し)")?,
+                    &holds.ok_or("--holds none が必要(押さえが残っていないことの読み戻し)")?,
                 )?,
                 other => {
                     return Err(format!(

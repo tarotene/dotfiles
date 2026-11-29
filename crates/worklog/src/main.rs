@@ -10,7 +10,7 @@
 //! worklog session-start [--agent claude|codex|copilot]   # SessionStart hook。vault を宣言していない機体では無音
 //! ```
 //!
-//! `WORKLOG_NOW`(unix 秒)は試験用に今の時刻を固定する。`WORKLOG_STATE_DIR` は終端の控えの置き場
+//! `WORKLOG_NOW`(unix 秒)はテスト用に今の時刻を固定する。`WORKLOG_STATE_DIR` は終端の控えの置き場
 //! (既定 `~/.local/state/claude/worklog`)。`WORKLOG_OFFER_DIR` は `offer` のジャーナルの置き場
 //! (既定 `~/.local/state/claude/slot-offer`)。
 
@@ -35,14 +35,14 @@ fn usage() -> String {
          worklog mail open|check\n  worklog mail sweep [--today YYYY-MM-DD] [--dry-run]\n  \
          worklog mail restore <鍵>|forget <鍵>\n  \
          worklog mail snapshot <鍵> --body-file <ファイル>   (下書きの本文の写しを保存する)\n  \
-         worklog mail diff <鍵> --sent-file <ファイル>   (写しと送った版の差。差が無ければ何も出さない)\n  \
+         worklog mail diff <鍵> --sent-file <ファイル>   (写しと送った版の差。差がなければ何も出さない)\n  \
          worklog mail snapshot-forget <鍵>\n  \
          worklog add slot done|drop <鍵>   (出来事: {})\n  \
          worklog slot closed [--json]\n  worklog slot check\n  \
          worklog offer begin|plan|record|recover|abort|show|list   (引数なしの `worklog offer` で形を出す)\n  \
          worklog session-start [--agent claude|codex|copilot]\nkind: {} (list では memo も)\n\
          mail の本文: '<{}>: <要旨(結論だけ・{}字まで)> [<{}>:<スレッド>/<受信> [due:YYYY-MM-DD]]'\
-         (媒体 none は '[none]'、move は to:<owner/repo#N|cal:YYYY-MM-DD|mail:<鍵>> が要る。\
+         (媒体 none は '[none]'、move は to:<owner/repo#N|cal:YYYY-MM-DD|mail:<鍵>> が必要。\
          受信は gmail ならメッセージ ID、それ以外は YYYYMMDDTHHMM)",
         SlotVocabulary::get().event_names(),
         Kind::names(),
@@ -100,7 +100,7 @@ fn cwd_repo() -> Option<String> {
 fn value<'a>(it: &mut impl Iterator<Item = &'a String>, flag: &str) -> Result<&'a str, String> {
     it.next()
         .map(String::as_str)
-        .ok_or_else(|| format!("{flag} に値が要る"))
+        .ok_or_else(|| format!("{flag} に値が必要"))
 }
 
 fn parse_repo(s: &str) -> Result<String, String> {
@@ -112,7 +112,7 @@ fn parse_repo(s: &str) -> Result<String, String> {
 
 /// 本文の語に、オプションの綴り(`--ref`・`--repo`・`--ref=…`・`--repo=…`)があれば、その語。
 /// 本文の末尾に `--ref 849` と書くと、番号が付かず、本文の一部としてそのまま記録される(追記のみの決まりで、
-/// 直すには訂正の行が要る。F74)。本文に書く言及は、`` `--ref` `` のようにバッククォートで囲む(語が `--ref` と一致しなくなる)。
+/// 直すには訂正の行が必要。F74)。本文に書く言及は、`` `--ref` `` のようにバッククォートで囲む(語が `--ref` と一致しなくなる)。
 fn option_spelling(text: &str) -> Option<&str> {
     text.split_whitespace().find(|w| {
         matches!(*w, "--ref" | "--repo") || w.starts_with("--ref=") || w.starts_with("--repo=")
@@ -184,7 +184,7 @@ fn add_cmd(args: &[String]) -> Result<(), String> {
         if let Some((state, summary)) = &r.kept {
             println!(
                 "注意: 書かなかった。この項目は {state} で、記録済みの要旨「{summary}」は更新されない(語彙に、開いている\
-項目の要旨を直す出来事が無い)。報告には、台帳の要旨でなく、今の状況を書く"
+項目の要旨を直す出来事がない)。報告には、台帳の要旨でなく、今の状況を書く"
             );
         }
         return Ok(());
@@ -192,7 +192,7 @@ fn add_cmd(args: &[String]) -> Result<(), String> {
     let repo = repo.or_else(cwd_repo);
     if number.is_some() && repo.is_none() {
         return Err(
-            "--ref には owner/repo が要る。git の外では --repo owner/repo を渡す".to_string(),
+            "--ref には owner/repo が必要。git の外では --repo owner/repo を渡す".to_string(),
         );
     }
     let reference = repo.map(|repo| Reference { repo, number });
@@ -215,7 +215,7 @@ fn add_slot_cmd(args: &[String]) -> Result<(), String> {
     }
     let [event, key] = args else {
         return Err(format!(
-            "slot は `<出来事> <鍵>` の 2 つが要る(出来事: {})",
+            "slot は `<出来事> <鍵>` の 2 つが必要(出来事: {})",
             SlotVocabulary::get().event_names()
         ));
     };
@@ -285,7 +285,7 @@ fn offer_cmd(args: &[String]) -> Result<(), String> {
 fn mail_cmd(args: &[String]) -> Result<ExitCode, String> {
     let sub = args.first().map(String::as_str).ok_or_else(usage)?;
     let rest = &args[1..];
-    // 下書きの写しは、ノートを読まない。vault が無い機体でも使える。
+    // 下書きの写しは、ノートを読まない。vault がない機体でも使える。
     if matches!(sub, "snapshot" | "diff" | "snapshot-forget") {
         return draft_cmd(sub, rest);
     }
@@ -349,7 +349,7 @@ fn mail_cmd(args: &[String]) -> Result<ExitCode, String> {
             for a in mail::sweep(&vault, &ledger, day, &time, dry_run)? {
                 println!("{}\t{}\t{}", a.event, a.key, a.text);
             }
-            // 行は書かず、本人の手が要りそうな項目だけ知らせる(decide のあと、反映も move も無いまま日をまたいだ未了)。
+            // 行は書かず、本人の手が必要そうな項目だけ知らせる(decide のあと、反映も move もないまま日をまたいだ未了)。
             for f in mail::flags(&vault, &ledger, day)? {
                 println!("flag\t{}\t{}", f.key, f.message);
             }
@@ -360,7 +360,7 @@ fn mail_cmd(args: &[String]) -> Result<ExitCode, String> {
             let entries = ledger.entries()?;
             let entry = entries
                 .get(key)
-                .ok_or_else(|| format!("終端の控えに無い鍵: {key}"))?;
+                .ok_or_else(|| format!("終端の控えにない鍵: {key}"))?;
             if sub == "forget" {
                 ledger.forget(key)?;
                 println!("控えから捨てた: {key}");
@@ -401,7 +401,7 @@ fn draft_cmd(sub: &str, rest: &[String]) -> Result<ExitCode, String> {
             let sent = read(&file.ok_or_else(usage)?)?;
             let draft = ledger
                 .draft(key)?
-                .ok_or_else(|| format!("下書きの写しが無い鍵: {key}"))?;
+                .ok_or_else(|| format!("下書きの写しがない鍵: {key}"))?;
             for line in mail::draft_diff(&draft, &sent) {
                 println!("{line}");
             }
@@ -416,7 +416,7 @@ fn draft_cmd(sub: &str, rest: &[String]) -> Result<ExitCode, String> {
                 if gone {
                     "下書きの写しを捨てた"
                 } else {
-                    "下書きの写しは無かった"
+                    "下書きの写しはなかった"
                 }
             );
         }

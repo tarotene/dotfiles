@@ -1,8 +1,8 @@
 //! manifest の不変条件: 外部依存の版は root の `[workspace.dependencies]` が唯一の正本。
 //!
-//! - メンバーの外部依存は `name.workspace = true`(feature を足すときは
+//! - メンバーの外部依存は `name.workspace = true`(feature を追加するときは
 //!   `{ workspace = true, features = [...] }`)で継承する。`path` の依存(workspace 内の crate)は対象外。
-//! - root の表の各項目は、`version` と `default-features` だけを持つ(feature はメンバーが足す)。
+//! - root の表の各項目は、`version` と `default-features` だけを持つ(feature はメンバーが追加する)。
 //!   どのメンバーも使っていない項目は残さない。
 //! - 例外は [`ZERO_DEPENDENCY_CRATES`] だけ。他リポジトリの CI が 1 crate ずつ sparse-checkout して
 //!   `cargo build` するので、標準ライブラリだけに保つ(`[dependencies]` と `[build-dependencies]` を空にする。
@@ -137,7 +137,7 @@ pub fn check_root(root_text: &str, members: &[(String, String)]) -> Vec<Violatio
         .and_then(|w| w.get("dependencies"))
         .and_then(Value::as_table)
     else {
-        return vec![violation("root", "[workspace.dependencies] が無い")];
+        return vec![violation("root", "[workspace.dependencies] がない")];
     };
     let mut out = Vec::new();
     for (name, spec) in declared {
@@ -149,7 +149,7 @@ pub fn check_root(root_text: &str, members: &[(String, String)]) -> Vec<Violatio
                         out.push(violation(
                             "root",
                             format!(
-                                "[workspace.dependencies] の `{name}` が `{key}` を持つ(root は version と default-features だけを持ち、feature はメンバーが足す)"
+                                "[workspace.dependencies] の `{name}` が `{key}` を持つ(root は version と default-features だけを持ち、feature はメンバーが追加する)"
                             ),
                         ));
                     }
@@ -238,7 +238,7 @@ tempfile.workspace = true
         assert_eq!(check_member("x", text), vec![]);
     }
 
-    // ---- メンバー: 負例(検査が実際に落ちること) ----
+    // ---- メンバー: 負例(検査が実際に失敗すること) ----
 
     #[test]
     fn a_plain_version_is_a_violation() {
@@ -346,6 +346,6 @@ toml = { version = "1", default-features = false }
     fn a_missing_root_table_is_a_violation() {
         let vs = check_root("[workspace]\nmembers = []\n", &[]);
         assert_eq!(vs.len(), 1);
-        assert!(vs[0].detail.contains("無い"));
+        assert!(vs[0].detail.contains("ない"));
     }
 }

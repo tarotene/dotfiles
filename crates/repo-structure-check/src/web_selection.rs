@@ -2,7 +2,7 @@
 //! 外部ライブラリ(同梱するファイル、または npm のパッケージ)・手書き・使わない、のどれを選ぶかを、
 //! 閉じた語彙で持つ(ADR-1703)。
 //!
-//! - 表のキーと値は閉じている。知らないキー・語彙の外の `way`・`reason`・重複した `id` は落ちる。
+//! - 表のキーと値は閉じている。未知のキー・語彙の外の `way`・`reason`・重複した `id` は失敗する。
 //! - `platform` の行は、`baseline = "widely"` を持つ。Widely available でない機能は、標準の行にできない。
 //! - `shared` の行は、`config/web/` の下の、実在するファイルを `files` に持つ。
 //! - `external` の行は、版(`pin`)と、同梱するファイルの `sha256`(64 桁の 16 進)を持つ。
@@ -22,7 +22,7 @@ use toml::{Table, Value};
 
 use crate::manifest::Violation;
 
-/// 対応表のパス(リポジトリの根から)。
+/// 対応表のパス(リポジトリのルートから)。
 pub const SELECTION_PATH: &str = "config/web/selection.toml";
 /// 要件の一覧のパス(`not-used` の `req` の突き合わせ先)。
 pub const PAGE_TYPES_PATH: &str = "config/web/page-types.toml";
@@ -155,7 +155,7 @@ pub fn requirement_ids(page_types: &str) -> Result<BTreeSet<String>, String> {
         .map_err(|e| format!("{PAGE_TYPES_PATH} を TOML として読めない: {e}"))?;
     let mut out = BTreeSet::new();
     let Some(Value::Array(types)) = table.get("type") else {
-        return Err(format!("{PAGE_TYPES_PATH} に `[[type]]` が無い"));
+        return Err(format!("{PAGE_TYPES_PATH} に `[[type]]` がない"));
     };
     for t in types {
         let Value::Table(t) = t else { continue };
@@ -173,8 +173,8 @@ pub fn requirement_ids(page_types: &str) -> Result<BTreeSet<String>, String> {
     Ok(out)
 }
 
-/// 対応表の文字列を検査する。`requirement_ids` は要件の ID の集合、`exists` は、リポジトリの根からの
-/// 相対パスが実在するファイルかを答える。
+/// 対応表の文字列を検査する。`requirement_ids` は要件の ID の集合、`exists` は、リポジトリのルートからの
+/// 相対パスが実在するファイルかを返す。
 pub fn check_selection(
     path: &str,
     text: &str,
@@ -190,16 +190,16 @@ pub fn check_selection(
         if key != "task" {
             out.push(violation(
                 path,
-                format!("知らないキー `{key}` がある(表の先頭に書けるのは `[[task]]` だけ)"),
+                format!("未知のキー `{key}` がある(表の先頭に書けるのは `[[task]]` だけ)"),
             ));
         }
     }
     let Some(Value::Array(tasks)) = table.get("task") else {
-        out.push(violation(path, "`[[task]]` が 1 つも無い".to_string()));
+        out.push(violation(path, "`[[task]]` が 1 つもない".to_string()));
         return out;
     };
     if tasks.is_empty() {
-        out.push(violation(path, "`[[task]]` が 1 つも無い".to_string()));
+        out.push(violation(path, "`[[task]]` が 1 つもない".to_string()));
     }
 
     let mut seen: BTreeSet<String> = BTreeSet::new();
@@ -223,11 +223,11 @@ pub fn check_selection(
 
         for key in task.keys() {
             if !TASK_KEYS.contains(&key.as_str()) {
-                bad(format!("知らないキー `{key}` がある"));
+                bad(format!("未知のキー `{key}` がある"));
             }
         }
         if id.is_empty() {
-            bad("`id` が無い(文字列で書く)".to_string());
+            bad("`id` がない(文字列で書く)".to_string());
         } else {
             if !is_kebab(id) {
                 bad("`id` は小文字・数字・`-` だけで、小文字で始める".to_string());
@@ -237,10 +237,10 @@ pub fn check_selection(
             }
         }
         if string_of(task, "title").is_none_or(|t| t.trim().is_empty()) {
-            bad("`title` が無い、または空".to_string());
+            bad("`title` がない、または空".to_string());
         }
         let Some(way) = string_of(task, "way") else {
-            bad("`way` が無い".to_string());
+            bad("`way` がない".to_string());
             continue;
         };
         if !WAYS.contains(&way) {
@@ -251,7 +251,7 @@ pub fn check_selection(
         let (required, optional) = keys_of(way);
         for key in required {
             if !task.contains_key(*key) {
-                bad(format!("`way = \"{way}\"` の行には `{key}` が要る"));
+                bad(format!("`way = \"{way}\"` の行には `{key}` が必要"));
             }
         }
         for key in task.keys() {
@@ -261,7 +261,7 @@ pub fn check_selection(
                 bad(format!("`{key}` は、`way = \"{way}\"` の行には書けない"));
             }
         }
-        // 文字列であるべき欄が文字列でない形も落とす。
+        // 文字列であるべき欄が文字列でない形も拒否する。
         for key in ["use", "note", "pin", "package", "integrity"] {
             if task.contains_key(key) && string_of(task, key).is_none_or(|s| s.trim().is_empty()) {
                 bad(format!("`{key}` は、空でない文字列で書く"));
@@ -350,7 +350,7 @@ pub fn check_selection(
                             }
                         }
                         _ => bad(
-                            "`reason = \"requirement\"` の行には、要件の ID の配列 `req` が要る"
+                            "`reason = \"requirement\"` の行には、要件の ID の配列 `req` が必要"
                                 .to_string(),
                         ),
                     }
@@ -480,7 +480,7 @@ reason = "no-surface"
     #[test]
     fn a_platform_row_without_a_baseline_is_reported() {
         let d = details(&GOOD.replace("baseline = \"widely\"\n", ""));
-        assert!(d.contains("`baseline` が要る"), "{d}");
+        assert!(d.contains("`baseline` が必要"), "{d}");
     }
 
     #[test]
@@ -497,7 +497,7 @@ reason = "no-surface"
     #[test]
     fn an_external_row_needs_a_pin_and_a_sha256() {
         let no_pin = details(&GOOD.replace("pin = \"1.2.3\"\n", ""));
-        assert!(no_pin.contains("`pin` が要る"), "{no_pin}");
+        assert!(no_pin.contains("`pin` が必要"), "{no_pin}");
         let bad_hash = details(&GOOD.replace(
             "sha256 = \"0000000000000000000000000000000000000000000000000000000000000000\"",
             "sha256 = \"ABC\"",
@@ -517,7 +517,7 @@ reason = "no-surface"
         for (key, line) in lines {
             assert!(GOOD.contains(&format!("{line}\n")), "{line}");
             let d = details(&GOOD.replace(&format!("{line}\n"), ""));
-            assert!(d.contains(&format!("`{key}` が要る")), "{key}: {d}");
+            assert!(d.contains(&format!("`{key}` が必要")), "{key}: {d}");
         }
     }
 
@@ -600,7 +600,7 @@ reason = "no-surface"
         let unknown = details(&GOOD.replace("req = [\"F3\"]", "req = [\"F99\"]"));
         assert!(unknown.contains("`F99` が"), "{unknown}");
         let none = details(&GOOD.replace("req = [\"F3\"]\n", ""));
-        assert!(none.contains("`req` が要る"), "{none}");
+        assert!(none.contains("`req` が必要"), "{none}");
     }
 
     #[test]
@@ -634,18 +634,18 @@ reason = "no-surface"
     fn unknown_keys_duplicate_ids_and_bad_ids_are_reported() {
         let unknown =
             details(&GOOD.replace("title = \"タブ\"", "title = \"タブ\"\ncolor = \"red\""));
-        assert!(unknown.contains("知らないキー `color`"), "{unknown}");
+        assert!(unknown.contains("未知のキー `color`"), "{unknown}");
         let dup = details(&GOOD.replace("id = \"drawer\"", "id = \"toast\""));
         assert!(dup.contains("`id` が重複"), "{dup}");
         let bad = details(&GOOD.replace("id = \"drawer\"", "id = \"Drawer_1\""));
         assert!(bad.contains("小文字・数字・`-`"), "{bad}");
         let top = details(&format!("version = 1\n{GOOD}"));
-        assert!(top.contains("知らないキー `version`"), "{top}");
+        assert!(top.contains("未知のキー `version`"), "{top}");
     }
 
     #[test]
     fn an_empty_or_unparsable_table_is_reported() {
-        assert!(details("").contains("`[[task]]` が 1 つも無い"));
+        assert!(details("").contains("`[[task]]` が 1 つもない"));
         assert!(details("[[task").contains("TOML として読めない"));
     }
 

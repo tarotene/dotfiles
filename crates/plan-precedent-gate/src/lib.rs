@@ -12,9 +12,9 @@
 //! LLM を呼ばずに検査する。内容(引用が本当に主張を支えているか)は
 //! copilot-plan-review の lens A に残す。
 //!
-//!   - `## 先行例との対比` 節が無ければ、`先行例: 該当なし — <理由>` の免除行
-//!     (ダッシュ種は — / – / - のいずれでも可)があるかを見る。どちらも無ければ deny。
-//!   - 節がある場合、`- Dn:` 行が1件以上あるか・重複が無いかを見る。各 Dn は
+//!   - `## 先行例との対比` 節がなければ、`先行例: 該当なし — <理由>` の免除行
+//!     (ダッシュ種は — / – / - のいずれでも可)があるかを見る。どちらもなければ deny。
+//!   - 節がある場合、`- Dn:` 行が1件以上あるか・重複がないかを見る。各 Dn は
 //!     `先行例なし: <非空>`、または `先行例: <出典>` + `(取得 YYYY-MM-DD)` +
 //!     `差分:(一致|異なる)` を満たすこと。
 //!   - 各 Dn には `軸:(表現不可能|還元|検出のみ)` が必須。
@@ -25,13 +25,13 @@
 //!     等、閉じた語彙)が Dn ブロックにあれば deny(新 ADR sunk-cost-exclusion、
 //!     バッククォートで囲んだ語は数えない)。コストを理由にしてよいのは
 //!     `戻せない:(データ|外部契約|人手) — <内容>` の行だけ。
-//!   - 計画が画面の面(`.html`・`.css`・`.svelte`・`.astro`・`.tsx`・`.jsx`、`config/web/`、
+//!   - 計画が画面(`.html`・`.css`・`.svelte`・`.astro`・`.tsx`・`.jsx`、`config/web/`、
 //!     `page-types.toml`)に触れるように見えるとき、`構造:` の行を要求する(ADR-1712)。
 //!     形は `構造: <パターン id> — 軸: <軸=値, …> — 退けた: <パターン id>(<理由>)`、画面を変えない
-//!     計画は `構造: 該当なし — <理由>`。`## 先行例との対比` 節があればその中、無ければ計画全体から探す。
+//!     計画は `構造: 該当なし — <理由>`。`## 先行例との対比` 節があればその中、なければ計画全体から探す。
 //!     **形だけを見る**(パターン id の語彙は `config/web/structures.toml` にあり、この hook は
 //!     リポジトリを読まない。内容の妥当性は copilot-plan-review の lens A に残す)。
-//!   - allow は決して返さない。問題が無ければ何も決定しない(exit 0)。
+//!   - allow は決して返さない。問題がなければ何も決定しない(exit 0)。
 //!
 //! メッセージ文面はスキル文書(precedent-grounding / technology-selection)と
 //! 一致している必要があるため、bash 版の出力とバイト一致を
@@ -82,7 +82,7 @@ static COST_WORD_RE: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 static BACKTICK_SPAN_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"`[^`\n]*`").unwrap());
-// 画面の面に触れる計画の目印(ADR-1712)。ファイルの拡張子と、デザインの正本のパスだけ。意味を
+// 画面に触れる計画の目印(ADR-1712)。ファイルの拡張子と、デザインの正本のパスだけ。意味を
 // 機械で確定できないので、誤検知は `構造: 該当なし — <理由>` の 1 行で抜ける。
 static SURFACE_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\.(?:html|css|svelte|astro|tsx|jsx)\b|config/web/|page-types\.toml").unwrap()
@@ -124,7 +124,7 @@ pub fn example_block(today: &str) -> String {
   既存手段: <path> — 採用: <ツール名/URL> | 拡張: <既存パス> | 自前 — 却下: <候補> (<理由>) | 探索: <どこを・何のキーワードで>
   先行例: <著者/組織, タイトル> https://example.com/doc (取得 {today})
   差分: 一致
-  戻せない: データ | 外部契約 | 人手 — <内容。戻せないものが無ければこの行ごと省く>
+  戻せない: データ | 外部契約 | 人手 — <内容。戻せないものがなければこの行ごと省く>
   軸: 表現不可能 | 還元 | 検出のみ — <1句>
 
 `軸:` は全 Dn に必須(precedent-grounding スキル §3、technology-selection
@@ -145,7 +145,7 @@ pub fn example_block(today: &str) -> String {
     )
 }
 
-/// `## 先行例との対比` 節(見出し行込み、次の見出しの手前まで)。無ければ空。
+/// `## 先行例との対比` 節(見出し行込み、次の見出しの手前まで)。なければ空。
 pub fn extract_precedent_section(plan: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut insec = false;
@@ -197,7 +197,7 @@ fn check_dn_block(id: &str, block: &str, out: &mut Vec<String>) {
     } else if grep(&CITE_LABEL_RE, block) {
         if !grep(&CITATION_RE, block) {
             missing.push(
-                "出典(URL・#N・owner/repo#N・リポジトリ内パスのいずれか。パスは scripts/x.py のようにスラッシュを含む形で、README.md や AGENTS.md のようなスラッシュの無い名前だけでは出典と認められません)",
+                "出典(URL・#N・owner/repo#N・リポジトリ内パスのいずれか。パスは scripts/x.py のようにスラッシュを含む形で、README.md や AGENTS.md のようなスラッシュのない名前だけでは出典と認められません)",
             );
         }
         if !grep(&DATE_RE, block) {
@@ -251,7 +251,7 @@ fn check_dn_block(id: &str, block: &str, out: &mut Vec<String>) {
     }
 }
 
-/// 画面の面に触れる計画は、`構造:` の行を持つこと(ADR-1712)。形だけを見る。
+/// 画面に触れる計画は、`構造:` の行を持つこと(ADR-1712)。形だけを見る。
 fn check_structure(plan: &str, out: &mut Vec<String>) {
     if !SURFACE_RE.is_match(plan) {
         return;
@@ -268,11 +268,11 @@ fn check_structure(plan: &str, out: &mut Vec<String>) {
     if grep(&STRUCT_LABEL_RE, &scope) {
         out.push("「構造:」の行の形が違います。`構造: <パターン id> — 軸: <軸=値, …> — 退けた: <パターン id>(<理由>)` の 1 行で書くか、画面を変えない計画なら `構造: 該当なし — <理由>` の 1 行にしてください(precedent-grounding スキル §3)".to_string());
     } else {
-        out.push("画面の面(HTML・CSS・config/web/ など)に触れる計画に見えますが、「構造:」の行がありません。`## 先行例との対比` の中に、`構造: <パターン id> — 軸: <軸=値, …> — 退けた: <パターン id>(<理由>)`(パターン id と軸の語彙は config/web/structures.toml。ADR-1712)を 1 行で書くか、画面を変えない計画なら `構造: 該当なし — <理由>` の 1 行を書いてください(precedent-grounding スキル §3)".to_string());
+        out.push("画面(HTML・CSS・config/web/ など)に触れる計画に見えますが、「構造:」の行がありません。`## 先行例との対比` の中に、`構造: <パターン id> — 軸: <軸=値, …> — 退けた: <パターン id>(<理由>)`(パターン id と軸の語彙は config/web/structures.toml。ADR-1712)を 1 行で書くか、画面を変えない計画なら `構造: 該当なし — <理由>` の 1 行を書いてください(precedent-grounding スキル §3)".to_string());
     }
 }
 
-/// プラン本文を検査し、見つかった問題を 1 行 1 件で返す(無ければ空)。
+/// プラン本文を検査し、見つかった問題を 1 行 1 件で返す(なければ空)。
 pub fn judge_precedent(plan: &str) -> Vec<String> {
     let mut out = judge_sections(plan);
     check_structure(plan, &mut out);
@@ -285,7 +285,7 @@ fn judge_sections(plan: &str) -> Vec<String> {
     let mut out = Vec::new();
     if section.is_empty() {
         if !grep(&EXEMPT_RE, plan) {
-            out.push("`## 先行例との対比` 節が見つかりません。非自明な設計判断ごとに Dn 行で先行例と対比するか、設計判断が無いなら `先行例: 該当なし — <理由>` の1行を書いてください(precedent-grounding スキル参照)。".to_string());
+            out.push("`## 先行例との対比` 節が見つかりません。非自明な設計判断ごとに Dn 行で先行例と対比するか、設計判断がないなら `先行例: 該当なし — <理由>` の1行を書いてください(precedent-grounding スキル参照)。".to_string());
         }
         return out;
     }
@@ -333,7 +333,7 @@ pub fn deny_message(problems: &[String], today: &str) -> String {
     )
 }
 
-/// `$(cat …)` と同じく末尾の改行を落とす。
+/// `$(cat …)` と同じく末尾の改行を除く。
 pub fn trim_newlines(mut s: String) -> String {
     while s.ends_with('\n') {
         s.pop();
@@ -342,7 +342,7 @@ pub fn trim_newlines(mut s: String) -> String {
 }
 
 /// 例文に埋める取得日(`YYYY-MM-DD`)。テストは `PLAN_PRECEDENT_GATE_TODAY` で
-/// 固定する — ゴールデンに実行日が入り込む経路そのものを無くすため(#752、
+/// 固定する — ゴールデンに実行日が入り込む経路そのものをなくすため(#752、
 /// due-remind の `DUE_REMIND_TODAY` と同形)。本番は外部 `date` に委ねる。
 pub fn today() -> String {
     std::env::var("PLAN_PRECEDENT_GATE_TODAY")
@@ -479,7 +479,7 @@ mod tests {
 
     #[test]
     fn a_slashless_file_name_is_not_a_citation_and_the_message_says_so() {
-        // F43: `README.md` のようなスラッシュの無い名前だけの出典は、認められない。拒否文に、通る形(スラッシュを含むパス)を書く。
+        // F43: `README.md` のようなスラッシュのない名前だけの出典は、認められない。拒否文に、通る形(スラッシュを含むパス)を書く。
         let p = "## 先行例との対比\n- D1: x\n  先行例: このリポジトリの README.md (取得 2026-11-20)\n  差分: 一致\n  軸: 還元 — 1句\n";
         let m = judge_precedent(p);
         assert!(
@@ -498,7 +498,7 @@ mod tests {
 
     fn screen_plan(structure_line: &str) -> String {
         format!(
-            "## 先行例との対比\n- D1: x\n  先行例なし: 探した範囲\n  {structure_line}\n  軸: 還元 — 1句\n\n## 変更\n- `config/web/structures.toml` を足す\n"
+            "## 先行例との対比\n- D1: x\n  先行例なし: 探した範囲\n  {structure_line}\n  軸: 還元 — 1句\n\n## 変更\n- `config/web/structures.toml` を追加する\n"
         )
     }
 

@@ -157,7 +157,7 @@ fn other_with_workflow() -> TempDir {
 
 #[test]
 fn workflow_in_this_repo_fires_for_a_non_tarotene_owner() {
-    // 2026-10-13: 会社リポの最下段 PR のタイトルが CI で落ちた。そこには契約の
+    // 2026-10-13: 会社リポジトリの最下段 PR のタイトルが CI で失敗した。そこには契約の
     // workflow があり、tarotene 限定の guard は何も言わなかった(ADR-0031 D4 の追補)。
     let r = other_with_workflow();
     assert_deny(&format!("gh pr create --title '{BAD}'"), r.path());
@@ -214,7 +214,7 @@ fn st10_non_command_position_passes() {
 
 #[test]
 fn degrade_unresolvable_owner_passes() {
-    // remote が無く owner を解決できない → fail-open。
+    // remote がなく owner を解決できない → fail-open。
     let d = TempDir::new().unwrap();
     assert!(Command::new("git")
         .arg("-C")

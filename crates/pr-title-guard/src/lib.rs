@@ -51,7 +51,7 @@ fn is_tarotene_owned(nwo: &str) -> bool {
 /// 持っているか(ADR-0031 D4 の追補、2026-10-13)。`repo-governance-common` の
 /// テンプレートが播く `pr-title.yml` は、サーバ側の required check と同じ文法
 /// (`pr-title-check`)を呼ぶ。それがあるリポジトリでは、最下段の PR タイトルが
-/// CI で落ちる前に client で止めてよい。リポジトリ外・解決不能は `false`。
+/// CI で失敗する前に client で止めてよい。リポジトリ外・解決不能は `false`。
 fn has_pr_title_workflow(project: &Path) -> bool {
     let top = git_repository::out(project, &["rev-parse", "--show-toplevel"]);
     match top {
@@ -116,7 +116,7 @@ pub fn decide(cmd: &str, project: &Path, allow: bool) -> Option<String> {
 /// hook 入力から deny 理由を求める(bash の `main()` / `main_codex` /
 /// `main_copilot`)。判定不能はすべて `None`(fail-open)。
 ///
-/// project は Claude のみ `CLAUDE_PROJECT_DIR` を優先し、無ければ `.cwd`。
+/// project は Claude のみ `CLAUDE_PROJECT_DIR` を優先し、なければ `.cwd`。
 /// Codex/Copilot adapter は `.cwd` だけを見ていた(env を見ない)。
 pub fn check(call: &ToolCall, claude_project_dir: Option<&str>, allow: bool) -> Option<String> {
     use agent_session::Agent;

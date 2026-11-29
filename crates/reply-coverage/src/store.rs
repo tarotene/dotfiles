@@ -52,7 +52,7 @@ pub struct Record {
     /// 答えていない依頼の引用(不合格の理由を、関所の拒否文に出すため)。
     #[serde(default)]
     pub unanswered: Vec<String>,
-    /// 前の返信が落としていた依頼に答えるのに、軽い詫びが無かった。
+    /// 前の返信が取りこぼしていた依頼に答えるのに、軽い詫びがなかった。
     #[serde(default)]
     pub apology_missing: bool,
 }
@@ -66,7 +66,7 @@ impl Store {
         Store { root: root.into() }
     }
 
-    /// 環境変数 `REPLY_COVERAGE_STATE_DIR`、無ければ XDG の状態ディレクトリの下。`HOME` が無ければ `None`。
+    /// 環境変数 `REPLY_COVERAGE_STATE_DIR`、なければ XDG の状態ディレクトリの下。`HOME` がなければ `None`。
     pub fn from_env() -> Option<Store> {
         if let Some(d) = process_env::var_nonempty("REPLY_COVERAGE_STATE_DIR") {
             return Some(Store::at(d));

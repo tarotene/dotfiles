@@ -17,26 +17,26 @@
 //!
 //! 除外パターンは、実行時に `~/.config/agent-native/claude-permissions.json` の
 //! `sandbox.excluded_commands`(home-manager が配備する、設定の正本の写し)から読む。
-//! 一覧を持ち込まないので、除外の宣言を変えても、この検査の更新は要らない。ファイルが無い・
+//! 一覧を持ち込まないので、除外の宣言を変えても、この検査の更新は不要。ファイルがない・
 //! 読めない・空なら何も止めない(fail-open)。
 //!
 //! 文が 1 つの呼び出しでも、先頭の `VAR=value` や `env` を剥がすと除外パターンに当たるのに、
 //! Claude Code が剥がす範囲(既知の安全な変数だけ。`SAFE_ENV`)では当たらないものは止める。
 //! 前置が除外を打ち消し、`GIT_EDITOR=true git rebase --continue` が sandbox の中で動いて署名が
-//! 失敗した(2026-11-05)。案内は「前置せず単体で呼ぶ」「常に要る変数は設定の `env` に宣言する」。
+//! 失敗した(2026-11-05)。案内は「前置せず単体で呼ぶ」「常に必要な変数は設定の `env` に宣言する」。
 //!
 //! 文が 1 つでも、除外パターンに当たる文の引数にバッククォートか `$(` があると、呼び出し全体が
 //! sandbox の中に残る(`git commit -m` の本文のバッククォートで署名が失敗した。2026-11-10 に
 //! vega で、引用の種類と heredoc 形を含めて実測した)。これも止めて、`-F <ファイル>` へ案内する。
 //!
 //! 文が 1 つでも、除外パターンに当たる文に、出力のリダイレクト(`> file`・`>> file`・`2> file`・`>file`)が
-//! あると、呼び出し全体が sandbox の中に残る(`gh issue view 1 > out.json` が HTTP 401 で落ちた。
+//! あると、呼び出し全体が sandbox の中に残る(`gh issue view 1 > out.json` が HTTP 401 で失敗した。
 //! 2026-11-18。F72)。向け先が `/dev/null` でも同じで(`gh api user --jq .login > /dev/null`・`2>/dev/null` も
-//! HTTP 401。2026-11-20 に実測)、例外は無い。これも止めて、道具側の出力の機能(`--jq`)か、結果を読んでから
+//! HTTP 401。2026-11-20 に実測)、例外はない。これも止めて、道具側の出力の機能(`--jq`)か、結果を読んでから
 //! Write で書く形へ案内する。
 //!
-//! 逃げ道: 連結が要る正当な理由があるときは、コマンドに `SANDBOX_COMPOUND_GUARD_ALLOW=1` の語を
-//! 足す(呼び出し単位)。人が起動前に `SKIP_SANDBOX_COMPOUND_GUARD=1` を設定してもよい(セッション単位)。`dangerouslyDisableSandbox: true` の呼び出しは、sandbox の外で
+//! 逃げ道: 連結が必要な正当な理由があるときは、コマンドに `SANDBOX_COMPOUND_GUARD_ALLOW=1` の語を
+//! 追加する(呼び出し単位)。人が起動前に `SKIP_SANDBOX_COMPOUND_GUARD=1` を設定してもよい(セッション単位)。`dangerouslyDisableSandbox: true` の呼び出しは、sandbox の外で
 //! 動くので止めない。Claude Code の sandbox にだけ当たる検査なので、他のエージェントは対象外。
 
 use agent_session::escape::SANDBOX_COMPOUND_GUARD;
@@ -46,10 +46,10 @@ use command_inspection::parse;
 use command_inspection::shell::is_sep;
 use std::path::{Path, PathBuf};
 
-/// 除外パターンの一覧を差し替える環境変数（試験用。値はファイルのパス）。
+/// 除外パターンの一覧を差し替える環境変数(テスト用。値はファイルのパス)。
 pub const SPEC_ENV: &str = "SANDBOX_COMPOUND_GUARD_SPEC";
 
-/// 直後の語がコマンド位置になる予約語（`do gh pr list`、`! gh auth status` など）。
+/// 直後の語がコマンド位置になる予約語(`do gh pr list`、`! gh auth status` など)。
 const TRANSPARENT: &[&str] = &[
     "do", "then", "else", "elif", "if", "while", "until", "!", "time", "exec", "{", "(",
 ];
@@ -63,7 +63,7 @@ fn spec_path() -> Option<PathBuf> {
     Some(Path::new(&home).join(".config/agent-native/claude-permissions.json"))
 }
 
-/// `sandbox.excluded_commands`。読めない・形が違うときは空（= 何も止めない）。
+/// `sandbox.excluded_commands`。読めない・形が違うときは空(= 何も止めない)。
 pub fn excluded_patterns() -> Vec<String> {
     let Some(path) = spec_path() else {
         return Vec::new();
@@ -161,10 +161,10 @@ fn command_words(statement: &[String], strip_all: bool) -> Vec<&str> {
     words.collect()
 }
 
-/// 1 つの文（区切りの間のトークン列）が、除外パターンに当たるか。
+/// 1 つの文(区切りの間のトークン列)が、除外パターンに当たるか。
 ///
 /// パターンは空白区切りの語。末尾が `*` なら、それより前の語が文の先頭と一致すれば当たる
-/// （`gh *` は `gh pr list` に、`git commit *` は `git commit -m x` に当たる）。`*` で
+/// (`gh *` は `gh pr list` に、`git commit *` は `git commit -m x` に当たる)。`*` で
 /// 終わらないパターンは、文全体の完全一致。先頭の `VAR=value`、`env`、予約語は読み飛ばす。
 fn statement_is_excluded(statement: &[String], patterns: &[String]) -> bool {
     words_match(&command_words(statement, true), patterns)
@@ -196,7 +196,7 @@ fn words_match(words: &[&str], patterns: &[String]) -> bool {
     })
 }
 
-/// `NAME=value`（先頭が英字か `_` の名前 + `=`）。
+/// `NAME=value`(先頭が英字か `_` の名前 + `=`)。
 fn is_assignment(w: &str) -> bool {
     let Some((name, _)) = w.split_once('=') else {
         return false;
@@ -220,8 +220,8 @@ fn hint(tool: &str) -> String {
 呼び出し全体が除外パターンに合わず、sandbox の中に残ります(`gh` は HTTP 401、`git commit` は署名が \
 `No secret key`、`nix` は `Read-only file system` で失敗します。#1164)。\
 `;`・`&&`・`||`・`|`・ループ・改行で並べず、単体で呼んでください。\
-出力の加工が要るときは `gh … --jq` のように道具側の機能を使い、複数のコマンドは別々の Bash 呼び出しに分けます\
-(プロジェクトのディレクトリと追加したディレクトリの中では、`cd <dir> &&` は要りません。シェルの cwd が呼び出しをまたいで保たれるからです。\
+出力の加工が必要なときは `gh … --jq` のように道具側の機能を使い、複数のコマンドは別々の Bash 呼び出しに分けます\
+(プロジェクトのディレクトリと追加したディレクトリの中では、`cd <dir> &&` は不要です。シェルの cwd が呼び出しをまたいで保たれるからです。\
 それらの外の worktree では cwd が呼び出しごとに戻るので、承認を得て `dangerouslyDisableSandbox` で `cd <dir> && …` と呼びます)。\
 {how_to}",
         how_to = SANDBOX_COMPOUND_GUARD.how_to().unwrap_or_default()
@@ -234,7 +234,7 @@ fn prefix_hint(tool: &str, prefix: &str) -> String {
         "`{prefix}` の前置は、Claude Code が除外パターンの照合の前に剥がす範囲(既知の安全な変数だけ)の外です。\
 `{tool}` は sandbox の外で動かす道具(sandbox.excludedCommands)ですが、前置があると呼び出し全体が除外パターンに\
 合わず、sandbox の中に残ります(`git rebase` の署名は `No secret key`、`gh` は HTTP 401 で失敗します。#1164)。\
-前置せず、単体で呼んでください。常に要る変数は、前置でなく設定の `env` に宣言します\
+前置せず、単体で呼んでください。常に必要な変数は、前置でなく設定の `env` に宣言します\
 (`dotfiles.claudePermissions.env`、docs/agents/agent-permissions.md。`GIT_EDITOR=true` は Claude Code が既に入れています)。\
 `git -c core.editor=true rebase` のように `-c` で渡す形も、`git rebase *` に合わないので同じく sandbox の中に残ると考えられます(未実測)。\
 {how_to}",
@@ -347,7 +347,7 @@ pub fn decide(cmd: &str, patterns: &[String], allow: bool) -> Option<String> {
         .map(|s| hint(&display_name(s)))
 }
 
-/// 拒否の文に出す、除外対象のコマンドの語（`gh`、`git commit` など）。
+/// 拒否の文に出す、除外対象のコマンドの語(`gh`、`git commit` など)。
 fn display_name(statement: &[String]) -> String {
     let words: Vec<&str> = statement
         .iter()
@@ -362,7 +362,7 @@ fn display_name(statement: &[String]) -> String {
     }
 }
 
-/// `dangerouslyDisableSandbox: true` の呼び出しか（sandbox の外で動くので、連結してよい）。
+/// `dangerouslyDisableSandbox: true` の呼び出しか(sandbox の外で動くので、連結してよい)。
 fn runs_outside_sandbox(call: &ToolCall) -> bool {
     jq_r_path(&call.raw, &["tool_input", "dangerouslyDisableSandbox"])
         .ok()
@@ -444,7 +444,7 @@ mod tests {
             "JUST_TEMPDIR=/x just ci",
             "UV_TOOL_DIR=/x uvx ruff --version",
             "env FOO=1 ls",
-            // 前置の無い単体の呼び出し。
+            // 前置のない単体の呼び出し。
             "git rebase --continue",
             // 逃げ道。
             "SANDBOX_COMPOUND_GUARD_ALLOW=1 GIT_EDITOR=true git rebase --continue",
@@ -533,7 +533,7 @@ mod tests {
 
     #[test]
     fn denies_an_output_redirect_in_an_excluded_command() {
-        // F72: `gh issue view 1 > out.json` は、呼び出し全体が sandbox の中に残り、HTTP 401 で落ちた(2026-11-18)。
+        // F72: `gh issue view 1 > out.json` は、呼び出し全体が sandbox の中に残り、HTTP 401 で失敗した(2026-11-18)。
         for c in [
             "gh issue view 1 > out.json",
             "gh issue view 1 >out.json",
@@ -623,7 +623,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let spec = dir.path().join("claude-permissions.json");
         std::fs::write(&spec, r#"{"sandbox":{"excluded_commands":["gh *"]}}"#).unwrap();
-        // 環境変数はプロセス全体のものなので、この試験だけが触る。
+        // 環境変数はプロセス全体のものなので、このテストだけが触る。
         std::env::set_var(SPEC_ENV, &spec);
         let compound = call("gh auth status; echo x", "");
         let outcome = hook(Agent::Claude, &compound);
@@ -638,7 +638,7 @@ mod tests {
         assert!(hook(Agent::Codex, &compound).is_none());
         // 単体の呼び出しは通る。
         assert!(hook(Agent::Claude, &call("gh auth status", "")).is_none());
-        // ファイルが無ければ止めない（fail-open）。
+        // ファイルがなければ止めない(fail-open)。
         std::env::set_var(SPEC_ENV, dir.path().join("absent.json"));
         assert!(hook(Agent::Claude, &compound).is_none());
         std::env::remove_var(SPEC_ENV);

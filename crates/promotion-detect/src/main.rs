@@ -12,10 +12,10 @@
 //! いなくて通知を出せなかった日を、その日のうちに再試行するため。1 日 1 回の印は日次と共通。
 //!
 //! 候補の検出とは別に、vault の `inbox/` の気づきのうち、`open` のまま 14 日放置されたものを
-//! `lapsed` にする(ADR-1381。全 repo のノートが対象。`--dry-run` では書かず、件数を標準エラーに出す)。
+//! `lapsed` にする(ADR-1381。全リポジトリのノートが対象。`--dry-run` では書かず、件数を標準エラーに出す)。
 //!
 //! 最後に、本人の Issue 台帳(非公開のリポジトリ。名前は端末ローカルの設定
-//! `$XDG_CONFIG_HOME/ledger-heartbeat/target` から読む。無ければ何もしない)の生存の記録を書き、クラウドの
+//! `$XDG_CONFIG_HOME/ledger-heartbeat/target` から読む。なければ何もしない)の生存の記録を書き、クラウドの
 //! 日次の通知が途絶えていないかを確かめる(ADR-1382、`ledger_heartbeat`)。`--dry-run` では書かず、
 //! 書く本文を標準エラーに出す。
 //!
@@ -52,7 +52,7 @@ enum SkipBase {
 
 /// skip ファイルを持つ逃げ道の一覧。`(逃げ道, 置き場の基準, ディレクトリ名)`。逃げ道は
 /// `agent_session::escape` の表の定数で指す(名前を手で書かない)。表で skip ファイルを持つ項目と一致させる
-/// (試験が見る。追加漏れで、古い skip の滞留を見つける道具が、その逃げ道に盲目になるのを防ぐ)。
+/// (テストが見る。追加漏れで、古い skip の滞留を見つける道具が、その逃げ道に盲目になるのを防ぐ)。
 /// ディレクトリ名は gate 名として報告に出る。
 const SKIP_FILES: &[(&Hatch, SkipBase, &str)] = &[
     (
@@ -213,7 +213,7 @@ fn main() {
     }
 
     // --- Git の外の状態の整合: vault の mail の状態。vault のある機体だけ ---
-    // 状態を Git の外(vault)に置くと、PR の差分の遷移検査が効かない。書き込み口(`worklog add mail`)は語彙に無い
+    // 状態を Git の外(vault)に置くと、PR の差分の遷移検査が効かない。書き込み口(`worklog add mail`)は語彙にない
     // 遷移を拒むが、vault は Obsidian の画面から手で直せるので、書き込み口の検査を通らない編集を毎日読んで拾う。
     if vault_declared(&state_dir.join("wrapup")) {
         let worklog_bin = process_env::var_nonempty_path("PROMOTION_DETECT_WORKLOG_BIN")
@@ -259,7 +259,7 @@ fn main() {
     };
     // --- 気づきの失効(ADR-1381): open のまま放置された気づきを lapsed にする。vault のある機体だけ ---
     // セッションを始めたプロジェクトの件数通知(`remind`)は、別のプロジェクトの open には届かない。
-    // timer が全 repo のノートを日次で読んで、放置を終わらせる。失効したノートの候補は、まだ検出される
+    // timer が全リポジトリのノートを日次で読んで、放置を終わらせる。失効したノートの候補は、まだ検出される
     // なら入れ直す(再発として open に戻る)ので、上の `emitted` から外す。外さないと、条件が続いている
     // 候補が「前回と同じ」のまま二度と入らず、14 日で黙って消える。
     for lapsed in sweep_inbox(&state_dir.join("wrapup"), dry_run) {
@@ -281,7 +281,7 @@ fn main() {
     }
 
     // --- 本人の Issue 台帳: 生存の記録と、クラウドの日次の通知が途絶えていないかの確認(ADR-1382) ---
-    // 掃除のあとに数えるので、失効した気づきは件数に入らない。設定が無い機体では何もしない。
+    // 掃除のあとに数えるので、失効した気づきは件数に入らない。設定がない機体では何もしない。
     ledger_heartbeat(&state_dir, &gh_bin, dry_run);
 }
 
@@ -327,12 +327,12 @@ fn open_counts(lock_dir: &Path) -> Option<std::collections::BTreeMap<String, usi
     }
 }
 
-/// 端末ローカルの設定から、台帳のリポジトリ(`OWNER/REPO`)を読む。設定が無い機体では `None`(機能は無効)。
+/// 端末ローカルの設定から、台帳のリポジトリ(`OWNER/REPO`)を読む。設定がない機体では `None`(機能は無効)。
 /// 書式が違うときは、理由を標準エラーに出して `None`。
 fn ledger_repo() -> Option<String> {
     use promotion_detect::ledger_heartbeat as lh;
     let target_file = ledger_target_file()?;
-    let text = std::fs::read_to_string(&target_file).ok()?; // 設定ファイルが無い: 機能は無効
+    let text = std::fs::read_to_string(&target_file).ok()?; // 設定ファイルがない: 機能は無効
     let repo = lh::parse_target(&text);
     if repo.is_none() {
         eprintln!(
@@ -345,7 +345,7 @@ fn ledger_repo() -> Option<String> {
 
 /// `--digest-check`: 台帳の日次の通知が途絶えていないかの確認だけを行う(`ledger_heartbeat::run_digest_check`)。
 /// 生存の記録は書かない。時間ごとの timer が呼び、通知を出せなかった日の再試行を担う。`--dry-run` では何も確かめない
-/// (確認は通知を出す副作用があるため)。設定が無ければ何もしない。
+/// (確認は通知を出す副作用があるため)。設定がなければ何もしない。
 fn ledger_digest_check(state_dir: &Path, gh_bin: &str, dry_run: bool) {
     use promotion_detect::ledger_heartbeat as lh;
     let Some(repo) = ledger_repo() else {
@@ -374,7 +374,7 @@ fn ledger_digest_check(state_dir: &Path, gh_bin: &str, dry_run: bool) {
     eprintln!("promotion-detect: 日次の通知の確認: {digest:?}");
 }
 
-/// 設定が無ければ何もしない。失敗は標準エラーに出して続ける(日次の他の処理を止めない)。
+/// 設定がなければ何もしない。失敗は標準エラーに出して続ける(日次の他の処理を止めない)。
 fn ledger_heartbeat(state_dir: &Path, gh_bin: &str, dry_run: bool) {
     use promotion_detect::ledger_heartbeat as lh;
     let Some(repo) = ledger_repo() else {
@@ -559,7 +559,7 @@ fn sweep_inbox(lock_dir: &Path, dry_run: bool) -> Vec<issue_inbox::vault::Lapsed
 }
 
 /// この機体が vault を宣言しているか(`OBSIDIAN_VAULT` かマーカーファイル。他の道具と同じ宣言)。
-/// 宣言が無い機体では、vault の状態の検査を飛ばす(検査を回せない理由が「vault が無い」ことだから)。
+/// 宣言がない機体では、vault の状態の検査を飛ばす(検査を回せない理由が「vault がない」ことだから)。
 fn vault_declared(lock_dir: &Path) -> bool {
     vault_note::VaultNotes::open(lock_dir).is_some()
 }
@@ -678,10 +678,10 @@ fn fetch_feedback_issues(gh_bin: &str, repo: &str) -> Vec<promotion_detect::Feed
         .collect()
 }
 
-/// 直近の起票の判定に要る欄(PR の影・台帳の外の実機確認)。
+/// 直近の起票の判定に必要な欄(PR の影・台帳の外の実機確認)。
 const FLOW_RECENT_FIELDS: &str =
     "number,title,createdAt,closedAt,comments,closedByPullRequestsReferences,labels,author";
-/// open の件数と古さに要る欄。
+/// open の件数と古さに必要な欄。
 const FLOW_OPEN_FIELDS: &str = "number,title,createdAt,author";
 
 #[derive(Debug, Deserialize)]
@@ -829,7 +829,7 @@ fn scan_skip_ages(dirs: &SkipDirs<'_>, now: SystemTime) -> Vec<(String, u64)> {
 }
 
 /// 候補を 1 件、wrap-up inbox に入れる。入れた(`--add` が成功した)なら `true`。
-/// 同名の open Issue がある・`--add` が失敗した・道具が無いときは `false`(次回また試す)。
+/// 同名の open Issue がある・`--add` が失敗した・道具がないときは `false`(次回また試す)。
 fn emit_candidate(
     wrapup_bin: &Path,
     inbox_path: &Path,
@@ -867,7 +867,7 @@ mod tests {
     use super::*;
 
     /// cmd-hash-log は各行に `shape`(コマンドの形の閉じた語)を添える(ADR-1276)。
-    /// 形を足す前の古い行(`shape` が無い)と、形つきの新しい行の両方を読める。
+    /// 形を追加する前の古い行(`shape` がない)と、形つきの新しい行の両方を読める。
     #[test]
     fn cmd_hashes_with_and_without_a_shape_are_both_read() {
         let dir = tempfile::tempdir().unwrap();

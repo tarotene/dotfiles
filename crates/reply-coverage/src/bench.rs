@@ -18,7 +18,7 @@ pub struct Expected {
     pub verdict: String,
     #[serde(default)]
     pub unanswered: Vec<String>,
-    /// 合否に入れない助言(`apology`: 前の返信が落とした依頼に今回初めて答えるので、詫びを勧める)。
+    /// 合否に入れない助言(`apology`: 前の返信が取りこぼした依頼に今回初めて答えるので、詫びを勧める)。
     #[serde(default)]
     pub advice: Vec<String>,
 }

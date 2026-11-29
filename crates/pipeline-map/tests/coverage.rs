@@ -1,5 +1,5 @@
 //! リポジトリ本体の `pipeline-map.toml` を登録箇所と突き合わせる。
-//! 自動発火する機構を足したら manifest にノードを足し、登録箇所にポインタを書く
+//! 自動発火する機構を追加したら manifest にノードを追加し、登録箇所にポインタを書く
 //! (Claude hook は `node`、それ以外は `pipeline-node:`)。
 
 use std::path::Path;

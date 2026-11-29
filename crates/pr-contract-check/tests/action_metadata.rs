@@ -2,7 +2,7 @@
 //! `outputs.*`)に式の構文(`${{`)を書くと、GitHub はそれを式として評価する。
 //! `cancelled()` のように action のメタデータの文脈で使えない関数を含むと、action の
 //! 読み込み自体が失敗する(#1011。#1009 の `stack-stage` の `Failed to load .../action.yml`)。
-//! 手元にも push 前にも読み込みを検査する手段が無いので、`cargo test` で落とす。
+//! 手元にも push 前にも読み込みを検査する手段がないので、`cargo test` で失敗させる。
 //!
 //! `outputs.*.value` や `run:` / `env:` の式は正当なので見ない。式を例として書きたい
 //! ときは、式の構文を使わない言い回し(「`!cancelled()` かつ …」)にする。

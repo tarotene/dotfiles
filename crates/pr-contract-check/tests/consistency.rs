@@ -1,6 +1,6 @@
 //! テンプレート間の整合性(かつての `rulesets-context-check --selftest` の `check_consistency`)。
 //!
-//! composite action への置換(ADR-591 D3)で workflow_call の連結名という概念が無くなった
+//! composite action への置換(ADR-591 D3)で workflow_call の連結名という概念がなくなった
 //! ので、見るのは「repo-governance-common テンプレートの caller job name(= 全リポ共通の
 //! PR title required context)が、3 つの seed の quality.json と、共通テンプレートと、dotfiles
 //! 自身の `.github/rulesets/quality.json` の全部に含まれているか」だけ。
@@ -68,7 +68,7 @@ fn the_pr_title_caller_context_is_in_every_quality_json() {
 
 /// 言語別テンプレートの `ci.yml` が、`workflow-naming-check` と github-audit の共有の判定
 /// (`judge_workflows`)を通ること。テンプレートを播いた直後のリポジトリが、最初の PR で
-/// `ci-passed-needs-incomplete:*` や `ci-passed-failure-step-missing` で落ちないため
+/// `ci-passed-needs-incomplete:*` や `ci-passed-failure-step-missing` で失敗しないため
 /// (ADR-1005 D6・D8 が `needs:` の網羅と `ci-passed` の形を要求する)。
 #[test]
 fn every_ci_yml_template_passes_the_shared_workflow_judge() {
@@ -105,7 +105,7 @@ fn every_ci_yml_template_passes_the_shared_workflow_judge() {
 /// `rulesets-context-check` が使う静的な突き合わせ(`job_names`)が、実在の宣言と実在の
 /// workflow(dotfiles 自身と、repo-governance skill の各言語のテンプレート)に対して、宣言の required
 /// context を全て見つけること。`PR title` は、この検査を走らせている job 自身の名前で、
-/// 別 workflow(`pr-title.yml`)にある — `ci.yml` だけを読むと正常な PR でも必ず落ちる(#1014)。
+/// 別 workflow(`pr-title.yml`)にある — `ci.yml` だけを読むと正常な PR でも必ず失敗する(#1014)。
 #[test]
 fn declared_contexts_are_found_statically_in_every_real_workflow_set() {
     use pr_contract_check::job_names;
@@ -136,7 +136,7 @@ fn declared_contexts_are_found_statically_in_every_real_workflow_set() {
                 files += 1;
             }
         }
-        assert!(files > 0, "{label}: workflow が 1 つも無い");
+        assert!(files > 0, "{label}: workflow が 1 つもない");
         assert!(
             !jobs.has_unresolved(),
             "{label}: 読み切れない workflow がある: {:?}",
@@ -151,7 +151,7 @@ fn declared_contexts_are_found_statically_in_every_real_workflow_set() {
             &text,
         )
         .unwrap_or_else(|| panic!("{label}: quality.json を jq で読めない"));
-        assert!(contexts.lines().count() > 0, "{label}: context が無い");
+        assert!(contexts.lines().count() > 0, "{label}: context がない");
         for c in contexts.lines() {
             assert!(
                 jobs.matches(c),

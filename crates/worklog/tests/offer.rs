@@ -1,4 +1,4 @@
-//! `worklog offer` の状態機械・回復の計画・ジャーナルの読み込みの試験
+//! `worklog offer` の状態機械・回復の計画・ジャーナルの読み込みのテスト
 //! (config/agents/slot-offer/vocabulary.json、docs/agents/slot-offer.md)。
 //! カレンダーと送信は偽の世界(`World`)に差し替える。fixture は架空の値。
 
@@ -223,7 +223,7 @@ fn begin_rejects_malformed_input() {
     assert!(e.contains("YYYY-MM-DDTHH:MM"), "{e}");
 }
 
-// ---------------------------------------------------------------- 読み込みで落ちる
+// ---------------------------------------------------------------- 読み込みで失敗する
 
 #[test]
 fn a_broken_or_unknown_journal_fails_at_load() {
@@ -233,15 +233,15 @@ fn a_broken_or_unknown_journal_fails_at_load() {
     let good = std::fs::read_to_string(&path).unwrap();
     let cases: Vec<(&str, String)> = vec![
         ("JSON でない", "{ not json".to_string()),
-        ("知らない状態", good.replace("\"held\"", "\"pending\"")),
+        ("未知の状態", good.replace("\"held\"", "\"pending\"")),
         (
-            "知らない項目",
+            "未知の項目",
             good.replacen("\"thread\"", "\"extra\": 1,\n  \"thread\"", 1),
         ),
         ("版が違う", good.replace("\"version\": 1", "\"version\": 2")),
         ("id がファイル名と違う", good.replace(ID, "offer-other")),
         (
-            "held なのに予定 id が無い",
+            "held なのに予定 id がない",
             good.replacen("\"event_id\": \"ev2\"", "\"event_id\": null", 1),
         ),
         (
@@ -249,7 +249,7 @@ fn a_broken_or_unknown_journal_fails_at_load() {
             good.replace("2026-11-10T11:00", "2026-11-10T09:00"),
         ),
         (
-            "chosen なのに選択が無い",
+            "chosen なのに選択がない",
             good.replace("\"held\"", "\"chosen\""),
         ),
     ];
@@ -257,7 +257,7 @@ fn a_broken_or_unknown_journal_fails_at_load() {
         std::fs::write(&path, &body).unwrap();
         let e = s.load(ID).expect_err(name);
         assert!(e.contains("壊れている"), "{name}: {e}");
-        // 壊れたジャーナルへの記録・計画も、読み込みで落ちる(黙って上書きしない)。
+        // 壊れたジャーナルへの記録・計画も、読み込みで失敗する(黙って上書きしない)。
         assert!(record_offered(&s, ID).is_err(), "{name}");
         assert!(s.list(true).is_err(), "{name}");
     }
@@ -310,7 +310,7 @@ fn the_recovery_table_gives_the_safe_plan_for_each_state() {
             ],
         },
         Row {
-            name: "押さえ済み(提示前)で画面に文面が無い: abort(押さえを消す)",
+            name: "押さえ済み(提示前)で画面に文面がない: abort(押さえを消す)",
             state: State::Held,
             sent: Sent::No,
             holds: &[1, 2, 3],
@@ -331,7 +331,7 @@ fn the_recovery_table_gives_the_safe_plan_for_each_state() {
         },
         // 押さえと提示の食い違いの各形
         Row {
-            name: "提示だけが出て押さえが無い: 押さえを作り、提示済みにする",
+            name: "提示だけが出て押さえがない: 押さえを作り、提示済みにする",
             state: State::Held,
             sent: Sent::Yes,
             holds: &[],
@@ -366,14 +366,14 @@ fn the_recovery_table_gives_the_safe_plan_for_each_state() {
             tags: vec!["ask_person"],
         },
         Row {
-            name: "提示済みと記録したが画面に無い: 押さえは残し、本人に聞く",
+            name: "提示済みと記録したが画面にない: 押さえは残し、本人に聞く",
             state: State::Offered,
             sent: Sent::No,
             holds: &[1, 2, 3],
             tags: vec!["ask_person"],
         },
         Row {
-            name: "提示済みで全部揃っている: することが無い",
+            name: "提示済みで全部揃っている: することがない",
             state: State::Offered,
             sent: Sent::Yes,
             holds: &[1, 2, 3],
@@ -394,7 +394,7 @@ fn the_recovery_table_gives_the_safe_plan_for_each_state() {
             tags: vec!["delete_hold", "read_back_holds"],
         },
         Row {
-            name: "取消済みで押さえが無い: することが無い",
+            name: "取消済みで押さえがない: することがない",
             state: State::Cancelled,
             sent: Sent::No,
             holds: &[],
@@ -682,19 +682,19 @@ fn an_interruption_at_each_of_the_three_stages_settles_to_a_safe_state() {
         assert_eq!(j.state, r.want, "{}: 状態", r.stage);
         assert_eq!(world.holds, holds_of(r.want_holds), "{}: 押さえ", r.stage);
         assert_eq!(world.asked, r.asked, "{}: 本人に聞く", r.stage);
-        // 不変条件: 提示が出ているなら、全スロットの押さえがある(提示だけがあって押さえが無い状態を残さない)。
+        // 不変条件: 提示が出ているなら、全スロットの押さえがある(提示だけがあって押さえがない状態を残さない)。
         if world.sent && r.seen != Sent::Unknown {
             assert_eq!(
                 world.holds.len(),
                 3,
-                "{}: 提示だけが出て押さえが無い",
+                "{}: 提示だけが出て押さえがない",
                 r.stage
             );
         }
         // ジャーナルは、世界の押さえと食い違わない(読み戻しの結果がそのまま入っている)。
         let journal_holds = j.slots.iter().filter(|x| x.event_id.is_some()).count();
         assert_eq!(journal_holds, world.holds.len(), "{}: 記録と世界", r.stage);
-        // もう一度回復しても、新しい作成・削除は出ない(冪等)。ただし held のまま画面に文面が無いときの
+        // もう一度回復しても、新しい作成・削除は出ない(冪等)。ただし held のまま画面に文面がないときの
         // 回復は、表のとおり abort になる(本人が送ると決めたなら、回復でなく `plan` の提示の手順へ進む)。
         if !(j.state == State::Held && r.seen == Sent::No) {
             let again = settle(&s, &mut world, r.seen);
@@ -768,7 +768,7 @@ fn the_binary_runs_the_two_phase_flow_end_to_end() {
         "終端は既定の一覧に出ない"
     );
     assert!(ok(&["offer", "list", "--all"]).contains("chosen"));
-    // 知らないサブコマンド・状態を壊した書き込みは exit 2。
+    // 未知のサブコマンド・状態を壊した書き込みは exit 2。
     assert_eq!(bin(dir, &["offer", "frobnicate"]).status.code(), Some(2));
     assert_eq!(bin(dir, &["offer"]).status.code(), Some(2));
 }

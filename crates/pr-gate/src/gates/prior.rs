@@ -4,9 +4,9 @@
 //! 判定エンジンは `crates/new-tool-guard` の [`new_tool_guard::is_new_tool_unit`]
 //! を単一正本として使う(ADR-0024「hook と呼び出し元が同じ判定エンジンを共有
 //! する」型)。bash 版は `new-tool-guard classify` を外部コマンドとして呼び、
-//! バイナリが無ければ非該当(fail-open)にしていた。Rust 版は同じ関数を直接
-//! リンクするので、その縮退経路は無くなった(`NEW_TOOL_GUARD_BIN` も見ない)。
-//! base 側の ref が手元に無いクローンでは追加ファイルが取れず、判定不能として
+//! バイナリがなければ非該当(fail-open)にしていた。Rust 版は同じ関数を直接
+//! リンクするので、その縮退経路はなくなった(`NEW_TOOL_GUARD_BIN` も見ない)。
+//! base 側の ref が手元にないクローンでは追加ファイルが取れず、判定不能として
 //! 完全に沈黙する(断定に変えない)。
 
 use crate::body;
@@ -33,7 +33,7 @@ pub fn judge(project: &Path, body_text: &str, added: &[String]) -> Vec<String> {
 
 /// 記載が欠けている各ファイルについて、`new-tool-guard` の台帳に登録済みの `既存手段:` 行
 /// (そのファイルのパスを持つ最初の 1 行)。本文は公開の記録で正本のままだが、同じ文を手で
-/// 書き直す往復を、差し戻しの文に正しい行を載せて 1 回にする。台帳が読めない・登録が無い
+/// 書き直す往復を、差し戻しの文に正しい行を載せて 1 回にする。台帳が読めない・登録がない
 /// ファイルは、何も返さない(一般の書式の案内だけが出る)。
 pub fn registered_lines(project: &Path, missing: &[String]) -> Vec<String> {
     let Some(ledger) = new_tool_guard::hook::default_ledger() else {
@@ -80,7 +80,7 @@ mod tests {
             registered_lines_from(&records, root, &missing),
             vec!["既存手段: /repo/crates/foo/Cargo.toml — 拡張: crates/bar".to_string()]
         );
-        // 登録が無いファイルは何も返さない。
+        // 登録がないファイルは何も返さない。
         let none = vec!["crates/nothing/Cargo.toml".to_string()];
         assert!(registered_lines_from(&records, root, &none).is_empty());
     }

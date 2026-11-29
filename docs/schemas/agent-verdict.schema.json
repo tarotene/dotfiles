@@ -33,7 +33,7 @@
       ]
     },
     "term_hash": {
-      "description": "マッチした語の HMAC ハッシュ(hex64)。マッチが無い判定では `null`。",
+      "description": "マッチした語の HMAC ハッシュ(hex64)。マッチがない判定では `null`。",
       "type": [
         "string",
         "null"
@@ -196,7 +196,7 @@
       ]
     },
     "Verdict": {
-      "description": "`verdict` フィールド。`pass` は書かれない(分母が要る集計は将来の拡張)。",
+      "description": "`verdict` フィールド。`pass` は書かれない(分母が必要な集計は将来の拡張)。",
       "type": "string",
       "enum": [
         "deny",

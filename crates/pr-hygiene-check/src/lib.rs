@@ -8,15 +8,15 @@
 //! 母集団は、この機体の側と同じ側の持ち主だけで作る(`repo_scope::Policy::same_side_owners`)。別の側の持ち主には、
 //! 拒否に頼らず、最初から問い合わせない(docs/agents/repo-scope-guard.md)。検索の結果も、持ち主で絞り直す。
 //!
-//! 分類(閉じた語彙。1 つの PR が複数を持ちうる):
+//! 分類(閉じた語彙。1 つの PR が複数を持ち得る):
 //!
 //! | 分類 | 意味 | 見つけ方 |
 //! |---|---|---|
 //! | `conflict` | base と衝突している(CI も回らない) | `mergeable = CONFLICTING` |
 //! | `merged-ancestor` | マージ済みの別の PR に属するコミットを含む(下の段が squash でマージされた後など) | コミットの `associatedPullRequests` に、別の `merged` な PR |
-//! | `base-gone` | base のブランチが無い | `baseRef = null` |
+//! | `base-gone` | base のブランチがない | `baseRef = null` |
 //! | `merge-commit` | 親が 2 つ以上のコミットがある(rebase で一直線にする規則) | `parents.totalCount > 1` |
-//! | `behind` | base に遅れていて、最新化が要る | `mergeStateStatus = BEHIND` |
+//! | `behind` | base に遅れていて、最新化が必要 | `mergeStateStatus = BEHIND` |
 //! | `unknown` | 判定できなかった(GitHub が mergeable を計算中のまま、コミットが多すぎる、問い合わせの失敗) | — |
 //!
 //! 積み上げた PR(同じリポジトリで、ある PR の base が別の PR の head)は、下の段が汚れていれば、上の段に
@@ -126,7 +126,7 @@ pub fn classify(pr: &Pr) -> Vec<Class> {
 pub struct Entry {
     pub pr: Pr,
     pub classes: Vec<Class>,
-    /// 積み上げで、下の段にある、汚れた根の PR の番号(無ければ空)。
+    /// 積み上げで、下の段にある、汚れた根の PR の番号(なければ空)。
     pub below: Vec<u64>,
     /// 積み上げの深さ(0 = 最下段、または積まれていない)。
     pub depth: usize,
@@ -202,7 +202,7 @@ pub fn parse_search(json: &str) -> Result<Vec<Found>, String> {
         let nwo = item
             .pointer("/repository/nameWithOwner")
             .and_then(Value::as_str)
-            .ok_or("検索の結果に repository.nameWithOwner が無い")?;
+            .ok_or("検索の結果に repository.nameWithOwner がない")?;
         let (owner, repo) =
             split_nwo(nwo).ok_or_else(|| format!("リポジトリ名を読めない: {nwo}"))?;
         let s = |k: &str| {
@@ -217,7 +217,7 @@ pub fn parse_search(json: &str) -> Result<Vec<Found>, String> {
             number: item
                 .get("number")
                 .and_then(Value::as_u64)
-                .ok_or("検索の結果に number が無い")?,
+                .ok_or("検索の結果に number がない")?,
             title: s("title"),
             url: s("url"),
             updated_at: s("updatedAt"),
@@ -254,7 +254,7 @@ pub fn parse_details(json: &str) -> Result<BTreeMap<u64, Details>, String> {
     let repo = v
         .pointer("/data/repository")
         .and_then(Value::as_object)
-        .ok_or("GraphQL の応答に data.repository が無い")?;
+        .ok_or("GraphQL の応答に data.repository がない")?;
     let mut out = BTreeMap::new();
     for node in repo.values() {
         if node.is_null() {
@@ -263,7 +263,7 @@ pub fn parse_details(json: &str) -> Result<BTreeMap<u64, Details>, String> {
         let number = node
             .get("number")
             .and_then(Value::as_u64)
-            .ok_or("PR に number が無い")?;
+            .ok_or("PR に number がない")?;
         let s = |k: &str| {
             node.get(k)
                 .and_then(Value::as_str)
@@ -322,7 +322,7 @@ pub fn parse_details(json: &str) -> Result<BTreeMap<u64, Details>, String> {
 
 // ---- 実行 ----
 
-/// `gh` の呼び出し(試験で差し替える)。失敗・起動不能は `None`。
+/// `gh` の呼び出し(テストで差し替える)。失敗・起動不能は `None`。
 pub trait Gh {
     /// `gh search prs --author @me --state open …`。`owners` は、持ち主の絞り(`--owner`)。
     fn search_open_prs(&self, owners: &[String]) -> Option<String>;
@@ -556,7 +556,7 @@ mod tests {
     use super::*;
     use std::cell::{Cell, RefCell};
 
-    // 試験の名前は、すべて架空(ADR-0034)。
+    // テストの名前は、すべて架空(ADR-0034)。
 
     fn found(owner: &str, repo: &str, number: u64) -> Found {
         Found {
@@ -1001,7 +1001,7 @@ mod tests {
         let r = run(&gh, &["me".into()], RETRY, &|_| slept.set(slept.get() + 1)).unwrap();
         assert!(r.entries.iter().all(|e| e.classes == vec![Class::Unknown]));
         assert_eq!(slept.get(), 3, "読み直しは、上限の回数まで");
-        assert_eq!(r.exit_code(), 2, "確かな汚れが無く、判定できないものだけ");
+        assert_eq!(r.exit_code(), 2, "確かな汚れがなく、判定できないものだけ");
     }
 
     #[test]

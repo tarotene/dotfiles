@@ -5,7 +5,7 @@
 //! usage: verdict-escalate --inbox <path>
 //!
 //! stdin から Stop hook の入力 JSON(`session_id` を読む)を受け取る。
-//! `--inbox` が無い・stdin が読めない・不正な JSON の場合は何もせず
+//! `--inbox` がない・stdin が読めない・不正な JSON の場合は何もせず
 //! exit 0(fail-open)。
 
 use std::path::PathBuf;

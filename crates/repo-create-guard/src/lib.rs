@@ -8,7 +8,7 @@
 //! bash 版 `config/claude/hooks/repo-create-guard.sh` の移植。コマンド解析は
 //! `command-inspection` と `github-command` にあり、ここには対象コマンドと deny 文言だけを置く。
 //!
-//! 動機: `gh repo create` 自体には作成直後に走るフック機構が無く、作成時の
+//! 動機: `gh repo create` 自体には作成直後に走るフック機構がなく、作成時の
 //! 強制点は `repo-charter` スキルという散文的手順のみだった(ADR-0013 D2)。
 //! ある private リポジトリの新規作成セッションで、`core` 型の charter 手順が
 //! `apply-repo-settings.sh` の呼び出しを欠いたまま実行され、実際に settings
@@ -24,7 +24,7 @@
 //! バイパス: `SKIP_REPO_CREATE_GUARD=1`(セッション単位。名前と真偽は `agent_session::escape` の表が決める)。
 //! hook 入出力層(`hook`)の責務で、`decide` 自体は判定ロジックだけを持つ。
 //! MCP(`mcp__github*`)は現在未接続のため Bash のみ判定する(MCP の判定は未実装・意図あり)
-//! — attribution-guard の `decide_mcp` と同じ形で、接続されたら足す。
+//! — attribution-guard の `decide_mcp` と同じ形で、接続されたら追加する。
 
 use command_inspection::command::first_deny;
 use command_inspection::command::gh_command_at;
@@ -63,7 +63,7 @@ const DENY_HINT_BASE: &str = "repo-charter スキルの作成スクリプトを�
 
 スクリプトは §1 の閉語彙チェック(naming-codename/naming-descriptive 等のクラス確定)
 → `gh repo create` → `gh repo edit --add-topic <クラス>` → 型別の governance 播種まで
-一式で行います。スクリプト経由なら迂回用の環境変数は要りません。
+一式で行います。スクリプト経由なら迂回用の環境変数は不要です。
 エージェントが自分でコマンドに前置しても、hook のプロセスの環境には届かず、auto モードの分類器にも
 拒否されます(#754。ADR-0013 Amendment 2026-09-29 参照)。
 ";
@@ -86,14 +86,14 @@ fn deny_reason_repo_create() -> String {
 
 fn deny_reason_repo_create_api(path: &str) -> String {
     format!(
-        "`gh api` での repo 作成({path})は使わないでください。\n\n{}",
+        "`gh api` でのリポジトリ作成({path})は使わないでください。\n\n{}",
         deny_hint()
     )
 }
 
 /// `REPO_CREATE_API_RE='^/(user/repos|orgs/[^/]+/repos)$'`。
 ///
-/// gh api での repo 作成エンドポイント: 認証ユーザー自身の `user/repos` と
+/// gh api でのリポジトリ作成エンドポイント: 認証ユーザー自身の `user/repos` と
 /// 組織配下の `orgs/{org}/repos`。POST 以外(GET での一覧取得、PATCH での
 /// settings 変更 — apply-repo-settings.sh 自身がこれを使う)は対象外。
 pub fn is_repo_create_path(t: &str) -> bool {
@@ -106,12 +106,12 @@ pub fn is_repo_create_path(t: &str) -> bool {
 }
 
 /// bash の `decide_api_tokens`: `-X`/`--method` が明示的に POST で、かつ
-/// パスが repo 作成エンドポイントに一致するときだけ deny する(GET/PATCH/
+/// パスがリポジトリ作成エンドポイントに一致するときだけ deny する(GET/PATCH/
 /// DELETE 等はここで通す)。
 pub fn decide_api_tokens(tokens: &[String]) -> Option<String> {
     let method = api_method(tokens)?;
     if !method.eq_ignore_ascii_case("POST") {
-        return None; // 明示的な POST 指定が無ければ対象外
+        return None; // 明示的な POST 指定がなければ対象外
     }
     let path = api_path(tokens, is_repo_create_path)?; // 対象エンドポイントでない → 通す
     Some(deny_reason_repo_create_api(&path))

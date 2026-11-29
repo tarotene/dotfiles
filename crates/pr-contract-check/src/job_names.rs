@@ -13,15 +13,15 @@
 //!
 //! 読み切れないものは「不明(unresolved)」として持つ。名前が `${{ … }}` を含むものはワイルド
 //! カード、matrix の job は `<名前> (…)`、reusable workflow を呼ぶ job は `<名前> / …` を
-//! 取りうる名前として足す。**突き合わせが外れたときに、不明な workflow があれば fail でなく
-//! warning に倒す**(判定できないことを、他リポジトリの CI の fail にしない)。
+//! 取り得る名前として追加する。**突き合わせが外れたときに、不明な workflow があれば fail でなく
+//! warning にする**(判定できないことを、他リポジトリの CI の fail にしない)。
 
 use std::collections::BTreeSet;
 
-/// 1 つ以上の workflow から読んだ、job が報告しうる名前。
+/// 1 つ以上の workflow から読んだ、job が報告し得る名前。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct JobNames {
-    /// 固定の名前(`name:` が文字列、無ければ job id)。
+    /// 固定の名前(`name:` が文字列、なければ job id)。
     exact: BTreeSet<String>,
     /// `*` を任意の文字列とみなす名前(`name:` に式がある、matrix、reusable の呼び出し)。
     patterns: BTreeSet<String>,
@@ -107,7 +107,7 @@ fn skippable(line: &str) -> bool {
     t.is_empty() || t.starts_with('#')
 }
 
-/// 値の後ろの ` #` コメントを落とす(引用符の中の `#` は残す)。
+/// 値の後ろの ` #` コメントを除く(引用符の中の `#` は残す)。
 fn strip_comment(v: &str) -> &str {
     let mut quote: Option<char> = None;
     let mut prev_space = true;
@@ -213,7 +213,7 @@ fn finish(job: Job, names: &mut JobNames, file: &str) {
     } else if has_expr {
         names.patterns.insert(pattern);
     } else if job.has_strategy {
-        // matrix の job は、名前に式が無ければ `<名前> (<値>, …)` と報告される。
+        // matrix の job は、名前に式がなければ `<名前> (<値>, …)` と報告される。
         names.exact.insert(base);
         names.patterns.insert(format!("{pattern} (*)"));
     } else {
@@ -221,7 +221,7 @@ fn finish(job: Job, names: &mut JobNames, file: &str) {
     }
 }
 
-/// 1 つの workflow(`file` はメッセージ用のファイル名)から、job が報告しうる名前を読む。
+/// 1 つの workflow(`file` はメッセージ用のファイル名)から、job が報告し得る名前を読む。
 pub fn parse(file: &str, text: &str) -> JobNames {
     let mut names = JobNames::new();
     let lines: Vec<&str> = text.lines().collect();
@@ -230,7 +230,7 @@ pub fn parse(file: &str, text: &str) -> JobNames {
             .is_some_and(|rest| strip_comment(rest).trim().is_empty())
     });
     let Some(jobs_at) = jobs_at else {
-        // `jobs:` が行頭に無い。フロー形式(`jobs: {…}`)や、読めない形かもしれない。
+        // `jobs:` が行頭にない。フロー形式(`jobs: {…}`)や、読めない形かもしれない。
         if lines.iter().any(|l| l.contains("jobs:")) {
             names.unresolved.insert(file.to_string());
         }

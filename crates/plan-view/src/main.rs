@@ -1,4 +1,4 @@
-//! plan-view の入口。引数があれば CLI、無ければ hook として stdin を読む。
+//! plan-view の入口。引数があれば CLI、なければ hook として stdin を読む。
 
 fn main() {
     plan_view::restrict_umask();

@@ -6,11 +6,11 @@
 //! `RemoteTrigger` は Bash ツールではないため、`rulesets-write-guard` が
 //! 使う「`BYPASS=` env var 代入をコマンド文字列の字頭から読む」方式
 //! (`command_inspection::simple_shell::split` 前提)は使えない — 1 回のツール呼び出しに
-//! コマンド文字列という概念自体が無い。代わりに、正規の経路
+//! コマンド文字列という概念自体がない。代わりに、正規の経路
 //! (`claude-routines` スキルの `build-body`/`classify` が出す body)が
 //! 必ず満たす構造(1. `name` が `<owner>/<repo>:<routine-name>` の名前
 //! 空間キーであること、2. prompt 最終行が `routine-spec: <sha256 hex>`
-//! であること)を判定条件にする。bypass は無い — 意図的な手動書き込みは
+//! であること)を判定条件にする。bypass はない — 意図的な手動書き込みは
 //! Web UI 経由で行う想定。
 //!
 //! この guard が対象にするのは cron を伴う create/update だけ(`body` に

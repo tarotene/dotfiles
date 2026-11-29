@@ -3,7 +3,7 @@
 //! `build_set_args` 6 ケース + `apply` の warn-only 縮退 3 ケースで、ここでも
 //! 同じ順に並べる。`apply` 側は PATH を stub だけにして実バイナリを起動する
 //! (実 tailscaled には触れない)。末尾に bash selftest が持たなかった
-//! 正常系(`tailscale set` まで到達する)を 1 ケース足してある。
+//! 正常系(`tailscale set` まで到達する)を 1 ケース追加してある。
 
 use std::path::Path;
 use std::process::{Command, Output};

@@ -44,7 +44,7 @@ fn unresolved_var_reason_id_deserializes() {
 
 /// bleep ADR-0003・ADR-0005 までに書かれる `reason_id` と、閉語彙の `detail` 欄が
 /// 読める(#675。未登録だと厳密な deserialize が失敗する)。`detail` が
-/// 無いレコードも読める。
+/// ないレコードも読める。
 #[test]
 fn bleep_adr_0003_reason_ids_and_detail_deserialize() {
     let base = |reason_id: &str, detail: Option<&str>| {
@@ -86,7 +86,7 @@ fn bleep_adr_0003_reason_ids_and_detail_deserialize() {
     let r: VerdictRecord =
         serde_json::from_str(&base("gh-noncanonical", Some("not-alone"))).unwrap();
     assert_eq!(r.detail.as_deref(), Some("not-alone"));
-    // detail が無いレコードは None。書き戻しても欄は出ない。
+    // detail がないレコードは None。書き戻しても欄は出ない。
     let r: VerdictRecord = serde_json::from_str(&base("push-hook-bypass", None)).unwrap();
     assert!(r.detail.is_none());
     assert!(!serde_json::to_string(&r).unwrap().contains("detail"));

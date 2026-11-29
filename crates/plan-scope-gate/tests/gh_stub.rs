@@ -194,7 +194,7 @@ fn check_bare_ref_resolves_origin() {
     assert!(s(&o.stderr).contains("\nMISSING\n#137 t1\n#138 t2\n"));
 }
 
-/// #896: 番号だけの参照(`#` も無い)は、書式の誤りとして落とさず origin から補う。
+/// #896: 番号だけの参照(`#` もない)は、書式の誤りとして失敗させず origin から補う。
 #[test]
 fn check_number_only_ref_resolves_origin() {
     let e = Env::new();
@@ -203,7 +203,7 @@ fn check_number_only_ref_resolves_origin() {
     git_repo(&repo, "git@github.com:foo/bar.git");
     fs::write(repo.join("plan.md"), "x\n").unwrap();
     let o = e.run(&["--check", "plan.md", "1273"], &repo, "", &e.path_var());
-    // 子項目が処分されていないので拒否(1)。使い方の誤り(2)ではない = 書式の誤りとして落ちていない。
+    // 子項目が処分されていないので拒否(1)。使い方の誤り(2)ではない = 書式の誤りとして失敗していない。
     assert_eq!(o.status.code(), Some(1), "{}", diag(&o));
     assert!(
         e.calls()
@@ -214,7 +214,7 @@ fn check_number_only_ref_resolves_origin() {
 }
 
 /// #896: 書式の誤り(`owner/repo` と番号を連結した形など)は、gh を呼ばずに書式を案内して
-/// 落とす。「gh 不在・未認証・ネットワーク不通」と取り違えさせない。
+/// 失敗させる。「gh 不在・未認証・ネットワーク不通」と取り違えさせない。
 #[test]
 fn check_malformed_ref_is_reported_as_a_format_error() {
     let e = Env::new();
@@ -276,7 +276,7 @@ fn check_gh_failure() {
     );
 }
 
-/// 診断は、終了状態と gh の stderr の要点を落とさない(#1036)。
+/// 診断は、終了状態と gh の stderr の要点を取りこぼさない(#1036)。
 #[test]
 fn check_gh_failure_keeps_exit_status_and_stderr() {
     let e = Env::new();

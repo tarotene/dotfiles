@@ -7,7 +7,7 @@
 //! - 09:12 [stuck] ログインが通らない (owner/repo#12)
 //! ```
 //!
-//! 先頭の時刻、`[kind]`、末尾の参照はどれも読み出し側では省略できる。kind の無い
+//! 先頭の時刻、`[kind]`、末尾の参照はどれも読み出し側では省略できる。kind のない
 //! 行は本人の手書き(`memo`)として読む。追記専用で、既存の行は書き換えない
 //! (LiveSync の同期と衝突させない)。当日ノートの置き場と書式は vault の
 //! `.obsidian/daily-notes.json` から読み、`YYYY` / `MM` / `DD` 以外の書式は推測せずに止まる。
@@ -151,16 +151,16 @@ fn valid_nwo(s: &str) -> bool {
 /// 節の 1 行。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
-    /// `HH:MM`(JST)。手書きの行や ADR-493 の行には無い。
+    /// `HH:MM`(JST)。手書きの行や ADR-493 の行にはない。
     pub time: Option<String>,
-    /// 無ければ本人の手書き(`memo`)。
+    /// なければ本人の手書き(`memo`)。
     pub kind: Option<Kind>,
     pub text: String,
     pub reference: Option<Reference>,
 }
 
 impl Entry {
-    /// `kind` の表示名。kind の無い行は `memo`。
+    /// `kind` の表示名。kind のない行は `memo`。
     pub fn kind_label(&self) -> &'static str {
         self.kind.map_or("memo", Kind::as_str)
     }
@@ -184,7 +184,7 @@ pub fn format_entry(e: &Entry) -> String {
     s
 }
 
-/// `- ` で始まる行を解析する。箇条書きでない行・本文の無い行は `None`。
+/// `- ` で始まる行を解析する。箇条書きでない行・本文のない行は `None`。
 pub fn parse_line(line: &str) -> Option<Entry> {
     let rest = line.strip_prefix("- ")?.trim_end();
     let (time, rest) = take_time(rest);
@@ -284,9 +284,9 @@ pub struct Vault {
 
 impl Vault {
     /// `<root>/.obsidian/daily-notes.json` を読む。読めない・扱えない書式は理由つきで `Err`。
-    /// ファイルが**無い**ときは、`.obsidian/` がある vault に限り、キーが無いときと同じ既定値
-    /// (vault の直下・`YYYY-MM-DD`)で開く: 日次ノートの設定が無い vault を宣言した機体で、全サブ
-    /// コマンドが exit 2 になっていた(#1363)。`.obsidian/` も無い(vault の場所が違う)・読めない
+    /// ファイルが**ない**ときは、`.obsidian/` がある vault に限り、キーがないときと同じ既定値
+    /// (vault の直下・`YYYY-MM-DD`)で開く: 日次ノートの設定がない vault を宣言した機体で、全サブ
+    /// コマンドが exit 2 になっていた(#1363)。`.obsidian/` もない(vault の場所が違う)・読めない
     /// (権限など)・JSON でない・扱えない書式は、従来どおり `Err`。
     pub fn open(root: &Path) -> Result<Vault, String> {
         let cfg = root.join(".obsidian/daily-notes.json");
@@ -369,7 +369,7 @@ pub enum Added {
     Duplicate(PathBuf),
 }
 
-/// 当日ノートの末尾に 1 行を足す。書き込みの間はノートに排他ロック(flock)をかける。
+/// 当日ノートの末尾に 1 行を追加する。書き込みの間はノートに排他ロック(flock)をかける。
 /// Obsidian はこのロックを見ないが、同時に書く複数のセッション同士の行は壊れない。
 pub fn add(
     vault: &Vault,
@@ -435,7 +435,7 @@ pub fn add(
         return Ok(Added::Duplicate(path));
     }
 
-    // 末尾が改行でなければ足す。節は、最後の見出しが `## 作業ログ` のときだけ続ける
+    // 末尾が改行でなければ追加する。節は、最後の見出しが `## 作業ログ` のときだけ続ける
     // (別の節が間にあるときに続けると、その節の行に化ける)。
     let mut out = String::new();
     if !content.is_empty() && !content.ends_with('\n') {
@@ -463,7 +463,7 @@ pub struct Row {
 }
 
 impl Row {
-    /// `日付<TAB>時刻<TAB>kind<TAB>本文<TAB>参照`。無い項目は `-`。
+    /// `日付<TAB>時刻<TAB>kind<TAB>本文<TAB>参照`。ない項目は `-`。
     pub fn tsv(&self) -> String {
         let e = &self.entry;
         [
@@ -624,7 +624,7 @@ mod tests {
             (None, None, None)
         );
         assert_eq!(memo.kind_label(), "memo");
-        // ADR-493 の行(時刻と参照が無い)。
+        // ADR-493 の行(時刻と参照がない)。
         let old = parse_line("- [task] 見積りを返した").unwrap();
         assert_eq!((old.kind, old.time.as_deref()), (Some(Kind::Task), None));
         // kind でない角括弧と、時刻に見えない数字は本文のまま。
@@ -657,22 +657,22 @@ mod tests {
         assert!(open(r#"{"folder":"../x"}"#).is_err());
         assert!(open(r#"{"format":"/etc/YYYY"}"#).is_err());
         assert!(open("not json").is_err());
-        // 既定は YYYY-MM-DD、フォルダ無し。
+        // 既定は YYYY-MM-DD、フォルダなし。
         let v = open("{}").unwrap();
         assert_eq!(v.note_path(D), d.path().join("2026-10-25.md"));
-        // vault の場所が違う(`.obsidian/` も無い)ときは、既定値で開かず `Err`。
+        // vault の場所が違う(`.obsidian/` もない)ときは、既定値で開かず `Err`。
         assert!(Vault::open(&d.path().join("none")).is_err());
     }
 
     #[test]
     fn a_vault_without_daily_note_settings_opens_with_the_defaults() {
-        // #1363: `.obsidian/` はあるが `daily-notes.json` が無い vault(日次ノートのプラグインを設定していない)。
+        // #1363: `.obsidian/` はあるが `daily-notes.json` がない vault(日次ノートのプラグインを設定していない)。
         let d = tempfile::tempdir().unwrap();
         fs::create_dir_all(d.path().join(".obsidian")).unwrap();
         fs::write(d.path().join(".obsidian/app.json"), "{}").unwrap();
         let v = Vault::open(d.path()).unwrap();
         assert_eq!(v.note_path(D), d.path().join("2026-10-25.md"));
-        // 設定ファイルが読めない(ディレクトリになっている)のは、無いのとは違うので `Err`。
+        // 設定ファイルが読めない(ディレクトリになっている)のは、ないのとは違うので `Err`。
         fs::create_dir(d.path().join(".obsidian/daily-notes.json")).unwrap();
         assert!(Vault::open(d.path()).is_err());
     }
@@ -704,7 +704,7 @@ mod tests {
         let v = std_vault(d.path());
         let p = v.note_path(D);
         fs::create_dir_all(p.parent().unwrap()).unwrap();
-        // 末尾に改行が無く、最後の節が以前の見出しのノート(今日のノートと同じ形)。
+        // 末尾に改行がなく、最後の節が以前の見出しのノート(今日のノートと同じ形)。
         fs::write(&p, "メモ\n\n## 済んだこと\n- [task] 前の行").unwrap();
         add(&v, D, "10:00", Kind::Task, "次の行", None).unwrap();
         add(&v, D, "10:01", Kind::Stuck, "詰まり", None).unwrap();
@@ -712,7 +712,7 @@ mod tests {
             fs::read_to_string(&p).unwrap(),
             "メモ\n\n## 済んだこと\n- [task] 前の行\n\n## 作業ログ\n- 10:00 [task] 次の行\n- 10:01 [stuck] 詰まり\n"
         );
-        // 後ろに別の節ができたら、新しい見出しを足してから続ける。
+        // 後ろに別の節ができたら、新しい見出しを追加してから続ける。
         fs::OpenOptions::new()
             .append(true)
             .open(&p)

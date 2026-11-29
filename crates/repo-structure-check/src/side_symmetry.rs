@@ -48,7 +48,7 @@ pub fn check_identity_branches(files: &[NixFile]) -> Vec<Violation> {
         }
     }
 
-    // 番兵: 例外の module が無い、または宣言を持たないと、検査が空振りしても通ってしまう。
+    // 番兵: 例外の module がない、または宣言を持たないと、検査が空振りしても通ってしまう。
     match files.iter().find(|f| f.path == IDENTITY_MODULE) {
         Some(f) if find_word(&lex(&f.text).code, IDENTITY_OPTION).is_some() => {}
         Some(f) => out.push(violation(
@@ -57,7 +57,7 @@ pub fn check_identity_branches(files: &[NixFile]) -> Vec<Violation> {
         )),
         None => out.push(violation(
             IDENTITY_MODULE,
-            "ファイルが無い。側を表す option を宣言する module が要る",
+            "ファイルがない。側を表す option を宣言する module が必要",
         )),
     }
 
@@ -145,7 +145,7 @@ mod tests {
     fn a_missing_or_empty_identity_module_fails() {
         let no_module = vec![nix("home/modules/a.nix", "{ x = 1; }\n")];
         let v = details(&check_identity_branches(&no_module));
-        assert!(v.iter().any(|m| m.contains("ファイルが無い")), "{v:?}");
+        assert!(v.iter().any(|m| m.contains("ファイルがない")), "{v:?}");
 
         let no_declaration = vec![nix(IDENTITY_MODULE, "{ x = 1; }\n")];
         let v = details(&check_identity_branches(&no_declaration));

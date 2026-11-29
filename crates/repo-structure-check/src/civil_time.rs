@@ -2,7 +2,7 @@
 //!
 //! Howard Hinnant の `days_from_civil` / `civil_from_days` の定数(`719468` と `146097`)が、8 つの crate に手で
 //! 複写されていた(月日の型が `i64` と `u32` で違う複写も混ざり、`agent-session` の複写は 1 つだけ pub だった)。
-//! この 2 つの定数を、`civil-time` の外の `crates/*/src` に書かない。例外は無い。
+//! この 2 つの定数を、`civil-time` の外の `crates/*/src` に書かない。例外はない。
 //!
 //! 検査は、コメントの行と、ファイル末尾のテストの節(`#[cfg(test)]` から後)を読まない。テストの
 //! `tests/` の独立な実装(暦の逆変換を手で書いて突き合わせる)は、対象にしない。
@@ -40,7 +40,7 @@ fn constant_hit(text: &str) -> Option<usize> {
         .map(|(n, _)| n)
 }
 
-/// 暦の変換の定数が、`civil-time` のほかに無いことを検査する。
+/// 暦の変換の定数が、`civil-time` のほかにないことを検査する。
 pub fn check_constants(sources: &[Source]) -> Vec<Violation> {
     sources
         .iter()

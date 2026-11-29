@@ -9,7 +9,7 @@
 //! プロファイルへ `user.js`(セーフブラウジング・トラッキング防止の無効化、パスワード
 //! 保存の無効化など)を書き、`prefs.js` を退避する。直接渡すと、普段の Firefox にも
 //! その設定が効いて残る。複製だけを渡せば、その書き込みが普段のプロファイルに届く
-//! 経路が無い。同期は一方向で、エージェント側で起きたログインや変更は次の起動の
+//! 経路がない。同期は一方向で、エージェント側で起きたログインや変更は次の起動の
 //! 同期で消える。
 //!
 //! 縮退はしない: プロファイルが決まらない・Firefox 不在・rsync 失敗は stderr に
@@ -135,7 +135,7 @@ fn source_profile(args: &Args) -> Result<PathBuf, Failure> {
             Ok(if p.is_absolute() { p } else { dir.join(p) })
         }
         Err(InstallsError::None) => Err(fail(
-            format!("{} に Default= を持つ節が無い", ini_path.display()),
+            format!("{} に Default= を持つ節がない", ini_path.display()),
             Some("--source-profile で普段のプロファイルを指定する"),
         )),
         Err(InstallsError::Multiple(n)) => Err(fail(
@@ -172,7 +172,7 @@ fn sync(args: &Args, source: &Path) -> Result<PathBuf, Failure> {
     })?;
     if !args.rsync.is_file() {
         return Err(fail(
-            format!("rsync が無い: {}", args.rsync.display()),
+            format!("rsync がない: {}", args.rsync.display()),
             None,
         ));
     }
@@ -244,7 +244,7 @@ fn sync(args: &Args, source: &Path) -> Result<PathBuf, Failure> {
         .stderr(Stdio::inherit())
         .status()
         .map_err(|e| fail(format!("rsync を起動できない: {e}"), None))?;
-    // 24 は「転送中に元のファイルが消えた」。使用中のプロファイルでは起こりうる
+    // 24 は「転送中に元のファイルが消えた」。使用中のプロファイルでは起こり得る
     // 良性の結果なので成功に数える。
     match status.code() {
         Some(0) | Some(24) => Ok(target),
