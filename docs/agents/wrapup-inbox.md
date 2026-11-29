@@ -4,7 +4,7 @@
 `session-retrospective`、期限付き試行は `feedback-trial` が担当する。
 以下の旧 `wrapup-stop-gate` / `wrapup-session-start` による説明は、引き続き使える互換入口と移行の経緯を示す。
 実装の配置と引数は[責務一覧](agent-libraries.md)を参照する。決定の記録は
-`docs/adr/1136-wrapup-inbox-to-vault.md`(起草中の仮番号。PR 作成後に `scripts/adr-number-check --fix` で改番される)。
+`docs/adr/1136-wrapup-inbox-to-vault.md`。
 
 作業中に出た「今回のタスクのスコープ外だが記録する価値のある気づき」が揮発する問題への
 対処。**収集**(セッション中に inbox へ溜める)と**裁定**(本人が `/my-cleanup` でまとめて決める)を
