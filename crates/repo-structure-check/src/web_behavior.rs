@@ -8,8 +8,8 @@
 //! - HTML・コードの注入(`innerHTML`・`outerHTML`・`insertAdjacentHTML`・`document.write`・`eval(`・`new Function`)。
 //! - モジュールの構文(行頭の `import`・`export`)。インラインの `<script>` に複写できなくなる。
 //! - 失敗を握りつぶす形(`catch {}`・`catch (e) {}`・`.catch(() => {})` など、本体の空の捕捉)。
-//! - `behavior.js` は `"use strict"` を持ち、`window.pageBehavior` に `saver`・`keyguard`・`viewstate` を置く。
-//!   `specimen.js` は、その 3 つを実際に呼ぶ(動く見本を、共有の部品から外さない)。
+//! - `behavior.js` は `"use strict"` を持ち、`window.pageBehavior` に `saver`・`keyguard`・`viewstate`・`confirmer` を置く。
+//!   `specimen.js` は、その 4 つを実際に呼ぶ(動く見本を、共有の部品から外さない)。
 //!
 //! 限界: 正規表現リテラルの中の引用符・`//` は、文字列やコメントと取り違える(この 2 つのファイルは正規表現リテラルを書かない)。
 
@@ -24,7 +24,7 @@ pub const BEHAVIOR_PATH: &str = "config/web/behavior.js";
 pub const SPECIMEN_JS_PATH: &str = "config/web/specimen.js";
 
 /// 共有の振る舞いが公開する名前。
-pub const API: [&str; 3] = ["saver", "keyguard", "viewstate"];
+pub const API: [&str; 4] = ["saver", "keyguard", "viewstate", "confirmer"];
 
 fn violation(path: &str, detail: String) -> Violation {
     Violation {
@@ -180,7 +180,7 @@ fn module_syntax_lines(text: &str) -> Vec<usize> {
         .collect()
 }
 
-/// スクリプト 1 つを検査する。`is_behavior` なら、共有の振る舞い本体の条件(`"use strict"`・`pageBehavior` と 3 つの関数)を足す。
+/// スクリプト 1 つを検査する。`is_behavior` なら、共有の振る舞い本体の条件(`"use strict"`・`pageBehavior` と公開する関数)を足す。
 pub fn check_script(path: &str, text: &str, is_behavior: bool) -> Vec<Violation> {
     let mut out = Vec::new();
     let code = strip_js_comments(text);
@@ -263,7 +263,7 @@ pub fn check_script(path: &str, text: &str, is_behavior: bool) -> Vec<Violation>
             if !code.contains(&format!(".{name}(")) {
                 out.push(violation(
                     path,
-                    format!("共有の振る舞い `{name}` を呼んでいない(動く見本は、3 つすべてを実際に呼ぶ)"),
+                    format!("共有の振る舞い `{name}` を呼んでいない(動く見本は、公開する名前のすべてを実際に呼ぶ)"),
                 ));
             }
         }

@@ -13,6 +13,8 @@
   keyguard   ボタンにフォーカスして Enter・Space を押すと、ショートカットでなくボタンが押される。フォーカスが無ければ
              ショートカットが呼ばれる。修飾キーつき・文字入力欄の中のキーは、ショートカットが奪わない。
   viewstate  失敗の出し先が最初から DOM にある。読み込み中・中身・空・失敗が、同時には出ない。失敗に再読み込みの操作を出す。
+  confirmer  使えるか(使えないなら理由と代わりの手順)を、確定の前に出す。確定の操作の直後に、await を挟まず送る。使えないと分かって
+             いるときと、本文が 4 KiB を超えるときは送らない。失敗に再送の操作を出し、再送で成功に戻れる。成功・失敗・使えないをイベントに載せる。
   CSP        上の操作のあいだ、CSP 違反とページのエラーが 0 件。
 
 実行: `uv run --script config/web/behavior_selftest.py`(Chromium が要る。CI では走らない。`visual_diff.py --selftest --browser` と同じ扱い)
@@ -67,10 +69,11 @@ def main() -> int:
             "window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));"
             "window.__events = []; document.addEventListener('save-failed', () => window.__events.push('save-failed')); "
             "document.addEventListener('saved', () => window.__events.push('saved')); document.addEventListener('view-failed', () => window.__events.push('view-failed'));"
+            "for (const n of ['confirm-sent', 'confirm-failed', 'confirm-unavailable']) document.addEventListener(n, () => window.__events.push(n));"
         )
         page.goto(f"{HOST}/specimen.html", wait_until="load")
         check(page.evaluate("typeof window.pageBehavior") == "object", "behavior.js が window.pageBehavior を置く(CSP の下で読み込めた)")
-        check(sorted(page.evaluate("Object.keys(window.pageBehavior)")) == ["keyguard", "saver", "viewstate"], "公開する名前は saver・keyguard・viewstate の 3 つだけ")
+        check(sorted(page.evaluate("Object.keys(window.pageBehavior)")) == ["confirmer", "keyguard", "saver", "viewstate"], "公開する名前は saver・keyguard・viewstate・confirmer の 4 つだけ")
 
         def until(expr: str, timeout_ms: int = 3000) -> None:
             # `wait_for_function` は、文字列を eval するので、`script-src 'self'` の CSP の下では使えない(検査する側の都合)。
@@ -169,6 +172,58 @@ def main() -> int:
         page.click(f"{view} button.btn-link")
         until("document.querySelectorAll('#demo-view li').length === 2")
         check(not visible(f"{view} [role=alert]"), "再読み込みが成功すると、失敗の表示は消える")
+
+        # ── confirmer ──
+        okst, nost, flst = "#demo-confirm-ok-status", "#demo-confirm-none-status", "#demo-confirm-fail-status"
+        until("document.getElementById('demo-confirm-ok-status').dataset.state === 'ready'")
+        check(txt(okst) == "確定すると、待っているセッションが自動で再開します", f"使えるときは、確定の前に「自動で再開します」と出る: {txt(okst)}")
+        until("document.getElementById('demo-confirm-none-status').dataset.state === 'unavailable'")
+        check("待っているセッションが見つからないため" in txt(nost) and "確定した" in txt(nost), f"使えないときは、確定の前に、理由と代わりの手順(「確定した」と伝える)が出る: {txt(nost)}")
+        before = page.evaluate("window.__confirmCalls.anchor")
+        # 操作の直後(同じ tick)に anchorFor が呼ばれる: comments の書き込みは、利用者の直近の操作から呼ばれたものだけを受けるため
+        sync_anchor = page.evaluate("() => { document.getElementById('demo-confirm-ok').click(); return window.__confirmCalls.anchor; }")
+        check(sync_anchor == before + 1, f"確定の操作の直後に、await を挟まず anchorFor が呼ばれる: {before} → {sync_anchor}")
+        check(txt(okst) == "セッションへ知らせています…" and attr(okst, "data-state") == "saving", "送っている間は「知らせています…」")
+        until("document.getElementById('demo-confirm-ok-status').dataset.state === 'saved'")
+        check(txt(okst).startswith("セッションへ知らせました") and not visible(f"{okst} + button.btn-link"), "送れたら「知らせました」になり、再送の操作は出ない")
+        check(page.evaluate("window.__confirmCalls.send") == 1, "送れた回数は 1 回(二重に送らない)")
+        calls = page.evaluate("window.__confirmCalls.anchor")
+        page.click("#demo-confirm-none")
+        page.wait_for_timeout(200)
+        check(page.evaluate("window.__confirmCalls.anchor") == calls and attr(nost, "data-state") == "unavailable", "使えないと分かっているときは、送らない(送れないのに送る形にしない)")
+        page.click("#demo-confirm-fail")
+        until("document.getElementById('demo-confirm-fail-status').dataset.state === 'failed'")
+        check("upstream_error" in txt(flst) and visible(f"{flst} + button.btn-link"), f"失敗は、理由の語と再送の操作で出る: {txt(flst)}")
+        page.click(f"{flst} + button.btn-link")
+        until("document.getElementById('demo-confirm-fail-status').dataset.state === 'saved'")
+        check(not visible(f"{flst} + button.btn-link"), "再送が成功すると、再送の操作は消える")
+        evs = page.evaluate("window.__events")
+        check("confirm-sent" in evs and "confirm-failed" in evs and "confirm-unavailable" in evs, f"成功・失敗・使えないを、イベントにも載せる(握りつぶさない): {evs}")
+        out = page.evaluate(
+            """async () => {
+              const b = window.pageBehavior;
+              const mk = () => { const s = document.createElement('span'); s.className = 'status'; document.body.appendChild(s); return s; };
+              const r = {};
+              try { b.confirmer(null, {}); r.badArg = 'no throw'; } catch (e) { r.badArg = e.constructor.name; }
+              // comments が無い(null)
+              const s1 = mk(); const c1 = b.confirmer(s1, { comments: null });
+              r.noComments = { ok: await c1.check(), text: s1.textContent, state: c1.state() };
+              // 本文が 4 KiB を超えると、送らずに失敗(anchorFor を呼ばない)
+              let anchorCalls = 0;
+              const ns = { canSendToClaude: async () => 'available', anchorFor: async () => { anchorCalls++; return {}; }, sendToClaude: async () => ({}) };
+              const s2 = mk(); const c2 = b.confirmer(s2, { comments: ns, text: 'あ'.repeat(1400) });
+              await c2.check(); const sent2 = await c2.send();
+              r.tooLong = { sent: sent2, state: c2.state(), anchorCalls, text: s2.textContent };
+              // check() の前に send() しても、送らない
+              const s3 = mk(); const c3 = b.confirmer(s3, { comments: ns, text: 'x' });
+              r.beforeCheck = { sent: await c3.send(), anchorCalls, state: c3.state() };
+              return r;
+            }"""
+        )
+        check(out["badArg"] == "TypeError", f"status が要素でないと、すぐ TypeError: {out['badArg']}")
+        check(out["noComments"]["ok"] is False and "コメントの機能が使えないため" in out["noComments"]["text"] and out["noComments"]["state"] == "unavailable", f"comments が無いときは、使えない理由つきで出る: {out['noComments']}")
+        check(out["tooLong"]["sent"] is False and out["tooLong"]["state"] == "failed" and out["tooLong"]["anchorCalls"] == 0 and "invalid" in out["tooLong"]["text"], f"本文が 4 KiB を超えるときは、送らずに失敗で出す: {out['tooLong']}")
+        check(out["beforeCheck"]["sent"] is False and out["beforeCheck"]["anchorCalls"] == 0 and out["beforeCheck"]["state"] == "unavailable", f"使えると確かめる前の send() は、送らない: {out['beforeCheck']}")
 
         # ── CSP ──
         check(page.evaluate("window.__csp") == [], f"CSP 違反が 0 件: {page.evaluate('window.__csp')}")

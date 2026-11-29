@@ -209,10 +209,10 @@ ADR-1677 の範囲外)。空のツリーを読んで通ってしまわないよ�
 | HTML・コードの注入 | `innerHTML`・`outerHTML`・`insertAdjacentHTML`・`document.write`・`eval(`・`new Function` |
 | モジュールの構文 | 行頭の `import`・`export`(インラインの `<script>` に複写できなくなる) |
 | 失敗の握りつぶし | 本体の空の `catch`(`catch {}`・`catch (e) {}`)、本体の空の関数を渡した `.catch(...)`(`() => {}`・`e => {}`・`function (e) {}`) |
-| 公開する名前 | `behavior.js` が、`"use strict"`、`window.pageBehavior`、関数 `saver`・`keyguard`・`viewstate` と、その公開を持たない。`specimen.js` が、この 3 つを呼ばない |
+| 公開する名前 | `behavior.js` が、`"use strict"`、`window.pageBehavior`、関数 `saver`・`keyguard`・`viewstate`・`confirmer` と、その公開を持たない。`specimen.js` が、この 4 つを呼ばない |
 
 限界: 正規表現リテラルの中の引用符・`//` は、文字列やコメントと取り違える(2 つのファイルは、正規表現リテラルを書かない)。実際の振る舞い
-(保存中 → 保存済み、失敗と再保存、古い結果が新しい結果を上書きしない、ボタンの Enter・Space を奪わない、読み込み中・失敗・空の出し分け、CSP 違反 0 件)は、
+(保存中 → 保存済み、失敗と再保存、古い結果が新しい結果を上書きしない、ボタンの Enter・Space を奪わない、読み込み中・失敗・空の出し分け、確定の合図の可否の表示と操作直後の送信と再送、CSP 違反 0 件)は、
 `uv run --script config/web/behavior_selftest.py`(Chromium が要る。CI では走らない)が、見本ページを CSP つきで開いて確かめる。
 
 ### 選び方の対応表(`web_selection::check_tree`、ADR-1703)
