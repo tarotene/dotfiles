@@ -34,3 +34,15 @@ steps = [ { press = "Control+Enter" }, { wait = 200 } ]
 [[page.state]]
 name = "done"
 steps = [ { press = "Control+Enter" }, { wait = 200 }, { press = "Control+Enter" }, { wait = 200 } ]
+
+# 確定の合図(F11): 待っているセッションが無いとき、確認画面で理由と代わりの手順を出す。
+[[page.state]]
+name = "confirm-unavailable"
+globals = { comments = "no_session" }
+steps = [ { press = "Control+Enter" }, { wait = 200 } ]
+
+# 送れると言って、送ると失敗するとき、完了画面に失敗の文と再送の操作を出す。
+[[page.state]]
+name = "done-send-failed"
+globals = { comments = "fail" }
+steps = [ { press = "Control+Enter" }, { wait = 200 }, { press = "Control+Enter" }, { wait = 200 } ]
