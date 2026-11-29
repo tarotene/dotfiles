@@ -265,6 +265,15 @@
       # that forces a from-source build. Drop the entry once stable ships
       # spotify-player >= 0.25.0 (#861).
       #
+      # cargo-clean-all rides it as well (home/modules/disk-sweep.nix): the pinned
+      # stable channel (26.05) does not ship it at all; unstable (26.11) has 0.6.5.
+      # It is the only maintained tool that deletes a Cargo `target/` by the last
+      # modification time of its contents (cargo-sweep reads atime, which a
+      # `noatime` root never updates, and says "unmaintained" in its README). Like
+      # herdr it is only ever `exec`'d, so no `follows`. Drop the entry once stable
+      # ships cargo-clean-all >= 0.6.5; the check below tolerates the attribute
+      # being absent from stable until then.
+      #
       # The removal conditions are data, not only prose: `unstableUntil` maps
       # each package taken from unstable to the first stable version that
       # makes the entry unnecessary, and `checks.<system>.unstable-overlay-removal`
@@ -275,6 +284,7 @@
       unstableUntil = {
         mise = "2026.7.5"; # #823
         spotify-player = "0.25.0"; # #861
+        cargo-clean-all = "0.6.5"; # disk-sweep
       };
       herdrOverlay =
         system:
@@ -573,7 +583,11 @@
           unstable-overlay-removal =
             let
               stable = nixpkgs.legacyPackages.${system};
-              caughtUp = lib.filterAttrs (name: min: lib.versionAtLeast stable.${name}.version min) unstableUntil;
+              # `stable ? ${name}`: an entry the stable channel does not ship yet (cargo-clean-all)
+              # has not been caught up, so it must not make `stable.${name}.version` fail the evaluation.
+              caughtUp = lib.filterAttrs (
+                name: min: stable ? ${name} && lib.versionAtLeast stable.${name}.version min
+              ) unstableUntil;
               lines = lib.mapAttrsToList (
                 name: min: "${name}: stable は ${stable.${name}.version}(条件 >= ${min})"
               ) caughtUp;
