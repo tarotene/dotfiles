@@ -148,7 +148,6 @@ node = [
   { id = "pr-title-check", label = "pr-title.yml", lane = "ci", group = "ci", stack = "yaml", pipelines = ["implement-to-pr", "repo-governance"], entity = ".github/workflows/pr-title.yml", auto = true },
   { id = "close-linked-issues", label = "close-linked-issues.yml", lane = "ci", group = "ci", stack = "yaml", pipelines = ["implement-to-pr"], entity = ".github/workflows/close-linked-issues.yml", auto = true },
   { id = "kiriban", label = "kiriban.yml", lane = "ci", group = "ci", stack = "yaml", pipelines = ["repo-governance"], entity = ".github/workflows/kiriban.yml", doc = "docs/kiriban.md", auto = true },
-  { id = "bleep-pin-freshness", label = "bleep-pin-freshness.yml", lane = "ci", group = "ci", stack = "yaml", pipelines = ["repo-governance"], entity = ".github/workflows/bleep-pin-freshness.yml", auto = true },
   { id = "renovate-runner", label = "renovate-runner.yml", lane = "ci", group = "ci", stack = "yaml", pipelines = ["repo-governance"], entity = ".github/workflows/renovate-runner.yml", auto = true },
   { id = "model-catalog-refresh", label = "model-catalog-refresh.yml", lane = "ci", group = "ci", stack = "yaml", pipelines = ["plan-approval"], entity = ".github/workflows/model-catalog-refresh.yml", auto = true },
 
@@ -387,7 +386,6 @@ edge = [
   { from = "rulesets-write-guard", to = "apply-rulesets", kind = "invoke", label = "redirects to", pipelines = ["repo-governance"] },
   { from = "repo-create-guard", to = "agent-session", kind = "deny", label = "gh repo create", pipelines = ["repo-governance"] },
   { from = "repo-create-guard", to = "repo-charter", kind = "invoke", label = "redirects to", pipelines = ["repo-governance"] },
-  { from = "bleep-pin-freshness", to = "github", kind = "notify", label = "annotation", pipelines = ["repo-governance"] },
 
   # === Cloud routines
   { from = "claude-routines", to = "routines-write-guard", kind = "invoke", label = "RemoteTrigger", pipelines = ["routines"] },

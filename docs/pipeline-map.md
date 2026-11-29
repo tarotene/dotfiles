@@ -58,10 +58,9 @@ retro の skill は振り返りの行を足し、my-cleanup の skill は溜ま�
 ![repo governance のパイプライン](assets/pipeline-map/repo-governance.svg)
 
 `github-audit` が全リポジトリを読み取り専用で監査し、`github-audit-triage`(skill、LLM)が drift を起草して PR にする。
-ruleset の書き込みは `apply-rulesets` だけが正規の経路で、`rulesets-write-guard` は素の `gh api` の書き込みを止めてそこへ導く。
-`repo-create-guard` は `gh repo create` を止めて repo-charter の手順へ導く。
-CI の pr-title と必須の check が、各リポジトリで同じ判定エンジンを呼ぶ。
-`bleep-pin-freshness` は、bleep の pin が古くなると annotation で知らせる。
+ruleset の書き込みは `apply-rulesets` だけが正規の経路であり、`rulesets-write-guard` は素の `gh api` による書き込みを止めてそこへ誘導する。
+`repo-create-guard` は `gh repo create` を止めて repo-charter の手順へ誘導する。
+CI の pr-title と必須の check が、各リポジトリで同じ判定エンジンを呼び出す。
 `kiriban` は、Issue / PR の番号がキリ番に当たると祝福のコメントとラベルを付け、大キリ番とゾロ目ではキリリク受付の Issue を開く。
 
 ### P5 cloud routine

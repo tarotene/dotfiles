@@ -194,9 +194,6 @@ l_ci: "CI (GitHub Actions)" {
   n_kiriban: "kiriban.yml" {
     class: s_yaml
   }
-  n_bleep_pin_freshness: "bleep-pin-freshness.yml" {
-    class: s_yaml
-  }
   n_renovate_runner: "renovate-runner.yml" {
     class: s_yaml
   }
@@ -267,9 +264,6 @@ n_agent_session.l_tool_call.n_rulesets_write_guard -> l_manual.n_apply_rulesets:
 }
 n_agent_session.l_tool_call.n_repo_create_guard -> l_manual.n_repo_charter: "redirects to" {
   class: e_invoke
-}
-l_ci.n_bleep_pin_freshness -> l_external.n_github: "annotation" {
-  class: e_notify
 }
 
 legend: "Legend" {

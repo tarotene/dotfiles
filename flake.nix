@@ -35,8 +35,12 @@
     # with `--override-input bleep` at bleep's main and applies that only if the
     # deployed-hook canary (`home.checks`, home/modules/agents.nix) passes,
     # otherwise it falls back to this pin (crates/hms). `hms .` and CI use
-    # this pin as-is. Bump it by hand — together with the call sites it
-    # changes — when bleep makes a breaking change the canary rejects.
+    # this pin as-is. Renovate's nix manager raises a digest PR that moves it to
+    # bleep's main (renovate/policy.json, ADR-568 D3 Amendment 2026-11-29); that
+    # PR's CI runs the canary. When bleep makes a breaking change the canary
+    # rejects, fix the call sites in that PR (or by hand) so the pin and the
+    # call sites switch together. Not bumped to the release tags: this input is
+    # taken from git because the crate on crates.io holds only the Rust binary.
     # No `follows` needed: it is
     # only ever `exec`'d as standalone bash, never `dlopen`'d into another
     # package's process (same reasoning as herdr's overlay entry above).
@@ -378,7 +382,10 @@
       # from the pinned bash version (real incident, 2026-09-29: the two
       # disagreed on `hash`'s output format after a pin bump). Building it
       # from the same `bleep` input here ties both to one pin: bumping
-      # `inputs.bleep` moves the bash body and this binary together.
+      # `inputs.bleep` moves the bash body and this binary together. The
+      # `bleep-hook` crate that bleep publishes to crates.io (v0.2.1 on) is not
+      # used for this: it carries only the Rust binary, not the bash body, so
+      # taking it would make the two halves' versions two separate sources.
       # `crateNameFromCargoToml` reads pname/version straight from bleep's
       # own Cargo.toml rather than hardcoding them, so a future rename/bump
       # never needs a matching edit here (same crane placeholder-avoidance
