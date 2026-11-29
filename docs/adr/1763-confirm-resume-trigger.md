@@ -56,7 +56,7 @@
 
 - `config/web/page-types.toml` の `form` に F11「確定は、待っているセッションを起こす合図を送る。送れるかを確定の前に出し、送れないときは理由と代わりの手順を書く。失敗には再送の操作を出す」(`walkthrough`。人が通す検査)。
 - `config/web/selection.toml` に作業の行「確定でセッションを再開する」(`way = shared`)。
-- 機械で締められる部分は、公開する名前の検査(`web_behavior`)が、`confirmer` の公開と、見本の呼び出しを検査する。裁定ページの雛形が呼ぶことの検査は、雛形に配線する段(次の PR)で足す。
+- 機械で締められる部分は、公開する名前の検査(`web_behavior`)が、`confirmer` の公開と、見本の呼び出しを検査する。裁定ページの雛形が `confirmer` を呼び、確認画面で可否を出し、確定の操作と同じ tick で送ることは、`build.sh --selftest` が検査する。
 
 軸: 検出のみ — F11 は人が見る検査なので、書き漏れの検出にとどまる。
 
@@ -80,8 +80,15 @@
 - `config/web/page-types.toml`
 - `config/web/selection.toml`
 - `crates/repo-structure-check/src/web_behavior.rs`
+- `config/agents/skills/inbox-adjudication/reference/verdict-page/template.html`
+- `config/agents/skills/inbox-adjudication/reference/verdict-page/build.sh`
+- `design-pin.toml`
 
 ## Verification
+
+- `bash config/agents/skills/inbox-adjudication/reference/verdict-page/build.sh --selftest`: 90 件が成功する(雛形の `confirmer` の配線を含む)。
+- `uv run --script config/agents/skills/pr-description/scripts/visual_diff.py audit --spec …/visual/visual.toml`: 違反 0 件、通った検査 12 件(C1・C12・C16・C17・C2・C3・C4・C9・F1・F10・F2・F4)。F11 は人が見る検査(撮影した確認画面と完了画面を、明暗・幅 390px/1280px で見た)。
+- `bash .github/actions/design-pin/check.sh`(`behavior.js` の区間が、正本の新しい版の sha256 と一致する)。
 
 - `uv run --script config/web/behavior_selftest.py`(Chromium が要る): 46 件が成功する(うち `confirmer` は、使えるかの確定前の表示、操作直後の `anchorFor`、使えないときは送らない、失敗と再送、4 KiB 超、イベント)。実行したブラウザは Playwright の固定の版と別の版(1234。固定は 1243)なので、固定の版では未確認。
 - `cargo test -p repo-structure-check`: 公開する名前が 4 つで、見本が 4 つとも呼ぶ。

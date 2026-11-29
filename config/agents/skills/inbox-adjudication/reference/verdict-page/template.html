@@ -479,10 +479,11 @@ details ul { margin: var(--space-2) 0 0; padding-left: 1.2em; font-size: var(--f
  *   クラス(`components.css` の `.status`・`.alert`・`.empty`・`.btn-link`)で行う。`innerHTML` も使わない(`textContent` だけ)。
  * - 失敗を握りつぶさない: 失敗は画面に出し、`save-failed`・`view-failed` のイベントにも載せる。
  *
- * `window.pageBehavior` に、次の 3 つを置く。
+ * `window.pageBehavior` に、次の 4 つを置く。
  *   saver(status, write, options)     保存の表示。`write(value)` が resolve したときだけ「保存済み」にする。
  *   keyguard(map, options)            ショートカットのキー。フォーカス中の要素の標準のキー操作を奪わない。
  *   viewstate(root, options)          読み込み中・失敗・空・中身の出し分け。失敗の出し先は、常に DOM にある。
+ *   confirmer(status, options)        確定の合図を、待っているセッションへ送る(Artifact のコメント)。使えるかを、確定の前に出す。
  */
 (function (root) {
   "use strict";
@@ -774,7 +775,159 @@ details ul { margin: var(--space-2) 0 0; padding-left: 1.2em; font-size: var(--f
     };
   }
 
-  root.pageBehavior = { saver: saver, keyguard: keyguard, viewstate: viewstate };
+  // ── confirmer: 確定の合図を、待っているセッションへ送る ─────────────────────────
+
+  /** 送れない理由(`comments.canSendToClaude()` の返り値 → 画面に出す句)。 */
+  var CONFIRM_REASONS = {
+    writers_only: "編集できるアカウントで開いていないため",
+    no_session: "待っているセッションが見つからないため",
+    off: "この表示では使えないため",
+    unavailable: "コメントの機能が使えないため",
+    unknown: "使えるかを確かめられなかったため",
+  };
+
+  /** UTF-8 のバイト数。コメントの本文は 4 KiB まで(`comments` の契約)。 */
+  function utf8Length(s) {
+    return typeof TextEncoder === "function" ? new TextEncoder().encode(s).length : s.length * 3;
+  }
+
+  /**
+   * 確定の合図を、このページを見張っているセッションへ、コメントとして送る(Artifact の `comments.sendToClaude`)。
+   * 裁定ページで「確定」を押したあと、本人がセッションに戻って手で再開させる手間をなくす。
+   *  - `check()` が、確定の前に、使えるかを `status` に出す(使えない理由と、使えないときの代わりの手順を、確定の前に見せる)。
+   *  - `send()` が、確定の操作(クリック・キー)の中で、コメントを送る。**`send()` の前に `await` を挟まない**: `comments` の
+   *    書き込みは、利用者自身の直近の操作から呼ばれたものだけを受ける。使えると確かめていなければ、送らない。
+   *  - 失敗は、失敗の文と、再送の操作(`.btn-link`)で出す。送れなくても、裁定は保存先に残るので、失われない。
+   * 保存先の形は変えない。本文は、合図と、回の識別だけを書く(裁定の中身は入れない)。
+   * options:
+   *   comments  `await claude.use("comments")` の結果(または null)。Promise でもよい。
+   *   anchor    コメントを付ける要素、または、それを返す関数(`send()` のたびに呼ぶ)。既定は `status`。
+   *   text      コメントの本文(4 KiB まで)、または、それを返す関数。
+   *   labels    { ready, unavailable(reason), sending, sent, failed(code) }(文字列、または関数)、reasons(理由の句の上書き)
+   *   retryLabel, retry(既存の再送のボタン)
+   * 戻り値: { check() → Promise<boolean>, send() → Promise<boolean>, state(), retry }
+   *   state: null | "ready" | "unavailable" | "sending" | "sent" | "failed"
+   */
+  function confirmer(status, options) {
+    if (!status || status.nodeType !== 1) throw new TypeError("confirmer: status は要素");
+    var o = options || {};
+    var reasons = merge(CONFIRM_REASONS, o.reasons);
+    var labels = merge(
+      {
+        ready: "確定すると、待っているセッションが自動で再開します",
+        unavailable: function (reason) {
+          return "自動では再開しません(" + reason + ")。確定したら、セッションに「確定した」と伝えてください";
+        },
+        sending: "セッションへ知らせています…",
+        sent: "セッションへ知らせました。再開を待ってください",
+        failed: function (code) {
+          return "セッションへ知らせられませんでした(" + code + ")。「再送」を押すか、セッションに「確定した」と伝えてください";
+        },
+      },
+      o.labels
+    );
+    var retry = o.retry || null;
+    if (!retry) {
+      retry = make("button", "btn-link", o.retryLabel || "再送");
+      retry.type = "button";
+      retry.hidden = true;
+      status.insertAdjacentElement("afterend", retry);
+    }
+    if (!status.hasAttribute("role")) status.setAttribute("role", "status");
+
+    var ns = null; /* check() が読んだ comments の名前空間。確かめた後だけ入る */
+    var can = null; /* canSendToClaude() の返り値。"available" のときだけ送る */
+    var current = null;
+    var seq = 0;
+
+    function show(state, text) {
+      current = state;
+      status.setAttribute("data-state", state === "sending" ? "saving" : state === "sent" ? "saved" : state);
+      status.textContent = text;
+      retry.hidden = state !== "failed";
+    }
+    function unavailable(reason) {
+      show("unavailable", label(labels.unavailable, reason));
+      status.dispatchEvent(new CustomEvent("confirm-unavailable", { bubbles: true, detail: { reason: reason } }));
+      return false;
+    }
+
+    function check() {
+      var mine = ++seq;
+      return Promise.resolve(o.comments)
+        .then(function (c) {
+          ns = c || null;
+          if (!ns || typeof ns.canSendToClaude !== "function" || typeof ns.sendToClaude !== "function") {
+            ns = null;
+            return "unavailable";
+          }
+          return ns.canSendToClaude();
+        })
+        .catch(function () {
+          return "unknown";
+        })
+        .then(function (v) {
+          if (mine !== seq) return can === "available";
+          can = v;
+          if (v === "available") {
+            show("ready", label(labels.ready));
+            return true;
+          }
+          return unavailable(reasons[v] || reasons.unknown);
+        });
+    }
+
+    function send() {
+      if (can !== "available" || !ns) return Promise.resolve(unavailable(reasons[can] || reasons.unknown));
+      var mine = ++seq;
+      var el = typeof o.anchor === "function" ? o.anchor() : o.anchor || status;
+      var text = typeof o.text === "function" ? o.text() : o.text;
+      if (typeof text !== "string" || !text || utf8Length(text) > 4096) {
+        show("failed", label(labels.failed, "invalid"));
+        return Promise.resolve(false);
+      }
+      show("sending", label(labels.sending));
+      var done;
+      try {
+        /* anchorFor は、この呼び出しの中(操作の直後)で呼ぶ。await を挟まない */
+        done = Promise.resolve(ns.anchorFor(el)).then(function (anchor) {
+          return ns.sendToClaude({ anchor: anchor, text: text });
+        });
+      } catch (err) {
+        done = Promise.reject(err);
+      }
+      return done.then(
+        function (r) {
+          if (mine === seq) {
+            show("sent", label(labels.sent));
+            status.dispatchEvent(new CustomEvent("confirm-sent", { bubbles: true, detail: { result: r } }));
+          }
+          return true;
+        },
+        function (err) {
+          if (mine === seq) {
+            show("failed", label(labels.failed, err && err.code ? err.code : "error"));
+            status.dispatchEvent(new CustomEvent("confirm-failed", { bubbles: true, detail: { error: err } }));
+          }
+          return false;
+        }
+      );
+    }
+
+    retry.addEventListener("click", function () {
+      send();
+    });
+    return {
+      check: check,
+      send: send,
+      state: function () {
+        return current;
+      },
+      retry: retry,
+    };
+  }
+
+  root.pageBehavior = { saver: saver, keyguard: keyguard, viewstate: viewstate, confirmer: confirmer };
 })(typeof window !== "undefined" ? window : globalThis);
 /* design-pin:end behavior.js */
 /* 次の 2 行が、生成器の差し込み点。入力の形は items.schema.json、保存先の形は verdicts.schema.json、選択肢の正本は options.json。 */
@@ -1017,6 +1170,26 @@ function runcheckNode() {
   box.append(lab, inp, st);
   return box;
 }
+/* 確定の合図(共有部品 pageBehavior.confirmer。ADR-1763)。待っているセッションへ、確定をコメントで知らせる。
+   表示の要素は 1 組だけ作り、確認画面と完了画面のあいだで付け替える(画面を組み直しても、送信の状態を失わない)。
+   送る本文は、合図と件数だけ。裁定の中身は入れない(保存先の形は変えない)。 */
+let CONFIRM = null;
+function confirmUi() {
+  if (CONFIRM) return CONFIRM;
+  const note = el("div", "bar"); note.id = "confirm-note";
+  const st = el("span", "status", "セッションへの合図が使えるかを確認しています…"); st.id = "confirm-status";
+  const rt = el("button", "btn-link", "再送"); rt.type = "button"; rt.id = "confirm-retry"; rt.hidden = true;
+  note.append(st, rt);
+  const comments = (async () => { try { return await window.claude?.use("comments"); } catch (e) { return null; } })();
+  CONFIRM = { note, c: window.pageBehavior.confirmer(st, { comments, retry: rt, text: confirmText }) };
+  return CONFIRM;
+}
+function confirmText() {
+  const p = progress();
+  const run = String(DATA.run_label || "").replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 80);
+  return "裁定を確定しました" + (run ? "(回: " + run + ")" : "") + "。選択 " + p.chosen + " 件・あとで " + p.later + " 件・未選択 " + p.remaining
+    + " 件。保存先(verdicts と guidance/standing)の裁定を読んで、いつもの手順で適用してください。外部への送信など確認が要る操作は、いつもどおり本人に確認してください。";
+}
 function confirmNode() {
   const wrap = el("div", "stack");
   const h = el("h2", null, "確認: 全 " + ITEMS.length + " 件を見直して、確定します"); h.id = "stage-title"; h.tabIndex = -1; h.dataset.focus = "1";
@@ -1042,7 +1215,7 @@ function confirmNode() {
   const pre = el("pre"); pre.id = "summary"; pre.hidden = true;
   sum.addEventListener("click", () => summarize(pre, sumst));
   tools.append(adopt, sum, sumst);
-  wrap.append(h, lead, list, ho);
+  wrap.append(h, lead, confirmUi().note, list, ho); /* 確定の前に、待っているセッションへ合図が送れるかを、最初の画面で出す(F11) */
   if (DATA.run_no) wrap.append(runcheckNode());
   wrap.append(g, tools, pre);
   const ex = DATA.excluded || [];
@@ -1069,8 +1242,8 @@ function doneNode() {
   const failed = ORDER.filter(id => saveSt[id] === "failed");
   const box = el("div", "guidance");
   box.append(el("p", null, "選んだ " + p.chosen + " 件と、あとで " + p.later + " 件を確認しました。未選択は " + p.remaining + " 件です。"));
-  box.append(el("p", null, "選んだ内容は、項目を選んだ時に、保存先へ項目ごとに保存されています(確定は保存先に何も書きません)。次の机か次のセッションが読んで、記録(worklog)に書きます。「あとで」は何も記録せず、7 日後に再通知します。"));
-  wrap.append(h, box);
+  box.append(el("p", null, "選んだ内容は、項目を選んだ時に、保存先へ項目ごとに保存されています(確定は保存先に何も書きません)。待っているセッションには、確定の合図をコメントで送ります(下の表示)。合図が届かなくても、次の机か次のセッションが読んで、記録(worklog)に書きます。「あとで」は何も記録せず、7 日後に再通知します。"));
+  wrap.append(h, box, confirmUi().note);
   if (failed.length) {
     const fl = el("div", "guidance");
     fl.append(Object.assign(el("p", "status bad"), { textContent: "保存できていない項目が " + failed.length + " 件あります。「もう一度保存」を押してください。" }));
@@ -1106,7 +1279,7 @@ function goStep(i, fromConf) {
   if (fromConf !== undefined) fromConfirm = fromConf; else if (view === "confirm") fromConfirm = true;
   view = "step"; renderStage();
 }
-function showConfirm() { view = "confirm"; fromConfirm = false; renderStage(); }
+function showConfirm() { view = "confirm"; fromConfirm = false; renderStage(); confirmUi().c.check(); /* 確認画面を出すたびに、送れるかを読み直す */ }
 function advanceAfter() { const a = advance({ cur, n: ORDER.length, fromConfirm }); if (a.view === "confirm") showConfirm(); else goStep(a.cur); }
 
 function paintOverview() {
@@ -1182,6 +1355,7 @@ function confirmAll() {
   const bad = emptyOthers();
   if (bad.length) { lastResult = "その他で指示が空の項目が " + bad.length + " 件あります。書くか、選び直してください(確定していません)"; goStep(ORDER.indexOf(bad[0].id), true); return; }
   view = "done"; lastResult = "確定しました。これ以降のキー入力は受けません"; renderStage();
+  confirmUi().c.send(); /* 確定の操作と同じ tick で送る(comments の書き込みは、利用者の直近の操作から呼ばれたものだけを受ける。非同期の待ちを前に置かない) */
 }
 /* キー入力は、decideKey(画面に触れない関数)が決め、ここは、その結果を画面に写すだけ。
    ボタン・要約・リンクなどにフォーカスがあるとき、その標準のキー操作(Enter・Space)を奪わない仕事は、共有の keyguard(config/web/behavior.js)が担う(C12)。
