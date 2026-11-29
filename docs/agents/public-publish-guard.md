@@ -48,6 +48,17 @@ D7 と同型)。
   ビルドし `~/.claude/hooks/bleep-hook` に配備した実体を両変数で指すことで、
   bash 本体と Rust バイナリが常に同一 pin から導出されるようになり、
   手動 install 経由の版ずれが構造的に起きなくなる。
+  env を前置しない呼び出し(git の pre-push・commit-msg hook が呼ぶ
+  `bleep` 本体や、手で打つ `bleep doctor`)は PATH の `bleep-hook` に落ちる。
+  そのため、同じ pin の `pkgs.bleep-hook` を `home.packages` で PATH にも置き、
+  手で入れた `~/.cargo/bin/bleep-hook` は `dotfiles.quarantine.strayFiles` が
+  次の適用で `.bak` に改名する(`home/modules/agents.nix`)。bleep の開発で
+  `cargo install --path .` した版を試すときは、PATH に置かず
+  `BLEEP_HOOK_BIN` / `BLEEP_LEX_BIN` でその実体を指す。
+  bleep は v0.2.1 から crates.io(`cargo install --locked bleep-hook`)にも出るが、
+  crate に入るのは Rust の binary だけで、bash 本体(`bleep`)・shim・plugin は
+  入らない(bleep の `Cargo.toml` の `include`)。この環境は crates.io の版を
+  使わない — 使うと bash 本体の pin と binary の版が別々の正本になる。
 - matcher は複合1本 `"Bash|mcp__.*"`。`register()`(この nix ファイル内)の
   存在判定は command 文字列の完全一致だけで matcher を見ないため、Bash と
   MCP を2つの hook エントリに分けると2回目の登録が早期 return し、MCP

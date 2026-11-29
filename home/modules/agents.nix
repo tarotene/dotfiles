@@ -2528,6 +2528,14 @@ assert lib.assertMsg
   home.file.".claude/hooks/bleep-hook" = {
     source = "${pkgs.bleep-hook}/bin/bleep-hook";
   };
+  # 手で `cargo install` した ~/.cargo/bin/bleep-hook は退役させる(.bak に改名)。
+  # 残すと、env を前置しない呼び出し(git の pre-push・commit-msg hook が呼ぶ bleep 本体の
+  # `LEX_BIN=${BLEEP_LEX_BIN:-bleep-hook}`、手で打つ `bleep doctor`)が PATH でこの古い
+  # バイナリに解決され、pin された bash 本体と版がずれる(#561 と同じ型。2026-11-29 に
+  # 2026-09-29 製の実体が `lex -- true` の 1 行目に `#lex 5` を返さず `0` を返すのを確認)。
+  # bleep の crates.io 公開(`cargo install --locked bleep-hook`)は nix を使わない利用者向けで、
+  # この環境は同じ `bleep` input から bash 本体と binary を 1 つの pin で揃える。
+  dotfiles.quarantine.strayFiles = [ ".cargo/bin/bleep-hook" ];
   # bleep の allow-tools.txt(bleep#95、tarotene/bleep#106): Bash 以外のツールのうち、
   # repo-ref の検査から外すものをツール名の拡張正規表現で宣言する。ツール名だけで
   # 実値(org/repo 名)を含まないので、orgs.txt・repos.txt と違い PUBLIC なこの
@@ -2734,7 +2742,12 @@ assert lib.assertMsg
   # and docs/agents/impeccable.md; hook, plugin and sign-in are not installed.
   home.file.".claude/skills/impeccable".source = "${impeccable}/.claude/skills/impeccable";
   home.file.".agents/skills/impeccable".source = "${impeccable}/.agents/skills/impeccable";
-  home.packages = [ impeccableCli ];
+  home.packages = [
+    impeccableCli
+    # bleep-hook を PATH にも置く(pin 版)。env を前置しない呼び出しが、手で入れた別の版でなく
+    # bash 本体と同じ pin のバイナリに解決される。上の bleep の項と strayFiles を参照。
+    pkgs.bleep-hook
+  ];
 
   # グローバル AGENTS.md(正本): agent 非依存の調査・先行例確認・PR 運用・
   # 生成元明示の方針。Codex CLI(~/.codex/AGENTS.md)・Copilot CLI
