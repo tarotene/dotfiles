@@ -442,3 +442,45 @@ Mend のポータルでしか読めないので、枠が狭いことが原因か
 ### 執行点
 
 - renovate/policy.json
+
+## Amendment (2026-11-29 — D3 の追補: nix の digest 更新は、日付の無い版を待機の対象外にする)
+
+### 背景
+
+`tarotene/dotfiles` の flake は、入力 `bleep`(`flake = false`)をコミットの SHA で pin している。
+bleep の main は 2026-10-21 の pin から 16 コミット進んだが、Dependency Dashboard(`tarotene/dotfiles#902`)は
+bleep と nix-darwin の digest 更新を「Pending Status Checks」に置いたままで、ブランチ
+(`renovate/bleep-digest`)は作成されていない(`gh api repos/tarotene/dotfiles/commits/renovate/bleep-digest/status` が
+404、2026-11-29 に確認)。
+
+- Renovate の nix manager は、SHA で pin した入力に `currentDigest` を付け、datasource に `git-refs` を使う
+  (renovatebot/renovate `lib/modules/manager/nix/extract.ts` の 138〜146 行と `index.ts` の
+  `supportedDatasources`、取得 2026-11-29)。
+- `git-refs` の datasource のソース(`lib/modules/datasource/git-refs/`)に `releaseTimestamp` を扱う箇所はない
+  (取得 2026-11-29)。
+- `minimumReleaseAgeBehaviour` の既定は `timestamp-required` で、"this version is not treated stable unless
+  there is release timestamp, and that release timestamp is past the `minimumReleaseAge`"
+  (Renovate, "Configuration Options", 取得 2026-11-29)。D3 の `minimumReleaseAge: "3 days"` は全体に掛かり、
+  `internalChecksFilter: "strict"` は日数に満たない版をブランチごと作らない。
+
+したがって、nix の digest 更新は日付を取得できず、待機時間を経過することもないと読める。
+
+### 決定
+
+`matchManagers: ["nix"]` かつ `matchUpdateTypes: ["digest"]` の更新に、`minimumReleaseAgeBehaviour: "timestamp-optional"`
+(日付のないバージョンを stable として扱う)を付与する。`minimumReleaseAge: null` にはしない。
+
+- 3 日の待機は、ほかの更新にそのまま残る。nix の更新でも、日付を取得できるバージョンは待機の対象のままである。
+- digest の automerge は D1 のとおりで、flake の pin は、必須チェック(D2。`.github/workflows/nix.yml` のビルドと
+  bleep の canary)を通過してから main に入る。bleep の main の変更が dotfiles の呼び出し側と合わなければ、
+  その PR の CI が失敗して停止する。
+- 軸: 表現不可能 — 「日付が無い版は永久に待つ」状態を、上流が用意した列挙値で表現できないようにする。
+
+### 未確認
+
+- 原因は、上流のソースとドキュメント、およびブランチの不在からの推定である。hosted app のジョブログは Mend のポータルでしか閲覧できず、確認していない。
+- 変更の効果(`renovate/bleep-digest` のブランチと PR が作成され、`flake.lock` も更新されること)は、この変更が既定ブランチにマージされ、次の月曜日(2026-11-30。`schedule` は月曜終日)に Renovate が実行されるまで確認できない。hosted app が `nix flake lock` を実行できるか(`flake.lock` を更新できるか)も、そこで確認する。PR 等が作成されなければ、ポータルのログを確認する(本人の作業)。差し戻す場合は、packageRules のこの 1 件を削除するだけでよい。
+
+### 執行点
+
+- renovate/policy.json
