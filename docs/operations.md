@@ -400,6 +400,51 @@ within the last 14 days is listed under "Ignoring" and kept.
   journalctl --user -u cargo-target-sweep-worktrees -n 50
   ```
 
+### Swept automatically: Nix generations and the uv cache (same module)
+
+- **Nix generations**, weekly (a launchd agent of the same name on darwin):
+  `home-manager-auto-expire` (home-manager's
+  `services.home-manager.autoExpire`, `-30 days`, `store.cleanup = false`) removes
+  `home-manager-N-link` generations older than 30 days, and `nix-profile-expire`
+  (`nix profile wipe-history --older-than 30d` on the default profile) does the same
+  for `profile-N-link`. Older generations can no longer be rolled back to
+  (`home-manager --rollback`); the declaration regenerates them.
+- **Why `profile` had 344 generations in 3.5 months.** Every `hms` switch runs
+  home-manager's `installPackages`, which does `nix profile remove` and then `add`
+  of `home-manager-path`: two generations per apply, about three a day. They are
+  all the same one package, and they keep old store paths alive.
+- **Why no `nix.gc` / `nix-collect-garbage` timer.** This host runs Determinate
+  Nix: `determinate-nixd` collects garbage by itself according to free space
+  (default `garbageCollector.strategy = automatic`; check the file
+  `/etc/determinate/config.json` — absent means the default). Its best-practices
+  page recommends against adding a second collector ("for example a
+  nix-collect-garbage cron job or a systemd timer"). What it cannot do is free a
+  path that a generation still roots, which is why only the generations are expired.
+- **What expiring generations frees (measured 2026-11-29, arcturus).** The first
+  run of the two timers took `home-manager` from 179 to 23 generations and
+  `profile` from 350 to 46. The store paths that nothing roots any more
+  (`nix-store --gc --print-dead`, summed with `du`) went from 3,184 paths / 10.4 GiB
+  to 23,698 paths / 38.7 GiB, so about 28 GiB became collectable. Nothing is
+  returned to `/` until a collector runs.
+- **Not explained: the daemon's own collector left 10 GiB uncollected.** The
+  `nix-daemon` journal shows `determinate-nixd` collecting every 30 minutes that
+  day, in growing steps up to 1 GB, and ending each run with "Rubric called to free
+  more bytes, but the GC ran out of bytes to free. Relaxing the rubric." while
+  `--print-dead` still listed the 10.4 GiB above. Why it stops there was **not
+  investigated**; the daemon is "logged-out" and runs 3.21.5 (3.24.3 is current).
+  If the store stays full, `nix store gc` by hand is the way to take the expired
+  paths back (it is a one-off, not a timer: see the paragraph above).
+- **uv cache**, weekly: `uv-cache-prune` runs `uv cache prune`, which removes only
+  unused entries (uv's docs: "safe to run periodically"). `uv cache clean`, which
+  empties the whole cache, is not scheduled.
+- **Look at / run them by hand:**
+
+  ```bash
+  systemctl --user list-timers 'nix-profile-expire' 'uv-cache-prune' 'home-manager-auto-expire'
+  ls ~/.local/state/nix/profiles | wc -l
+  journalctl --user -u nix-profile-expire -u uv-cache-prune -u home-manager-auto-expire -n 30
+  ```
+
 ### Deliberately not swept
 
 | What | Why it stays manual |

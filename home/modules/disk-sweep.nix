@@ -6,6 +6,8 @@
 #
 # 何を消すか(閉じた一覧。ここに無い種類は掃除されない — 宣言 > 手続き):
 #   Cargo の `target/`: 最後の更新から `keepDays` 日たったもの。`cargo build` で再生成できる。
+#   Nix の世代: 30 日より古い home-manager の世代と、`nix profile` の世代。宣言から再生成できる。
+#   uv のキャッシュ: `uv cache prune`(使われていない分だけ。公式が定期実行を勧める)。
 #
 # なぜ内容保全の証拠でなく年齢だけで消してよいか(ADR-544 との差分): git-auto-prune は、未 push の
 # commit を持ちうる worktree そのものを消すので、削除の根拠を証拠の閉集合(C1/C2/C3)に限る。
@@ -22,6 +24,14 @@
 # 引数の形は実測した(2026-11-29、cargo-clean-all 0.6.5): DIR は 1 つしか取れず、`.` で始まる経路
 # (`~/.herdr`、`~/.ghr`)は DIR に明示すれば辿れ、直近 14 日以内に更新した `target/` は
 # "Ignoring" に回って消えない。DIR が 1 つなので、掃除の対象ごとに timer を 1 本作る。
+#
+# Nix の store そのものの GC は足さない(理由は次の段落)。この機体は Determinate Nix で、デーモン(determinate-nixd)が
+# 空きに応じて GC を管理する。公式の best practices は "We recommend resisting any urge to add an
+# additional garbage collection process on top of that, for example a nix-collect-garbage cron job or a
+# systemd timer." と書く。足りないのは GC の前提だけで、世代が GC root として store を保持し続ける
+# (344 + 176 世代)ので、世代だけを期限切れにする。`profile` の世代が多い理由: `hms` を適用するたびに
+# home-manager の `installPackages` が `nix profile remove` と `add` を 1 回ずつ実行し、1 回の適用で
+# 2 世代できる(2026-11-29 に世代の作成時刻と activation の出力で確認した。約 3 世代/日)。
 #
 # 何を自動にしないか、サイズの内訳、確認コマンド: docs/operations.md の
 # 「Disk space: what is swept, and what is not」。
@@ -84,9 +94,83 @@ let
       }
     ];
   };
+
+  # 世代は何日残すか。これより古い世代へは `home-manager --rollback` できなくなる。
+  generationKeepDays = 30;
+
+  # システムの nix(multi-user のデフォルトプロファイル)。`hms-follow` と同じ固定の場所を使い、
+  # nixpkgs の `pkgs.nix` を埋めない: `nix profile` の世代を、日々 switch している nix(Determinate)
+  # と同じ版で読むため。
+  systemNix = "/nix/var/nix/profiles/default/bin/nix";
+
+  weekly = {
+    calendar = "weekly";
+    persistent = true;
+    randomizedDelay = "2h";
+  };
+  # launchd の週次: 日曜 04:00 台。分は timer ごとにずらす。
+  weeklyAt = minute: [
+    {
+      Weekday = 0;
+      Hour = 4;
+      Minute = minute;
+    }
+  ];
 in
 {
-  imports = lib.mapAttrsToList (key: spec: timerPair (cargoTargetSweep key spec)) cargoTargetRoots;
+  imports =
+    lib.mapAttrsToList (key: spec: timerPair (cargoTargetSweep key spec)) cargoTargetRoots
+    ++ [
+      # `profile`(home-manager-path を 1 つだけ持つ)の古い世代を消す。home-manager の世代の
+      # 期限切れ(下の autoExpire)は `home-manager-N-link` だけを対象にし、`profile-N-link` には触れない。
+      (timerPair {
+        name = "nix-profile-expire";
+        description = "Delete nix profile generations older than ${toString generationKeepDays} days";
+        timerDescription = "Expire old nix profile generations once a week";
+        exec = systemNix;
+        args = [
+          "profile"
+          "wipe-history"
+          "--profile"
+          "${config.xdg.stateHome}/nix/profiles/profile"
+          "--older-than"
+          "${toString generationKeepDays}d"
+        ];
+        path = lib.makeBinPath [ pkgs.coreutils ];
+        service.TimeoutStartSec = "10min";
+        schedule = weekly;
+        launchd.StartCalendarInterval = weeklyAt 15;
+      })
+      (timerPair {
+        name = "uv-cache-prune";
+        description = "Remove unused uv cache entries";
+        timerDescription = "Prune the uv cache once a week";
+        exec = "${pkgs.uv}/bin/uv";
+        args = [
+          "cache"
+          "prune"
+        ];
+        path = lib.makeBinPath [ pkgs.coreutils ];
+        # uv は他の uv が動いている間、キャッシュを変える操作を最大 5 分待つ(公式の文書)。
+        service = {
+          TimeoutStartSec = "15min";
+          Nice = 19;
+          IOSchedulingClass = "idle";
+        };
+        schedule = weekly;
+        launchd.StartCalendarInterval = weeklyAt 30;
+      })
+    ];
+
+  # home-manager の世代(`home-manager-N-link`)の期限切れ。`store.cleanup = false`: store の GC は
+  # Determinate のデーモンに任せる(上のコメント)。home-manager のモジュールは systemd の timer と
+  # launchd の agent の両方を同じ名前(`home-manager-auto-expire`)で作るので、1 行で足りる。
+  services.home-manager.autoExpire = {
+    enable = true;
+    frequency = "weekly";
+    timestamp = "-${toString generationKeepDays} days";
+    store.cleanup = false;
+  };
 
   # `timerNodes` は 1 行 1 束縛のリテラルで書く(crates/pipeline-map が静的に走査する。`mapAttrs'` で
   # 作ると登録箇所として見えない)。名前は `cargoTargetRoots` の key から決まる
@@ -94,4 +178,7 @@ in
   # assertion(pipeline.nix の「対応付けの無い timer」)が落とす。
   dotfiles.pipeline.timerNodes.cargo-target-sweep-worktrees = "disk-sweep";
   dotfiles.pipeline.timerNodes.cargo-target-sweep-checkouts = "disk-sweep";
+  dotfiles.pipeline.timerNodes.nix-profile-expire = "disk-sweep";
+  dotfiles.pipeline.timerNodes.uv-cache-prune = "disk-sweep";
+  dotfiles.pipeline.timerNodes.home-manager-auto-expire = "disk-sweep";
 }
