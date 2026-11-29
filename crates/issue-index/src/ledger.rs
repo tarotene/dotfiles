@@ -10,7 +10,7 @@
 //! ```
 //!
 //! 着手できるかは、`after:#<PR>` の PR がマージ済みで、その merge commit がこの機体に適用した rev
-//! (`~/.local/state/hms/last-apply.json` の `rev`)の祖先であることで決める。待つ PR の無い確認(機器の使い勝手、
+//! (`~/.local/state/hms/last-apply.json` の `rev`)の祖先であることで決める。待つ PR のない確認(機器の使い勝手、
 //! 本人の操作だけで済む導入など)は `after:-` と書き、いつでも着手できるものとして扱う。判定は純粋関数で、
 //! `gh`・`git` の呼び出しは `main.rs` が持つ。
 
@@ -32,7 +32,7 @@ pub enum Kind {
 /// 未了の項目 1 件。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Item {
-    /// `after:#<PR>` の PR 番号。`after:-`(待つ PR が無い)なら `None`。
+    /// `after:#<PR>` の PR 番号。`after:-`(待つ PR がない)なら `None`。
     pub pr: Option<u64>,
     pub kind: Kind,
     /// 種類のあとの残り(何を確かめるか・check のコマンド)。
@@ -123,7 +123,7 @@ pub enum PrState {
 pub enum Readiness {
     /// PR がマージ済みで、この機体に適用済み。
     Ready,
-    /// PR はマージ済みだが、この機体に適用したかを確かめられない(適用の記録が無い・この repo の commit でない)。
+    /// PR はマージ済みだが、この機体に適用したかを確かめられない(適用の記録がない・このリポジトリの commit でない)。
     ReadyUnverified,
     /// PR はマージ済みだが、この機体にはまだ適用していない(`hms` で当てると着手できる)。
     NotApplied,
@@ -134,7 +134,7 @@ pub enum Readiness {
 }
 
 /// 1 項目の可否。`applied(oid)` は「merge commit がこの機体の適用 rev の祖先か」で、確かめられなければ `None`。
-/// 待つ PR の無い項目(`after:-`)は、[`item_readiness`] がこの関数を呼ばずに「着手できる」にする。
+/// 待つ PR のない項目(`after:-`)は、[`item_readiness`] がこの関数を呼ばずに「着手できる」にする。
 pub fn readiness(pr: Option<&PrState>, applied: impl Fn(&str) -> Option<bool>) -> Readiness {
     match pr {
         None => Readiness::Unknown,
@@ -147,7 +147,7 @@ pub fn readiness(pr: Option<&PrState>, applied: impl Fn(&str) -> Option<bool>) -
     }
 }
 
-/// 項目 1 件の可否。`after:-` は待つものが無いので「着手できる」。`after:#N` は PR の状態(`states`)と適用で決める。
+/// 項目 1 件の可否。`after:-` は待つものがないので「着手できる」。`after:#N` は PR の状態(`states`)と適用で決める。
 pub fn item_readiness(
     item: &Item,
     states: &std::collections::HashMap<u64, PrState>,
@@ -159,7 +159,7 @@ pub fn item_readiness(
     }
 }
 
-/// SessionStart に足す節。未了の項目が 1 件も無ければ `None`。
+/// SessionStart に追加する節。未了の項目が 1 件もなければ `None`。
 ///
 /// `status` は `parsed.open` と同じ順の可否。
 pub fn section(number: u64, host: &str, parsed: &Parsed, status: &[Readiness]) -> Option<String> {
@@ -327,9 +327,9 @@ pub fn pr_states_query(owner: &str, name: &str, prs: &[u64]) -> String {
 /// 台帳の本文への書き換え 1 件。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Op {
-    /// 未了の行を、`needle` を含むちょうど 1 行で見つけて `- [x]` にし、行末に結果を足す。
+    /// 未了の行を、`needle` を含むちょうど 1 行で見つけて `- [x]` にし、行末に結果を追加する。
     Mark { needle: String, result: String },
-    /// 新しい確認の行を、見出し `### <section>` の節に足す(節が無ければ作る)。
+    /// 新しい確認の行を、見出し `### <section>` の節に追加する(節がなければ作る)。
     Add { section: String, line: String },
 }
 
@@ -356,8 +356,8 @@ fn one_line(what: &str, s: &str) -> Result<String, String> {
     Ok(t.to_string())
 }
 
-/// 未了の行(`- [ ] `)のうち `needle` を含むちょうど 1 行を、`- [x] ` にして、行末に ` — 結果: <result>` を足す。
-/// 行頭のインデントと行末の改行(CRLF を含む)は保つ。当たる行が無い・複数ある場合は、直すための手がかり付きの `Err`。
+/// 未了の行(`- [ ] `)のうち `needle` を含むちょうど 1 行を、`- [x] ` にして、行末に ` — 結果: <result>` を追加する。
+/// 行頭のインデントと行末の改行(CRLF を含む)は保つ。当たる行がない・複数ある場合は、直すための手がかり付きの `Err`。
 pub fn mark_done(body: &str, needle: &str, result: &str) -> Result<String, String> {
     let needle = one_line("行を探す語", needle)?;
     let result = one_line("結果", result)?;
@@ -421,8 +421,8 @@ fn item_line(line: &str) -> Result<String, String> {
     Ok(format!("- [ ] {rest}"))
 }
 
-/// 新しい確認の行を、見出し `### <section>`(その語を含む見出しのうち、ちょうど 1 つ)の節に足す。
-/// 節に項目があれば最後の項目の次の行に、無ければ見出しの後の空行の次に入れる。節が無ければ、本文の末尾
+/// 新しい確認の行を、見出し `### <section>`(その語を含む見出しのうち、ちょうど 1 つ)の節に追加する。
+/// 節に項目があれば最後の項目の次の行に、なければ見出しの後の空行の次に入れる。節がなければ、本文の末尾
 /// (署名の行 `🤖 Generated with` があればその前)に、見出しごと作る。
 pub fn add_item(body: &str, section: &str, line: &str) -> Result<String, String> {
     let section = one_line("節の名前", section)?;
@@ -439,7 +439,7 @@ pub fn add_item(body: &str, section: &str, line: &str) -> Result<String, String>
     let with_eol = |s: &str| format!("{s}{eol}");
     match hits.as_slice() {
         [] => {
-            // 節を作る。署名の前(無ければ末尾)に、見出し・空行・項目・空行。
+            // 節を作る。署名の前(なければ末尾)に、見出し・空行・項目・空行。
             let at = lines
                 .iter()
                 .position(|l| split_eol(l).0.starts_with("🤖 Generated with"))
@@ -470,12 +470,12 @@ pub fn add_item(body: &str, section: &str, line: &str) -> Result<String, String>
                 .find(|&i| split_eol(&lines[i]).0.trim_start().starts_with("- ["));
             let at = match last_item {
                 Some(i) => i + 1,
-                // 項目が無い節: 見出しの次の空行の次。
+                // 項目がない節: 見出しの次の空行の次。
                 None => (h + 1..end)
                     .find(|&i| split_eol(&lines[i]).0.trim().is_empty())
                     .map_or(h + 1, |i| i + 1),
             };
-            // 最後の行に改行が無いとき(本文の末尾の節)は、足してから次の行を置く。
+            // 最後の行に改行がないとき(本文の末尾の節)は、追加してから次の行を置く。
             if at > 0 && !lines[at - 1].ends_with('\n') {
                 lines[at - 1].push_str(eol);
             }
@@ -506,7 +506,7 @@ pub struct EditArgs {
 
 /// `<host> [--mark <語> --result <結果>]… [--add <行> --section <節>]… --out <ファイル>` を読む。
 /// `--result` は直前の `--mark` の結果、`--section` は直前の `--add` の節。組が揃わない・書き換えが 0 件・
-/// `--out` が無いのは `Err`。
+/// `--out` がないのは `Err`。
 pub fn parse_edit_args(args: &[String]) -> Result<EditArgs, String> {
     let mut host = None;
     let mut out = None;
@@ -773,7 +773,7 @@ mod tests {
 
     #[test]
     fn mark_done_rejects_no_match_many_matches_done_lines_and_multiline_text() {
-        // 当たる行が無い。済みの行(`- [x]`)には当たらない。
+        // 当たる行がない。済みの行(`- [x]`)には当たらない。
         assert!(mark_done(EDIT_BODY, "存在しない語", "ok")
             .unwrap_err()
             .contains("ありません"));
@@ -823,13 +823,13 @@ mod tests {
 
     #[test]
     fn add_item_to_an_empty_section_and_to_a_new_section_before_the_footer() {
-        let line = "after:- human — 空の節に足す";
+        let line = "after:- human — 空の節に追加する";
         let out = add_item(EDIT_BODY, "元 #2", line).unwrap();
         assert!(
-            out.contains("### 元 #2 空の節\n\n- [ ] after:- human — 空の節に足す\n"),
+            out.contains("### 元 #2 空の節\n\n- [ ] after:- human — 空の節に追加する\n"),
             "{out}"
         );
-        // 見出しが無ければ、署名の前に節ごと作る。
+        // 見出しがなければ、署名の前に節ごと作る。
         let out = add_item(EDIT_BODY, "PR #99 の適用後", "after:#99 machine — x").unwrap();
         assert!(
             out.contains(
@@ -837,7 +837,7 @@ mod tests {
             ),
             "{out}"
         );
-        // 署名の無い本文の末尾(改行なし)にも作れる。
+        // 署名のない本文の末尾(改行なし)にも作れる。
         let out = add_item("- [x] a", "新", "after:- human — y").unwrap();
         assert_eq!(out, "- [x] a\n### 新\n\n- [ ] after:- human — y\n\n");
     }
@@ -889,7 +889,7 @@ mod tests {
                 },
             ]
         );
-        // 組が揃わない・順が逆・値が無い・書き換えが 0 件・出力先が無い・機体が無い。
+        // 組が揃わない・順が逆・値がない・書き換えが 0 件・出力先がない・機体がない。
         for bad in [
             v(&["vega", "--mark", "a", "--out", "o"]),
             v(&["vega", "--result", "r", "--out", "o"]),

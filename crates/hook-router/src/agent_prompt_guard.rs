@@ -118,7 +118,7 @@ mod tests {
 
     #[test]
     fn passes_other_tools_other_agents_and_clean_prompts() {
-        assert!(hook(Agent::Claude, &call("Agent", "穴の無い指示")).is_none());
+        assert!(hook(Agent::Claude, &call("Agent", "穴のない指示")).is_none());
         assert!(hook(Agent::Claude, &call("Bash", "{{RANGE}}")).is_none());
         assert!(hook(Agent::Codex, &call("Agent", "{{RANGE}}")).is_none());
         assert!(hook(Agent::Claude, "not json").is_none());

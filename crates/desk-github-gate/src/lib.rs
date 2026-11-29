@@ -15,14 +15,14 @@
 //! の 1 行目から解決する([`resolve_tool`])。呼び出しの形は `<通知ツール> scope --json` と `<通知ツール> sync` だけ。
 //!
 //! 報告(JSON)は `{"side","stale","synced","other_side":[…],"unassigned":[…]}`(`<通知ツール> scope --json` の応答)。`unassigned` は、会社側にも
-//! 個人側にも表の無い持ち主で、机は、持ち主ごとにどちら側かを本人に聞く。
+//! 個人側にも表のない持ち主で、机は、持ち主ごとにどちら側かを本人に聞く。
 //!
 //! この関門は、かつて個人側のリポジトリのスクリプトにあった。中身は、`dotfiles-identity` と通知ツールを呼ぶだけで
 //! 個人側のデータに依らないので、公開側に置き、個人と会社の両方の机が同じ道具を使う(ADR-1573)。
 
 use serde_json::Value;
 
-/// 通知ツールのコマンド名を解く。環境変数(空でないもの)、無ければ目印ファイルの 1 行目。どちらも無ければ `None`。
+/// 通知ツールのコマンド名を解く。環境変数(空でないもの)、なければ目印ファイルの 1 行目。どちらもなければ `None`。
 /// 値は、空白を含まない 1 語(コマンド名か絶対パス)でなければ `None`(引数の注入を避ける)。
 pub fn resolve_tool(env: Option<&str>, marker: Option<&str>) -> Option<String> {
     let first_line = |s: &str| s.lines().next().map(|l| l.trim().to_string());
@@ -33,7 +33,7 @@ pub fn resolve_tool(env: Option<&str>, marker: Option<&str>) -> Option<String> {
     (!pick.contains(char::is_whitespace)).then_some(pick)
 }
 
-/// 外のコマンドの呼び出し(試験で差し替える)。
+/// 外のコマンドの呼び出し(テストで差し替える)。
 pub trait Runner {
     /// コマンドが PATH にあるか。
     fn exists(&self, cmd: &str) -> bool;
@@ -66,7 +66,7 @@ pub fn gate(r: &dyn Runner, tool: &str) -> Result<String, Failure> {
     let mut report = read_report(r, tool)?;
     check_side(&report, &identity)?;
 
-    // 3. キャッシュが現在の範囲で作られている。まだ無い、または別の範囲で作られていたら作り直す。
+    // 3. キャッシュが現在の範囲で作られている。まだない、または別の範囲で作られていたら作り直す。
     if needs_sync(&report) {
         match r.run(tool, &["sync"]) {
             Some((true, out)) => {
@@ -79,7 +79,7 @@ pub fn gate(r: &dyn Runner, tool: &str) -> Result<String, Failure> {
         check_side(&report, &identity)?;
     }
     if report.json.get("synced").and_then(Value::as_bool) != Some(true) {
-        return Err("sync のあとも、キャッシュが無い".to_string());
+        return Err("sync のあとも、キャッシュがない".to_string());
     }
     if report.json.get("stale").and_then(Value::as_bool) != Some(false) {
         return Err("sync のあとも、キャッシュが現在の範囲で作られていない".to_string());
@@ -114,7 +114,7 @@ fn check_side(report: &Report, identity: &str) -> Result<(), Failure> {
         .and_then(Value::as_str)
         .unwrap_or("");
     if side.is_empty() {
-        return Err("通知ツールの [github] 範囲が未設定(side が無い)".to_string());
+        return Err("通知ツールの [github] 範囲が未設定(side がない)".to_string());
     }
     if side != identity {
         return Err(format!(
@@ -124,7 +124,7 @@ fn check_side(report: &Report, identity: &str) -> Result<(), Failure> {
     Ok(())
 }
 
-/// キャッシュを作り直す必要があるか: まだ無い(`synced` が真でない)、または別の範囲で作られている(`stale`)。
+/// キャッシュを作り直す必要があるか: まだない(`synced` が真でない)、または別の範囲で作られている(`stale`)。
 fn needs_sync(report: &Report) -> bool {
     let synced = report.json.get("synced").and_then(Value::as_bool);
     let stale = report.json.get("stale").and_then(Value::as_bool);
@@ -324,13 +324,13 @@ mod tests {
         let f = Fake::new(Some("personal"), vec![report("personal", false, false)]);
         assert_eq!(
             gate(&f, TOOL).unwrap_err(),
-            "sync のあとも、キャッシュが無い"
+            "sync のあとも、キャッシュがない"
         );
     }
 
     #[test]
     fn a_missing_stale_field_is_not_treated_as_fresh() {
-        // `stale` が無い報告は、新しいとみなさない(再構築しても無ければ失敗)。
+        // `stale` がない報告は、新しいとみなさない(再構築してもなければ失敗)。
         let f = Fake::new(
             Some("personal"),
             vec![Some(r#"{"side":"personal","synced":true}"#.into())],
@@ -341,7 +341,7 @@ mod tests {
         );
         assert!(
             f.calls().iter().all(|c| c != "notify-tool sync"),
-            "stale が無いだけでは作り直さない"
+            "stale がないだけでは作り直さない"
         );
     }
 
@@ -364,7 +364,7 @@ mod tests {
             resolve_tool(None, Some("/abs/path/tool")).as_deref(),
             Some("/abs/path/tool")
         );
-        // どちらも無い・空は None。空白を含む値(引数の注入)は使わない。
+        // どちらもない・空は None。空白を含む値(引数の注入)は使わない。
         assert_eq!(resolve_tool(None, None), None);
         assert_eq!(resolve_tool(Some(""), Some("")), None);
         assert_eq!(resolve_tool(Some("tool --flag"), Some("b-tool")), None);

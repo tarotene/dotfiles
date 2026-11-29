@@ -22,8 +22,8 @@ pub mod jq;
 pub mod model;
 pub mod vocab;
 
-/// `--help` の末尾に足す、明示指定でだけ走るドメインの説明(Rust 版のみ)。
-/// bash 版の `--help` には無いので、差分テストはこの区画を外してから比べる。
+/// `--help` の末尾に追加する、明示指定でだけ走るドメインの説明(Rust 版のみ)。
+/// bash 版の `--help` にはないので、差分テストはこの区画を除外してから比べる。
 pub const OPT_IN_USAGE: &str = r#"
 Opt-in domains (named explicitly; never part of the default run, and not in
 the bash version):

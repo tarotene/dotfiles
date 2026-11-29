@@ -117,7 +117,7 @@ impl Settings {
     pub fn validate_models(&self, models: &[Value]) -> Result<()> {
         for (side, choice) in [
             ("Plan", &self.plan),
-            ("Auto（実行／native Default）", &self.execute),
+            ("Auto(実行／native Default)", &self.execute),
         ] {
             let model = models.iter().find(|m| m["model"].as_str() == Some(&choice.model))
                 .with_context(|| format!("{side}: model {} is absent from native model/list; use codex-plan configure", choice.model))?;

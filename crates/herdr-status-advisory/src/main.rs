@@ -8,7 +8,7 @@
 //! 復旧(server の再起動)は全ペインのプロセスを終了させるので、hook は何も
 //! 実行しない。本人に手順と副作用を先に伝えるだけ。
 //!
-//! 全失敗経路は fail-open(無出力 exit 0): `herdr` が無い、server が動いていない、
+//! 全失敗経路は fail-open(無出力 exit 0): `herdr` がない、server が動いていない、
 //! `herdr status` が失敗・タイムアウト、JSON を読めない、のいずれでも何も出さない。
 //! 食い違い(またはその前兆)を見つけたときだけ `additionalContext` を stdout に出す。
 
@@ -37,7 +37,7 @@ fn herdr_status() -> Option<String> {
         .spawn()
         .ok()?;
     let mut stdout = child.stdout.take()?;
-    // 出力は小さい(数 KB)ので、読み終えてから待つ。パイプが詰まる心配は無い。
+    // 出力は小さい(数 KB)ので、読み終えてから待つ。パイプが詰まる心配はない。
     let reader = std::thread::spawn(move || {
         let mut buf = String::new();
         stdout.read_to_string(&mut buf).ok().map(|_| buf)
@@ -76,7 +76,7 @@ fn protocol_at(v: &Value, side: &str) -> String {
         .map_or_else(|| "不明".to_string(), |n| n.to_string())
 }
 
-/// `herdr status --json` の応答から、知らせる文面を作る。知らせることが無ければ `None`。
+/// `herdr status --json` の応答から、知らせる文面を作る。知らせることがなければ `None`。
 fn advisory(status: &Value) -> Option<String> {
     // server が動いていなければ、食い違いは存在しない(次に起動するときは新しい版)。
     if bool_at(status, &["server", "running"]) != Some(true) {

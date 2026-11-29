@@ -32,7 +32,7 @@ pub fn parse_domains<S: AsRef<str>>(args: &[S]) -> Result<Vec<Domain>, String> {
 
 /// app-snapshot.json(ADR-590 D3)から releaser App の install 先を読む。
 /// 戻り値は (snapshot に releaser App があるか, install 先の `owner/repo`)。
-/// ファイルが無い・読めないのは静かなフォールバック(github-app-snapshot 未実行
+/// ファイルがない・読めないのは静かなフォールバック(github-app-snapshot 未実行
 /// や bws 未設定)— stderr に出すと `--json 2>&1` で読む呼び出し側を壊す。
 pub fn read_releaser_snapshot(path: &Path, app_name: &str) -> (bool, Vec<String>) {
     if !path.is_file() {
@@ -148,7 +148,7 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
 
     let has = |d: Domain| domains.contains(&d);
     // ADR-0020 以降 rulesets も workflowsDir(CI の有無)と宣言テキスト
-    // (ADR-503)のために GraphQL が要る。titles / releaser / routines /
+    // (ADR-503)のために GraphQL が必要。titles / releaser / routines /
     // workflows / docs / lifecycle も同じバッチを読む。
     let need_graphql = domains
         .iter()
@@ -176,7 +176,7 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
             &cfg.site_domains_file,
             Some(&cfg.site_domains_local_file),
         ),
-        // ADR-0026: PRIVATE 版の .local.tsv は無い。
+        // ADR-0026: PRIVATE 版の .local.tsv はない。
         lifecycle_species: vocab::read_closed_set(&cfg.lifecycle_species_file, None),
     };
     let routines_sources = vocab::read_closed_set(
@@ -219,7 +219,7 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
                 Finding::exempt()
             } else if is_archived && d != Domain::Naming {
                 // #278: archived は読み取り専用で、governance drift は直される
-                // ことが無い。naming だけは isArchived 自体が lifecycle 候補の
+                // ことがない。naming だけは isArchived 自体が lifecycle 候補の
                 // 入力(ADR-0026)なので判定する。lifecycle(#275)は例外に
                 // しない — archived は既に triage 済みで、休眠候補として
                 // 再び数えるのは雑音でしかない。
@@ -270,7 +270,7 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
                         finding
                     }
                     Domain::Titles => {
-                        // pr-title.yml の caller が無い repo は REST を払わない。
+                        // pr-title.yml の caller がないリポジトリは REST を払わない。
                         let jobs = if gql.has_workflow_file("pr-title.yml") {
                             gh.fetch_latest_pr_title_job_names(repo)
                         } else {
@@ -337,7 +337,7 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
                         &claude_installs,
                     ),
                     Domain::Workflows => {
-                        // 既定ブランチの無い repo(空)と CI の無い repo は REST を払わない。
+                        // 既定ブランチのないリポジトリ(空)と CI のないリポジトリは REST を払わない。
                         let branch = meta
                             .default_branch_ref
                             .as_ref()
@@ -358,7 +358,7 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
                         )
                     }
                     Domain::Docs => {
-                        // Pages の状態は REST にしか無く、PRIVATE だけが問題
+                        // Pages の状態は REST にしかなく、PRIVATE だけが問題
                         // (ADR-640 D7)なので PRIVATE だけが余分な呼び出しを払う。
                         let rest = if visibility == "PRIVATE" {
                             gh.fetch_repo_settings(repo)
@@ -368,7 +368,7 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
                         docs::judge_docs(repo, &visibility, gql, &rest)
                     }
                     Domain::Annotations => {
-                        // 既定ブランチの無い repo(空)と CI の無い repo は REST を払わない。
+                        // 既定ブランチのないリポジトリ(空)と CI のないリポジトリは REST を払わない。
                         let branch = meta
                             .default_branch_ref
                             .as_ref()
@@ -382,7 +382,7 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
                         annotations::judge_annotations(gql, &jobs)
                     }
                     Domain::GateHealth => {
-                        // ci.yml の無い repo と既定ブランチの無い repo は REST を払わない。
+                        // ci.yml のないリポジトリと既定ブランチのないリポジトリは REST を払わない。
                         let branch = meta
                             .default_branch_ref
                             .as_ref()
@@ -492,7 +492,7 @@ pub fn render_report(findings: &[RepoFindings]) -> String {
     out
 }
 
-/// drift があるか(bash 版 `any_drift` は「drift が無ければ exit 0」で、
+/// drift があるか(bash 版 `any_drift` は「drift がなければ exit 0」で、
 /// 真偽が逆なので注意)。dormancy-candidate(lifecycle の候補一覧、#261)と
 /// advisory(releaser の過剰付与等、ADR-436 Amendment)は数えない — 「間違って
 /// いる」状態ではなく、実行を失敗させる理由にならない。

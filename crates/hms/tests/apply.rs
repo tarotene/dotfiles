@@ -67,7 +67,7 @@ impl T {
         // 目標の世代の既定(`nix eval` が返し、`home-manager` が向ける先)。
         let default_target = t.generation("default", "default-rev");
         fs::write(s.join("target"), default_target.to_str().unwrap()).unwrap();
-        // nix: `flake metadata [--refresh] --json <ref>` → meta/<ref を _ に置換>。無ければ失敗。
+        // nix: `flake metadata [--refresh] --json <ref>` → meta/<ref を _ に置換>。なければ失敗。
         exe(
             &s.join("nix"),
             r#"printf 'nix %s\n' "$*" >> "$STUB_DIR/calls.log"
@@ -93,7 +93,7 @@ f="$STUB_DIR/meta/$(printf %s "$ref" | tr '/:+' '___')"
 [[ -f $f ]] && { cat "$f"; exit 0; }
 exit 1"#,
         );
-        // git: `ls-remote` だけに答える(F65 の、リモートの main の先頭との照合)。REMOTE_MAIN_HEAD が無ければ
+        // git: `ls-remote` だけに答える(F65 の、リモートの main の先頭との照合)。REMOTE_MAIN_HEAD がなければ
         // 失敗する(オフラインと同じ。照合を飛ばして続ける)。calls.log には書かない(適用の呼び出し列の検査を乱さない)。
         exe(
             &s.join("git"),
@@ -144,7 +144,7 @@ case "$*" in
 esac
 exit 0"#,
         );
-        // herdr: `notification show` の呼び出しを記録し、HERDR_OUT(無ければ「表示された」)を返す。
+        // herdr: `notification show` の呼び出しを記録し、HERDR_OUT(なければ「表示された」)を返す。
         exe(
             &s.join("herdr"),
             r#"printf 'herdr %s\n' "$*" >> "$STUB_DIR/calls.log"
@@ -205,7 +205,7 @@ else printf '%s\n' '{"result":{"shown":true,"reason":null}}'; fi"#,
         spawn_locked(&mut c).wait_with_output().unwrap()
     }
     /// `run` と同じ環境で子を起動したまま返す(排他のテストで 2 つ重ねる)。stderr は
-    /// `stderr_to` のファイルへ流す — パイプだと読む側が居ない間に詰まりうる。
+    /// `stderr_to` のファイルへ流す — パイプだと読む側がいない間に詰まり得る。
     fn spawn(&self, args: &[&str], env: &[(&str, &str)], stderr_to: &Path) -> std::process::Child {
         let mut c = Command::new(under_test());
         c.args(args)
@@ -223,7 +223,7 @@ else printf '%s\n' '{"result":{"shown":true,"reason":null}}'; fi"#,
     fn state(&self) -> PathBuf {
         self.home().join(".local/state/hms")
     }
-    /// `last-apply.json`(無ければ None)。
+    /// `last-apply.json`(なければ None)。
     fn record(&self) -> Option<serde_json::Value> {
         let text = fs::read_to_string(self.state().join("last-apply.json")).ok()?;
         Some(serde_json::from_str(&text).expect("the record is valid json"))
@@ -347,7 +347,7 @@ fn an_explicit_remote_ref_is_not_checked_against_the_remote_main_head() {
     );
     assert!(o.status.success(), "{}", t.diag(&o));
     assert_eq!(t.record().expect("record")["mode"], "explicit");
-    // git を呼ばない(ls-remote を呼ぶ必要が無い)。
+    // git を呼ばない(ls-remote を呼ぶ必要がない)。
     let git_log = std::fs::read_to_string(t.stubs().join("git.log")).unwrap_or_default();
     assert!(!git_log.contains("ls-remote"), "{git_log}");
 }
@@ -518,7 +518,7 @@ fn bleep_main_is_overridden_after_a_passing_prebuild() {
     );
 }
 
-/// 事前 build が落ちる(canary 不通過)→ 警告して lock の pin のまま適用。
+/// 事前 build が失敗する(canary 不通過)→ 警告して lock の pin のまま適用。
 #[test]
 fn bleep_main_falls_back_to_the_pin_when_prebuild_fails() {
     let t = T::new();
@@ -533,7 +533,7 @@ fn bleep_main_falls_back_to_the_pin_when_prebuild_fails() {
     );
 }
 
-/// lock が既に main と同じ → build も override も無い。
+/// lock が既に main と同じ → build も override もない。
 #[test]
 fn bleep_lock_already_current_does_not_build() {
     let t = T::new();
@@ -763,7 +763,7 @@ fn unknown_option_and_help() {
 
 impl T {
     /// `run` と同じ環境で hms を起動したまま返す。出力はファイルへ流す(パイプだと
-    /// 読む側が居ない間に詰まりうる)。
+    /// 読む側がいない間に詰まり得る)。
     fn start_hms(&self, args: &[&str], env: &[(&str, &str)]) -> std::process::Child {
         let mut c = Command::new(under_test());
         c.args(args)
@@ -1074,7 +1074,7 @@ fn a_generation_that_fails_verification_is_not_recorded() {
 }
 
 /// 後処理(ここでは fcitx5 の検証)が失敗しても、switch は成功しているので世代は適用済み。
-/// 記録が無いと、hms が作った世代を hms 以外が切り替えたと誤認する。
+/// 記録がないと、hms が作った世代を hms 以外が切り替えたと誤認する。
 #[test]
 fn a_failure_after_the_switch_still_records_the_generation() {
     let t = T::new();
@@ -1346,7 +1346,7 @@ fn follow_stops_and_tells_once_for_a_verification_generation() {
     assert_stops_and_tells_once("explicit", &t, "検証用の世代", "explicit:");
 }
 
-/// 通知が表示されなかった(herdr に表示先が無い等)ときは、知らせたことにしない。
+/// 通知が表示されなかった(herdr に表示先がない等)ときは、知らせたことにしない。
 #[test]
 fn follow_tells_again_when_the_notice_was_not_shown() {
     let t = T::new();
@@ -1406,7 +1406,7 @@ fn follow_stops_when_native_permission_settings_change() {
     assert_eq!(herdr_calls(&t).len(), 2);
 }
 
-/// ネイティブ設定が両方とも無くても、安全な同一設定とは判定しない。
+/// ネイティブ設定が両方ともなくても、安全な同一設定とは判定しない。
 #[test]
 fn follow_stops_when_both_generations_lack_native_permission_settings() {
     let t = T::new();

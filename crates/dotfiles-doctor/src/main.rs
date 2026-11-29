@@ -9,17 +9,17 @@
 //! 不存在)を人間が発見できるようにする。style-hub だけを直す narrow fix では
 //! host/private-hub の同時欠落を見逃すので、3 マーカーをまとめて検出する。
 //!
-//! 3 マーカーは意味が異なる — host と private-hub は「無ければ既定へ縮退する」
-//! 任意設定、style-hub は「無ければ writing-style skill が使えない」必須設定:
+//! 3 マーカーは意味が異なる — host と private-hub は「なければ既定へ縮退する」
+//! 任意設定、style-hub は「なければ writing-style skill が使えない」必須設定:
 //!
-//! - `dotfiles/host`(ADR-0019): 無ければ `hostname` にフォールバックする。
+//! - `dotfiles/host`(ADR-0019): なければ `hostname` にフォールバックする。
 //!   既存 3 ホストはこのマーカーを持たない設計そのものなので、未設置は INFO
 //!   (正常な既定状態)。
-//! - `dotfiles/private-hub`(ADR-0034): 無ければ `scripts/hms.sh` の
+//! - `dotfiles/private-hub`(ADR-0034): なければ `scripts/hms.sh` の
 //!   DEFAULT_REF(github:tarotene/dotfiles)にフォールバックする。private
 //!   wrapper flake を使わないホストでは未設置が正常。未設置は INFO。
 //! - `dotfiles/style-hub`(#115、docs/agents/writing-style.md): フォール
-//!   バック先は `$WRITING_STYLE_HUB` 環境変数のみで、どちらも無ければ
+//!   バック先は `$WRITING_STYLE_HUB` 環境変数のみで、どちらもなければ
 //!   writing-style skill が使用不能になる。未設置・解決不能は WARN。解決自体は
 //!   `writing-style-hub` に委譲する(縮退・エラーメッセージのロジックを
 //!   重複させない)。
@@ -29,7 +29,7 @@
 //!
 //! 差分: bash 版の `--selftest` は持たない(テストは `tests/*.rs`)。
 //! `writing-style-hub` の兄弟探索は bash 版では `$0` の実体(scripts/)の隣だった
-//! が、ここでは実行ファイル自身の隣(`current_exe`)。PATH 上に無く隣にも無い
+//! が、ここでは実行ファイル自身の隣(`current_exe`)。PATH 上になく隣にもない
 //! 場合は INFO(ADR-0005: 未インストールとして扱う)。
 
 use std::io::Read;
@@ -119,7 +119,7 @@ fn run_merged(bin: &Path) -> (bool, String) {
         Ok(c) => c,
         Err(e) => return (false, format!("{}: {e}", bin.display())),
     };
-    // `cmd` が書き込み側 fd を握ったままだと EOF が来ないので先に落とす。
+    // `cmd` が書き込み側 fd を握ったままだと EOF が来ないので先に閉じる。
     drop(cmd);
     let mut buf = Vec::new();
     let _ = reader.read_to_end(&mut buf);

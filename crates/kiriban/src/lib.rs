@@ -610,7 +610,7 @@ mod tests {
             "{s}"
         );
         assert!(!s.contains("記念に一言カキコ"), "{s}");
-        // 受付の無い番号(100 の倍数)では、本人でも従来の文面。
+        // 受付のない番号(100 の倍数)では、本人でも従来の文面。
         let s = render_comment(&ctx(1100, "tarotene", false), &classify(1100), None).unwrap();
         assert!(s.contains("記念に一言カキコ"), "{s}");
         // 本人でない人は、従来どおり。

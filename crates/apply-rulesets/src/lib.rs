@@ -7,7 +7,7 @@
 //! required_status_checks の正本を「対象リポジトリの外(このリポジトリの
 //! `repo-governance` skill テンプレート)」に置いていたことが telepath#243 を
 //! 含む複数リポジトリの BLOCKED 事故の直接原因だった — テンプレートの required
-//! context が対象リポジトリの実際のジョブ名と同じ PR で編集される保証が無い
+//! context が対象リポジトリの実際のジョブ名と同じ PR で編集される保証がない
 //! ため。
 //!
 //! この道具は「型」を引数に取らない(旧: rust/typst/astro/core/dotfiles の 5 型、
@@ -30,7 +30,7 @@
 //!   と、テストの `gh` スタブ(パス→fixture)の規約はそのまま。
 //! - `GITHUB_AUDIT_GH_BIN`(既定 `gh`)は bash 版が source していた
 //!   かつての bash 版 `scripts/github-audit` の `GH_BIN` と同じ環境変数。
-//! - 宣言 JSON が壊れていたとき、bash 版は `jq` のエラーでそのまま落ちたが、
+//! - 宣言 JSON が壊れていたとき、bash 版は `jq` のエラーでそのまま失敗していたが、
 //!   ここでは診断を出して exit 1 にする。
 
 pub mod base64;
@@ -63,13 +63,13 @@ usage: apply-rulesets.sh <owner/repo> [--ref REF] [--from-dir DIR]
 検証対象コミットは既定で --ref に対する最新 PR の head SHA
 (--verify-sha で明示指定可、D14: default branch の squash commit 自体には
 pull_request 系の run が存在しないため)。--unverified-contexts で拒否を
-スキップできる(seed 直後、まだ PR が無い時専用の明示的な脱出)。
+スキップできる(seed 直後、まだ PR がない時専用の明示的な脱出)。
 
---reconcile 無し: 名前一致で既存 ruleset を skip(create-only)。
---reconcile 有り: 名前一致で PUT(更新)。宣言に無い active な branch
+--reconcile なし: 名前一致で既存 ruleset を skip(create-only)。
+--reconcile あり: 名前一致で PUT(更新)。宣言にない active な branch
   ruleset は報告のみ(削除しない)。
 
---delete-ruleset NAME: 宣言に同名が無いことを確認した上でその ruleset を
+--delete-ruleset NAME: 宣言に同名がないことを確認した上でその ruleset を
   DELETE する(旧 governance skill 群の --remove-review の後継。review 層
   を剥がすときに使う: review.json を宣言から消してから
   `--delete-ruleset Review` を実行する)。
@@ -119,7 +119,7 @@ impl Gh {
     }
 
     /// 書込み系(POST/PUT/DELETE)。失敗は gh の終了コードを返す(bash 版は
-    /// `set -e` でそのコードのまま落ちていた)。stderr は素通し。
+    /// `set -e` でそのコードのまま終了していた)。stderr は素通し。
     /// guard の bypass 用環境変数は立てない: guard は Claude の Bash 呼び出しの
     /// コマンド文字列だけを見るので、この子プロセスの環境変数は誰にも読まれない(#707)。
     fn write(&self, method: &str, path: &str, body: Option<&str>) -> Result<String, i32> {
@@ -135,7 +135,7 @@ impl Gh {
             127
         })?;
         if let (Some(body), Some(mut stdin)) = (body, child.stdin.take()) {
-            // `echo "$body" |` と同じく末尾に改行を足す。gh が読み終えずに落ちて
+            // `echo "$body" |` と同じく末尾に改行を追加する。gh が読み終えずに異常終了して
             // EPIPE になっても、判定は終了コードに任せる。
             let _ = stdin.write_all(body.as_bytes());
             let _ = stdin.write_all(b"\n");
@@ -372,7 +372,7 @@ fn minus(contexts: &[String], jobs: &[String]) -> Vec<String> {
 /// 全 context が報告可能なら 0。sha 無しは 2、報告不能があれば 1(診断は stderr)。
 fn verify_contexts(gh: &Gh, owner: &str, repo: &str, sha: &str, contexts: &[String]) -> i32 {
     if sha.is_empty() {
-        eprintln!("  (検証対象コミットが無いため context の実測を行いません)");
+        eprintln!("  (検証対象コミットがないため context の実測を行いません)");
         return 2;
     }
     let jobs = fetch_head_sha_job_names(gh, owner, repo, sha);
@@ -412,7 +412,7 @@ fn existing_id(existing: &[Value], name: &str) -> Option<String> {
 /// `--reconcile --dry-run` で、live の required context と宣言の差分を `- live にだけある` /
 /// `+ 宣言にだけある` で出す(#744)。`would PUT` だけでは、ADR-591 D8 の旧 context →
 /// 新 context の置き換えが実際に何を変えるか、事前確認のために宣言と live を比べる
-/// 別のスクリプトが要った。live を読めなければ、読めなかったと言う(差分なしと区別する)。
+/// 別のスクリプトが必要だった。live を読めなければ、読めなかったと言う(差分なしと区別する)。
 fn print_context_diff(gh: &Gh, owner_repo: &str, id: &str, declared_body: &str) {
     let Some(live) = gh.read_json(&[&format!("repos/{owner_repo}/rulesets/{id}")]) else {
         println!("      (live の ruleset を読めず、required context の差分は未確認)");
@@ -699,7 +699,7 @@ fn list_rulesets(gh: &Gh, owner_repo: &str) -> Vec<Value> {
         .unwrap_or_default()
 }
 
-/// `--delete-ruleset NAME`: 宣言に同名が無いことを確認した上で DELETE する。
+/// `--delete-ruleset NAME`: 宣言に同名がないことを確認した上で DELETE する。
 fn delete_ruleset(gh: &Gh, owner_repo: &str, decls: &Decls, opts: &Opts) -> Result<(), i32> {
     let target = &opts.delete_ruleset;
     let existing = list_rulesets(gh, owner_repo);

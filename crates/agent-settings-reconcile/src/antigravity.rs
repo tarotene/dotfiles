@@ -1,12 +1,12 @@
 //! Antigravity CLI(`agy`)の `~/.gemini/antigravity-cli/settings.json` の権限の reconcile。
 //!
 //! CLI は起動時と `/permissions`・承認のたびにこのファイルを自分の形式で書き直し、既定値と
-//! 同じキーを消し、知らないキーは残す(Google, Antigravity docs "Settings"、
+//! 同じキーを消し、未知のキーは残す(Google, Antigravity docs "Settings"、
 //! <https://antigravity.google/docs/settings.md>、取得 2026-11-26)。ファイル全体は配れないので、
 //! Claude の `permissions`(`settings.rs`)と同じく、宣言したキーだけを合わせる:
 //!
-//! - `permissions.{allow,ask,deny}` は「宣言との和 − 前回の記録にあり今回の宣言に無いもの」。
-//!   所有は所有の記録(`managed`)だけで決めるので、本人が `/permissions` や承認で足した規則は残る。
+//! - `permissions.{allow,ask,deny}` は「宣言との和 − 前回の記録にあり今回の宣言にないもの」。
+//!   所有は所有の記録(`managed`)だけで決めるので、本人が `/permissions` や承認で追加した規則は残る。
 //! - `toolPermission`・`enableTerminalSandbox` は、宣言があるときだけ、値が違うときに書く。
 //!   既定値と同じ値を宣言すると CLI が次の起動で消すので、nix 側は既定と違う値だけを渡す。
 //!
@@ -51,7 +51,7 @@ pub struct AntigravitySpec {
     pub tool_permission: Option<String>,
     #[serde(default)]
     pub enable_terminal_sandbox: Option<bool>,
-    /// 所有の記録のファイル。あれば、前回書いたが今回の宣言に無い規則を消し、今回の宣言を記録する。
+    /// 所有の記録のファイル。あれば、前回書いたが今回の宣言にない規則を消し、今回の宣言を記録する。
     #[serde(default)]
     pub state: Option<String>,
 }
@@ -100,7 +100,7 @@ fn validate(spec: &AntigravitySpec) -> Result<(), String> {
     }
     if let Some(t) = &spec.tool_permission {
         if !TOOL_PERMISSIONS.contains(&t.as_str()) {
-            return Err(format!("toolPermission が列挙に無い: {t}"));
+            return Err(format!("toolPermission が列挙にない: {t}"));
         }
     }
     Ok(())
@@ -123,7 +123,7 @@ pub fn apply(
                 p.contains(&(kind.to_owned(), s.to_owned())) && !declared.iter().any(|d| d == s)
             })
         };
-        // 宣言も前回の記録も無い種別には、配列を作らない(CLI は空の配列を書かない)。
+        // 宣言も前回の記録もない種別には、配列を作らない(CLI は空の配列を書かない)。
         let has_record = previous.is_some_and(|p| p.iter().any(|(k, _)| k == kind));
         if declared.is_empty() && !has_record {
             continue;
@@ -146,7 +146,7 @@ pub fn apply(
     Ok(())
 }
 
-/// `permissions.<kind>`(文字列の配列)を返す。無い・null なら空で作る。
+/// `permissions.<kind>`(文字列の配列)を返す。ない・null なら空で作る。
 fn rule_array<'a>(top: &'a mut IndexMap<String, J>, kind: &str) -> Result<&'a mut Vec<J>, String> {
     if matches!(top.get("permissions"), None | Some(J::Null)) {
         top.insert("permissions".into(), J::Obj(IndexMap::new()));

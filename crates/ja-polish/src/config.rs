@@ -1,7 +1,7 @@
 //! 設定ファイル `${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/ja-polish.toml`。
 //!
 //! home-manager の `dotfiles.jaPolish.enable` が置く(`home/modules/ja-polish.nix`)。
-//! **このファイルの有無が、その機体で ja-polish が有効かどうかの唯一の印**: 関所は、無ければ
+//! **このファイルの有無が、その機体で ja-polish が有効かどうかの唯一の印**: 関所は、なければ
 //! 何も検査しない。置いていない機体(今は会社の機体)では、関所も LLM への送信も起きない。
 
 use serde::Deserialize;
@@ -42,7 +42,7 @@ pub struct Config {
     pub parallel: usize,
     pub retries: u32,
     pub retry_base: Duration,
-    /// Gemini の前後に textlint の自動修正を挟むか(D13)。`textlint` コマンドが無いときは、
+    /// Gemini の前後に textlint の自動修正を挟むか(D13)。`textlint` コマンドがないときは、
     /// この設定に関わらず挟まない(止めない)。
     pub textlint: bool,
 }
@@ -85,7 +85,7 @@ pub fn config_path() -> Option<PathBuf> {
     )
 }
 
-/// 設定ファイルがあれば読む(有効な機体)。無ければ `None`(無効な機体)。壊れていても
+/// 設定ファイルがあれば読む(有効な機体)。なければ `None`(無効な機体)。壊れていても
 /// 有効とみなし、壊れた項目は既定に戻す。
 pub fn load() -> Option<Config> {
     let path = config_path()?;
@@ -99,11 +99,11 @@ pub fn parse(text: &str) -> Config {
     if let Some(m) = file.model.filter(|m| !m.trim().is_empty()) {
         c.model = m;
     }
-    // 空の文字列は「予備を使わない」。キーが無いときだけ既定の予備を使う。
+    // 空の文字列は「予備を使わない」。キーがないときだけ既定の予備を使う。
     if let Some(m) = file.fallback_model {
         c.fallback_model = Some(m.trim().to_string()).filter(|m| !m.is_empty());
     }
-    // キーが無いときは既定の思考量。空の文字列(や、知らない値)は「モデルの既定に任せる」。
+    // キーがないときは既定の思考量。空の文字列(や、未知の値)は「モデルの既定に任せる」。
     if let Some(l) = file.thinking_level {
         c.thinking_level =
             Some(l.trim().to_string()).filter(|l| THINKING_LEVELS.contains(&l.as_str()));
@@ -155,7 +155,7 @@ mod tests {
         assert_eq!(
             parse("thinking_level = \"bogus\"\n").thinking_level,
             None,
-            "知らない値も、モデルの既定に任せる"
+            "未知の値も、モデルの既定に任せる"
         );
         assert_eq!((c.chunk_paras, c.parallel, c.retries), (8, 3, 2));
         assert_eq!(c.retry_base, Duration::from_millis(2000));

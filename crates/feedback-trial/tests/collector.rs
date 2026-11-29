@@ -234,7 +234,7 @@ fn failures_and_invalid_results_retry_without_consuming_input() {
 
 #[test]
 fn rejected_analysis_keeps_pending_state_without_failing_the_periodic_service() {
-    // #1134: 解析結果の検証エラー（決定の欠落・不正な観察）で service が failed/degraded に
+    // #1134: 解析結果の検証エラー(決定の欠落・不正な観察)で service が failed/degraded に
     // ならない。pending は消費せず、last_error に残して報告に出し、次の収集で直れば消える。
     let t = Trial::new();
     t.ordinary("normal", "yes");
@@ -259,7 +259,7 @@ fn rejected_analysis_keeps_pending_state_without_failing_the_periodic_service() 
             .unwrap()
             .contains(message));
     }
-    // 入力修正が要る状態は service の健全性と別に読める（報告の collector_error）。
+    // 入力修正が必要な状態は service の健全性と別に読める(報告の collector_error)。
     fs::write(t.path("mode"), "none").unwrap();
     t.ok(&["collect"]);
     assert_eq!(t.state()["collector"]["done"].as_array().unwrap().len(), 1);
@@ -781,7 +781,7 @@ fn observations_may_cite_supplied_previous_turn_context_but_not_unrelated_lines(
     assert!(segments[0]["first_line"].as_u64().unwrap() > 4);
     fs::write(t.path("mode"), "unrelated-line").unwrap();
     let unrelated = t.run(&["collect"]);
-    // 解析結果の不備は service を failed にしない（last_error に残し、入力は消費しない）。
+    // 解析結果の不備は service を failed にしない(last_error に残し、入力は消費しない)。
     assert!(unrelated.status.success());
     assert!(String::from_utf8_lossy(&unrelated.stderr)
         .contains("invalid observation or source reference"));

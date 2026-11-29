@@ -75,7 +75,7 @@ fn fail(err: &str) -> ! {
     std::process::exit(0);
 }
 
-/// 機体の名前(`dotfiles.host.name` が書く `$XDG_CONFIG_HOME/dotfiles/host`)。無い・空なら `None`。
+/// 機体の名前(`dotfiles.host.name` が書く `$XDG_CONFIG_HOME/dotfiles/host`)。ない・空なら `None`。
 fn read_host() -> Option<String> {
     let path = process_env::Xdg::Config.resolve()?.join("dotfiles/host");
     let text = std::fs::read_to_string(path).ok()?;
@@ -91,11 +91,11 @@ fn applied_rev() -> Option<String> {
     ledger::applied_rev(&std::fs::read_to_string(path).ok()?)
 }
 
-/// 台帳の節を組み立てる。台帳が無い・取得に失敗した・未了が無いなら `None`(沈黙)。
+/// 台帳の節を組み立てる。台帳がない・取得に失敗した・未了がないなら `None`(沈黙)。
 ///
 /// 着手の可否: 台帳の各項目の PR の状態を 1 回の GraphQL で読み、マージ済みなら merge commit が
-/// この機体の適用 rev の祖先かを `git merge-base --is-ancestor` で確かめる。適用 rev がこの repo の
-/// commit でない(別の repo の台帳、記録が無い)ときは、適用を確かめられないものとして扱う。
+/// この機体の適用 rev の祖先かを `git merge-base --is-ancestor` で確かめる。適用 rev がこのリポジトリの
+/// commit でない(別のリポジトリの台帳、記録がない)ときは、適用を確かめられないものとして扱う。
 fn ledger_section(project: &Path, nwo: &str, host: &str, list: Res) -> Option<String> {
     if !list.ok {
         return None;
@@ -156,9 +156,9 @@ fn parse(raw: &str) -> Value {
 
 const LEDGER_USAGE: &str = "使い方: issue-index ledger <機体> [--mark <語> --result <結果>]… [--add <行> --section <節>]… --out <ファイル>
   確認の台帳(verify-ledger: <機体>)の本文を読み、書き換えを当てた本文を <ファイル> に書く(Issue は変えない)。
-  --mark <語> --result <結果>  未了の行のうち <語> を含むちょうど 1 行を `- [x]` にして、行末に `— 結果: <結果>` を足す
-  --add <行> --section <節>    新しい確認の行(`after:#<PR> <machine|human> — <何を確かめるか>`)を、<節>(見出しに含む語)の節に足す
-  書き出したら、gh issue edit <番号> --body-file <ファイル> で反映する(gh の認証が要るので、sandbox の外で実行する)";
+  --mark <語> --result <結果>  未了の行のうち <語> を含むちょうど 1 行を `- [x]` にして、行末に `— 結果: <結果>` を追加する
+  --add <行> --section <節>    新しい確認の行(`after:#<PR> <machine|human> — <何を確かめるか>`)を、<節>(見出しに含む語)の節に追加する
+  書き出したら、gh issue edit <番号> --body-file <ファイル> で反映する(gh の認証が必要なので、sandbox の外で実行する)";
 
 /// `issue-index ledger …`: 台帳の本文の書き換え(`pr-description` §6 の手順 5 の、確かめた行を `- [x]` にする変換)。
 /// 取得と書き出しだけを行い、Issue は変えない。失敗は終了コード 1(hook の縮退と違い、人とエージェントが読む)。
@@ -352,7 +352,7 @@ fn main() {
     );
 
     // この機体の確認の台帳(ADR-1529 の置き場 6)。機体の名前は home-manager が書く marker から読み、
-    // marker の無い機体では問い合わせない。題の完全一致は、取得のあとで見る(検索は語に分けて当てる)。
+    // marker のない機体では問い合わせない。題の完全一致は、取得のあとで見る(検索は語に分けて当てる)。
     let host = read_host();
     let ledger_list = host.as_ref().map(|_| {
         gh(
@@ -409,8 +409,8 @@ fn main() {
         }
         all_v = parse(&all.stdout);
         if total_count(&all_v) <= 0 {
-            // open Issue が 1 件も無い。それでも軽い人手タスクがあれば、
-            // その節だけを出す(#831)。無ければ従来どおり沈黙する。
+            // open Issue が 1 件もない。それでも軽い人手タスクがあれば、
+            // その節だけを出す(#831)。なければ従来どおり沈黙する。
             if let Some(out) = build_human_only(&nwo, human_raw) {
                 print!("{out}");
             }

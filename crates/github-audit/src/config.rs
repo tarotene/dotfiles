@@ -31,7 +31,7 @@ pub struct Config {
     pub repo_limit: String,
     /// `GITHUB_AUDIT_VIEWER_PERMISSION`(#533)。空なら絞り込まない。
     pub viewer_permission: Option<String>,
-    // ADR-0020: naming ドメインの閉語彙。repo 追跡の PUBLIC 版と、コミット
+    // ADR-0020: naming ドメインの閉語彙。リポジトリ追跡の PUBLIC 版と、コミット
     // しない .local.tsv(PRIVATE リポジトリ分)の和集合を読む。
     pub codename_registry_file: PathBuf,
     pub codename_registry_local_file: PathBuf,

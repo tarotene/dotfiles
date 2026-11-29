@@ -5,9 +5,9 @@
 //! 生成する。1 行は、文書へのリンクと、その文書の H1 だけで、手で書いた要約は持たない
 //! (要約は文書の側で腐るので、見出しを正本にする)。生成の外の文章は手で書いたまま残る。
 //!
-//! 文書を足して索引に載せ忘れる、題名を変えて索引が古くなる、はどちらも、`render` を実行するまで
-//! `--check`(と `tests/tree.rs`)が落ちる形で検出する。置き場の知らない `docs/<dir>/*.md` と、
-//! H1 の無い文書は、索引を作れないので失敗にする。
+//! 文書を追加して索引に載せ忘れる、題名を変えて索引が古くなる、はどちらも、`render` を実行するまで
+//! `--check`(と `tests/tree.rs`)が失敗する形で検出する。未知の置き場の `docs/<dir>/*.md` と、
+//! H1 のない文書は、索引を作れないので失敗にする。
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -82,7 +82,7 @@ pub fn first_h1(md: &str) -> Option<String> {
     None
 }
 
-/// ADR の H1 から `ADR-<番号> — ` の接頭辞を除く。接頭辞の無い H1 はそのまま返す。
+/// ADR の H1 から `ADR-<番号> — ` の接頭辞を除く。接頭辞のない H1 はそのまま返す。
 pub fn adr_title(h1: &str) -> &str {
     let Some(rest) = h1.strip_prefix("ADR-") else {
         return h1;
@@ -191,7 +191,7 @@ fn read_dir_docs(docs: &Path, dir: &str, problems: &mut Vec<String>) -> Vec<Doc>
                         relations,
                     })
                 }
-                None => problems.push(format!("docs/{rel}: H1(`# 題名`)が無い")),
+                None => problems.push(format!("docs/{rel}: H1(`# 題名`)がない")),
             },
             Err(e) => problems.push(format!("docs/{rel}: 読めない: {e}")),
         }
@@ -200,7 +200,7 @@ fn read_dir_docs(docs: &Path, dir: &str, problems: &mut Vec<String>) -> Vec<Doc>
 }
 
 /// 索引の節のどれにも当たらない置き場の文書を、失敗として集める
-/// (節を足してから文書を置く、の順を強いる)。
+/// (節を追加してから文書を置く、の順を強いる)。
 fn unknown_places(docs: &Path, problems: &mut Vec<String>) {
     let known: Vec<&str> = BLOCKS
         .iter()
@@ -238,7 +238,7 @@ fn unknown_places(docs: &Path, problems: &mut Vec<String>) {
             }
         } else if let Some(found) = has_md(&e.path()) {
             problems.push(format!(
-                "{found}: docs/{name}/ に対応する索引の節が無い(BLOCKS に足して、README にマーカーを置く)"
+                "{found}: docs/{name}/ に対応する索引の節がない(BLOCKS に追加して、README にマーカーを置く)"
             ));
         }
     }
@@ -289,7 +289,7 @@ pub fn check_relations(adrs: &[Doc]) -> Vec<String> {
             let exists = adrs.iter().any(|t| file_number(&t.rel) == Some(*target));
             if !exists {
                 problems.push(format!(
-                    "docs/{}: {} の対象 ADR-{target} が docs/adr/ に無い",
+                    "docs/{}: {} の対象 ADR-{target} が docs/adr/ にない",
                     d.rel,
                     kind.label()
                 ));
@@ -305,7 +305,7 @@ pub fn check_relations(adrs: &[Doc]) -> Vec<String> {
     problems
 }
 
-/// `target` を置き換える・改める ADR を、索引の行の後ろに付ける文字列。無ければ空。
+/// `target` を置き換える・改める ADR を、索引の行の後ろに付ける文字列。なければ空。
 /// 古い ADR は accepted 後に書き換えない(immutable)ので、後方のリンクは、新しい側の宣言から導く。
 fn backlink_suffix(adrs: &[Doc], target: u64) -> String {
     let mut groups: Vec<String> = Vec::new();
@@ -395,13 +395,13 @@ pub fn apply(
             }
         }
         if !closed {
-            problems.push(format!("節 {id} に {END_MARKER} が無い"));
+            problems.push(format!("節 {id} に {END_MARKER} がない"));
         }
     }
     for (id, _) in BLOCKS {
         if !seen.contains(&id) {
             problems.push(format!(
-                "docs/README.md に節 {id} のマーカー({BEGIN_PREFIX}{id}{BEGIN_SUFFIX} と {END_MARKER})が無い"
+                "docs/README.md に節 {id} のマーカー({BEGIN_PREFIX}{id}{BEGIN_SUFFIX} と {END_MARKER})がない"
             ));
         }
     }
@@ -412,7 +412,7 @@ pub fn apply(
     }
 }
 
-/// `root`(リポジトリの根)の `docs/` から、あるべき `docs/README.md` の全文を作る。
+/// `root`(リポジトリのルート)の `docs/` から、あるべき `docs/README.md` の全文を作る。
 pub fn expected(root: &Path) -> Result<(String, String), Vec<String>> {
     let docs = root.join("docs");
     let readme_path = docs.join("README.md");
@@ -619,7 +619,7 @@ mod tests {
         let problems = check_relations(&[a, b, c]);
         assert_eq!(problems.len(), 2, "{problems:?}");
         assert!(
-            problems[0].contains("ADR-99") && problems[0].contains("無い"),
+            problems[0].contains("ADR-99") && problems[0].contains("ない"),
             "{problems:?}"
         );
         assert!(
@@ -669,7 +669,7 @@ mod tests {
         );
         assert!(
             err.iter()
-                .any(|p| p.contains("new-dir") && p.contains("節が無い")),
+                .any(|p| p.contains("new-dir") && p.contains("節がない")),
             "{err:?}"
         );
         assert!(err.iter().any(|p| p.contains("入れ子")), "{err:?}");

@@ -1,6 +1,6 @@
 //! `claude-hooks` の所有の記録(`state`)のテスト。
 //!
-//! 「前回書いたが今回の宣言に無い hook を消す」「記録に無い他ツールのエントリには、
+//! 「前回書いたが今回の宣言にない hook を消す」「記録にない他ツールのエントリには、
 //! 同じディレクトリ配下の command でも触れない」「記録は settings.json の書き込みが
 //! 成功したあとにだけ更新する」を、実際の agent-settings-reconcile のバイナリで固定する。
 
@@ -138,7 +138,7 @@ fn entries_we_did_not_write_are_untouched_even_under_the_same_directory() {
         )],
         &[],
     ));
-    // 宣言を空にしても、記録に無い herdr のエントリは残る。
+    // 宣言を空にしても、記録にない herdr のエントリは残る。
     ok(&run(&e, &[], &[]));
     assert_eq!(commands(&e.settings, "SessionStart"), [HERDR_OWN]);
     assert!(recorded(&e).is_empty());
@@ -297,7 +297,7 @@ fn bashes(settings: &Path, event: &str) -> Vec<String> {
 #[test]
 fn copilot_hooks_spec_writes_flat_entries_and_removes_what_the_declaration_dropped() {
     let env = env();
-    // 他ツールが書いたエントリ(記録に無い)は、同じ event にあっても触らない。
+    // 他ツールが書いたエントリ(記録にない)は、同じ event にあっても触らない。
     std::fs::write(
         &env.settings,
         json!({"hooks": {"preToolUse": [{"type": "command", "bash": "other-tool", "timeoutSec": 5}]}})
@@ -329,7 +329,7 @@ fn copilot_hooks_spec_writes_flat_entries_and_removes_what_the_declaration_dropp
         ["other-tool", "dotfiles-a"]
     );
 
-    // 3 回目: retire に挙げた command は、記録に無くても消える(退役の一覧)。
+    // 3 回目: retire に挙げた command は、記録になくても消える(退役の一覧)。
     ok(&run_copilot(
         &env,
         &[reg("preToolUse", "dotfiles-a")],

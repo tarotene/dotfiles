@@ -1,5 +1,5 @@
-//! 実際の Chrome に対する試験(`#[ignore]`: google-chrome が PATH に要る)。
-//! `cargo test -p browser-settings -- --ignored` で、手元で回す。ログインが要るサービスには触れず、
+//! 実際の Chrome に対するテスト(`#[ignore]`: google-chrome が PATH に必要)。
+//! `cargo test -p browser-settings -- --ignored` で、手元で回す。ログインが必要なサービスには触れず、
 //! ローカルの HTML(`file://`)の fixture だけを開く。
 
 use browser_settings::{chrome, compare, parse_services, Verdict};
@@ -26,7 +26,7 @@ fn fixture_service(dir: &Path, field: &str) -> browser_settings::Service {
 }
 
 #[test]
-#[ignore = "google-chrome が要る"]
+#[ignore = "google-chrome が必要"]
 fn paste_fills_a_textarea_and_reads_it_back_without_saving() {
     let d = tempfile::tempdir().unwrap();
     let profile = d.path().join("profile");
@@ -37,7 +37,7 @@ fn paste_fills_a_textarea_and_reads_it_back_without_saving() {
 }
 
 #[test]
-#[ignore = "google-chrome が要る"]
+#[ignore = "google-chrome が必要"]
 fn paste_into_a_contenteditable_and_read_it_back() {
     let d = tempfile::tempdir().unwrap();
     let service = fixture_service(d.path(), "#c");
@@ -49,7 +49,7 @@ fn paste_into_a_contenteditable_and_read_it_back() {
 }
 
 #[test]
-#[ignore = "google-chrome が要る"]
+#[ignore = "google-chrome が必要"]
 fn a_missing_field_is_an_error_not_a_silent_success() {
     let d = tempfile::tempdir().unwrap();
     let mut service = fixture_service(d.path(), "#t");

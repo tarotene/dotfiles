@@ -72,7 +72,7 @@ fn sanitize(s: &str) -> String {
 }
 
 /// `jobs` は既定ブランチの、workflow ごとの最新の完了 run の全 job。
-/// 空は「run が無い・取れなかった」で、warning が無いのと同じに ok へ倒す
+/// 空は「run がない・取れなかった」で、warning がないのと同じに ok へ倒す
 /// (空データを drift に読まない)。
 pub fn judge_annotations(gql: &RepoGql, jobs: &[JobWarnings]) -> Finding {
     if !gql.has_workflows() {

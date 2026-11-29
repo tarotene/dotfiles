@@ -1,6 +1,6 @@
 //! wrap-up inbox の vault 側(ADR-1136)。
 //!
-//! 気づき 1 件 = vault の `inbox/<題名から作った名前>.md` 1 枚。同じ題名(同じ repo)は同じノートに
+//! 気づき 1 件 = vault の `inbox/<題名から作った名前>.md` 1 枚。同じ題名(同じリポジトリ)は同じノートに
 //! なるので、重複が構造的に起きず、本文の行数がそのまま再発の回数になる。
 //!
 //! ```text
@@ -39,10 +39,10 @@ pub const STATUSES: [&str; 5] = [OPEN, "fixed", "issued", "dropped", LAPSED];
 pub const LAPSE_AFTER_DAYS: i64 = 14;
 
 /// `--add` の 1 行(`ts` / `title` / `detail` / 任意の `repo`)。`go` は読まない(裁定は
-/// my-cleanup で行うので、起票前の確認を行に持たせる必要が無い)。
+/// my-cleanup で行うので、起票前の確認を行に持たせる必要がない)。
 ///
 /// as-code 化の候補(retro の `codify` など)は、`signal`(兆候)・`mechanism`(段)・`existing`
-/// (採用|拡張|自前)も構造で持つ。空は「無い」。後から「どの兆候の候補が採用・却下されたか」を
+/// (採用|拡張|自前)も構造で持つ。空は「ない」。後から「どの兆候の候補が採用・却下されたか」を
 /// 数えるための欄で、`detail` の文には溶かさない(ADR-1276)。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Item {
@@ -66,7 +66,7 @@ pub fn parse_item(line: &str) -> Result<Item, String> {
     };
     let title = get("title");
     if title.is_empty() {
-        return Err("title が無い".into());
+        return Err("title がない".into());
     }
     let signal = get("signal");
     if !signal.is_empty() && Vocabulary::get().signal(&signal).is_none() {
@@ -156,7 +156,7 @@ fn locate(g: &Locked, item: &Item) -> io::Result<(String, Option<Note>)> {
     )))
 }
 
-/// 気づきを 1 件、ノートに足す。`today` は `ts` が読めないときの日付(JST)。
+/// 気づきを 1 件、ノートに追加する。`today` は `ts` が読めないときの日付(JST)。
 pub fn add_item(g: &Locked, item: &Item, today: &str) -> io::Result<Added> {
     let date = row_date(&item.ts, today);
     let detail = one_line(&item.detail);
@@ -199,7 +199,7 @@ pub fn add_item(g: &Locked, item: &Item, today: &str) -> io::Result<Added> {
     let reopen = matches!(note.get("status"), Some("fixed" | "dropped" | LAPSED));
     if reopen {
         // 直した・捨てた・失効したはずの気づきが再発した。状態を open に戻す(書き直しはこのときだけ)。
-        // 失効の時計(`sweep`)は、足したこの行の日付から数え直す。
+        // 失効の時計(`sweep`)は、追加したこの行の日付から数え直す。
         note.set("status", OPEN);
         if note.get("drop_reason").is_some() {
             // 捨てた理由は、捨てた判断に付くもの。再発して開き直したら消す。
@@ -251,7 +251,7 @@ fn all_notes(g: &Locked) -> io::Result<Vec<(String, Note)>> {
 }
 
 /// 状態が open のノートを、再発の行数の多い順(同数なら初出が古い順、さらに名前順)に返す。
-/// `repo` が `Some` ならその repo のノートだけ。
+/// `repo` が `Some` ならそのリポジトリのノートだけ。
 pub fn list_open(g: &Locked, repo: Option<&str>) -> io::Result<Vec<OpenNote>> {
     list_with_status(g, OPEN, repo)
 }
@@ -290,7 +290,7 @@ fn list_with_status(g: &Locked, status: &str, repo: Option<&str>) -> io::Result<
     Ok(v)
 }
 
-/// as-code 化の候補(`signal` を持つノート)の、較正に要る欄だけ。
+/// as-code 化の候補(`signal` を持つノート)の、較正に必要な欄だけ。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CandidateNote {
     pub signal: String,
@@ -331,7 +331,7 @@ pub struct Lapsed {
     pub age_days: i64,
 }
 
-/// ノートの最後の行(初出か再発)の日付。行の日付のうち最も新しいもの。行に日付が無ければ `first_seen`。
+/// ノートの最後の行(初出か再発)の日付。行の日付のうち最も新しいもの。行に日付がなければ `first_seen`。
 fn last_seen(note: &Note) -> String {
     rows_of(&note.body)
         .iter()
@@ -350,8 +350,8 @@ fn age_since_last_seen(note: &Note, today_days: i64) -> Option<(String, i64)> {
     parse_day(&seen).map(|d| (seen, today_days - d))
 }
 
-/// 状態が `open` のノート(`repo` が `Some` ならその repo だけ)のうち、最後の行(初出か再発)から
-/// いちばん日数がたっているものの経過日数。`open` が無い、または日付を読めるノートが無ければ `None`。
+/// 状態が `open` のノート(`repo` が `Some` ならそのリポジトリだけ)のうち、最後の行(初出か再発)から
+/// いちばん日数がたっているものの経過日数。`open` がない、または日付を読めるノートがなければ `None`。
 ///
 /// 起動時の片付けの提案が使う。時計は `sweep` の失効と同じ(最後の行の日付)で、初出の日ではない。
 /// 再発を続ける気づきは、初出が古くても、まだ生きているものとして数える。
@@ -376,7 +376,7 @@ pub fn oldest_open_age_days(
 }
 
 /// 状態が `open` のまま、最後の行から [`LAPSE_AFTER_DAYS`] 日以上たったノートを `lapsed` にする
-/// (全 repo のノートが対象。`today` は JST の `YYYY-MM-DD`)。frontmatter の `status` だけを書き換え、
+/// (全リポジトリのノートが対象。`today` は JST の `YYYY-MM-DD`)。frontmatter の `status` だけを書き換え、
 /// 本文はそのまま残す。`dry_run` なら何も書かず、なるノートだけを返す。
 ///
 /// 冪等: 一度 `lapsed` にしたノートは `open` でないので、繰り返しても二重に書かない。日付を読めない
@@ -420,7 +420,7 @@ pub fn sweep(g: &Locked, today: &str, dry_run: bool) -> io::Result<Vec<Lapsed>> 
 
 /// ノートを選ぶ指定が、題名でなく、ノートの相対パス(`--list-open --json` の `note`。`inbox/<名前>.md`)か。
 /// ノート名は題名と衝突時の短いハッシュで一意になる(`note_name`)ので、パスで指せば 1 枚に決まり、
-/// 長い題名の完全一致や、先頭一致の補助が要らない。
+/// 長い題名の完全一致や、先頭一致の補助が不要。
 pub fn is_note_path(selector: &str) -> bool {
     selector
         .strip_prefix(INBOX_DIR)
@@ -436,7 +436,7 @@ pub fn note_hash_selector(selector: &str) -> Option<&str> {
     (h.len() == 8 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))).then_some(h)
 }
 
-/// 題名(か、ノートの相対パス。[`is_note_path`]、か、名前の末尾のハッシュ。[`note_hash_selector`])と、あれば repo で
+/// 題名(か、ノートの相対パス。[`is_note_path`]、か、名前の末尾のハッシュ。[`note_hash_selector`])と、あればリポジトリで
 /// 1 枚を選び、状態を変える。`url` は
 /// fixed なら `pr`、issued なら `issue` に書く。frontmatter だけを書き換え、本文はそのまま残す。
 /// 成功すればノートの相対パス。
@@ -450,9 +450,9 @@ pub fn set_status(
     set_status_with_reason(g, title, repo, status, url, None)
 }
 
-/// [`set_status`] に、却下の理由(`reason`)を足したもの。`signal` を持つノート(as-code 化の候補)を
+/// [`set_status`] に、却下の理由(`reason`)を追加したもの。`signal` を持つノート(as-code 化の候補)を
 /// `dropped` にするときは、閉じた理由(`codify-signals` の `drop_reasons`)が必須になる。後から
-/// 「どの兆候の候補が、なぜ却下されたか」を数えるため(ADR-1276)。`signal` を持たない旧い気づきは
+/// 「どの兆候の候補が、なぜ却下されたか」を数えるため(ADR-1276)。`signal` を持たない古い気づきは
 /// 理由なしで捨てられる。理由は `dropped` のときだけ付けられる。
 pub fn set_status_with_reason(
     g: &Locked,
@@ -503,7 +503,7 @@ pub fn set_status_with_reason(
         .filter(|(_, n)| repo.is_none_or(|r| n.get("repo") == Some(r)))
         .collect();
     match hits.len() {
-        0 => return Err(format!("該当するノートが無い: {title}")),
+        0 => return Err(format!("該当するノートがない: {title}")),
         1 => {}
         n => {
             return Err(format!(
@@ -515,7 +515,7 @@ pub fn set_status_with_reason(
     let is_candidate = note.get("signal").is_some_and(|s| !s.is_empty());
     if status == "dropped" && is_candidate && reason.is_none() {
         return Err(format!(
-            "as-code 化の候補(signal を持つノート)を捨てるには --reason が要る: {}",
+            "as-code 化の候補(signal を持つノート)を捨てるには --reason が必要: {}",
             vocab.drop_reasons.join(" | ")
         ));
     }
@@ -719,7 +719,7 @@ mod tests {
             .note
             .rsplit_once(" ~")
             .and_then(|(_, rest)| rest.strip_suffix(".md"))
-            .unwrap_or_else(|| panic!("長い題名のノート名にハッシュが無い: {}", long_note.note))
+            .unwrap_or_else(|| panic!("長い題名のノート名にハッシュがない: {}", long_note.note))
             .to_string();
         let selector = format!("~{hash}");
         assert_eq!(note_hash_selector(&selector), Some(hash.as_str()));
@@ -730,7 +730,7 @@ mod tests {
             1,
             "短い題名のノートは残る"
         );
-        // 一致するハッシュが無ければ、題名として探さずに失敗する。
+        // 一致するハッシュがなければ、題名として探さずに失敗する。
         assert!(set_status(&g, "~00000000", None, "dropped", "").is_err());
     }
 
@@ -990,7 +990,7 @@ mod tests {
         aged(&g, "older", "2026-10-10");
         assert!(list_lapsed(&g, None).unwrap().is_empty());
         sweep(&g, "2026-11-08", false).unwrap();
-        // 失効したものは list_lapsed に、そうでないものは list_open に出る。両方に出るものは無い。
+        // 失効したものは list_lapsed に、そうでないものは list_open に出る。両方に出るものはない。
         let lapsed: Vec<_> = list_lapsed(&g, None)
             .unwrap()
             .into_iter()
@@ -1003,7 +1003,7 @@ mod tests {
             .map(|n| n.title)
             .collect();
         assert_eq!(open, ["fresh"]);
-        // repo で絞れる。再発して open に戻れば、list_lapsed から消える。
+        // リポジトリで絞れる。再発して open に戻れば、list_lapsed から消える。
         assert!(list_lapsed(&g, Some("o/other")).unwrap().is_empty());
         add_item(&g, &item("old", "again", "2026-11-08"), "x").unwrap();
         let lapsed: Vec<_> = list_lapsed(&g, None)
@@ -1235,7 +1235,7 @@ mod tests {
                 .unwrap()
                 .iter()
                 .find(|e| e["id"] == id)
-                .unwrap_or_else(|| panic!("事象 {id} が語彙に無い"))
+                .unwrap_or_else(|| panic!("事象 {id} が語彙にない"))
                 .clone()
         };
 

@@ -422,7 +422,7 @@ fn block(f: &Value) -> String {
     if carry == "UNRESOLVED" {
         s += "- **前ラウンドから未解消**";
         if f.get("_carry_missing") == Some(&Value::Bool(true)) {
-            s += "（critic が判定を返さなかったため保守的に未解消として扱った）";
+            s += "(critic が判定を返さなかったため保守的に未解消として扱った)";
         }
         s += "\n";
     }
@@ -438,7 +438,7 @@ fn block(f: &Value) -> String {
 /// `def blocks`。
 pub fn blocks(items: &[Value]) -> String {
     if items.is_empty() {
-        "（なし）\n".to_string()
+        "(なし)\n".to_string()
     } else {
         items.iter().map(block).collect::<Vec<_>>().join("\n")
     }
@@ -465,7 +465,7 @@ pub fn render_log(j: &Judged) -> String {
          - backlog (MINOR/NIT): {} 件\n\
          - 不適合で破棄: {} / 重複除去: {} / 不正 severity: {}\n\
          - carry-over: 未応答 {} / 未知 id {}\n\
-         \n## open set（ゲート対象）\n\n{}\
+         \n## open set(ゲート対象)\n\n{}\
          \n## 今ラウンドで解消 / 却下\n\n{}\
          \n## backlog (MINOR/NIT)\n\n{}",
         if j.gate { "DENY" } else { "PASS" },
@@ -523,17 +523,17 @@ pub fn warn_text(w: &Warn) -> String {
     }
     if w.unknown_carryover > 0 {
         parts.push(format!(
-            "open set に無い carry-over id {} 件を無視しました",
+            "open set にない carry-over id {} 件を無視しました",
             w.unknown_carryover
         ));
     }
     if w.readiness_inconsistent {
-        parts.push("readiness に未充足の軸があるのに、それを裏付ける証拠付き finding がありません（critic 出力の不備として素通しします）".to_string());
+        parts.push("readiness に未充足の軸があるのに、それを裏付ける証拠付き finding がありません(critic 出力の不備として素通しします)".to_string());
     }
     parts.join("。")
 }
 
-/// bash の `$(...)` が落とす末尾改行を同じく落とす。
+/// bash の `$(...)` が除去する末尾改行を同じく除去する。
 pub fn chomp(s: &str) -> &str {
     s.trim_end_matches('\n')
 }

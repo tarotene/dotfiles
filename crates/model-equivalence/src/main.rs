@@ -11,7 +11,7 @@
 //! `lens` は gh CLI で、自分の merge 済み PR のタイトルを読み、種類ごとの件数と期間だけを書く
 //! (タイトルもリポジトリ名もファイル名も残さない)。タイトルの prefix で種類が決まらなかった PR にだけ、
 //! 変更ファイルの名前を REST で取って種類を推す。既定の対象は自分のアカウントだけで、組織は `--owners` で
-//! 明示したものだけを足す(会社の業務リポジトリを巻き込まないため)。
+//! 明示したものだけを追加する(会社の業務リポジトリを巻き込まないため)。
 
 use agent_observations::{experiment::Experiment, export::Observations};
 use model_catalog::{data, date};
@@ -60,7 +60,7 @@ impl Flags {
             if bare.contains(&a.as_str()) {
                 pairs.push((a, None));
             } else if valued.contains(&a.as_str()) {
-                let v = it.next().ok_or_else(|| format!("{a} に値が無い"))?;
+                let v = it.next().ok_or_else(|| format!("{a} に値がない"))?;
                 pairs.push((a, Some(v)));
             } else {
                 return Err(format!("未知の引数: {a}"));
@@ -203,11 +203,11 @@ fn cmd_compare(args: impl Iterator<Item = String>) -> Result<ExitCode, String> {
     let c = data();
     let reference = f
         .get("--reference")
-        .ok_or("--reference MODEL:EFFORT が要る")?;
+        .ok_or("--reference MODEL:EFFORT が必要")?;
     let (model, effort) = reference
         .split_once(':')
         .ok_or_else(|| format!("--reference は MODEL:EFFORT の形: {reference}"))?;
-    // 能力の許容幅は、役ごとの既定（判定に使うベンチの分解能の最大値、`[equivalence]` の値が下限）。
+    // 能力の許容幅は、役ごとの既定(判定に使うベンチの分解能の最大値、`[equivalence]` の値が下限)。
     // `--margin-points` を渡したときだけ、全部の役でその値にする。
     let mut speed_ratio = Margins::from_catalog(c).speed_ratio;
     let capability_override: Option<f64> = match f.get("--margin-points") {
@@ -272,7 +272,7 @@ fn cmd_compare(args: impl Iterator<Item = String>) -> Result<ExitCode, String> {
             role,
             margins.capability_points,
             resolution.map_or(String::new(), |x| format!(
-                "(判定に使うベンチの分解能の最大 ±{x:.1}pt。許容幅がこれより狭いと、差が無くても同等と言えない)"
+                "(判定に使うベンチの分解能の最大 ±{x:.1}pt。許容幅がこれより狭いと、差がなくても同等と言えない)"
             ))
         );
         for row in &rows {

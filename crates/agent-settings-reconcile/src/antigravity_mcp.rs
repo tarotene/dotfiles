@@ -3,9 +3,9 @@
 //! ファイルは `{"mcpServers": {<名前>: {...}}}` の形で、`agy mcp add`・`remove`・`enable`・`disable` も
 //! 書く(agy 1.5.17 の `agy mcp --help` と同梱の `agy-customizations/docs/mcp_servers.md`、取得 2026-11-27)。
 //! Claude の `claude-mcp-servers`(宣言を user scope の完全な望ましい状態として、宣言外を消す)と違い、
-//! **所有の記録に載せた名前だけ**を管理する: 前回書いたが今回の宣言に無いサーバーを消し、`agy mcp add` で
-//! 本人が足したサーバーは残す(agy の `mcp_config.json` は、本人が実行時に足すことを前提にした面なので)。
-//! 宣言したサーバーは、宣言したキーを既存の値の上に書く(`agy mcp disable` が足す `disabled` など、
+//! **所有の記録に載せた名前だけ**を管理する: 前回書いたが今回の宣言にないサーバーを消し、`agy mcp add` で
+//! 本人が追加したサーバーは残す(agy の `mcp_config.json` は、本人が実行時に追加することを前提にした画面なので)。
+//! 宣言したサーバーは、宣言したキーを既存の値の上に書く(`agy mcp disable` が追加する `disabled` など、
 //! 宣言していないキーは残る)。
 //!
 //! 許すキーは文書の `command`・`args`・`env`・`cwd`・`url`・`headers`・`disabled`・`variables`。ほかのキー
@@ -58,7 +58,7 @@ pub fn validate(spec: &McpSpec) -> Result<(), String> {
         for key in obj.keys() {
             if !ALLOWED.contains(&key.as_str()) {
                 return Err(format!(
-                    "{name}: agy の mcp_config.json に無いキー `{key}`(許すのは {})",
+                    "{name}: agy の mcp_config.json にないキー `{key}`(許すのは {})",
                     ALLOWED.join("・")
                 ));
             }
@@ -72,7 +72,7 @@ pub fn validate(spec: &McpSpec) -> Result<(), String> {
             (true, false) | (false, true) => {}
             _ => {
                 return Err(format!(
-                    "{name}: `command`(stdio)か `url`(リモート)のどちらか 1 つが要る"
+                    "{name}: `command`(stdio)か `url`(リモート)のどちらか 1 つが必要"
                 ))
             }
         }
@@ -103,7 +103,7 @@ pub fn apply(root: &mut J, spec: &McpSpec, previous: Option<&Managed>) -> Result
         })
         .unwrap_or_default();
     if wanted.is_empty() && stale.is_empty() {
-        return Ok(()); // 何も宣言せず、消すものも無い。ファイルに `mcpServers` を作らない。
+        return Ok(()); // 何も宣言せず、消すものもない。ファイルに `mcpServers` を作らない。
     }
     let entry = top
         .entry("mcpServers".to_owned())
@@ -171,7 +171,7 @@ mod tests {
         assert!(m.contains_key("mine"));
         let p = m["playwright"].as_obj().unwrap();
         assert_eq!(p["command"].as_str(), Some("/x/launcher"));
-        // 宣言していないキー(`agy mcp disable` が足したもの)は残る。
+        // 宣言していないキー(`agy mcp disable` が追加したもの)は残る。
         assert!(p.contains_key("disabled"));
     }
 

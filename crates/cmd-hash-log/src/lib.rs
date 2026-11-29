@@ -44,7 +44,7 @@ pub fn build_record(input: &HookInput, repo_key: &str, ts_unix: u64) -> Option<S
 }
 
 /// コマンドの形(閉じた語だけ。`command_inspection::cmd_shape`)。空配列は「形なし」、`shape` 欄が
-/// 無い行は形の記録を足す前の古いレコード。コードの拡張子の一覧は語彙(codify-signals)が正本。
+/// ない行は形の記録を追加する前の古いレコード。コードの拡張子の一覧は語彙(codify-signals)が正本。
 fn shapes(cmd: &str) -> Vec<&'static str> {
     let exts: Vec<&str> = issue_inbox::codify::Vocabulary::get()
         .scratch_code_ext
@@ -58,7 +58,7 @@ fn shapes(cmd: &str) -> Vec<&'static str> {
 }
 
 /// hook 本体(`main` が標準入力を読んだあとの処理)。コマンドのハッシュを 1 行、ログに追記する。
-/// 出力は無い(`None`)。`main` と、ルータ(`crates/hook-router`)が同じ関数を呼ぶ。
+/// 出力はない(`None`)。`main` と、ルータ(`crates/hook-router`)が同じ関数を呼ぶ。
 pub fn hook(raw: &str) -> Option<agent_session::Outcome> {
     use std::io::Write;
     let input = HookInput::parse(raw)?;
@@ -155,7 +155,7 @@ mod tests {
         assert_eq!(record("cargo test")["shape"], serde_json::json!([]));
     }
 
-    /// 形の id の正本は語彙。分類器が出しうる id と、語彙の `shapes` は同じ集合でなければならない。
+    /// 形の id の正本は語彙。分類器が出し得る id と、語彙の `shapes` は同じ集合でなければならない。
     #[test]
     fn shape_ids_match_the_vocabulary() {
         use command_inspection::cmd_shape::Shape;

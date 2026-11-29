@@ -1,5 +1,5 @@
 //! PATH 上のスタブ(`setsid` / `gio`)で、どの argv で切り離し起動するかを固定する。
-//! 実際に `setsid` を起動するテストにはしない(CI にビューアが無い)。
+//! 実際に `setsid` を起動するテストにはしない(CI にビューアがない)。
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;

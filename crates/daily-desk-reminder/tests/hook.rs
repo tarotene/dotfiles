@@ -64,7 +64,7 @@ fn injects_until_the_mark_exists() {
     assert_eq!(out, "");
 }
 
-/// 会社の機体を想定: `desk-hub` だけがあり、`performance-hub` は無い。机の正本の場所は
+/// 会社の機体を想定: `desk-hub` だけがあり、`performance-hub` はない。机の正本の場所は
 /// 個人と同じ(`state/reviews/daily/desk.md`)。
 #[test]
 fn injects_on_a_machine_that_only_has_desk_hub() {

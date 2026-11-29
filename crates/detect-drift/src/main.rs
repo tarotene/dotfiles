@@ -6,7 +6,7 @@
 //! 出力フォーマットだけを担う。
 //!
 //! ADR-0005(binary-existence gating)に倣い、各レイヤーのツール自体が
-//! PATH に無ければそのレイヤーを黙って skip する(未インストールを
+//! PATH にない場合そのレイヤーを黙って skip する(未インストールを
 //! エラーにしない)。
 use std::process::{Command, ExitCode};
 
@@ -127,10 +127,10 @@ fn main() -> ExitCode {
                 for name in &d.undeclared {
                     match nix_locate_candidate(name) {
                         Some(attr) => println!(
-                            "WARN {}: '{name}' が宣言に無い(nixpkgs 候補: {attr})",
+                            "WARN {}: '{name}' が宣言にない(nixpkgs 候補: {attr})",
                             d.layer
                         ),
-                        None => println!("WARN {}: '{name}' が宣言に無い", d.layer),
+                        None => println!("WARN {}: '{name}' が宣言にない", d.layer),
                     }
                 }
             }
@@ -153,7 +153,7 @@ fn main() -> ExitCode {
 }
 
 /// `--file-issue`: 宛先の visibility を確認してから、レジストリで ADR-0025
-/// 対象を除外し、`drift` ラベルの open Issue を探して無ければ新規起票・
+/// 対象を除外し、`drift` ラベルの open Issue を探してなければ新規起票・
 /// あればコメント追記する。レジストリファイルが存在するのにパースできない
 /// 場合は fail-closed で何もしない(存在しない場合は「登録ゼロ」として
 /// 続行する — ADR-0005 の binary/config-existence gating と同じ扱い)。
@@ -200,7 +200,7 @@ fn file_issue(owner_repo: &str, drifts: &[LayerDrift]) -> Result<(), String> {
 
     let (filtered, excluded) = filter_registry_excluded(drifts, &registry);
     if filtered.iter().all(LayerDrift::is_clean) {
-        // 全件 ADR-0025 対象で除外された(実質的に報告すべき内容が無い)。
+        // 全件 ADR-0025 対象で除外された(実質的に報告すべき内容がない)。
         return Ok(());
     }
 
@@ -210,7 +210,7 @@ fn file_issue(owner_repo: &str, drifts: &[LayerDrift]) -> Result<(), String> {
     let body = compose_issue_report(&hostname, &filtered, excluded);
     let title = format!("ad-hoc install drift detected on {hostname}");
 
-    // `drift` ラベルが無いと `gh issue create --label drift` はエラーに
+    // `drift` ラベルがないと `gh issue create --label drift` はエラーに
     // なる。`--force` で作成/更新を1本化し、事前のワンタイム手動セットアップ
     // を要求しない(冪等 — 既にあれば説明文を上書きするだけ)。このラベル
     // 作成自体の失敗(既存ラベルへの権限不足等)は無視してよいので、
@@ -268,7 +268,7 @@ fn file_issue(owner_repo: &str, drifts: &[LayerDrift]) -> Result<(), String> {
     Ok(())
 }
 
-/// コマンドを実行し stdout を返す。バイナリ自体が PATH に無い場合や実行
+/// コマンドを実行し stdout を返す。バイナリ自体が PATH にない場合や実行
 /// エラーの場合は `None`(ADR-0005: 未インストールは skip、エラーにしない)。
 fn run(cmd: &str, args: &[&str]) -> Option<String> {
     let out = Command::new(cmd).args(args).output().ok()?;
@@ -278,10 +278,10 @@ fn run(cmd: &str, args: &[&str]) -> Option<String> {
     String::from_utf8(out.stdout).ok()
 }
 
-/// `gh` を実行し stdout を返す。`run()` と違い、`gh` 自体が PATH に無い場合
+/// `gh` を実行し stdout を返す。`run()` と違い、`gh` 自体が PATH にない場合
 /// も含めて失敗理由を `Err` に残す — 起票経路(`file_issue`)専用のヘルパ。
 /// 検出層の `run()` は ADR-0005 どおり黙って skip し続ける(こちらは変えない)。
-/// 失敗時のメッセージは stderr の先頭行(無ければ実行自体の失敗内容)。
+/// 失敗時のメッセージは stderr の先頭行(なければ実行自体の失敗内容)。
 fn run_gh(args: &[&str]) -> Result<String, String> {
     let out = Command::new("gh")
         .args(args)
@@ -309,7 +309,7 @@ fn check_apt() -> Option<LayerDrift> {
         Ok(text) => parse_apt_baseline(&text),
         Err(_) => {
             eprintln!(
-                "WARN detect-drift: apt baseline({}) が無いため、Pop!_OS の初期 seed パッケージも drift として報告されます。`detect-drift apt-baseline --init`(新規ホスト)または `--from-history`(既存ホスト)で作成してください。",
+                "WARN detect-drift: apt baseline({}) がないため、Pop!_OS の初期 seed パッケージも drift として報告されます。`detect-drift apt-baseline --init`(新規ホスト)または `--from-history`(既存ホスト)で作成してください。",
                 baseline_path.display()
             );
             std::collections::BTreeSet::new()
@@ -421,7 +421,7 @@ fn write_apt_baseline_and_report(baseline_text: &str) -> ExitCode {
 
 /// `/var/log/apt/history.log`(未圧縮、現行分)と `history.log.N.gz`
 /// (logrotate によるローテーション分、`monthly` × 12 世代)を連結して
-/// 返す(#445)。読めるものが1つも無ければ空文字列(呼び出し側が扱う)。
+/// 返す(#445)。読めるものが 1 つもなければ空文字列(呼び出し側が扱う)。
 fn read_apt_history_logs() -> String {
     let dir = std::path::Path::new("/var/log/apt");
     let mut combined = String::new();
@@ -452,8 +452,8 @@ fn read_apt_history_logs() -> String {
     combined
 }
 
-/// apt の更新遅れ(#1053)。`/var/log/apt/history.log*` が 1 つも読めない(apt の無い
-/// ホスト・権限・ローテーションで全滅)ときは、判定の材料が無いのでレイヤーごと skip する
+/// apt の更新遅れ(#1053)。`/var/log/apt/history.log*` が 1 つも読めない(apt のない
+/// ホスト・権限・ローテーションで全滅)ときは、判定の材料がないのでレイヤーごと skip する
 /// (ADR-0005)。しきい値(日)は `DETECT_DRIFT_APT_STALE_DAYS`、既定は
 /// [`APT_STALE_DAYS_DEFAULT`]。
 fn check_apt_stale() -> Option<LayerDrift> {
@@ -491,7 +491,7 @@ fn check_pipx() -> Option<LayerDrift> {
 
 /// `nix-locate --top-level --whole-name "bin/<name>"` を best-effort で
 /// 呼び、最初の候補行の先頭トークン(属性パス)を返す。`nix-locate` が
-/// PATH に無い、または一致が無い場合は `None`(注記が無いだけで、検出結果
+/// PATH にない、または一致がない場合は `None`(注記がないだけで、検出結果
 /// そのものには影響しない)。
 fn nix_locate_candidate(name: &str) -> Option<String> {
     let pattern = format!("bin/{name}");

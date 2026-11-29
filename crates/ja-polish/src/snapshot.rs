@@ -3,10 +3,10 @@
 //! 書き込み前(PreToolUse の `Write` / `Edit` / `MultiEdit`)に、次の 2 つを状態ディレクトリへ残す。
 //! 作業ツリーには何も書かない(ルータの規則は並列に走るため)。
 //!
-//! - **基点**: そのファイルの書き込み前の内容。git の外のファイルには merge-base が無いので、
+//! - **基点**: そのファイルの書き込み前の内容。git の外のファイルには merge-base がないので、
 //!   `ja-polish <ファイル>` と Stop の関所は、これを「追加・変更した段落」の比較元に使う。
 //!   既にスナップショットがあり、新しければ(12 時間以内)上書きしない。古ければ取り直す。
-//!   まだ無い(これから作る)ファイルの基点は空にする。全段落が「追加した段落」になり、`Write` で作った後に
+//!   まだない(これから作る)ファイルの基点は空にする。全段落が「追加した段落」になり、`Write` で作った後に
 //!   `Edit` で 1 段落だけ直しても、書き込み後の内容が基点にならない。
 //!   セッションの ID を使わないのは、`ja-polish` の CLI が ID を知らないため。基点が古い側に
 //!   寄ると対象が増えるだけで、通した段落は記録で飛ばすので、書き換えは増えない。
@@ -50,8 +50,8 @@ fn key(path: &Path) -> String {
     hex
 }
 
-/// 基点の鍵に使う絶対パス。ファイルがあれば正規のパス、まだ無い(これから作る)ファイルは、親ディレクトリの
-/// 正規のパスにファイル名を足したもの(作った後の正規のパスと同じになる)。親も無ければ `None`。
+/// 基点の鍵に使う絶対パス。ファイルがあれば正規のパス、まだない(これから作る)ファイルは、親ディレクトリの
+/// 正規のパスにファイル名を追加したもの(作った後の正規のパスと同じになる)。親もなければ `None`。
 fn abs_path(path: &Path) -> Option<PathBuf> {
     path.canonicalize().ok().or_else(|| {
         let parent = path.parent().filter(|p| !p.as_os_str().is_empty());
@@ -60,13 +60,13 @@ fn abs_path(path: &Path) -> Option<PathBuf> {
     })
 }
 
-/// `path` の基点(スナップショット)。無ければ `None`。新規に作ったファイルの基点は、空の文字列(`Some("")`)。
+/// `path` の基点(スナップショット)。なければ `None`。新規に作ったファイルの基点は、空の文字列(`Some("")`)。
 pub fn load(path: &Path) -> Option<String> {
     let abs = abs_path(path)?;
     std::fs::read_to_string(base_dir()?.join(format!("{}.snap", key(&abs)))).ok()
 }
 
-/// 書き込み前の内容を残す。既に新しいスナップショットがあれば何もしない。ファイルが無ければ(新規)、
+/// 書き込み前の内容を残す。既に新しいスナップショットがあれば何もしない。ファイルがなければ(新規)、
 /// 空の基点を残す — 全段落が「追加した段落」になる。残さないと、続く `Edit` の書き込み前(= `Write` した後の内容)が
 /// 基点になり、`Edit` した段落だけが対象になって、残りの段落が通っていないまま関所に当たる。
 fn take(path: &Path, now: SystemTime) -> std::io::Result<()> {
@@ -87,19 +87,19 @@ fn take(path: &Path, now: SystemTime) -> std::io::Result<()> {
             return Ok(());
         }
     }
-    // 新規(まだ無い)ファイルは、空の基点。
+    // 新規(まだない)ファイルは、空の基点。
     let content = std::fs::read(&abs).unwrap_or_default();
     std::fs::create_dir_all(&dir)?;
     std::fs::write(snap, content)
 }
 
-/// セッションで触れた文書の一覧に足す。
+/// セッションで触れた文書の一覧に追加する。
 fn touch(session_id: &str, path: &Path) -> std::io::Result<()> {
     use std::io::Write;
     let Some(dir) = touched_dir() else {
         return Ok(());
     };
-    // セッション ID はファイル名になるので、英数字・`-`・`_` 以外は落とす。
+    // セッション ID はファイル名になるので、英数字・`-`・`_` 以外は除去する。
     let safe: String = session_id
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
@@ -135,7 +135,7 @@ pub fn touched(session_id: &str) -> Vec<PathBuf> {
 }
 
 /// PreToolUse の規則(`ja-polish-snapshot`)。`Write` / `Edit` / `MultiEdit` の対象が文書なら、
-/// 基点を残し、触れた一覧に足す。判定はしない(常に `None`)。設定ファイルが無い機体では何もしない。
+/// 基点を残し、触れた一覧に追加する。判定はしない(常に `None`)。設定ファイルがない機体では何もしない。
 pub fn hook(agent: Agent, raw: &str) -> Option<Outcome> {
     crate::config::load()?;
     let call = ToolCall::parse(agent, raw)?;
@@ -184,7 +184,7 @@ mod tests {
                 .to_string()
             };
 
-            // 初回の書き込み前: 基点を残し、一覧に足す。
+            // 初回の書き込み前: 基点を残し、一覧に追加する。
             assert!(hook(Agent::Claude, &raw("Edit", &doc)).is_none());
             assert_eq!(load(&doc).as_deref(), Some("書き込み前の内容です。\n"));
             assert_eq!(touched("sess-1"), vec![doc.clone()]);
@@ -255,7 +255,7 @@ mod tests {
             );
             assert_eq!(pending.len(), 2, "基点が空なので、全段落が対象");
 
-            // 親ディレクトリが無いパス(Write が失敗する)には、基点を残さない。
+            // 親ディレクトリがないパス(Write が失敗する)には、基点を残さない。
             let orphan = root.join("no-such-dir/new.md");
             hook(Agent::Claude, &raw2("Write", &orphan));
             assert!(load(&orphan).is_none());

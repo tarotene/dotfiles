@@ -129,7 +129,7 @@ pub fn parse_github_url(url: &str) -> Option<Repo> {
 }
 
 /// `git remote -v` の出力から GitHub リポジトリを選ぶ。`origin` が GitHub なら
-/// それを優先し、無ければ最初に現れた GitHub remote を使う。
+/// それを優先し、なければ最初に現れた GitHub remote を使う。
 pub fn repo_from_remotes(remote_v: &str) -> Option<Repo> {
     let mut first = None;
     for line in remote_v.lines() {
@@ -177,7 +177,7 @@ pub fn build_query(repos: &[Repo]) -> String {
 /// `gh api graphql` は一部のリポジトリだけ解決できない(削除済み・権限なし)と
 /// 非 0 で終わるが、stdout には `data`(失敗した alias は `null`)と `errors`
 /// が両方入る。そのため成否は `data` の有無で判定し、alias 単位で扱う。
-/// `data` 自体が無い応答だけを全体の失敗とする。
+/// `data` 自体がない応答だけを全体の失敗とする。
 pub fn parse_counts(json: &str) -> Result<BTreeMap<String, Result<u64, String>>, String> {
     let v: serde_json::Value =
         serde_json::from_str(json).map_err(|e| format!("GraphQL 応答が JSON でない: {e}"))?;
@@ -185,8 +185,8 @@ pub fn parse_counts(json: &str) -> Result<BTreeMap<String, Result<u64, String>>,
         let msg = v
             .pointer("/errors/0/message")
             .and_then(|m| m.as_str())
-            .unwrap_or("data が無い");
-        format!("GraphQL 応答に data が無い: {msg}")
+            .unwrap_or("data がない");
+        format!("GraphQL 応答に data がない: {msg}")
     })?;
 
     let mut reasons: BTreeMap<String, String> = BTreeMap::new();
@@ -212,7 +212,7 @@ pub fn parse_counts(json: &str) -> Result<BTreeMap<String, Result<u64, String>>,
                     reasons
                         .get(a)
                         .cloned()
-                        .unwrap_or_else(|| "totalCount が無い".to_string())
+                        .unwrap_or_else(|| "totalCount がない".to_string())
                 });
             (a.clone(), count)
         })
@@ -236,8 +236,8 @@ pub enum Outcome {
     /// 全 workspace へ報告できた(一部リポジトリの解決失敗は含む)。
     Reported,
     /// レート制限超過を除く GraphQL(ネットワーク・認証エラーなど)と
-    /// report-metadata の失敗。次の周期で戻る保証は無く、原因が直るまで
-    /// failed が続きうる — 見逃さないために exit 1 のままにしてある。
+    /// report-metadata の失敗。次の周期で戻る保証はなく、原因が直るまで
+    /// failed が続き得る — 見逃さないために exit 1 のままにしてある。
     Failed,
 }
 

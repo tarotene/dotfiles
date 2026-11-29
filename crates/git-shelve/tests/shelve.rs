@@ -1,5 +1,5 @@
 //! git-shelve / git-unshelve の結合テスト。旧 bash 版には `--selftest` が
-//! 無かった(git-unshelve は引数を見ず通常実行になる。`GIT_UNSHELVE_TEST_PRE_DROP_HOOK`
+//! なかった(git-unshelve は引数を見ず通常実行になる。`GIT_UNSHELVE_TEST_PRE_DROP_HOOK`
 //! シームだけが競合復元パスのために用意されていた)ので、ここで挙動を
 //! 一から特性化する。bash の観測可能な挙動を 1 対 1 で押さえる:
 //!
@@ -11,7 +11,7 @@
 //!   unshelve_recovers_when_another_entry_is_dropped        PRE_DROP_HOOK で競合 → store で復元 → 再試行成功
 //!   unshelve_gives_up_after_three_attempts                 毎回競合 → 上限 3 で exit 1、他 entry は無傷
 //!   shelve_waits_for_the_lock                              claude-shelve.lock の flock 直列化
-//!   outside_repo_fails_with_git_status                     repo 外: git の終了コード 128
+//!   outside_repo_fails_with_git_status                     リポジトリ外: git の終了コード 128
 //!   (純関数の単体テストは src/lib.rs)
 
 use std::fs;
@@ -65,7 +65,7 @@ fn err(o: &Output) -> String {
     String::from_utf8_lossy(&o.stderr).into_owned()
 }
 
-/// 追跡ファイル a.txt を 1 つ持つ repo。
+/// 追跡ファイル a.txt を 1 つ持つリポジトリ。
 fn repo() -> (tempfile::TempDir, PathBuf) {
     let t = tempfile::tempdir().unwrap();
     let r = t.path().join("repo");

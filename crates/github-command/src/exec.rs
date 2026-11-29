@@ -2,7 +2,7 @@
 //!
 //! 各 hook・CLI が同じ形の呼び出しを private に持っていた(`pr-gate` の `gh::gh`・`stack-base-guard` の
 //! `stacks` と `open_prs`・`issue-create-guard` の `gh_visibility` など)。違いは、成功か失敗かを
-//! 区別するか、cwd を指定するかだけなので、核をここに置く。timeout が要る呼び出しと、stdin や stderr を
+//! 区別するか、cwd を指定するかだけなので、核をここに置く。timeout が必要な呼び出しと、stdin や stderr を
 //! 引き継ぐ呼び出し(`feedback-trial`・`detect-drift` など)は、挙動が違うので対象外で、各 crate が持つ。
 
 use std::path::Path;
@@ -62,12 +62,12 @@ mod tests {
 
     #[test]
     fn a_missing_binary_is_none_and_never_panics() {
-        // この試験環境に `gh` が無くても、有っても、起動の失敗が `None` になるだけで panic しない。
+        // このテスト環境に `gh` がなくても、あっても、起動の失敗が `None` になるだけで panic しない。
         let _ = gh(&["--version"]);
         assert_eq!(
             gh_in(Some(Path::new("/nonexistent-dir-for-test")), &["--version"]),
             None,
-            "cwd が無ければ起動できない"
+            "cwd がなければ起動できない"
         );
     }
 }

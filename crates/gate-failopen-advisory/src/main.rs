@@ -3,14 +3,14 @@
 //!
 //! fail-open で設計した hook(例: copilot-plan-review)は、依存先(外部 CLI・モデル・認証)が
 //! 壊れても止まらない。その代わり「壊れたまま素通りし続けている」ことに気づく手段が、毎回の
-//! 警告を人が読むことしか無かった。実例では、固定していたモデルが catalog から消えた
+//! 警告を人が読むことしかなかった。実例では、固定していたモデルが catalog から消えた
 //! 2026-09-29 から約 2 週間半、ExitPlanMode のたびに警告を出して素通りしていたが、利用者が
 //! 「呼ばれていない気がする」と疑うまで検出されなかった。
 //!
 //! gate が `gate-events.jsonl` に残す `fail-open` / `pass` を末尾から数え(状態ファイルは
 //! 持たない)、同じ gate の最後の `pass` より後の `fail-open` が閾値(既定 3、環境変数
 //! `GATE_FAILOPEN_THRESHOLD`)以上なら、`additionalContext` で警告する。何も実行しない。
-//! ログが無い・読めない・閾値に届かない場合は何も出さない(全経路 fail-open)。hook の入力
+//! ログがない・読めない・閾値に届かない場合は何も出さない(全経路 fail-open)。hook の入力
 //! (stdin)は使わない。
 
 use agent_session::entry::{enter, Spec};
@@ -33,7 +33,7 @@ const DEFAULT_THRESHOLD: usize = 3;
 
 /// 監視する gate と、閾値に届いたときに添える復旧の手がかり。gate 名は、その gate が
 /// `gate-events.jsonl` に書く名前(`crates/copilot-plan-review` の `GATE_NAME`)と同じ。
-/// 他の fail-open の hook を足すときは、ここに 1 行足す。
+/// 他の fail-open の hook を追加するときは、ここに 1 行追加する。
 const GATES: &[(&str, &str)] = &[
     (
         "copilot-plan-review",
@@ -51,7 +51,7 @@ fn threshold_from(raw: Option<&str>) -> usize {
         .unwrap_or(DEFAULT_THRESHOLD)
 }
 
-/// 閾値に届いた gate ごとの警告文。届いた gate が無ければ空。
+/// 閾値に届いた gate ごとの警告文。届いた gate がなければ空。
 fn gate_lines(events: &Path, threshold: usize) -> Vec<String> {
     GATES
         .iter()
@@ -258,7 +258,7 @@ mod tests {
         let d2 = tempfile::tempdir().unwrap();
         let few = write_records(d2.path(), now, 3, 6);
         assert!(billing_line(&few, now, 5.0).is_none());
-        // 記録が無い: 黙る。
+        // 記録がない: 黙る。
         assert!(billing_line(&d.path().join("none.jsonl"), now, 5.0).is_none());
     }
 
@@ -311,7 +311,7 @@ mod tests {
         let d3 = tempfile::tempdir().unwrap();
         let few = write_polished(d3.path(), now, 0, 6);
         assert!(fallback_line(&few, now, "main", 10.0).is_none());
-        // 記録が無い: 黙る。
+        // 記録がない: 黙る。
         assert!(fallback_line(&d.path().join("none.jsonl"), now, "main", 10.0).is_none());
     }
 }

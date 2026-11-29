@@ -4,7 +4,7 @@
 //!
 //! - jq の値の全順序(`sort_by` / `unique` が使う。null < false < true <
 //!   数値 < 文字列 < 配列 < オブジェクト、文字列はバイト順)
-//! - `$(...)` が末尾改行を全部落とすこと([`sh_trim`])
+//! - `$(...)` が末尾改行を全部除去すること([`sh_trim`])
 //! - UTF-8 ロケールでの `[[:space:]]`(glibc の `iswspace`)。bash のパターン・
 //!   `=~`・grep -E・gawk は UTF-8 ロケールで U+3000 なども空白に数える。
 //!   `tr -s '[:space:]'` だけはバイト単位で ASCII のみ([`is_ascii_space`])。
@@ -18,7 +18,7 @@ use serde_json::Value;
 use std::cmp::Ordering;
 use std::fmt;
 
-/// `$(...)` と同じく末尾の改行をすべて落とす。
+/// `$(...)` と同じく末尾の改行をすべて除去する。
 pub fn sh_trim(s: &str) -> &str {
     s.trim_end_matches('\n')
 }
@@ -95,7 +95,7 @@ pub fn cmp(a: &Value, b: &Value) -> Ordering {
     }
 }
 
-/// 文字列集合の `unique`(バイト順に並べて重複を落とす)。
+/// 文字列集合の `unique`(バイト順に並べて重複を除去する)。
 pub fn unique_strings(mut v: Vec<String>) -> Vec<String> {
     v.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
     v.dedup();
@@ -212,7 +212,7 @@ fn jq_number(n: f64) -> String {
     }
 }
 
-/// `J` のオブジェクトからキーを引く(`.key`、無ければ null 相当の `None`)。
+/// `J` のオブジェクトからキーを引く(`.key`、なければ null 相当の `None`)。
 pub fn j_get<'a>(v: &'a J, key: &str) -> Option<&'a J> {
     match v {
         J::Obj(pairs) => pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v),

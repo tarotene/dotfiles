@@ -1,6 +1,6 @@
 //! desk-hub(机のハブの解決、`hub_resolve::resolve_desk`)の統合テスト。実バイナリを、
 //! 隔離した HOME と環境変数つきで起動する。会社の機体を想定した「`desk-hub` だけがあり、
-//! `performance-hub` は無い」場合と、従来の「`performance-hub` だけがある」場合を分けて確かめる。
+//! `performance-hub` はない」場合と、従来の「`performance-hub` だけがある」場合を分けて確かめる。
 //! 机の正本の場所は、個人と会社で同じ(`state/reviews/daily/desk.md`)。
 
 use std::fs;
@@ -74,7 +74,7 @@ fn unset_machine_fails_with_both_ways_to_set_it() {
 
 #[test]
 fn desk_hub_marker_alone_resolves_the_hub() {
-    // 会社の機体: `desk-hub` だけがあり、`performance-hub` は無い。
+    // 会社の機体: `desk-hub` だけがあり、`performance-hub` はない。
     let (dir, home) = setup();
     let hub = hub_with_canon(dir.path(), "company-hub");
     fs::write(marker(&home, "desk-hub"), format!("{}\n", hub.display())).unwrap();

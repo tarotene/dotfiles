@@ -137,16 +137,16 @@ impl AdviceObserver {
         for failure in self.failures.values() {
             let reason = match failure.reason {
                 StopReason::Capacity => {
-                    "capacity（供給混雑 / serverOverloaded）。利用枠枯渇とは別です。"
+                    "capacity(供給混雑 / serverOverloaded)。利用枠枯渇とは別です。"
                 }
                 StopReason::UsageExhausted => {
-                    "利用枠枯渇（usageLimitExceeded）。残枠・リセットは compare で確認してください。"
+                    "利用枠枯渇(usageLimitExceeded)。残枠・リセットは compare で確認してください。"
                 }
                 StopReason::ContextExceeded => {
-                    "コンテキスト不足（contextWindowExceeded）。会話量の削減も検討してください。"
+                    "コンテキスト不足(contextWindowExceeded)。会話量の削減も検討してください。"
                 }
                 StopReason::OtherUnknown => {
-                    "その他／不明。native の診断を確認してください（短期の rate limit もここに含みます）。"
+                    "その他／不明。native の診断を確認してください(短期の rate limit もここに含みます)。"
                 }
             };
             output.push_str(reason);
@@ -164,7 +164,7 @@ impl AdviceObserver {
         models.sort_unstable();
         models.dedup();
         if models.is_empty() {
-            output.push_str("代替候補は未確認（native カタログ未取得）。\n");
+            output.push_str("代替候補は未確認(native カタログ未取得)。\n");
         } else {
             output.push_str("native カタログの選択候補: ");
             output.push_str(&models.join(", "));

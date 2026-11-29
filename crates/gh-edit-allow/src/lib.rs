@@ -9,9 +9,9 @@
 //! - PreToolUse(判定役): `gh pr edit` / `gh issue edit` の対象が台帳にあれば
 //!   allow を返す。`gh issue create` は、同じリポジトリに対してこのセッションが
 //!   既に作成した PR/Issue があれば allow を返す。それ以外は何も出さない
-//!   (deny ではない — 通常の確認フローに落ちる)。
+//!   (deny ではない — 通常の確認フローにフォールバックする)。
 //!
-//! ネットワークには出ない。台帳に無い番号は、編集対象として表現できない。
+//! ネットワークには出ない。台帳にない番号は、編集対象として表現できない。
 
 pub mod gh;
 
@@ -62,7 +62,7 @@ pub fn record(input: &HookInput, ledger: &SessionLedger) -> Vec<String> {
 
 /// PreToolUse: allow するなら理由付きの判定を返す。判定しないなら `None`。
 ///
-/// `origin_nwo` は `-R` が無いときの対象リポジトリ(cwd の `remote.origin.url`)。
+/// `origin_nwo` は `-R` がないときの対象リポジトリ(cwd の `remote.origin.url`)。
 pub fn check(
     input: &HookInput,
     ledger: &SessionLedger,
@@ -139,8 +139,8 @@ pub fn skipped() -> bool {
         .is_some()
 }
 
-/// 記録役(PostToolUse)の本体。`gh pr/issue create` の結果を、このセッションの台帳に足す。
-/// 出力は無い(`None`)。`main` の PostToolUse の分岐と同じ処理で、ルータ(`crates/hook-router`)が
+/// 記録役(PostToolUse)の本体。`gh pr/issue create` の結果を、このセッションの台帳に追加する。
+/// 出力はない(`None`)。`main` の PostToolUse の分岐と同じ処理で、ルータ(`crates/hook-router`)が
 /// 同じ関数を呼ぶ。判定役(PreToolUse の allow)は、`if` の評価を Claude Code に任せるため、
 /// ルータには載せない。
 pub fn record_hook(raw: &str) -> Option<agent_session::Outcome> {
@@ -237,7 +237,7 @@ mod tests {
         assert!(ok("gh pr edit 12 -R octo/hello --add-label bug").is_some());
         assert!(ok("gh issue edit 13 --body 'x | y'").is_some());
 
-        // 台帳に無い番号・別リポジトリ・種類違い・複合コマンドは判定しない
+        // 台帳にない番号・別リポジトリ・種類違い・複合コマンドは判定しない
         assert!(ok("gh pr edit 11 --title x").is_none());
         assert!(ok("gh pr edit 12 -R other/repo --title x").is_none());
         assert!(ok("gh issue edit 12 --title x").is_none());
@@ -254,7 +254,7 @@ mod tests {
             ..input("PreToolUse", "gh pr edit 12 --title x", None)
         };
         assert!(check(&other, &l, origin).is_none());
-        // origin 不明で -R も無い番号指定は解決できない
+        // origin 不明で -R もない番号指定は解決できない
         assert!(check(&input("PreToolUse", "gh pr edit 12", None), &l, None).is_none());
     }
 

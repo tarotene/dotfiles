@@ -1,4 +1,4 @@
-//! 引数・出力形式・state ファイルの結合テスト(bash 版 --selftest には無かった
+//! 引数・出力形式・state ファイルの結合テスト(bash 版 --selftest にはなかった
 //! 部分)と、bash 版との差分(オラクル)テスト。
 //!
 //! オラクルテストは `scripts/git-audit-worktrees` が存在する間だけ走る

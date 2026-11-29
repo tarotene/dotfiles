@@ -1,12 +1,12 @@
 use super::*;
 use crate::Catalog;
 
-/// 手登録だけのカタログ（`fetch-aa` が自動登録を入れる前の `catalog.toml` の写し）。実カタログには
-/// 自動登録のモデル・測定値が入っていくので、これらの試験は、この固定の土台と試験用の応答だけを
-/// 前提にする（#1188）。手登録の行の取得日・持ち越しなど、土台の中身にも依存している。
+/// 手登録だけのカタログ(`fetch-aa` が自動登録を入れる前の `catalog.toml` の写し)。実カタログには
+/// 自動登録のモデル・測定値が入っていくので、これらのテストは、この固定の土台とテスト用の応答だけを
+/// 前提にする(#1188)。手登録の行の取得日・持ち越しなど、土台の中身にも依存している。
 const CATALOG_TOML: &str = include_str!("../../tests/fixtures/catalog-hand-registered.toml");
 
-/// 応答の 1 行(AA の形の最小限)。`tb` は Terminal-Bench 4.0 の値で、None なら判定に使うベンチに値が無い。
+/// 応答の 1 行(AA の形の最小限)。`tb` は Terminal-Bench 4.0 の値で、None なら判定に使うベンチに値がない。
 fn row(id: u32, name: &str, creator: &str, release: &str, tb: Option<f64>) -> String {
     let tb = tb.map_or("null".to_owned(), |v| v.to_string());
     format!(
@@ -53,7 +53,7 @@ fn day1() -> Vec<String> {
             Some(0.2),
         ),
         row(5, "Zeta 3", "Zeta AI", "2026-07-01", Some(0.1)),
-        // 範囲の外(古い)・判定に使うベンチに値が無い行は載せない。
+        // 範囲の外(古い)・判定に使うベンチに値がない行は載せない。
         row(6, "Acme Old", "Acme Labs", "2026-06-30", Some(0.1)),
         row(7, "Acme Blank", "Acme Labs", "2026-09-20", None),
     ]
@@ -78,7 +78,7 @@ fn effort_is_read_only_from_a_closed_vocabulary_of_parenthesised_leading_words()
         ("Foo (Minimal)", ("Foo", "minimal")),
         ("Foo (Max)", ("Foo", "max")),
         ("Foo (Medium)", ("Foo", "medium")),
-        // 語彙に無い括弧は名前の一部で、エフォートは default。
+        // 語彙にない括弧は名前の一部で、エフォートは default。
         ("Foo (Dec '24)", ("Foo (Dec '24)", "default")),
         ("Foo (Preview)", ("Foo (Preview)", "default")),
         ("Foo", ("Foo", "default")),
@@ -121,7 +121,7 @@ fn registers_every_provider_model_and_effort_in_range_and_nothing_else() {
     assert_eq!(providers, ["acme-labs", "zeta-ai"]);
     assert_eq!(r.providers[0].aa_creator.as_deref(), Some("Acme Labs"));
     assert_eq!(r.added, ["acme-one", "acme-two-dec-24", "zeta-3"]);
-    // 範囲の外の行と、値の無い行は載らない。
+    // 範囲の外の行と、値のない行は載らない。
     assert!(c.model("acme-old").is_none() && c.model("acme-blank").is_none());
     // 自動登録のモデルは価格を持たず、費用の比較には出ない。
     assert!(crate::lookup("acme-one").is_none());
@@ -162,7 +162,7 @@ fn hand_registered_models_and_text_are_never_rewritten() {
         c.measurement("claude-fable-5-1", "low").unwrap().retrieved,
         "2026-10-28"
     );
-    // 応答に無い手登録の行は、最後の値を持ち越す(取得日は古いまま)。
+    // 応答にない手登録の行は、最後の値を持ち越す(取得日は古いまま)。
     let old = c.measurement("claude-opus-5-5", "high").unwrap();
     assert_eq!(old.retrieved, "2026-10-27");
     assert!(r.missing.iter().any(|m| m.model == "claude-opus-5-5"));
@@ -400,7 +400,7 @@ fn without_a_discovery_range_nothing_new_is_registered() {
 #[test]
 fn a_hand_registered_model_wins_over_an_auto_registered_one_with_the_same_id() {
     let (_, t1) = run_with(CATALOG_TOML, &day1(), "2026-10-28");
-    // 人が、自動登録済みと同じ ID のモデルを手登録の部分へ足した。
+    // 人が、自動登録済みと同じ ID のモデルを手登録の部分へ追加した。
     let manual =
         "[[model]]\nid = \"acme-one\"\nprovider = \"openai\"\nname = \"Acme One (mine)\"\n\n";
     let edited = t1.replacen(

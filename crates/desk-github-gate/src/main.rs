@@ -31,7 +31,7 @@ impl Runner for Real {
     }
 }
 
-/// 通知ツールのコマンド名(環境変数、無ければ目印ファイル)。
+/// 通知ツールのコマンド名(環境変数、なければ目印ファイル)。
 fn notify_tool() -> Option<String> {
     let env = std::env::var("DESK_NOTIFY_TOOL").ok();
     let marker = process_env::Xdg::Config
@@ -43,7 +43,7 @@ fn notify_tool() -> Option<String> {
 fn main() -> ExitCode {
     if std::env::args().skip(1).any(|a| a == "-h" || a == "--help") {
         println!(
-            "使い方: desk-github-gate\n  机の段 3a(GitHub 通知の消化)の関門。この機体の identity(dotfiles-identity verify)と、\n  通知ツールの [github] の範囲の側が一致し、キャッシュが現在の範囲で作られているときだけ、\n  終了コード 0 で `<通知ツール> scope --json` の報告を出す。崩れたら終了コード 1(通知には触れない)。\n  通知ツールの名前: 環境変数 DESK_NOTIFY_TOOL、無ければ ~/.config/dotfiles/desk-notify-tool の 1 行目"
+            "使い方: desk-github-gate\n  机の段 3a(GitHub 通知の消化)の関門。この機体の identity(dotfiles-identity verify)と、\n  通知ツールの [github] の範囲の側が一致し、キャッシュが現在の範囲で作られているときだけ、\n  終了コード 0 で `<通知ツール> scope --json` の報告を出す。崩れたら終了コード 1(通知には触れない)。\n  通知ツールの名前: 環境変数 DESK_NOTIFY_TOOL、なければ ~/.config/dotfiles/desk-notify-tool の 1 行目"
         );
         return ExitCode::SUCCESS;
     }

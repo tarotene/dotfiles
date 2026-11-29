@@ -9,7 +9,7 @@
 //! ここはパースと組み立てだけを持つ(herdr-issue-counts と同じ分離)。
 use serde_json::Value;
 
-/// due-index の1行。`id` を優先し、無ければ古い `followup_id`(contacts/ の既存書き手)
+/// due-index の1行。`id` を優先し、なければ古い `followup_id`(contacts/ の既存書き手)
 /// にフォールバックする — 契約が定める通り(同 ADR 決定2)。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {
@@ -121,7 +121,7 @@ pub fn build_message(lines: &[String]) -> Option<String> {
     if full.chars().count() <= LIMIT {
         return Some(full);
     }
-    // 何行までなら切り詰め後も LIMIT に収まるかを、末尾に足す
+    // 何行までなら切り詰め後も LIMIT に収まるかを、末尾に追加する
     // 「…ほかN件」の長さを差し引きながら後ろから探す。
     for shown in (1..lines.len()).rev() {
         let head = lines[..shown].join("、");
@@ -172,15 +172,15 @@ pub fn find_shown_reason(v: &Value) -> (Option<bool>, Option<String>) {
 /// (crates/herdr-issue-counts / crates/detect-drift と同じ考え方、#442)。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
-    /// ウィンドウ内の行が1件も無い。
+    /// ウィンドウ内の行が1件もない。
     NothingDue,
     /// 今日すでに `shown: true` を得ている(state ファイルの日付が今日)。
     AlreadyShownToday,
     /// 今回 `shown: true` を得た — state を今日の日付に更新する。
     Shown,
-    /// herdr が前面に無い等、一過性の理由で出せなかった。次の時刻に再試行する
-    /// (state は更新しない)。herdr バイナリ自体が無い場合もここに含める —
-    /// 恒久状態になり得るが、`--failed` に張り付かせる理由が無い一時的な
+    /// herdr が前面にない等、一過性の理由で出せなかった。次の時刻に再試行する
+    /// (state は更新しない)。herdr バイナリ自体がない場合もここに含める —
+    /// 恒久状態になり得るが、`--failed` に張り付かせる理由がない一時的な
     /// 環境不足として扱う。
     NotShownRetry,
     /// herdr 自身の通知配信が設定で無効化されている(`reason: "disabled"`)。
@@ -268,7 +268,7 @@ mod tests {
         assert_eq!(days_until("2026-09-24", "2026-09-28"), Some(-4));
         // 8日先はウィンドウ外。
         assert_eq!(days_until("2026-10-06", "2026-09-28"), None);
-        // 超過側には上限が無い。
+        // 超過側には上限がない。
         assert_eq!(days_until("2020-01-01", "2026-09-28"), Some(-2462));
     }
 

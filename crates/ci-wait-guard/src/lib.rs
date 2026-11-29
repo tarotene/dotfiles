@@ -14,7 +14,7 @@
 //! 判定不能として通す(fail-open)。
 //!
 //! 逃げ道: PR に紐づかない workflow run(release など)を待つときのために、コマンドに
-//! `CI_WAIT_GUARD_ALLOW=1` の語を足す(呼び出し単位)。人が起動前に `SKIP_CI_WAIT_GUARD=1` を設定してもよい
+//! `CI_WAIT_GUARD_ALLOW=1` の語を追加する(呼び出し単位)。人が起動前に `SKIP_CI_WAIT_GUARD=1` を設定してもよい
 //! (セッション単位)。名前と真偽は `agent_session::escape` の表が決める。静かな無効化ではなく、
 //! コマンドに残るので、あとから読める。
 
@@ -51,10 +51,10 @@ const POLL_BASE: &str = "CI を `until` / `while` / `sleep` / `watch` のポー�
 PR に紐づかない workflow run(release など)を待つのが、やむを得ない典型です。";
 
 /// 逃げ道の前置(`CI_WAIT_GUARD_ALLOW=1`)は、Claude Code が除外パターンの照合の前に剥がす変数の外で、`gh` は
-/// sandbox の外で動かす道具(sandbox.excludedCommands)なので、前置を足した呼び出しは除外に合わず、sandbox の
+/// sandbox の外で動かす道具(sandbox.excludedCommands)なので、前置を追加した呼び出しは除外に合わず、sandbox の
 /// 中に残る(`gh` は HTTP 401。`sandbox-compound-guard` もこの形を止める)。外で動かすには、承認を得て
 /// `dangerouslyDisableSandbox: true` で呼ぶ(F15。外の呼び出しは `sandbox-compound-guard` が止めない)。
-const OUTSIDE_SANDBOX_NOTE: &str = "この前置を足した `gh` の呼び出しは、`gh` の除外パターン(sandbox の外で動かす)に合わず、\
+const OUTSIDE_SANDBOX_NOTE: &str = "この前置を追加した `gh` の呼び出しは、`gh` の除外パターン(sandbox の外で動かす)に合わず、\
 sandbox の中に残って HTTP 401 で失敗し、`sandbox-compound-guard` にも止められます。使うときは、承認を得て \
 `dangerouslyDisableSandbox: true` で呼んでください(外の呼び出しは `sandbox-compound-guard` が止めません)。";
 

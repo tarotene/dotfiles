@@ -86,7 +86,7 @@ fn jq_raw(v: &Value) -> String {
 }
 
 /// `jq -r '.a // .b // empty' file` を `$(...)` で受けた値。stdin の各 JSON 値
-/// について最初の null/false でない候補を出力し、最後に末尾の改行を落とす。
+/// について最初の null/false でない候補を出力し、最後に末尾の改行を除去する。
 fn query(docs: &[Value], keys: &[&str]) -> String {
     let mut out = String::new();
     for d in docs {

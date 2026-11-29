@@ -32,17 +32,17 @@ pub enum Expect {
 /// 一致を確かめられなかった理由。メールアドレス自体は含めない。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VerifyError {
-    /// `DOTFILES_IDENTITY` が無い。
+    /// `DOTFILES_IDENTITY` がない。
     IdentityUnset,
     /// `DOTFILES_IDENTITY` が `personal` / `company` のどちらでもない。
     IdentityUnknown(String),
-    /// `DOTFILES_CLAUDE_ACCOUNT` が無い。
+    /// `DOTFILES_CLAUDE_ACCOUNT` がない。
     ExpectationUnset,
     /// `DOTFILES_CLAUDE_ACCOUNT` が `exact:<値>` / `domain:<値>` の形でない。
     ExpectationMalformed,
     /// `~/.claude.json` が読めない、または JSON として読めない。
     ClaudeJsonUnreadable,
-    /// `oauthAccount.emailAddress` が無い(ログインしていない、または書式が変わった)。
+    /// `oauthAccount.emailAddress` がない(ログインしていない、または書式が変わった)。
     EmailMissing,
     /// ログイン中のメールが、identity の期待に合わない。
     Mismatch,
@@ -106,7 +106,7 @@ pub fn email_matches(expect: &Expect, email: &str) -> bool {
 }
 
 /// Claude Code の設定ファイルの場所。`CLAUDE_CONFIG_DIR` があればその直下の `.claude.json`、
-/// 無ければ `$HOME/.claude.json`。どちらも決まらなければ `None`。
+/// なければ `$HOME/.claude.json`。どちらも決まらなければ `None`。
 pub fn claude_json_path(config_dir: Option<OsString>, home: Option<OsString>) -> Option<PathBuf> {
     let non_empty = |v: Option<OsString>| v.filter(|v| !v.is_empty());
     match non_empty(config_dir) {

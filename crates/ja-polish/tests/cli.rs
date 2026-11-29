@@ -107,8 +107,8 @@ fn file_mode_polishes_records_and_is_idempotent() {
 
 /// `llm prompt` は `-n` でも、履歴のデータベース(既定は llm のユーザーディレクトリの `logs.db`)を
 /// 必ず開く。そのディレクトリに書き込めない環境(Codex から実行したとき。2026-11-15)では
-/// `sqlite3.OperationalError: unable to open database file` で落ちるので、`-d :memory:` を渡して
-/// ファイルに依存させない。引数が外れると、この検査が落ちる。
+/// `sqlite3.OperationalError: unable to open database file` で失敗するので、`-d :memory:` を渡して
+/// ファイルに依存させない。引数が除外されると、この検査が失敗する。
 #[test]
 fn llm_is_called_with_an_in_memory_log_database() {
     let sb = Sandbox::new();
@@ -202,7 +202,7 @@ impl Sandbox {
     }
 
     /// 偽の `llm`: 最初の `busy_calls` 回は混雑のエラーで失敗し、その後は `body` を返す。
-    /// 呼ばれるたびに、`-m` のモデル名と `-o thinking_level` の値(無ければ `none`)を
+    /// 呼ばれるたびに、`-m` のモデル名と `-o thinking_level` の値(なければ `none`)を
     /// `llm.args` に 1 行で残す(指示文は複数行なので、引数の全体は残さない)。
     fn flaky_llm(&self, busy_calls: u32, body: &str) {
         let script = format!(
@@ -379,7 +379,7 @@ fn a_passed_through_paragraph_is_polished_on_the_next_run_while_the_gate_counts_
     let file = sb.path("doc.md");
     std::fs::write(&file, SRC).unwrap();
 
-    // 1 回目: キーが無くて素通し。
+    // 1 回目: キーがなくて素通し。
     sb.fake_llm("Error: No key found - add one", true);
     let (out, _, _) = text(&sb.cmd().arg(&file).output().unwrap());
     assert!(out.contains("素通し 1"), "{out}");

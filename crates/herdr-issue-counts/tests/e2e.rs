@@ -41,7 +41,7 @@ impl Fixture {
     }
 
     /// herdr stub: `workspace list` は `list.json` を出し、`report-metadata` は
-    /// 引数を `reports.log` に追記する。`list.json` が無ければサーバ未起動を装う。
+    /// 引数を `reports.log` に追記する。`list.json` がなければサーバ未起動を装う。
     fn stub_herdr(&self, workspaces_json: Option<&str>, fail_report: bool) {
         if let Some(json) = workspaces_json {
             std::fs::write(self.path("list.json"), json).unwrap();

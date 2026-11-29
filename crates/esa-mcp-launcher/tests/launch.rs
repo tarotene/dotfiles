@@ -75,7 +75,7 @@ fn missing_token_file() {
     let o = t.run(&t.p("absent.gpg"), "bin", &[], &[]);
     assert_eq!(o.status.code(), Some(1));
     let err = text(&o.stderr);
-    assert!(err.contains("トークンファイルが無い"), "{err}");
+    assert!(err.contains("トークンファイルがない"), "{err}");
     assert!(err.contains("docs/setup.md"), "ヒント行が出る: {err}");
     assert!(err.contains(t.p("absent.gpg").to_str().unwrap()));
 }
@@ -114,7 +114,7 @@ fn missing_npx() {
 }
 
 /// selftest 5: 正常系 → exec された(スタブ)npx が ESA_ACCESS_TOKEN と固定引数を受け取る。
-/// なお末尾改行は落ちる(`$(...)` と同じ)。
+/// なお末尾改行は除去される(`$(...)` と同じ)。
 #[test]
 fn token_handoff_and_args() {
     let t = T::new();

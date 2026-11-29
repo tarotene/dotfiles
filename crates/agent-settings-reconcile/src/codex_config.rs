@@ -7,7 +7,7 @@
 //!
 //! spec は「ドット区切りのキー → 値」のオブジェクト(JSON)。値は文字列・整数・
 //! 真偽値と、それらだけの配列、または literal-key オブジェクト。キーの各区間は引用なしの名前に限る(ドットを含む
-//! キー名は宣言できない — 今回の用途では要らない)。
+//! キー名は宣言できない — 今回の用途では不要)。
 
 use crate::json::write_atomic;
 use serde_json::Value as Spec;
@@ -183,7 +183,7 @@ pub fn permissions(path: &Path, spec_json: &str) -> Result<(), String> {
     struct Declaration {
         settings: serde_json::Map<String, Spec>,
         mcp_allow: Vec<String>,
-        /// 所有の記録のファイル。あれば、前回書いたが今回の宣言に無い MCP 許可を消す(#1161)。
+        /// 所有の記録のファイル。あれば、前回書いたが今回の宣言にない MCP 許可を消す(#1161)。
         #[serde(default)]
         state: Option<String>,
     }
@@ -196,7 +196,7 @@ pub fn permissions(path: &Path, spec_json: &str) -> Result<(), String> {
     };
     let mut doc: DocumentMut = before.parse().map_err(|e| format!("{e}"))?;
     // 宣言から外した MCP 許可は、前回の記録にある分だけ消す。所有は記録だけで決める — 本人が
-    // 手で足した許可や、承認方式を変えたツールは、記録に無い・`approve` でないので触らない。
+    // 手で追加した許可や、承認方式を変えたツールは、記録にない・`approve` でないので触らない。
     let state = declaration.state.as_deref().map(Path::new);
     let previous = state.and_then(crate::managed::load);
     if let Some(previous) = &previous {

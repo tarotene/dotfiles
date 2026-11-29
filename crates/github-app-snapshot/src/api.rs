@@ -2,7 +2,7 @@
 //!
 //! HTTP は curl コマンドに閉じる(bash 版と同じ。テストは `*_CURL_BIN` で
 //! スタブに差し替える)。秘密(PEM・JWT・installation token)はログにも
-//! snapshot にも出さない — snapshot に載るのは permissions/events/repo 名だけ。
+//! snapshot にも出さない — snapshot に載るのは permissions/events/リポジトリ名だけ。
 
 use crate::config::{Config, GITHUB_API};
 use crate::jwt::build_jwt;
@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// `curl ... 2>/dev/null || printf '{}'`: 成功時は本文、失敗時は curl の stdout に
-/// `{}` を足したもの。
+/// `{}` を追加したもの。
 fn curl(cfg: &Config, args: &[&str]) -> String {
     let out = Command::new(&cfg.curl_bin)
         .args(args)
@@ -147,8 +147,8 @@ fn http_post_empty_body(cfg: &Config, url: &str, bearer: &str) -> String {
 }
 
 /// POST /app-manifests/{code}/conversions は資格情報を取らず、GitHub は空の
-/// `Authorization: Bearer ` ヘッダを 401 Bad credentials で弾く — ヘッダは空で
-/// なく無くす必要がある。
+/// `Authorization: Bearer ` ヘッダを 401 Bad credentials で弾く — ヘッダは空にするので
+/// はなく、ヘッダ自体をなくす必要がある。
 pub fn http_post_unauthenticated(cfg: &Config, url: &str) -> String {
     curl(cfg, &["-sS", "-X", "POST", "-H", ACCEPT, url])
 }
@@ -162,7 +162,7 @@ fn alt(v: Option<&J>, default: J) -> J {
 }
 
 /// `jq -r` で 1 値を出し `$(...)` で受けた文字列(文字列はそのまま、他は
-/// JSON 表記。末尾の改行は落ちる)。
+/// JSON 表記。末尾の改行は除去される)。
 pub fn raw(v: &J) -> String {
     let s = match v {
         J::Str(s) => s.clone(),
@@ -358,7 +358,7 @@ impl Drop for PemFile {
 }
 
 /// `{name, id, slug, app_name, permissions, events, installations}` の配列。
-/// 環境に `GITHUB_APP_<NAME>_ID/_PEM` が無い App は警告して飛ばす。
+/// 環境に `GITHUB_APP_<NAME>_ID/_PEM` がない App は警告して飛ばす。
 pub fn snapshot_apps(cfg: &Config) -> Result<J, String> {
     let mut out = Vec::new();
     if !cfg.manifests_dir.is_dir() {

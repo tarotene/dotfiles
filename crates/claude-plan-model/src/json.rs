@@ -14,7 +14,7 @@ pub fn parse(text: &str) -> Result<J, String> {
     jqparse::parse(text, Numbers::Verbatim).map_err(|e| e.to_string())
 }
 
-/// オブジェクトのキーを引く(無ければ None)。
+/// オブジェクトのキーを引く(なければ None)。
 pub fn get<'a>(v: &'a J, key: &str) -> Option<&'a J> {
     match v {
         J::Obj(pairs) => pairs.iter().find(|(k, _)| k == key).map(|(_, v)| v),
@@ -22,7 +22,7 @@ pub fn get<'a>(v: &'a J, key: &str) -> Option<&'a J> {
     }
 }
 
-/// オブジェクトのキーを設定する(既存なら位置を保って置換、無ければ末尾に追加)。
+/// オブジェクトのキーを設定する(既存なら位置を保って置換、なければ末尾に追加)。
 pub fn set(pairs: &mut Vec<(String, J)>, key: &str, val: J) {
     match pairs.iter_mut().find(|(k, _)| k == key) {
         Some(slot) => slot.1 = val,

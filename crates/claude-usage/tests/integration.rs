@@ -1,5 +1,5 @@
 //! claude-usage の統合テスト。bash 版 `--selftest` の全ケースを写し、
-//! curl の起動形(トークンを argv に載せない)と state file のバイト列を足した。
+//! curl の起動形(トークンを argv に載せない)と state file のバイト列を加えた。
 //!
 //! 対象バイナリ: cargo がビルドした bin。
 
@@ -226,7 +226,7 @@ fn unknown_kind_uses_group_label() {
         iso_at(r)
     );
     assert_eq!(render(&limits), format!("opus_weekly 33%→{}", md_at(r)));
-    // group も無ければ kind
+    // group もなければ kind
     let limits = format!(
         r#"[{{"kind":"seven_day_opus","percent":33,"resets_at":"{}"}}]"#,
         iso_at(r)

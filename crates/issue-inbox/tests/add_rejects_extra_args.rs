@@ -37,7 +37,7 @@ fn an_extra_repo_flag_is_refused_and_nothing_is_written() {
     assert!(err.contains("--repo owner/other"), "{err}");
     assert!(
         err.contains("\"repo\""),
-        "行き先を JSON に書く案内が無い: {err}"
+        "行き先を JSON に書く案内がない: {err}"
     );
     assert_eq!(text, "", "止めたのに、追記された");
 }

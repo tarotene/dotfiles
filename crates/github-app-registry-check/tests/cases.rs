@@ -57,7 +57,7 @@ fn args<'a>(m: &'a Path, s: &'a Path, extra: &[&'a str]) -> Vec<&'a str> {
     v
 }
 
-/// bash#1: snapshot ファイルが無ければ全 manifest が app-snapshot-missing。
+/// bash#1: snapshot ファイルがなければ全 manifest が app-snapshot-missing。
 #[test]
 fn no_snapshot_marks_every_manifest_missing() {
     let tmp = fixture();
@@ -76,7 +76,7 @@ fn no_snapshot_marks_every_manifest_missing() {
     assert_eq!(o.code, 1);
 }
 
-/// bash#2〜#5: 一致は ok、permissions+events の両 drift、snapshot に無い App、
+/// bash#2〜#5: 一致は ok、permissions+events の両 drift、snapshot にない App、
 /// drift があれば any_drift は終了コード 1。
 #[test]
 fn snapshot_present_judges_each_app() {
@@ -121,7 +121,7 @@ fn all_ok_exits_zero() {
     assert_eq!(o.code, 0);
 }
 
-/// bash#7: manifests ディレクトリが無ければ空の結果で、エラーにしない。
+/// bash#7: manifests ディレクトリがなければ空の結果で、エラーにしない。
 #[test]
 fn missing_manifests_dir_is_empty_not_error() {
     let tmp = fixture();

@@ -65,7 +65,7 @@ pub fn manifest_form(cfg: &Config, name: &str, rest: &[String]) -> Result<(), St
     let out = if rest.first().map(String::as_str) == Some("--out") {
         match rest.get(1) {
             Some(p) => Some(PathBuf::from(p)),
-            // bash 版は `$2` が無いと set -u の unbound variable で終了コード 1。
+            // bash 版は `$2` がないと set -u の unbound variable で終了コード 1。
             None => return Err("--out: missing value".to_string()),
         }
     } else {
@@ -77,7 +77,7 @@ pub fn manifest_form(cfg: &Config, name: &str, rest: &[String]) -> Result<(), St
     }
     let bytes =
         std::fs::read(&manifest_file).map_err(|e| format!("{}: {e}", manifest_file.display()))?;
-    // `$(cat file)`: 末尾の改行は落ちる。不正な UTF-8 は jq の --arg と同じく U+FFFD。
+    // `$(cat file)`: 末尾の改行は除去される。不正な UTF-8 は jq の --arg と同じく U+FFFD。
     let manifest_json = String::from_utf8_lossy(&bytes);
     let manifest_json = manifest_json.trim_end_matches('\n');
     let state = random_state();

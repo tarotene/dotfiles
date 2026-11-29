@@ -1,7 +1,7 @@
 //! `scripts/github-rulesets-apply --selftest` の全 6 ケースを移した統合テスト
 //! (#414)。bash selftest は `apply-rulesets.sh` をスタブして呼ばれ方を記録して
 //! いた。ここでも `GITHUB_RULESETS_APPLY_SELF_SCRIPT` で実行可能なスタブへ
-//! 差し替える(直接 exec されるので shebang が要る)。
+//! 差し替える(直接 exec されるので shebang が必要)。
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;

@@ -9,11 +9,11 @@
 //! | C3(MERGED/CLOSED PR head)の worktree                     | c3_closed_pr_head_worktree                  |
 //! | detached HEAD の C3                                       | c3_detached_head_worktree                   |
 //! | OPEN PR の head は拾わない                                | open_pr_head_not_picked                     |
-//! | 証拠の無い worktree は拾わない                            | no_evidence_worktree_not_picked             |
+//! | 証拠のない worktree は拾わない                            | no_evidence_worktree_not_picked             |
 //! | dirty は拾わない                                          | dirty_worktree_not_picked                   |
 //! | locked は拾わない                                         | locked_worktree_not_picked                  |
-//! | worktree の無い branch の C2                              | loose_branch_c2                             |
-//! | worktree の無い branch の C3                              | loose_branch_c3                             |
+//! | worktree のない branch の C2                              | loose_branch_c2                             |
+//! | worktree のない branch の C3                              | loose_branch_c3                             |
 //! | 持ち主ブランチは branch 行にしない(#610, reflog / 命名)   | owner_branches_are_protected                |
 //! | gh は候補 sha ごとに 1 回・commits/<sha>/pulls のみ(#586) | gh_called_once_per_candidate_sha            |
 //! | C1(prunable)                                             | c1_prunable_registration                    |
@@ -114,7 +114,7 @@ impl EvFx {
             ],
         );
         git(&wt_owner, &["switch", "-q", "-c", "stack/stage-1"]);
-        // reflog も無い場合: 命名規約(<dir>/worktree-<name> が worktree/<name> を持つ)だけが頼り。
+        // reflog もない場合: 命名規約(<dir>/worktree-<name> が worktree/<name> を持つ)だけが頼り。
         let wt_nolog = fx.root.join("worktree-owner-nolog");
         git(
             &fx.repo,
@@ -131,7 +131,7 @@ impl EvFx {
         let gd = git_trim(&wt_nolog, &["rev-parse", "--git-dir"]);
         let _ = fs::remove_file(PathBuf::from(gd).join("logs/HEAD"));
 
-        // worktree の無い branch。
+        // worktree のない branch。
         git(&fx.repo, &["branch", "worktree/loose-c2", "main"]);
         git(&fx.repo, &["branch", "worktree/loose-c3", &c3_sha]);
 
@@ -308,7 +308,7 @@ fn loose_branch_c3() {
 #[test]
 fn owner_branches_are_protected() {
     // #610: 使用中 worktree の持ち主ブランチ(worktree/owner-*)を deletable な
-    // branch 行として報告しない(tip は main の祖先なので保護が無ければ出る)。
+    // branch 行として報告しない(tip は main の祖先なので保護がなければ出る)。
     let e = EvFx::new();
     let o = e.run();
     let leaked: Vec<&str> = o
@@ -329,7 +329,7 @@ fn owner_branches_are_protected() {
 #[test]
 fn gh_called_once_per_candidate_sha() {
     // #586: gh は C2 で決まらなかった候補 sha ごとに 1 回、
-    // commits/<sha>/pulls のみ(repo の PR 数には依らない)。
+    // commits/<sha>/pulls のみ(リポジトリの PR 数には依らない)。
     let e = EvFx::new();
     e.run();
     let log = e.gh_calls();
@@ -376,7 +376,7 @@ fn c1_prunable_registration() {
         "{}",
         o.stdout
     );
-    // herdr が落ちていても C1 は残る(守るべき checkout が無い)。
+    // herdr が停止していても C1 は残る(守るべき checkout がない)。
     e.fx.set_herdr(HERDR_DOWN_STUB);
     let o = e.run();
     assert_eq!(
@@ -443,7 +443,7 @@ fn shallow_clone_skips_c2() {
     );
     let o = e.run();
     assert_eq!(evidence_for_path(&o.stdout, &wt), None, "{}", o.stdout);
-    // 対照: 同じ run で通常 repo の C2 は検出されている。
+    // 対照: 同じ run で通常リポジトリの C2 は検出されている。
     assert_eq!(
         evidence_for_path(&o.stdout, &e.wt_c2).as_deref(),
         Some("C2")

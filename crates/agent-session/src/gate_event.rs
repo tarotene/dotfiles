@@ -9,7 +9,7 @@
 //! 素通りしたこと、`pass` は、判定が成立して通ったこと(#822)。同じ gate の最後の
 //! `pass` より後の `fail-open` を数えれば「壊れたまま素通りし続けている」ことが
 //! 状態ファイル無しで分かる([`trailing_fail_open`])。`promotion-detect` は
-//! 知らない `decision` を読み飛ばすので、語彙を足しても降格候補の検出は変わらない。
+//! 未知の `decision` を読み飛ばすので、語彙を追加しても降格候補の検出は変わらない。
 
 use serde::Serialize;
 use std::fs::OpenOptions;
@@ -58,8 +58,8 @@ pub fn record(path: &Path, gate: &str, decision: &str) -> std::io::Result<()> {
 /// 同じ gate の、最後の `pass` より後の `fail-open` の数(#822)。
 ///
 /// 末尾から読み、同じ gate の `pass` に当たったら止まる。別の gate の記録と、同じ gate の
-/// `deny` / `skip` は、加算もリセットもしない。壊れた行・`gate` や `decision` の無い行は
-/// 読み飛ばす。ファイルが無い・読めないときは 0(状態ファイルは持たず、ログの末尾から導く)。
+/// `deny` / `skip` は、加算もリセットもしない。壊れた行・`gate` や `decision` のない行は
+/// 読み飛ばす。ファイルがないか読めないときは 0(状態ファイルは持たず、ログの末尾から導く)。
 pub fn trailing_fail_open(path: &Path, gate: &str) -> usize {
     let Ok(text) = std::fs::read_to_string(path) else {
         return 0;
@@ -172,7 +172,7 @@ mod tests {
         assert_eq!(
             trailing_fail_open(&p, "g"),
             1,
-            "壊れた行と decision の無い行は読み飛ばす"
+            "壊れた行と decision のない行は読み飛ばす"
         );
     }
 

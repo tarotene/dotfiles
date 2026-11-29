@@ -14,7 +14,7 @@
 
 use crate::shell::{is_sep, split_heredoc, tokenize};
 
-/// コマンドの形。1 つのコマンドが複数の形を持ちうる。
+/// コマンドの形。1 つのコマンドが複数の形を持ち得る。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Shape {
     /// インタプリタに流すヒアドキュメント(`python3 - <<EOF`)。
@@ -246,7 +246,7 @@ mod tests {
         assert_eq!(ids("tee run.js <<EOF\nx\nEOF"), ["heredoc-script"]);
         // 拡張子がコードでなければ文章。
         assert_eq!(ids("cat > body.md <<EOF\ntext\nEOF"), Vec::<&str>::new());
-        // heredoc が無い単なるリダイレクトは対象外。
+        // heredoc がない単なるリダイレクトは対象外。
         assert_eq!(ids("echo hi > x.py"), Vec::<&str>::new());
     }
 

@@ -1,9 +1,9 @@
 //! ベンダー中立のモデルカタログ。正本は `catalog.toml` の 1 本で、価格・文脈長・出典と、ベンチの
 //! 定義・測定値をここから読む。codex-plan の費用比較も、model-equivalence の同等性判定も同じ型を使う。
 //!
-//! 不正な行(未知の提供元、段階に無いエフォート、重複した測定、未定義のベンチ、非有限の値)は
+//! 不正な行(未知の提供元、段階にないエフォート、重複した測定、未定義のベンチ、非有限の値)は
 //! `Catalog::parse` が拒否する。埋め込みの `catalog.toml` は `cargo test` が検査するので、
-//! 実行時に検査で落ちる状態は、テストを通ったビルドには入らない。
+//! 実行時に検査で失敗する状態は、テストを通ったビルドには入らない。
 
 pub mod aa;
 pub mod date;
@@ -120,7 +120,7 @@ pub struct Benchmark {
     pub name: String,
     pub unit: Unit,
     pub harness: Option<String>,
-    /// 課題数。`n_unit` が数える単位(tasks / subproblems / questions)。無ければ区間を作れない。
+    /// 課題数。`n_unit` が数える単位(tasks / subproblems / questions)。なければ区間を作れない。
     pub n: Option<u32>,
     pub n_unit: Option<String>,
     pub trials: Option<u32>,
@@ -162,7 +162,7 @@ pub struct Measurement {
     pub release_date: Option<String>,
     pub median_output_tokens_per_second: Option<f64>,
     pub median_time_to_first_token_seconds: Option<f64>,
-    /// ベンチ ID → 値(単位はベンチの `unit`)。値の無いベンチは、0 を入れず、載せない。
+    /// ベンチ ID → 値(単位はベンチの `unit`)。値のないベンチは、0 を入れず、載せない。
     #[serde(default)]
     pub scores: BTreeMap<String, f64>,
 }
@@ -248,7 +248,7 @@ pub struct Category {
 }
 
 /// 各社の純正ハーネス(Claude Code・Codex)で測られた値。AA の固定ハーネスの値とは別に、補正せず
-/// 注記として並べるためのもの。エフォートによる差を他へ当てはめる根拠が無いので、判定には使わない。
+/// 注記として並べるためのもの。エフォートによる差を他へ当てはめる根拠がないので、判定には使わない。
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct NativeHarness {
@@ -283,7 +283,7 @@ pub struct Catalog {
 /// 拒否する。`other` は残りの受け皿なので、宣言を持たない。
 fn validate_classification(categories: &BTreeMap<String, Category>) -> Result<(), String> {
     if !categories.is_empty() && !categories.contains_key(OTHER_CATEGORY) {
-        return Err("category other が無い(種類を決められない PR の受け皿)".into());
+        return Err("category other がない(種類を決められない PR の受け皿)".into());
     }
     let mut prefixes = BTreeMap::new();
     let mut dirs = BTreeMap::new();
@@ -540,7 +540,7 @@ fn is_date(s: &str) -> bool {
         })
 }
 
-/// `{id} {name} {docs_slug} {line}` をモデルの値に置き換える。未知の名前・値の無い名前は誤り。
+/// `{id} {name} {docs_slug} {line}` をモデルの値に置き換える。未知の名前・値のない名前は誤り。
 fn expand(template: &str, model: &RawModel) -> Result<String, String> {
     let mut out = String::new();
     let mut rest = template;
@@ -559,7 +559,7 @@ fn expand(template: &str, model: &RawModel) -> Result<String, String> {
         };
         out.push_str(&value.ok_or_else(|| {
             format!(
-                "{template:?}: モデル {} に {{{}}} の値が無い",
+                "{template:?}: モデル {} に {{{}}} の値がない",
                 model.id,
                 &after[..close]
             )
@@ -582,7 +582,7 @@ fn finite_positive(label: &str, v: f64) -> Result<(), String> {
 pub const OTHER_CATEGORY: &str = "other";
 
 impl Catalog {
-    /// conventional prefix(大文字小文字を無視)が入る種類。どの種類にも宣言が無ければ None。
+    /// conventional prefix(大文字小文字を無視)が入る種類。どの種類にも宣言がなければ None。
     pub fn category_for_prefix(&self, kind: &str) -> Option<&str> {
         let kind = kind.to_ascii_lowercase();
         self.categories
@@ -591,7 +591,7 @@ impl Catalog {
             .map(|(id, _)| id.as_str())
     }
 
-    /// 1 つの変更ファイルの種類。`dirs` の一致を先に見て(最も長い一致が勝つ)、無ければ拡張子で決める。
+    /// 1 つの変更ファイルの種類。`dirs` の一致を先に見て(最も長い一致が勝つ)、なければ拡張子で決める。
     /// どちらにも当たらなければ None。
     pub fn category_for_file(&self, path: &str) -> Option<&str> {
         let path = path.trim_start_matches("./");
@@ -663,7 +663,7 @@ impl Catalog {
             }
             for (e, id) in &m.aa_ids {
                 if !m.efforts.contains(e) {
-                    return Err(format!("model {}: aa_ids の {e} が efforts に無い", m.id));
+                    return Err(format!("model {}: aa_ids の {e} が efforts にない", m.id));
                 }
                 if let Some(prev) = aa_seen.insert(id.as_str(), m.id.clone()) {
                     return Err(format!("AA の行 ID {id} が {prev} と {} で重複", m.id));
@@ -688,7 +688,7 @@ impl Catalog {
             });
 
             // 価格の見え方は、提供元とモデルの両方に価格の欄がそろっているものだけに作る。
-            // 価格の無いモデル(測定値だけを持つ自動登録のモデル)は、費用の比較に出ない。
+            // 価格のないモデル(測定値だけを持つ自動登録のモデル)は、費用の比較に出ない。
             let (Some(purpose), Some(input), Some(cache_read), Some(output)) =
                 (&m.purpose, m.input, m.cache_read, m.output)
             else {
@@ -698,7 +698,7 @@ impl Catalog {
                 (p.api_context, p.api_max_output, &p.cache)
             else {
                 return Err(format!(
-                    "model {}: 価格があるのに、provider {} に api_context・api_max_output・cache が無い",
+                    "model {}: 価格があるのに、provider {} に api_context・api_max_output・cache がない",
                     m.id, m.provider
                 ));
             };
@@ -735,7 +735,7 @@ impl Catalog {
                     }),
                     (Some(_), None) => {
                         return Err(format!(
-                            "model {}: provider に codex_context があるのに codex_models_json_line が無い",
+                            "model {}: provider に codex_context があるのに codex_models_json_line がない",
                             m.id
                         ))
                     }
@@ -826,7 +826,7 @@ impl Catalog {
         }
         validate_classification(&raw.category)?;
         if !raw.measurements.is_empty() && raw.aa.is_none() {
-            return Err("[[measurement]] があるのに [aa] が無い(取得日と出典の表示が要る)".into());
+            return Err("[[measurement]] があるのに [aa] がない(取得日と出典の表示が必要)".into());
         }
         let by_id: BTreeMap<&str, &Model> = models.iter().map(|m| (m.id.as_str(), m)).collect();
         for h in &raw.native_harness {
@@ -835,7 +835,7 @@ impl Catalog {
                 .ok_or_else(|| format!("native_harness: 未知の model {}", h.model))?;
             if !m.efforts.contains(&h.effort) {
                 return Err(format!(
-                    "native_harness: model {} の efforts に {} が無い",
+                    "native_harness: model {} の efforts に {} がない",
                     h.model, h.effort
                 ));
             }
@@ -866,7 +866,7 @@ impl Catalog {
                 .ok_or_else(|| format!("measurement: 未知の model {}", r.model))?;
             if !m.efforts.contains(&r.effort) {
                 return Err(format!(
-                    "measurement: model {} の efforts に {} が無い",
+                    "measurement: model {} の efforts に {} がない",
                     r.model, r.effort
                 ));
             }
@@ -971,7 +971,7 @@ pub fn retrieved() -> &'static str {
 mod tests {
     use super::*;
 
-    /// 生成ブロックを空にした土台(測定値を足すテストが、`[aa]` を二重にしないため)。
+    /// 生成ブロックを空にした土台(測定値を追加するテストが、`[aa]` を二重にしないため)。
     fn base() -> String {
         aa::splice(CATALOG_TOML, &format!("{}\n{}\n", aa::BEGIN, aa::END)).unwrap()
     }
@@ -981,13 +981,13 @@ mod tests {
     }
 
     /// 追跡するモデルの (モデル × エフォート) は、1 つも欠けずに測定値を持つ。エフォートの段階を
-    /// 読み替えたり、段階を落としたりすると、ここで落ちる(R5: 関係を崩さない)。
+    /// 読み替えたり、段階を除外したりすると、ここで失敗する(R5: 関係を崩さない)。
     #[test]
     fn every_tracked_model_effort_pair_has_a_measurement() {
         let c = data();
         let mut tracked = 0;
         // 手登録のモデルだけ。`fetch-aa` が自動登録したモデルは、判定に使うベンチのどれか 1 つに値が
-        // あれば載るので、Terminal-Bench を持つとは限らない（#1188）。
+        // あれば載るので、Terminal-Bench を持つとは限らない(#1188)。
         let hand: BTreeSet<String> = Catalog::parse(&base())
             .unwrap()
             .models
@@ -1008,7 +1008,7 @@ mod tests {
             for e in &m.efforts {
                 let row = c
                     .measurement(&m.id, e)
-                    .unwrap_or_else(|| panic!("{} / {e} の測定が無い", m.id));
+                    .unwrap_or_else(|| panic!("{} / {e} の測定がない", m.id));
                 assert!(
                     row.scores.contains_key("terminalbench_v4_0"),
                     "{} / {e}",
@@ -1018,7 +1018,7 @@ mod tests {
             }
         }
         assert_eq!(tracked, 30, "手登録の (モデル × エフォート)");
-        // 自動登録の測定値が、手登録の分に加わる（持ち越しの規則は aa の試験が見る）。
+        // 自動登録の測定値が、手登録の分に加わる(持ち越しの規則は aa のテストが見る)。
         assert!(c.measurements.len() >= tracked);
         assert!(c
             .aa
@@ -1037,7 +1037,7 @@ mod tests {
             assert!(c.measurement(id, "high").is_some(), "{id}");
             assert!(
                 lookup(id).is_none(),
-                "{id}: 価格が無いので、費用の比較には出ない"
+                "{id}: 価格がないので、費用の比較には出ない"
             );
         }
         assert_eq!(
@@ -1106,7 +1106,7 @@ mod tests {
             )
         })
         .unwrap_err();
-        assert!(e.contains("efforts に無い"), "{e}");
+        assert!(e.contains("efforts にない"), "{e}");
     }
 
     #[test]
@@ -1128,7 +1128,7 @@ mod tests {
             .unwrap_err();
         assert!(e.contains("未知の置換"), "{e}");
         let e = with(|t| t.replacen("docs_slug = \"fable-5-1\"\n", "", 1)).unwrap_err();
-        assert!(e.contains("値が無い"), "{e}");
+        assert!(e.contains("値がない"), "{e}");
     }
 
     fn measurement_block(extra: &str) -> String {
@@ -1181,7 +1181,7 @@ mod tests {
     #[test]
     fn measurement_without_attribution_block_is_rejected() {
         let e = with_block("[[measurement]]\nmodel = \"claude-opus-5-5\"\neffort = \"high\"\naa_name = \"n\"\naa_slug = \"s\"\nretrieved = \"2026-10-27\"\n").unwrap_err();
-        assert!(e.contains("[aa] が無い"), "{e}");
+        assert!(e.contains("[aa] がない"), "{e}");
     }
 
     #[test]
@@ -1401,7 +1401,7 @@ mod tests {
     fn discovery_range_is_a_date_and_each_measurement_carries_its_own_retrieved_date() {
         let c = data();
         assert_eq!(c.discovery.as_ref().unwrap().aa_release_since, "2026-07-01");
-        // 各行は自分の取得日を持つ。取得日は行ごとに違いうる（再取得で値が変わった行だけ新しい日になる）。
+        // 各行は自分の取得日を持つ。取得日は行ごとに違い得る(再取得で値が変わった行だけ新しい日になる)。
         assert!(c
             .measurements
             .iter()

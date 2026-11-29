@@ -106,7 +106,7 @@ fn router_reason(case: &Case) -> Option<String> {
         .map(String::from)
 }
 
-/// ルータの標準出力(JSON)。出力が無ければ `None`。`stub_gh` は、`gh` の存在だけを見る検査
+/// ルータの標準出力(JSON)。出力がなければ `None`。`stub_gh` は、`gh` の存在だけを見る検査
 /// (`plan-scope-gate`、ADR-0005)を、ホストの `gh` に頼らず動かすための、常に失敗するスタブ。
 fn router_output(case: &Case, stub_gh: bool) -> Option<serde_json::Value> {
     serde_json::from_str(&router_stdout(case, stub_gh)).ok()
@@ -216,8 +216,8 @@ fn check_exit_plan_mode(crate_dir: &str, deny_at_least: usize, stub_gh: bool, sk
         else {
             return false;
         };
-        // 旧 bin は `tool_name` を読まない(matcher が絞っていた)ので、無い fixture もある。
-        // ルータは `tool_name` で規則を選ぶので、実際の呼び出しと同じく `ExitPlanMode` を足して流す。
+        // 旧 bin は `tool_name` を読まない(matcher が絞っていた)ので、ない fixture もある。
+        // ルータは `tool_name` で規則を選ぶので、実際の呼び出しと同じく `ExitPlanMode` を追加して流す。
         (stdin["tool_name"].is_null() || stdin["tool_name"] == "ExitPlanMode")
             && stdin["hook_event_name"] == "PreToolUse"
     });

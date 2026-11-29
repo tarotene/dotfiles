@@ -150,7 +150,7 @@ fn hook_exists(hooks_dir: &Path, name: &str) -> bool {
     })
 }
 
-/// `grep -qF -- "$name" file`(読めない・無いなら偽)。
+/// `grep -qF -- "$name" file`(読めない・ないなら偽)。
 fn file_contains(path: &Path, needle: &str) -> bool {
     std::fs::read(path)
         .map(|b| String::from_utf8_lossy(&b).contains(needle))
@@ -180,7 +180,7 @@ pub fn decide_tokens(
     heredoc_bodies: &str,
 ) -> Option<String> {
     if !has_feedback_label(tokens) {
-        return None; // feedback で無ければ対象外
+        return None; // feedback でなければ対象外
     }
     // 本文フラグ無し・コマンド置換のみ・空白のみ → 判定不能で通す
     // (feedback は付いているが body 無しは gh 側で別途弾かれる)

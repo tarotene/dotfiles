@@ -297,7 +297,7 @@ impl<'a> Parser<'a> {
         Ok(String::from_utf8_lossy(&out).into_owned())
     }
 
-    /// `\u` の後ろ。サロゲートペアを結合し、後半が無い前半は U+FFFD(jq と同じ)。
+    /// `\u` の後ろ。サロゲートペアを結合し、後半がない前半は U+FFFD(jq と同じ)。
     fn unicode_escape(&mut self) -> Result<char, ParseError> {
         let hi = self.hex4()?;
         if !(0xD800..0xDC00).contains(&hi) {

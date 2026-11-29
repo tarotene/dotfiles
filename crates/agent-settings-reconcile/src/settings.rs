@@ -7,7 +7,7 @@ use serde::Deserialize;
 #[derive(Deserialize, Debug, Default)]
 #[serde(deny_unknown_fields)]
 pub struct PermissionsSpec {
-    /// `permissions.allow` から外す旧ルール(完全一致)。
+    /// `permissions.allow` から除外する旧ルール(完全一致)。
     #[serde(default)]
     pub retire_allow: Vec<String>,
     #[serde(default)]
@@ -29,19 +29,19 @@ pub struct PermissionsSpec {
     /// など他のキーには触れない。
     #[serde(default)]
     pub auto_mode_classify_all_shell: Option<bool>,
-    /// `autoMode.allow`（分類器への、自然言語の例外）。宣言があるときだけ書く。先頭に
-    /// `"$defaults"` を置く（無いと既定の一覧が丸ごと消える。Anthropic, "Configure auto mode"）。
-    /// 本人が足した要素は残す（和）。分類器は `~/.claude/settings.json` の `autoMode` だけを読む。
+    /// `autoMode.allow`(分類器への、自然言語の例外)。宣言があるときだけ書く。先頭に
+    /// `"$defaults"` を置く(ないと既定の一覧が丸ごと消える。Anthropic, "Configure auto mode")。
+    /// 本人が追加した要素は残す(和)。分類器は `~/.claude/settings.json` の `autoMode` だけを読む。
     #[serde(default)]
     pub auto_mode_allow: Vec<String>,
-    /// `env`(Claude Code が起動時にプロセスの環境へ足す環境変数)。宣言したキーだけを、
-    /// 宣言の値に合わせる(set-if-different)。宣言に無いキー(`claude-plan-model` が書く
+    /// `env`(Claude Code が起動時にプロセスの環境へ追加する環境変数)。宣言したキーだけを、
+    /// 宣言の値に合わせる(set-if-different)。宣言にないキー(`claude-plan-model` が書く
     /// `ANTHROPIC_DEFAULT_*_MODEL` など)には触れない。値は展開されずそのまま渡る
     /// (Anthropic, "Settings reference" の `env`、取得 2026-11-05)ので、絶対パスで書く。
     #[serde(default)]
     pub env: std::collections::BTreeMap<String, String>,
-    /// 所有の記録のファイル。あれば、前回書いたが今回の宣言に無い `allow` を消し、今回の
-    /// 宣言を記録する(#1161。`mcp_allow` から外した許可が残り続けた)。無ければ従来どおり
+    /// 所有の記録のファイル。あれば、前回書いたが今回の宣言にない `allow` を消し、今回の
+    /// 宣言を記録する(#1161。`mcp_allow` から除外した許可が残り続けた)。なければ従来どおり
     /// `retire_allow` の完全一致だけで消す。
     #[serde(default)]
     pub state: Option<String>,
@@ -50,7 +50,7 @@ pub struct PermissionsSpec {
 /// 所有の記録の中で、`permissions.allow` の規則を表す種別。
 pub const ALLOW: &str = "allow";
 
-/// 宣言した `allow` の集合（所有の記録に書く値）。
+/// 宣言した `allow` の集合(所有の記録に書く値)。
 pub fn declared_allow(spec: &PermissionsSpec) -> crate::hooks::Managed {
     spec.allow
         .iter()
@@ -59,8 +59,8 @@ pub fn declared_allow(spec: &PermissionsSpec) -> crate::hooks::Managed {
 }
 
 /// `sandbox` のうち、宣言したキーだけを合わせる。真偽値は set-if-different、
-/// 配列は「宣言との和 − 撤回」(本人が `/sandbox` や承認で足した値は残す)。
-/// 宣言に無いキー(`allowUnsandboxedCommands` など)には触れない。
+/// 配列は「宣言との和 − 撤回」(本人が `/sandbox` や承認で追加した値は残す)。
+/// 宣言にないキー(`allowUnsandboxedCommands` など)には触れない。
 #[derive(Deserialize, Debug, Default)]
 #[serde(deny_unknown_fields)]
 pub struct SandboxSpec {
@@ -79,7 +79,7 @@ pub struct SandboxSpec {
     #[serde(default)]
     pub retire_deny_read: Vec<String>,
     /// `sandbox.filesystem.allowWrite`。sandbox 内の道具が書く場所(エージェントが Bash で呼ぶ
-    /// 自前の道具の状態ディレクトリなど)。宣言との和 − 撤回で、本人が足した値は残す。
+    /// 自前の道具の状態ディレクトリなど)。宣言との和 − 撤回で、本人が追加した値は残す。
     #[serde(default)]
     pub allow_write: Vec<String>,
     #[serde(default)]
@@ -102,7 +102,7 @@ fn has_mid_wildcard(rule: &str) -> bool {
         let rest = &cs[i + 2..];
         let ws = rest.iter().take_while(|c| c.is_whitespace()).count();
         // `[[:space:]]+[^)]`: 空白が 2 文字以上あれば最後の 1 文字が `[^)]` を
-        // 兼ねる。ちょうど 1 文字なら、その次に `)` 以外の文字が要る。
+        // 兼ねる。ちょうど 1 文字なら、その次に `)` 以外の文字が必要。
         if ws >= 2 || (ws == 1 && rest.get(1).is_some_and(|c| *c != ')')) {
             return true;
         }
@@ -124,9 +124,9 @@ fn string_array<'a>(
 }
 
 /// `permissions.allow` / `permissions.ask` を要素単位で冪等に同期する。
-/// retire を外し(allow は中間ワイルドカード入りも一律 strip)、宣言のうち
-/// まだ無いものを末尾に足す。`defaultMode` など他のキーには触らない。
-/// 旧 bash と同じく、無い配列は空配列として作る。
+/// retire を除外し(allow は中間ワイルドカード入りも一律 strip)、宣言のうち
+/// まだないものを末尾に追加する。`defaultMode` など他のキーには触らない。
+/// 旧 bash と同じく、ない配列は空配列として作る。
 pub fn permissions(
     root: &mut J,
     spec: &PermissionsSpec,
@@ -143,8 +143,8 @@ pub fn permissions(
     };
 
     let allow = string_array(perms, "allow")?;
-    // 前回の記録にあって今回の宣言に無い規則は、宣言から外されたものなので消す。所有は記録だけで
-    // 決める — 本人が手で足した規則は記録に無いので残る。
+    // 前回の記録にあって今回の宣言にない規則は、宣言から外されたものなので消す。所有は記録だけで
+    // 決める — 本人が手で追加した規則は記録にないので残る。
     let dropped = |s: &str| {
         previous.is_some_and(|p| {
             p.contains(&(ALLOW.to_owned(), s.to_owned())) && !spec.allow.iter().any(|a| a == s)
@@ -173,8 +173,8 @@ pub fn permissions(
         }
     }
 
-    // deny は宣言も撤回も空なら配列を作らない(allow / ask と違い、宣言の無い
-    // 環境に空配列を足さない)。
+    // deny は宣言も撤回も空なら配列を作らない(allow / ask と違い、宣言のない
+    // 環境に空配列を追加しない)。
     if !spec.deny.is_empty() || !spec.retire_deny.is_empty() {
         sync_strings(string_array(perms, "deny")?, &spec.deny, &spec.retire_deny);
     }
@@ -200,8 +200,8 @@ pub fn permissions(
     Ok(())
 }
 
-/// `autoMode.allow` を「`"$defaults"` + 宣言との和」にする。先頭に `"$defaults"` が無ければ
-/// 足す。本人が足した要素は残し、宣言のうち無いものを末尾に足す。
+/// `autoMode.allow` を「`"$defaults"` + 宣言との和」にする。先頭に `"$defaults"` がなければ
+/// 追加する。本人が追加した要素は残し、宣言のうちないものを末尾に追加する。
 fn apply_auto_mode_allow(top: &mut IndexMap<String, J>, entries: &[String]) -> Result<(), String> {
     let auto = object_entry(top, "autoMode")?;
     if matches!(auto.get("allow"), None | Some(J::Null)) {
@@ -221,7 +221,7 @@ fn apply_auto_mode_allow(top: &mut IndexMap<String, J>, entries: &[String]) -> R
     Ok(())
 }
 
-/// 配列から撤回の完全一致を外し、宣言のうち無いものを末尾に足す。
+/// 配列から撤回の完全一致を除外し、宣言のうちないものを末尾に追加する。
 fn sync_strings(arr: &mut Vec<J>, add: &[String], retire: &[String]) {
     arr.retain(|v| match v.as_str() {
         Some(s) => !retire.iter().any(|r| r == s),
@@ -234,7 +234,7 @@ fn sync_strings(arr: &mut Vec<J>, add: &[String], retire: &[String]) {
     }
 }
 
-/// `key` のオブジェクトを返す。無い・null なら空のオブジェクトを作る。
+/// `key` のオブジェクトを返す。ない・null なら空のオブジェクトを作る。
 fn object_entry<'a>(
     parent: &'a mut IndexMap<String, J>,
     key: &str,
@@ -365,8 +365,8 @@ fn deep_merge(base: &mut J, new: &J) {
 
 /// `.mcpServers` を宣言集合に reconcile する。宣言外のキーは削除(削除名を
 /// 返す — 不可逆なので呼び出し側が stderr に残す)、宣言したキーは宣言値を
-/// 既存値の上に deep merge する(Claude Code が認証時に書き足す `oauth` 等を
-/// 剥がさないため)。`.mcpServers` が無く宣言も空なら何も作らない。
+/// 既存値の上に deep merge する(Claude Code が認証時に書き加える `oauth` 等を
+/// 剥がさないため)。`.mcpServers` がなく宣言も空なら何も作らない。
 /// `.projects` 配下(project scope)には触れない。
 pub fn mcp_servers(root: &mut J, new: &IndexMap<String, J>) -> Result<Vec<String>, String> {
     let top = root

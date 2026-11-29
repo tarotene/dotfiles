@@ -8,11 +8,11 @@
 //! - `gh pr|issue create|edit|comment`、`gh pr review` の `--body` / `--body-file`
 //! - `gh api` の `-f body=…` / `--input`(本文の取り出しは `github-command`)
 //! - `git commit` の `-m` / `--message` / `-F` / `--file`
-//! - MCP: Gmail の下書き・返信・送信(`body`、無ければ `htmlBody`)、Slack の下書き・送信
+//! - MCP: Gmail の下書き・返信・送信(`body`、なければ `htmlBody`)、Slack の下書き・送信
 //!   (`message` `text` `body` `content` `markdown`)、Claude Docs の作成・更新(文字列すべて)
 //!
 //! 通すもの:
-//! - 設定ファイルが無い機体(ja-polish を有効にしていない機体)
+//! - 設定ファイルがない機体(ja-polish を有効にしていない機体)
 //! - 本文に `No-Attribution:` の行がある(本人の文の代理投稿。書き直しの対象外)
 //! - 環境変数 `SKIP_JA_POLISH_GATE=1`(ja-polish が壊れたときの逃げ道)
 //! - ja-polish が動けない間(直近 5 件の記録がすべて素通しで、最後が 1 時間以内。`records::unavailable`)。
@@ -23,7 +23,7 @@
 //! `ja-polish` が失敗して素通しにした段落は、記録に `skipped` で残るので、この関所は通す
 //! (止めない設計。後から知らせる経路は gate イベント)。
 //!
-//! `gh issue edit` / `gh pr edit` の本文は、git の外なので基点が無く、既存の長い本文に 1 行足すだけでも
+//! `gh issue edit` / `gh pr edit` の本文は、git の外なので基点がなく、既存の長い本文に 1 行追加するだけでも
 //! 全段落の通過を求めていた。そこで、未通過の段落があるときだけ `gh <issue|pr> view --json body` で
 //! いまの本文を引き、そこにある段落は通過済みとして数えない(文書ファイルの基点と同じ型、ADR-1387 D5)。
 //! 引けないとき(認証・ネットワーク・番号の省略)は、基点なしの従来の判定のままにする。
@@ -264,7 +264,7 @@ fn judge(
     Some(format!(
         "[ja-polish] {what}に、{basis}書き直しを通していない日本語の段落が {n} 個あります(最初の段落: 「{head}」)。\
 本文を scratchpad のファイルに書き、`{command}` で書き直してから、直したファイルの内容を使ってください。\
-`ja-polish` は単体で呼びます(`<`・`>` のリダイレクトや `$(…)` を足すと sandbox の中に残ってキーに届きません)。\
+`ja-polish` は単体で呼びます(`<`・`>` のリダイレクトや `$(…)` を追加すると sandbox の中に残ってキーに届きません)。\
 出力の差分を読み、意味がずれていたら、直したファイルを手で直さず、下書きを直して通し直します(記録は段落の中身で照合します)。\
 `ja-polish` が通せなかった段落は素通しとして記録されるので、この検査は通ります。\
 本人の文をそのまま代理投稿するときは、本文に `No-Attribution: <理由>` を書いてください。\
@@ -278,7 +278,7 @@ pub fn decide_bash(cmd: &str, known: &HashSet<String>) -> Option<String> {
     decide_bash_with(cmd, known, &fetch_current_body)
 }
 
-/// [`decide_bash`] の、いまの本文の取り方を差し替えられる版(試験用)。
+/// [`decide_bash`] の、いまの本文の取り方を差し替えられる版(テスト用)。
 fn decide_bash_with(
     cmd: &str,
     known: &HashSet<String>,
@@ -312,7 +312,7 @@ fn decide_bash_with(
             ),
         };
         let reason = judge(what, &text, known, None, false)?;
-        // 未通過の段落があるときだけ、いまの本文を引いて、すでにある段落を数えから外す(通信は拒否の前の 1 回だけ)。
+        // 未通過の段落があるときだけ、いまの本文を引いて、すでにある段落を数えから除外する(通信は拒否の前の 1 回だけ)。
         if r.kind == Kind::GhBody {
             if let Some(base) = edit_target(r.tokens).and_then(|t| fetch(&t)) {
                 return judge(what, &text, known, Some(&base), false);
@@ -344,7 +344,7 @@ pub fn mcp_text(tool: &str, input: &Value) -> Option<(&'static str, String)> {
     mcp_draft(tool, input).map(|(what, text, _)| (what, text))
 }
 
-/// [`mcp_text`] に、メール・Slack の下書きか(メッセージの基準で通した段落だけを通過とみなす)を足したもの。
+/// [`mcp_text`] に、メール・Slack の下書きか(メッセージの基準で通した段落だけを通過とみなす)を追加したもの。
 fn mcp_draft(tool: &str, input: &Value) -> Option<(&'static str, String, bool)> {
     let suffix_is = |names: &[&str]| names.iter().any(|n| tool.ends_with(&format!("__{n}")));
     if tool.contains("Gmail")
@@ -412,7 +412,7 @@ pub fn hook(agent: Agent, raw: &str) -> Option<Outcome> {
     {
         return None;
     }
-    // 設定ファイルの無い機体は、ja-polish を有効にしていない。何も検査しない。
+    // 設定ファイルのない機体は、ja-polish を有効にしていない。何も検査しない。
     config::load()?;
     // ja-polish が動けない間(直近の記録がすべて素通し)は、往復を求めても素通しが増えるだけなので、拒否しない。
     if records::unavailable_now() {
@@ -514,7 +514,7 @@ mod tests {
             &HashSet::new()
         )
         .is_none());
-        // 本文フラグが無い。
+        // 本文フラグがない。
         assert!(decide_bash("gh pr view 1", &HashSet::new()).is_none());
         assert!(decide_bash("echo hello", &HashSet::new()).is_none());
     }
@@ -600,7 +600,7 @@ mod tests {
             assert_eq!((t.noun, t.target.as_str()), ("issue", "12"));
             Some(current.clone())
         };
-        // 基点なしなら 2 段落が未通過、基点ありなら足した 1 段落だけ。
+        // 基点なしなら 2 段落が未通過、基点ありなら追加した 1 段落だけ。
         let none = decide_bash_with(&cmd, &HashSet::new(), &|_| None).expect("deny");
         assert!(none.contains("2 個"), "{none}");
         let with = decide_bash_with(&cmd, &HashSet::new(), &fetch).expect("deny");
@@ -608,7 +608,7 @@ mod tests {
             with.contains("1 個") && with.contains("新しく足した"),
             "{with}"
         );
-        // 足した段落を通していれば、既存の段落が未記録でも通る。
+        // 追加した段落を通していれば、既存の段落が未記録でも通る。
         assert!(decide_bash_with(&cmd, &known(&[NEW]), &fetch).is_none());
     }
 
@@ -646,7 +646,7 @@ mod tests {
         // 件名だけが日本語(本文は英語): 件名は対象にしない。
         let subject_only = json!({"subject": JP, "body": "Hello."});
         assert!(decide_mcp(t, &subject_only, &HashSet::new(), &HashSet::new()).is_none());
-        // body が無ければ htmlBody。
+        // body がなければ htmlBody。
         let html = json!({"htmlBody": format!("<p>{JP}</p>")});
         assert!(decide_mcp(t, &html, &HashSet::new(), &HashSet::new()).is_some());
         // メッセージの基準で通した記録があれば通る。文書の基準で通した記録だけでは通らず、理由に --message を案内する。

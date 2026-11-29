@@ -66,7 +66,7 @@ pub fn plan_source(input: &HookInput) -> Option<PlanSource> {
 pub fn plan_source_in(input: &HookInput, plans_dir: Option<&Path>) -> Option<PlanSource> {
     if let Some(t) = input.tool_input.get("plan").and_then(|v| v.as_str()) {
         // bash 版は `$(jq -r '.tool_input.plan // empty')` で取っていたため、
-        // 末尾の改行は落ちる — 改行だけの本文は空として次の段へ落とす。
+        // 末尾の改行は除去される — 改行だけの本文は空として次の段へ渡す。
         if !t.trim_end_matches('\n').is_empty() {
             return Some(PlanSource::Inline(t.to_string()));
         }

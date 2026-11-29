@@ -6,7 +6,7 @@
 //! ```
 //!
 //! `fetch-aa` は既定では書かず、差分の要約だけを出す。`--write` は `--file` の生成ブロックだけを
-//! 置き換える。鍵は `ARTIFICIAL_ANALYSIS_API_KEY`、無ければ login keyring(`secret-tool`、
+//! 置き換える。鍵は `ARTIFICIAL_ANALYSIS_API_KEY`、なければ login keyring(`secret-tool`、
 //! application=model-catalog credential=artificial-analysis-api-key)から読み、標準入力で curl に渡す。
 
 use model_catalog::aa::{self, Report};
@@ -41,9 +41,9 @@ fn parse_opts(args: impl Iterator<Item = String>) -> Result<Opts, String> {
     while let Some(a) = it.next() {
         match a.as_str() {
             "--write" => o.write = true,
-            "--file" => o.file = Some(it.next().ok_or("--file に値が無い")?),
-            "--input" => o.input = Some(it.next().ok_or("--input に値が無い")?),
-            "--retrieved" => o.retrieved = Some(it.next().ok_or("--retrieved に値が無い")?),
+            "--file" => o.file = Some(it.next().ok_or("--file に値がない")?),
+            "--input" => o.input = Some(it.next().ok_or("--input に値がない")?),
+            "--retrieved" => o.retrieved = Some(it.next().ok_or("--retrieved に値がない")?),
             other => return Err(format!("未知の引数: {other}")),
         }
     }
@@ -79,7 +79,7 @@ fn api_key() -> Result<String, String> {
     let key = String::from_utf8_lossy(&out.stdout).trim().to_owned();
     if key.is_empty() {
         return Err(format!(
-            "AA の鍵が無い。環境変数 {KEY_ENV} か、login keyring(secret-tool store --label='model-catalog Artificial Analysis API key' application model-catalog credential artificial-analysis-api-key)に入れる"
+            "AA の鍵がない。環境変数 {KEY_ENV} か、login keyring(secret-tool store --label='model-catalog Artificial Analysis API key' application model-catalog credential artificial-analysis-api-key)に入れる"
         ));
     }
     Ok(key)
@@ -154,17 +154,17 @@ fn print_report(report: &Report, before: &Catalog) {
         println!("  新しく自動登録したモデル: {id}");
     }
     for id in &report.retired {
-        println!("  応答に 1 行も無くなり retired にしたモデル: {id}");
+        println!("  応答に 1 行もなくなり retired にしたモデル: {id}");
     }
     for m in &report.missing {
         println!(
-            "  応答に無い行(最後の値を持ち越す): {} / {} (AA の行 ID {})",
+            "  応答にない行(最後の値を持ち越す): {} / {} (AA の行 ID {})",
             m.model, m.effort, m.aa_id
         );
     }
     for id in &report.retire_candidates {
         println!(
-            "  手登録のモデルで、応答に 1 行も無い(status = \"retired\" にするか判断する): {id}"
+            "  手登録のモデルで、応答に 1 行もない(status = \"retired\" にするか判断する): {id}"
         );
     }
     for c in &report.conflicts {
@@ -207,7 +207,7 @@ fn run() -> Result<ExitCode, String> {
             let o = parse_opts(args)?;
             if o.write && o.file.is_none() {
                 return Err(
-                    "--write には --file が要る(埋め込みのカタログは書き換えられない)".into(),
+                    "--write には --file が必要(埋め込みのカタログは書き換えられない)".into(),
                 );
             }
             let (catalog, text) = load(&o.file)?;

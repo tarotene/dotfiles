@@ -14,10 +14,10 @@
 
 use serde_json::{json, Value};
 
-/// 裁定ページの入力の版(`items.schema.json` の `format_version` の `const`)。試験が、読み戻して一致を見る。
+/// 裁定ページの入力の版(`items.schema.json` の `format_version` の `const`)。テストが、読み戻して一致を見る。
 pub const FORMAT_VERSION: u64 = 8;
 
-/// 収集から外すラベル(外部の事情で止まっている Issue。`/my-cleanup` §1)。
+/// 収集から除外するラベル(外部の事情で止まっている Issue。`/my-cleanup` §1)。
 pub const EXCLUDED_LABEL: &str = "blocked-by-upstream";
 
 /// 母集団の Issue 1 件。
@@ -67,8 +67,8 @@ pub fn read_population(v: &Value) -> Result<Vec<Pop>, String> {
     arr.iter()
         .map(|i| {
             Ok(Pop {
-                number: i["number"].as_u64().ok_or("number が無い")?,
-                title: i["title"].as_str().ok_or("title が無い")?.to_string(),
+                number: i["number"].as_u64().ok_or("number がない")?,
+                title: i["title"].as_str().ok_or("title がない")?.to_string(),
                 updated_at: i["updatedAt"].as_str().unwrap_or("").to_string(),
             })
         })
@@ -215,7 +215,7 @@ pub fn overlapping(prs: &[Pr], touches: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// 気づき 1 件(題・repo・再発の回数)。
+/// 気づき 1 件(題・リポジトリ・再発の回数)。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Finding {
     pub title: String,
@@ -231,7 +231,7 @@ pub fn read_findings(v: &Value) -> Result<Vec<Finding>, String> {
     arr.iter()
         .map(|f| {
             Ok(Finding {
-                title: f["title"].as_str().ok_or("title が無い")?.to_string(),
+                title: f["title"].as_str().ok_or("title がない")?.to_string(),
                 repo: f["repo"].as_str().unwrap_or("").to_string(),
                 count: f["count"].as_u64().unwrap_or(0),
                 note: f["note"].as_str().unwrap_or("").to_string(),
@@ -269,7 +269,7 @@ pub fn diff_findings(old: &[Finding], new: &[Finding]) -> Vec<String> {
     out
 }
 
-/// 裁定ページの項目の鍵に使う、気づきの短い名前(題と repo から決まる)。
+/// 裁定ページの項目の鍵に使う、気づきの短い名前(題とリポジトリから決まる)。
 fn finding_slug(f: &Finding) -> String {
     vault_note::short_hash(&format!("{}\0{}", f.repo, f.title))
 }
@@ -278,7 +278,7 @@ fn finding_slug(f: &Finding) -> String {
 ///
 /// | 処分 | `automatable` | `rec_option` | 意味 |
 /// |---|---|---|---|
-/// | `implement` | `true` | `do-agent` | おまかせ(エージェントが進め、本人の操作が要る段で止める) |
+/// | `implement` | `true` | `do-agent` | おまかせ(エージェントが進め、本人の操作が必要な段で止める) |
 /// | `implement` | `false` | `do-me` | 自分でやる(本人の作業) |
 /// | `drop` | (不要) | `drop` | やらない |
 /// | `later` | (不要) | `later` | あとで(何も記録しない) |
@@ -305,7 +305,7 @@ pub fn recs_from_classification(cls: &Value) -> Result<Value, String> {
         let disposition = obj
             .get("disposition")
             .and_then(Value::as_str)
-            .ok_or(format!("{id}: disposition が無い"))?;
+            .ok_or(format!("{id}: disposition がない"))?;
         if !DISPOSITIONS.contains(&disposition) {
             return Err(format!(
                 "{id}: disposition `{disposition}` は語彙の外({})",
@@ -318,7 +318,7 @@ pub fn recs_from_classification(cls: &Value) -> Result<Value, String> {
                 Some(false) => ("do-me", "自分でやる".to_string()),
                 None => {
                     return Err(format!(
-                        "{id}: implement には automatable(true か false)が要る"
+                        "{id}: implement には automatable(true か false)が必要"
                     ))
                 }
             },
@@ -588,7 +588,7 @@ mod tests {
             let opt = rec["rec_option"].as_str().unwrap();
             assert!(
                 ids.contains(&opt),
-                "{id}: {opt} が task の選択肢に無い: {ids:?}"
+                "{id}: {opt} が task の選択肢にない: {ids:?}"
             );
         }
     }
@@ -598,7 +598,7 @@ mod tests {
         let e = |v: Value| recs_from_classification(&v).unwrap_err();
         assert!(e(json!({"i5": {"disposition": "do-it"}})).contains("語彙の外"));
         assert!(e(json!({"i5": {"disposition": "implement"}})).contains("automatable"));
-        assert!(e(json!({"i5": {"automatable": true}})).contains("disposition が無い"));
+        assert!(e(json!({"i5": {"automatable": true}})).contains("disposition がない"));
         assert!(e(json!({"i5": "implement"})).contains("オブジェクトでない"));
         assert!(e(json!(["i5"])).contains("オブジェクト"));
     }

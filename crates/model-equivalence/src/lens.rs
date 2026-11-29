@@ -7,11 +7,11 @@ use model_catalog::{Catalog, OTHER_CATEGORY};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// `feat(scope)!: …` の prefix の型(小文字)。prefix が無い・英字だけでないものは None。
+/// `feat(scope)!: …` の prefix の型(小文字)。prefix がない・英字だけでないものは None。
 fn prefix_kind(title: &str) -> Option<String> {
     let head = title.split(':').next().unwrap_or("");
     if head.len() == title.len() {
-        return None; // ':' が無い
+        return None; // ':' がない
     }
     let kind = head
         .split('(')
@@ -25,8 +25,8 @@ fn prefix_kind(title: &str) -> Option<String> {
     Some(kind.to_ascii_lowercase())
 }
 
-/// タイトルの prefix だけで決まる種類。prefix が無い、または `catalog.toml` の `[category.*].prefixes`
-/// のどれにも無ければ None(変更ファイルなど、次の手がかりに回す)。
+/// タイトルの prefix だけで決まる種類。prefix がない、または `catalog.toml` の `[category.*].prefixes`
+/// のどれにもなければ None(変更ファイルなど、次の手がかりに回す)。
 pub fn classify_prefix<'c>(catalog: &'c Catalog, title: &str) -> Option<&'c str> {
     catalog.category_for_prefix(&prefix_kind(title)?)
 }
@@ -59,12 +59,12 @@ pub struct Lens {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PrRow {
     pub title: String,
-    /// `owner/name`。検索の応答に無ければ空。
+    /// `owner/name`。検索の応答になければ空。
     pub repo: String,
     pub number: u64,
 }
 
-/// `gh search prs --json title,number,repository` の応答を読む。タイトルの無い行は読み飛ばす。
+/// `gh search prs --json title,number,repository` の応答を読む。タイトルのない行は読み飛ばす。
 pub fn parse_search_rows(json: &str) -> Result<Vec<PrRow>, String> {
     let rows: Vec<serde_json::Value> =
         serde_json::from_str(json).map_err(|e| format!("gh の出力が JSON でない: {e}"))?;
@@ -109,7 +109,7 @@ pub fn parse_filenames(json: &str) -> Result<Vec<String>, String> {
 }
 
 /// 変更ファイルの全部が同じ 1 つの種類に当たるときだけ、その種類。混在・どれにも当たらないファイルがある・
-/// ファイルが無いときは None。
+/// ファイルがないときは None。
 pub fn classify_files<'c>(catalog: &'c Catalog, files: &[String]) -> Option<&'c str> {
     let mut found: Option<&str> = None;
     for f in files {
@@ -190,7 +190,7 @@ impl Lens {
         self.counts.get(category).copied().unwrap_or(0) as f64 / self.total as f64
     }
 
-    /// 件数の合計が合い、未知の種類が無いこと。
+    /// 件数の合計が合い、未知の種類がないこと。
     pub fn validate(&self, catalog: &Catalog) -> Result<(), String> {
         let sum: u64 = self.counts.values().sum();
         if sum != self.total {
@@ -497,7 +497,7 @@ mod tests {
                 {"title":"no repo"}]"#,
         )
         .unwrap();
-        assert_eq!(rows.len(), 2, "タイトルの無い行は読み飛ばす");
+        assert_eq!(rows.len(), 2, "タイトルのない行は読み飛ばす");
         assert_eq!(rows[0].repo, "o/r");
         assert_eq!(
             files_endpoint(&rows[0]).unwrap(),
@@ -506,7 +506,7 @@ mod tests {
         assert_eq!(
             files_endpoint(&rows[1]),
             None,
-            "リポジトリ・番号が無ければ取りに行かない"
+            "リポジトリ・番号がなければ取りに行かない"
         );
         assert_eq!(files_endpoint(&pr("t", 0)), None);
         let mut bad = pr("t", 1);

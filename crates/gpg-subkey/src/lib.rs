@@ -35,7 +35,7 @@
 //!
 //! rotate の generate+revoke は唯一の不可逆な手順で、その後ろ — keys/`<identity>`.pub、
 //! GitHub に登録された GPG 鍵、keys.openpgp.org — はローカル鍵束の状態の *コピー* に
-//! すぎず、それぞれ独立に、またローカルともずれうる(実際に 1 度起きた)。`sync` は
+//! すぎず、それぞれ独立に、またローカルともずれ得る(実際に 1 度起きた)。`sync` は
 //! ローカル鍵束との drift を検出し、`--fix` ですべてのコピーを収束させる。前回の試行が
 //! どこで止まっていても再実行して安全。`hosts/<host>.nix` は決して編集しない — そこの
 //! 不一致は報告するだけで、`export` が引く境界と同じ。
@@ -55,7 +55,7 @@
 //! - `--selftest` は `tests/selftest.rs`(cargo test)へ移した。
 //! - `set -e` のせいで到達不能だった「--key に一致する秘密鍵がありません」等の
 //!   エラー経路を、コードの意図どおり動かす(bash 版は gpg の終了コード 2 のまま
-//!   無言で落ちていた)。
+//!   無言で終了していた)。
 //! - TSV を `read` で読む箇所の空欄潰れ(失効しない subkey で欄がずれる)を直した。
 
 pub mod colon;
@@ -104,7 +104,7 @@ fn err(s: &str) {
     let _ = writeln!(std::io::stderr(), "{s}");
 }
 
-/// `$(...)` と同じく末尾の改行を落とす。
+/// `$(...)` と同じく末尾の改行を除去する。
 fn chomp(s: &str) -> &str {
     s.trim_end_matches('\n')
 }
@@ -184,7 +184,7 @@ impl Cfg {
         }
     }
 
-    /// `--edit-key` 呼び出しに足す gpg フラグ。本番では空: 実 primary 鍵の
+    /// `--edit-key` 呼び出しに追加する gpg フラグ。本番では空: 実 primary 鍵の
     /// passphrase/PIN は、操作者が設定した pinentry(`home/modules/gpg.nix` 経由の
     /// pinentry-gnome3)を通って対話的に渡る。`--selftest`(今は tests/selftest.rs)が
     /// `GPG_SUBKEY_PINENTRY_MODE=loopback` + `GPG_SUBKEY_PASSPHRASE=''` で使い捨ての
@@ -313,7 +313,7 @@ pub fn days_until(expire: &str, now: i64) -> Option<i64> {
 
 // --- 引数 -------------------------------------------------------------------
 
-/// 値を取るオプションの値を読む。bash 版は `$2: unbound variable`(終了コード 1)で落ちて
+/// 値を取るオプションの値を読む。bash 版は `$2: unbound variable`(終了コード 1)で失敗して
 /// いたので、同じ終了コードで分かる文言にする。
 fn opt_val(args: &[String], i: &mut usize, cmd: &str) -> Result<String, i32> {
     let name = &args[*i];
@@ -397,7 +397,7 @@ fn cmd_generate(cfg: &Cfg, args: &[String]) -> i32 {
 /// 2.4.9 で対話的に確認済み(2026-09-20)。
 ///
 /// bash 版は `candidates="$(resolve_primary_key ...)"` が set -e で gpg の終了コード 2 の
-/// まま無言で落ち、下のメッセージはどれも到達不能だった。ここでは意図どおりに出す。
+/// まま無言で終了し、下のメッセージはどれも到達不能だった。ここでは意図どおりに出す。
 fn generate_on(
     cfg: &Cfg,
     selector: &str,
@@ -699,7 +699,7 @@ fn cmd_export(cfg: &Cfg, args: &[String]) -> i32 {
     0
 }
 
-/// ホスト名(`hostname(1)`、無ければカーネルの値)。
+/// ホスト名(`hostname(1)`、なければカーネルの値)。
 fn hostname() -> String {
     let from_cmd = Command::new("hostname")
         .stdin(Stdio::null())
@@ -755,9 +755,9 @@ fn keyserver_has(colons: &str, keyid: &str, needle: &str) -> bool {
 /// `sync` — `rotate`(ローカル GnuPG の generate+revoke)はローテーションで唯一の本当に
 /// 不可逆な手順で、その下流 — リポジトリの keys/*.pub export、GitHub に登録された GPG 鍵、
 /// keys.openpgp.org の公開コピー — はその状態の *コピー* にすぎず、コピーは独立に
-/// ずれうる(実際に出荷された: `gh -f key=@file` が再アップロードを黙って壊し、コミット済み
+/// ずれ得る(実際に出荷された: `gh -f key=@file` が再アップロードを黙って壊し、コミット済み
 /// keys/personal.pub が手で気付くまで古いままだった)。GnuPG + GitHub API + 独立した
-/// keyserver をまたぐ真の原子性は共有のトランザクション調停者が無いので得られない — なので
+/// keyserver をまたぐ真の原子性は共有のトランザクション調停者がいないので得られない — なので
 /// `sync` は現実的な代案を採る: ローカル鍵束(正本)に対する drift を検出し、下流のコピーを
 /// すべてそこへ収束させる。前回の試行がどこで止まっていても再実行して安全。
 /// `home/hosts/<host>.nix` の `programs.git.signing.key` は報告するだけで編集しない
@@ -767,7 +767,7 @@ fn keyserver_has(colons: &str, keyid: &str, needle: &str) -> bool {
 /// 用途なので `[S]` のみ照合する。hosts/*.nix の programs.git.signing.key も `[S]` の宣言専用。
 /// export(主鍵の armored 一括 export)と keys.openpgp.org は `[S]`/`[E]` 両方を含む/照合する
 /// — 主鍵の export は元々両方の subkey を含むため usage で分岐する必要がない。on-disk `[E]`
-/// がまだ無いホスト(#252 ロールアウト前)では `[E]` 関連チェックを無音でスキップする —
+/// がまだないホスト(#252 ロールアウト前)では `[E]` 関連チェックを無音でスキップする —
 /// カードのみの運用も引き続き妥当な状態のため。
 fn cmd_sync(cfg: &Cfg, args: &[String]) -> i32 {
     let (mut repo, mut identity, mut fix, mut yes) = (String::new(), String::new(), false, false);
@@ -839,7 +839,7 @@ fn cmd_sync(cfg: &Cfg, args: &[String]) -> i32 {
 
     let mut problems: Vec<&str> = Vec::new();
 
-    // 1. repo keys/<identity>.pub — 主鍵の armored export は [S]/[E] 両方を含むため、
+    // 1. リポジトリ keys/<identity>.pub — 主鍵の armored export は [S]/[E] 両方を含むため、
     // usage で分けず 1 回の比較で両方のドリフトを検出できる。
     let pubfile = format!("{repo}/keys/{identity}.pub");
     let current_export = cfg.export_armor(&fpr);
@@ -868,7 +868,7 @@ fn cmd_sync(cfg: &Cfg, args: &[String]) -> i32 {
                         github_drift = true;
                     }
                     for rk in &sign_revoked {
-                        // 掲載が無い(空)か revoked == true なら良い。
+                        // 掲載がない(空)か revoked == true なら良い。
                         if let Some(s) = gh_subkey(entry, rk) {
                             if s["revoked"].as_bool() != Some(true) {
                                 github_drift = true;
@@ -938,7 +938,7 @@ fn cmd_sync(cfg: &Cfg, args: &[String]) -> i32 {
     // subkey を持つのが期待される挙動であり、ここでの鍵束には存在すらしない — 「このマシン」
     // の sign_active_fpr で他ホストの hosts/*.nix を全部チェックすると、単に別の(同様に
     // 正当な)subkey を持つだけの他ホストを毎回 stale と誤報する。「このホスト」の解決は
-    // scripts/hms.sh の resolve_host() と同じ規則: dotfiles/host マーカー、無ければ
+    // scripts/hms.sh の resolve_host() と同じ規則: dotfiles/host マーカー、なければ
     // `hostname`。
     let mut stale_hosts: Vec<String> = Vec::new();
     let mut this_host_source = "dotfiles/host マーカー";
@@ -974,7 +974,7 @@ fn cmd_sync(cfg: &Cfg, args: &[String]) -> i32 {
         // hf が存在してもこの identity を宣言していなければ、このホストはそもそもこの
         // identity を使わない(正当なスキップ、drift ではない)。
     } else {
-        // #423: hf 自体が無い(マーカー未設置ホスト、または改名前のホスト名)場合、以前は
+        // #423: hf 自体がない(マーカー未設置ホスト、または改名前のホスト名)場合、以前は
         // ここを黙って skip していた — signing key の stale 判定を一度も検査せずに `sync`
         // が exit 0(同期済み)を返してしまう穴だった(gpg-subkey-rotation skill の「sync が
         // exit 0 を報告するまで繰り返す」契約と矛盾する)。hostname フォールバック自体は
@@ -1014,7 +1014,7 @@ fn cmd_sync(cfg: &Cfg, args: &[String]) -> i32 {
                 }
             }
             "hostfile" => out(&format!(
-                "  - このホスト({this_host}、解決元: {this_host_source})に {hf} が無く、signing key の stale 判定を検査できません(マーカーを設置するか home/hosts/ にホストを追加してください)"
+                "  - このホスト({this_host}、解決元: {this_host_source})に {hf} がなく、signing key の stale 判定を検査できません(マーカーを設置するか home/hosts/ にホストを追加してください)"
             )),
             _ => {}
         }
@@ -1088,7 +1088,7 @@ fn cmd_sync(cfg: &Cfg, args: &[String]) -> i32 {
 }
 
 /// `sed -n 's/.*programs\.git\.signing\.key = "\([^"]*\)".*/\1/p'` の 1 行分。貪欲な
-/// 先頭 `.*` なので、同じ行に複数あれば最後の一致を採る。BSD grep(darwin)に -P が無い
+/// 先頭 `.*` なので、同じ行に複数あれば最後の一致を採る。BSD grep(darwin)に -P がない
 /// ので bash 版も sed を使っていた。
 fn signing_key_of_line(line: &str) -> Option<String> {
     const PAT: &str = "programs.git.signing.key = \"";
@@ -1150,7 +1150,7 @@ fn fix_github(gh_json: &serde_json::Value, primary_short: &str, current_export: 
 
 // --- status / remind --------------------------------------------------------
 
-/// `[S]`/`[E]` 両方の行。repo が空なら全 secret 鍵、あれば keys/*.pub の fingerprint に限る。
+/// `[S]`/`[E]` 両方の行。リポジトリが空なら全 secret 鍵、あれば keys/*.pub の fingerprint に限る。
 fn status_rows(cfg: &Cfg, repo: &str) -> Vec<Sub> {
     if repo.is_empty() {
         return ['s', 'e']

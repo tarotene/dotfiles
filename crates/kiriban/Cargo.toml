@@ -7,7 +7,7 @@ publish.workspace = true
 
 # 依存ゼロ(標準ライブラリのみ)が条件: 他リポジトリの workflow
 # (.github/actions/kiriban)がこのクレート 1 つだけを sparse-checkout して
-# `cargo build` する。依存を足すとその build が重く・壊れやすくなる。
+# `cargo build` する。依存を追加するとその build が重く・壊れやすくなる。
 [dependencies]
 
 [dev-dependencies]

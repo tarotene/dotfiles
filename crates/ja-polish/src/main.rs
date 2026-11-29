@@ -9,7 +9,7 @@
 //!                                               `JA_POLISH_MODEL` より優先。環境変数の前置が sandbox-compound-guard に
 //!                                               拒否されるときの代わり)
 //!   ja-polish --check [--no-baseline] FILE…|-   未通過の日本語の段落を一覧する(あれば終了コード 1)
-//!   ja-polish --message …                       メール・メッセージの下書き用。文体規約に例文集を足した基準で書き直す
+//!   ja-polish --message …                       メール・メッセージの下書き用。文体規約に例文集を追加した基準で書き直す
 //!                                               (--check も、メッセージの基準で通した段落だけを通過とみなす)
 //!   ja-polish stop-gate                         Stop hook: 標準入力の Stop の入力を読み、通していない
 //!                                               文書があれば {"decision":"block"} を出す(常に終了コード 0)
@@ -17,7 +17,7 @@
 //!                                               組(`model` か `model@level`)ごとに時間と質を測り、表で出す。
 //!                                               何も書き換えず、記録もしない(docs/agents/ja-polish.md)
 //!
-//! 書き直しは、基点(git なら origin の既定ブランチとの merge-base)に無い段落、つまり追加・
+//! 書き直しは、基点(git なら origin の既定ブランチとの merge-base)にない段落、つまり追加・
 //! 変更した段落だけが対象。基点が取れないときは文書全体が対象だが、一度通した段落は記録で
 //! 分かるので書き換えない。通せなかった段落は元のまま残し(素通し)、理由を報告する。
 //! 終了コードは、素通しがあっても 0(止めない設計。後から知らせる経路は gate イベント)。
@@ -150,7 +150,7 @@ fn main() -> ExitCode {
         return check(&env, &opts);
     }
 
-    // textlint の自動修正。設定で切ってあれば何も直さない。`textlint` コマンドが無いときは、実行時に
+    // textlint の自動修正。設定で切ってあれば何も直さない。`textlint` コマンドがないときは、実行時に
     // 入力のまま返す(止めない)。
     let textlint = Textlint::from_config(&env.config);
     let fixer: &dyn Fixer = match &textlint {
@@ -331,7 +331,7 @@ fn bench_command(args: &[String]) -> ExitCode {
         Some(v) => v.iter().map(|s| bench::Variant::parse(s)).collect(),
         None => default_variants(&cfg),
     };
-    // 指摘数を数えるためだけに、textlint を使う。無ければ「未計測」。
+    // 指摘数を数えるためだけに、textlint を使う。なければ「未計測」。
     let textlint = Textlint::from_config(&cfg);
     let counter: &dyn Fixer = match &textlint {
         Some(t) => t,
@@ -451,7 +451,7 @@ mod tests {
         assert_eq!(o.inputs, vec!["a.md"], "置き場はファイルの一覧に入らない");
         let o = parse(&v(&["--trace=/t/dir", "a.md"])).unwrap();
         assert_eq!(o.trace.as_deref(), Some("/t/dir"));
-        // 値が無い・別のフラグが続く形は、誤りにする(ファイルを置き場と取り違えない)。
+        // 値がない・別のフラグが続く形は、誤りにする(ファイルを置き場と取り違えない)。
         assert!(parse(&v(&["a.md", "--trace"])).is_err());
         assert!(parse(&v(&["--trace", "--dry-run", "a.md"])).is_err());
         assert!(parse(&v(&["--trace=", "a.md"])).is_err());

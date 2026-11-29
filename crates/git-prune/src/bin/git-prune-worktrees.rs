@@ -113,7 +113,7 @@ fn has_submodule(path: &str) -> bool {
     }
 }
 
-/// submodule の作業ツリーまで含めて未コミット変更が無いか
+/// submodule の作業ツリーまで含めて未コミット変更がないか
 /// (`--ignore-submodules=none`)。git がエラーを出した場合も出力が空でない
 /// ので false(bash 版の `2>&1` 判定と同じ)。
 fn strictly_clean(path: &str) -> bool {

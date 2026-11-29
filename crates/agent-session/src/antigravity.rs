@@ -34,7 +34,7 @@ pub fn tool_name(agy: &str) -> &str {
     }
 }
 
-/// agy の道具の引数を、検査の語彙(Claude の `tool_input`)にする。知らない道具の引数は、そのまま返す。
+/// agy の道具の引数を、検査の語彙(Claude の `tool_input`)にする。未知の道具の引数は、そのまま返す。
 fn tool_input(agy_tool: &str, args: &Value) -> Value {
     let pick = |key: &str| args.get(key).cloned().unwrap_or(Value::Null);
     match agy_tool {
@@ -149,15 +149,15 @@ pub fn reply_from_claude(stdout: &[u8]) -> Reply {
     reply
 }
 
-/// 返答を、agy の hook の出力にする。言うことが無ければ空の文字列、または空の JSON。
+/// 返答を、agy の hook の出力にする。言うことがなければ空の文字列、または空の JSON。
 ///
 /// | イベント | 出力 |
 /// |---|---|
-/// | PreToolUse | 判定(allow・ask・deny)があれば `{"decision","reason"}`。無ければ何も出さない。文脈だけの返答は届け先が無いので捨てる |
+/// | PreToolUse | 判定(allow・ask・deny)があれば `{"decision","reason"}`。なければ何も出さない。文脈だけの返答は届け先がないので捨てる |
 /// | PostToolUse | 常に `{}`(文書が空の JSON を求める) |
-/// | SessionStart | 文脈・`systemMessage` を `injectSteps` の `systemMessage` にする。無ければ `{}` |
+/// | SessionStart | 文脈・`systemMessage` を `injectSteps` の `systemMessage` にする。なければ `{}` |
 /// | Stop | deny(Claude の block)だけ `{"decision":"continue","reason"}`(止めを阻む)。他は `{}` |
-/// | PermissionRequest | 何も出さない(agy に無いイベント) |
+/// | PermissionRequest | 何も出さない(agy にないイベント) |
 pub fn render(reply: &Reply, event: HookEvent) -> String {
     let body = match event {
         HookEvent::PreToolUse => {
@@ -191,7 +191,7 @@ pub fn render(reply: &Reply, event: HookEvent) -> String {
     format!("{body}\n")
 }
 
-/// agy は「理由の無い決定」を受けない(`a %s decision needs a reason`)。空の理由は定型文にする。
+/// agy は「理由のない決定」を受けない(`a %s decision needs a reason`)。空の理由は定型文にする。
 fn reason(text: &str) -> String {
     if text.is_empty() {
         "hook が止めました".to_owned()
@@ -325,7 +325,7 @@ mod tests {
             ),
             "{\"decision\":\"ask\",\"reason\":\"確認\"}\n"
         );
-        // 文脈だけの返答は、PreToolUse には届け先が無い。
+        // 文脈だけの返答は、PreToolUse には届け先がない。
         assert_eq!(render(&with(None, Some("c")), HookEvent::PreToolUse), "");
         assert_eq!(render(&Reply::default(), HookEvent::PreToolUse), "");
     }
@@ -353,8 +353,8 @@ mod tests {
     #[test]
     fn a_stop_block_asks_the_agent_to_continue() {
         assert_eq!(
-            render(&Reply::deny("PR が無い"), HookEvent::Stop),
-            "{\"decision\":\"continue\",\"reason\":\"PR が無い\"}\n"
+            render(&Reply::deny("PR がない"), HookEvent::Stop),
+            "{\"decision\":\"continue\",\"reason\":\"PR がない\"}\n"
         );
         assert_eq!(render(&Reply::default(), HookEvent::Stop), "{}\n");
         assert_eq!(

@@ -1,4 +1,4 @@
-//! 実際の一時 git repo と gh / adr-number-check のスタブで hook を走らせる
+//! 実際の一時 git リポジトリと gh / adr-number-check のスタブで hook を走らせる
 //! 統合テスト。旧 `adr-number.sh --selftest`(Claude 版 15 チェック)と
 //! `config/codex/hooks/adr-number.sh --selftest`(3 ケース)の 1 対 1 対応。
 //!
@@ -68,7 +68,7 @@ impl Fx {
         fs::read_to_string(self.log()).unwrap_or_default()
     }
 
-    /// docs/adr/<draft> と scripts/adr-number-check(opt-in)を持つ git repo。
+    /// docs/adr/<draft> と scripts/adr-number-check(opt-in)を持つ git リポジトリ。
     fn repo(&self, name: &str, draft: Option<&str>, opt_in: bool) -> PathBuf {
         let repo = self.bin(name);
         fs::create_dir_all(repo.join("docs/adr")).unwrap();
@@ -83,7 +83,7 @@ impl Fx {
         repo
     }
 
-    /// `path_dir` を PATH の先頭に足して hook を走らせ、stdout を返す。
+    /// `path_dir` を PATH の先頭に追加して hook を走らせ、stdout を返す。
     fn run(
         &self,
         agent: Option<&str>,

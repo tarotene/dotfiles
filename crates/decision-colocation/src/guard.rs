@@ -14,12 +14,12 @@
 //!
 //! base の解決順: 呼び出しの `--base`/`-B` フラグ → `default_branch`
 //! (origin/HEAD symref → `gh repo view`)。解決した名前は `origin/<base>`
-//! (remote-tracking)を優先し、無ければローカルのブランチにフォールバックする
+//! (remote-tracking)を優先し、なければローカルのブランチにフォールバックする
 //! (#1003: ローカルのブランチは、別 worktree が checkout していたり、別名の
 //! ブランチから `git push origin Y:X` で置き換えられたりして、PR が実際に
 //! 向く origin より古いことがある。古い base で差分を取ると、その間に main に
 //! 入った既存の ADR を新規と誤読する)。ローカルと origin が食い違うときは、
-//! どちらを見たかを deny の文面に出す。どちらも無ければ判定不能で通す
+//! どちらを見たかを deny の文面に出す。どちらもなければ判定不能で通す
 //! (ADR-0005 の binary-existence gating と同じ fail-open 方針)。
 //!
 //! escape hatch: 環境変数 `SKIP_DECISION_COLOCATION_GUARD=1` で一時的に
@@ -67,8 +67,8 @@ pub fn real_checker(project: &Path, base_ref: &str) -> CheckOutcome {
 }
 
 /// base の名前を差分の基準になる ref に解決する。`origin/<branch>`(PR が実際に
-/// 向く側)が実在すればそれを、無ければローカルの `<branch>` を返す。どちらも
-/// 無ければ `None`。
+/// 向く側)が実在すればそれを、なければローカルの `<branch>` を返す。どちらも
+/// なければ `None`。
 pub fn resolve_ref(project: &Path, branch: &str) -> Option<String> {
     let origin = format!("origin/{branch}");
     if git_ok(project, &["rev-parse", "--verify", "--quiet", &origin]) {
@@ -78,7 +78,7 @@ pub fn resolve_ref(project: &Path, branch: &str) -> Option<String> {
 }
 
 /// `origin/<branch>` を基準にしたのに、同名のローカルブランチが別のコミットを
-/// 指しているときの注記(どちらを見たかを利用者に見せる)。食い違いが無ければ `None`。
+/// 指しているときの注記(どちらを見たかを利用者に見せる)。食い違いがなければ `None`。
 fn divergence_note(project: &Path, branch: &str, base_ref: &str) -> Option<String> {
     if base_ref != format!("origin/{branch}") {
         return None;

@@ -1,8 +1,8 @@
 //! overrides.tsv と閉語彙 .tsv の読み込み(bash 版 read_overrides /
 //! read_tsv_col1 / read_closed_set_json / is_exempt)。
 //!
-//! どれも「ファイルが無い = 空」(エラーにしない)。コメント行・空行
-//! (`grep -Ev '^[[:space:]]*(#|$)'`)は落とす。
+//! どれも「ファイルがない = 空」(エラーにしない)。コメント行・空行
+//! (`grep -Ev '^[[:space:]]*(#|$)'`)は除去する。
 
 use crate::jq;
 use crate::model::Domain;
@@ -18,7 +18,7 @@ fn data_lines(path: &Path) -> Vec<String> {
     String::from_utf8_lossy(&bytes)
         .split('\n')
         .filter(|l| {
-            // 末尾改行の後ろの空文字列もここで落ちる(空行扱い)。
+            // 末尾改行の後ろの空文字列もここで除去される(空行扱い)。
             let t = l.trim_start_matches(jq::is_space);
             !(t.is_empty() || t.starts_with('#'))
         })
@@ -49,7 +49,7 @@ pub fn read_overrides(path: &Path) -> Vec<Override> {
         .collect()
 }
 
-/// bash: `read_tsv_col1`(1 列目、タブが無ければ行全体)。
+/// bash: `read_tsv_col1`(1 列目、タブがなければ行全体)。
 pub fn read_tsv_col1(path: &Path) -> Vec<String> {
     data_lines(path)
         .into_iter()
@@ -58,7 +58,7 @@ pub fn read_tsv_col1(path: &Path) -> Vec<String> {
 }
 
 /// bash: `read_closed_set_json`。PUBLIC 版と .local.tsv(PRIVATE)の和集合を
-/// `LC_ALL=C sort -u` して空要素を落とす。
+/// `LC_ALL=C sort -u` して空要素を除去する。
 pub fn read_closed_set(repo_file: &Path, local_file: Option<&Path>) -> Vec<String> {
     let mut v = read_tsv_col1(repo_file);
     if let Some(l) = local_file {
@@ -68,7 +68,7 @@ pub fn read_closed_set(repo_file: &Path, local_file: Option<&Path>) -> Vec<Strin
 }
 
 /// bash: `is_exempt`。`.github` は naming / charters から恒久除外(GitHub の
-/// 予約名で、宣言しうるクラスが無い)。
+/// 予約名で、宣言し得るクラスがない)。
 pub fn is_exempt(repo: &str, domain: Domain, overrides: &[Override]) -> bool {
     if repo == ".github" && matches!(domain, Domain::Naming | Domain::Charters) {
         return true;

@@ -43,7 +43,7 @@ fn main() -> ExitCode {
 }
 
 fn run(dry_run: bool) -> Outcome {
-    // herdr 未起動(サーバが無い)は恒久状態になり得るので skip 扱い。
+    // herdr 未起動(サーバがない)は恒久状態になり得るので skip 扱い。
     let list = match output("herdr", &["workspace", "list"]) {
         Ok(out) => out,
         Err(msg) => {
@@ -72,7 +72,7 @@ fn run(dry_run: bool) -> Outcome {
     repos.sort();
     repos.dedup();
     if repos.is_empty() {
-        eprintln!("herdr-issue-counts: GitHub リポジトリの workspace が無い(skip)");
+        eprintln!("herdr-issue-counts: GitHub リポジトリの workspace がない(skip)");
         return Outcome::Skipped;
     }
 
@@ -108,7 +108,7 @@ fn run(dry_run: bool) -> Outcome {
                 None
             }
             None => {
-                eprintln!("herdr-issue-counts: {r} が応答に無い(skip)");
+                eprintln!("herdr-issue-counts: {r} が応答にない(skip)");
                 None
             }
         })
@@ -196,7 +196,7 @@ fn graphql(query: &str) -> Result<BTreeMap<String, Result<u64, String>>, Graphql
 }
 
 /// コマンドを実行し、成功なら stdout を返す。失敗時は stderr の先頭行
-/// (無ければ stdout の先頭行 — herdr はエラーも JSON で stdout に出す)を返す。
+/// (なければ stdout の先頭行 — herdr はエラーも JSON で stdout に出す)を返す。
 fn output(cmd: &str, args: &[&str]) -> Result<String, String> {
     let out = Command::new(cmd)
         .args(args)

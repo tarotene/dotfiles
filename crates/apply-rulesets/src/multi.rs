@@ -28,12 +28,12 @@ usage: github-rulesets-apply [--ref REF] [--reconcile] [--dry-run]
 リポジトリ自身の .github/rulesets/*.json 宣言を live な branch ruleset に
 適用する。
 
---ref/--reconcile/--dry-run/--unverified-contexts は全 repo に共通で渡す。
+--ref/--reconcile/--dry-run/--unverified-contexts は全リポジトリに共通で渡す。
 `--` 以降は apply-rulesets.sh へそのまま渡す(例: `-- --verify-sha <sha>`)。
 
-失敗した repo があっても他の repo の適用は続け、最後にまとめて報告する
+失敗したリポジトリがあっても他のリポジトリの適用は続け、最後にまとめて報告する
 (1 つの失敗が全体を止めない)。呼び出し自体が不正な場合、または失敗した
-repo が 1 つでもあれば exit 1。
+リポジトリが 1 つでもあれば exit 1。
 ";
 
 fn self_apply_script() -> PathBuf {

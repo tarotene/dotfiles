@@ -14,7 +14,7 @@
 //!   1. 環境変数(セッション限定の上書き用)
 //!   2. `${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/<marker>` の 1 行目(絶対パス)
 //!
-//! 縮退: マーカーが無い / 指すパスが存在しない / README が無い、いずれも
+//! 縮退: マーカーがない / 指すパスが存在しない / README がない、いずれも
 //! 黙って何もしない(silent failure)のではなく、明示的なメッセージを stderr に
 //! 出して非 0 で終わる(ADR-0005 の binary-existence gating と同じ「存在しない
 //! なら明示して止まる」原則。docs/agents/wrapup-inbox.md も同じ縮退方針の先例)。
@@ -75,7 +75,7 @@ pub const DESK_HUB: Hub = Hub {
 
 /// Obsidian vault(worklog と vault-note が共有する単一の正本)。マーカーの実値は
 /// `home/hosts/vega/obsidian.nix` が 1 か所だけで置く(ADR-0034)。存在確認は `.obsidian/app.json`
-/// で、日次ノートの設定(`daily-notes.json`)を要るのは worklog だけが追加で確かめる。
+/// で、日次ノートの設定(`daily-notes.json`)が必要なのは worklog だけが追加で確かめる。
 pub const OBSIDIAN_VAULT: Hub = Hub {
     name: "obsidian-vault",
     env_var: "OBSIDIAN_VAULT",
@@ -107,11 +107,11 @@ fn first_line(path: &Path) -> String {
     };
     let mut line = String::new();
     let _ = BufReader::new(f).read_line(&mut line);
-    // `$(...)` が末尾改行を落とすのと同じ。
+    // `$(...)` が末尾改行を除去するのと同じ。
     line.trim_end_matches('\n').to_string()
 }
 
-/// 環境変数、無ければマーカーの 1 行目。どちらも無い・空なら空文字列(検査の前の値)。
+/// 環境変数、なければマーカーの 1 行目。どちらもない・空なら空文字列(検査の前の値)。
 fn raw(hub: &Hub, getenv: Getenv) -> String {
     if let Some(v) = non_empty(getenv(hub.env_var)) {
         v
@@ -160,24 +160,24 @@ pub fn resolve(hub: &Hub, getenv: Getenv) -> Result<String, String> {
 /// `resolve_desk` の失敗。どちらも stderr にそのまま出すメッセージ(改行込み)を持つ。
 #[derive(Debug, PartialEq, Eq)]
 pub enum DeskError {
-    /// どのハブも設定されていない。「この機体には机が無い」で、起動時の hook は黙って何もしない。
+    /// どのハブも設定されていない。「この機体には机がない」で、起動時の hook は黙って何もしない。
     Unset(String),
-    /// ハブは設定されているが解決できない(パスが無い・机の正本が読めない)。
+    /// ハブは設定されているが解決できない(パスがない・机の正本が読めない)。
     Broken(String),
 }
 
 /// この機体の机のハブ(person-state リポジトリ)の絶対パスを解決する。机の正本は、ハブの
 /// `DESK_CANON` にある(個人と会社で同じ場所)。
 ///
-/// 1. 目印 `desk-hub`(環境変数 `DESK_HUB`、無ければマーカーの 1 行目)があれば、それが机のハブ。
-/// 2. 目印 `desk-hub` が無く、`performance-hub` があれば、従来どおりそのハブが机を持つ。
-/// 3. どちらも無ければ `DeskError::Unset`。
+/// 1. 目印 `desk-hub`(環境変数 `DESK_HUB`、なければマーカーの 1 行目)があれば、それが机のハブ。
+/// 2. 目印 `desk-hub` がなく、`performance-hub` があれば、従来どおりそのハブが机を持つ。
+/// 3. どちらもなければ `DeskError::Unset`。
 ///
 /// 会社の機体は、個人データ用の `performance-hub` を置かず、`desk-hub` だけで会社側の
 /// person-state リポジトリを指す。
 pub fn resolve_desk(getenv: Getenv) -> Result<String, DeskError> {
     if !raw(&DESK_HUB, getenv).is_empty() {
-        // `readme_rel` が `DESK_CANON` なので、机の正本が無ければここで失敗する。
+        // `readme_rel` が `DESK_CANON` なので、机の正本がなければここで失敗する。
         return resolve(&DESK_HUB, getenv).map_err(DeskError::Broken);
     }
     if !raw(&PERFORMANCE_HUB, getenv).is_empty() {

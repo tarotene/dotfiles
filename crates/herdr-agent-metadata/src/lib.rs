@@ -83,7 +83,7 @@ fn git_out(cwd: &str, args: &[&str]) -> String {
     git_repository::out(cwd, args).unwrap_or_default()
 }
 
-/// 現在のブランチ名。`worktree/` プレフィクスは表示幅節約のため落とす。
+/// 現在のブランチ名。`worktree/` プレフィクスは表示幅節約のため除去する。
 pub fn branch_for(cwd: &str) -> String {
     let b = git_out(cwd, &["branch", "--show-current"]);
     b.strip_prefix("worktree/").map(str::to_string).unwrap_or(b)
@@ -170,7 +170,7 @@ const LABELS: [(&str, &str, &str); 4] = [
 ];
 
 /// Claude: permission mode をモード別トークンに振り分ける。
-/// `last_mode` は状態ファイルの中身(無ければ `None`)。
+/// `last_mode` は状態ファイルの中身(なければ `None`)。
 pub fn plan_claude(
     f: &Fields,
     last_mode: Option<&str>,
@@ -230,7 +230,7 @@ fn set(tokens: &mut [(&'static str, Option<String>)], name: &str, v: String) {
 /// 値は粗い: Codex は承認方針が `never` のときだけ `bypassPermissions` を出し、
 /// それ以外(on-request も untrusted も)は `default` にする(openai/codex
 /// rust-v0.160.0、codex-rs/core/src/hook_runtime.rs:1032-1040、取得 2026-10-20)。
-/// SessionEnd の payload には無い。
+/// SessionEnd の payload にはない。
 pub fn codex_permission_mode(payload: &Value) -> String {
     flatten(jq_field(payload, "permission_mode"))
 }
@@ -347,7 +347,7 @@ pub fn request_line(r: &Report, pane_id: &str, id: &str, seq: u128) -> String {
     s
 }
 
-/// hook 本体。戻り値は無く、常に exit 0(失敗は無音)。
+/// hook 本体。戻り値はなく、常に exit 0(失敗は無音)。
 pub fn run(agent: Agent, action: &str, input: &str) {
     if agent == Agent::Copilot && !matches!(action, "report" | "clear") {
         return;

@@ -1,5 +1,5 @@
 //! 旧 scripts/git-checkout-freshness の `--selftest` の全ケースを、本物の
-//! バイナリ + 本物の一時 git repo で検査する。
+//! バイナリ + 本物の一時 git リポジトリで検査する。
 //!
 //! bash ケース → Rust テストの対応:
 //!   "FF 成功" (exit 0 / HEAD 一致 / ログに fast-forwarded) -> ff_succeeds_when_clean_on_default_and_behind
@@ -8,7 +8,7 @@
 //!   "ahead>0 は無視" (HEAD 不変)                            -> ahead_commits_are_skipped
 //!   "behind==0 は成功扱い" (exit 0 / HEAD 不変)             -> already_current_is_ok_and_unchanged
 //!   "複数パス: 壊れていても継続"                            -> multiple_paths_continue_after_a_bad_one
-//! 追加(bash の selftest には無い、本体の分岐):
+//! 追加(bash の selftest にはない、本体の分岐):
 //!   usage / detached HEAD / origin/HEAD 未設定 / 非 git dir / fetch 失敗
 
 use std::path::{Path, PathBuf};
@@ -264,7 +264,7 @@ fn a_directory_left_without_tracked_files_is_moved_intact_not_deleted() {
     let out = run_with_leftovers(&[&co], &leftovers);
     assert_eq!(out.status.code(), Some(0), "{}", stderr(&out));
     assert!(stderr(&out).contains("MOVED"), "{}", stderr(&out));
-    // 追跡ファイルが無くなった `old/` は checkout から消え、中身はそのまま退避先にある。
+    // 追跡ファイルがなくなった `old/` は checkout から消え、中身はそのまま退避先にある。
     assert!(!co.join("old").exists());
     let batches: Vec<PathBuf> = std::fs::read_dir(&leftovers)
         .unwrap()

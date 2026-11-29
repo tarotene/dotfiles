@@ -1,4 +1,4 @@
-# project_dir → current_dir → cwd の順で解決(実在しない dir は repo なし)
+# project_dir → current_dir → cwd の順で解決(実在しない dir はリポジトリなし)
 bin.name = "claude-statusline"
 stdin = '{"model":{"display_name":"M"},"workspace":{"current_dir":"/nonexistent/fixture-oracle/b"},"cwd":"/nonexistent/x"}'
 status.code = 0

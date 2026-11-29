@@ -8,7 +8,7 @@
 //!
 //! - `"ts":"YYYY-MM-DDTHH:MM:SSZ"` → `"ts":"<TS>"`(形式は検査し、実行前後の
 //!   UTC 時刻の範囲に入ることも確かめる)
-//! - payload に `prompt_id` / `turn_id` が無いときの代替 ID
+//! - payload に `prompt_id` / `turn_id` がないときの代替 ID
 //!   `"<数字>-<数字>"` → `"<FALLBACK-ID>"`
 //!
 //! テスト対象は、cargo がビルドした bin。
@@ -48,7 +48,7 @@ impl Env {
     }
 
     /// 既定の環境(HOME / XDG_STATE_HOME を一時ディレクトリへ、AGENT_* は消す)
-    /// に `extra` を足して 1 回実行する。
+    /// に `extra` を追加して 1 回実行する。
     fn run(&self, stdin: &[u8], extra: &[(&str, &str)]) {
         let mut cmd = Command::new(bin());
         cmd.env("HOME", &self.home)
@@ -249,7 +249,7 @@ fn prompt_id_wins_over_turn_id() {
 fn copilot_snake_case_payload_with_fallback_id() {
     let e = Env::new();
     // PascalCase のイベント名で登録した Copilot は Claude 互換の snake_case
-    // payload を送る。prompt_id / turn_id は無い → 代替 ID
+    // payload を送る。prompt_id / turn_id はない → 代替 ID
     e.run(
         br#"{"session_id":"cp-1","cwd":"/w","hook_event_name":"UserPromptSubmit","prompt":"copilot prompt"}"#,
         &[("AGENT_NAME", "copilot")],
@@ -272,7 +272,7 @@ fn copilot_snake_case_payload_with_fallback_id() {
 #[test]
 fn copilot_camel_case_payload_is_ignored() {
     let e = Env::new();
-    // camelCase のイベント名で登録すると hook_event_name の無い payload になり、
+    // camelCase のイベント名で登録すると hook_event_name のない payload になり、
     // 何も書かない(home/modules/agents.nix のコメントどおり)
     e.run(
         br#"{"timestamp":1,"cwd":"/w","sessionId":"cp","prompt":"x"}"#,
@@ -334,7 +334,7 @@ fn null_values_become_empty_strings() {
 fn non_string_scalars_are_stringified_and_trailing_newlines_dropped() {
     let e = Env::new();
     // jq -r の出力を $(...) で受けるため、数値は文字列化され、末尾の改行は
-    // 落ちる(先頭・途中の改行は残る)
+    // 除去される(先頭・途中の改行は残る)
     e.run(
         br#"{"hook_event_name":"UserPromptSubmit","session_id":123,"prompt_id":"p\n","cwd":"\na\nb\n\n","prompt":"keep\n"}"#,
         &[],

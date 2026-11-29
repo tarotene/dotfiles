@@ -4,8 +4,8 @@
 //! bash 版は checker を固定応答のスタブ実行ファイルに差し替えて(ケース 1〜11)
 //! 判定を検査していた。Rust 版は checker を同じクレートの関数として直接呼ぶ
 //! ので、スタブは `Guard::checker` に渡すクロージャになる(base 名で応答を
-//! 変える点は同じ)。ケース 7(checker 実行ファイルが無い)は「どの checker を
-//! 呼ぶか」の解決自体が無くなったため対応物が無く、判定不能 = 通す(ケース 5)
+//! 変える点は同じ)。ケース 7(checker 実行ファイルがない)は「どの checker を
+//! 呼ぶか」の解決自体がなくなったため対応物がなく、判定不能 = 通す(ケース 5)
 //! が同じ縮退を覆う。
 
 mod common;
@@ -24,7 +24,7 @@ fn stub(_: &Path, base: &str) -> CheckOutcome {
     }
 }
 
-/// bash selftest の「実験環境」: main を持つ git repo(github remote 付き、
+/// bash selftest の「実験環境」: main を持つ git リポジトリ(github remote 付き、
 /// origin/HEAD が main)。ng-base / ok-base のブランチもある。
 fn env_repo() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -91,7 +91,7 @@ fn cases_1_to_11() {
     let out = decide(false, "gh pr create --title t --body b", repo).expect("3 deny");
     assert!(out.contains("決定成果物"), "3: {out}");
 
-    // 4: --base にローカルに実在しないブランチ -> origin/<branch> にも無ければ判定不能で pass
+    // 4: --base にローカルに実在しないブランチ -> origin/<branch> にもなければ判定不能で pass
     assert_eq!(
         decide(
             false,
@@ -193,14 +193,14 @@ fn flag_spellings_and_edge_cases() {
     )
     .unwrap();
     assert!(out.contains(CHECK_OUT));
-    // origin/<branch> にフォールバックする(ローカルに無く origin だけにある)
+    // origin/<branch> にフォールバックする(ローカルになく origin だけにある)
     let head = git(repo, &["rev-parse", "HEAD"]);
     git(
         repo,
         &["update-ref", "refs/remotes/origin/only-remote", &head],
     );
     assert!(decide(false, "gh pr create --base only-remote", repo).is_some());
-    // repo でないディレクトリ・remote 無しで --base 省略 -> 通す
+    // リポジトリでないディレクトリ・remote なしで --base 省略 -> 通す
     let bare = tempfile::tempdir().unwrap();
     git(bare.path(), &["init", "-q"]);
     assert_eq!(decide(false, "gh pr create --title t", bare.path()), None);
@@ -250,7 +250,7 @@ fn base_resolves_to_origin_and_says_so_when_local_is_stale() {
     assert!(out.contains("base=origin/stacked"), "{out}");
     assert!(!out.contains("食い違"), "{out}");
 
-    // origin 側に無いローカルだけのブランチは、従来どおりローカルを見る。
+    // origin 側にないローカルだけのブランチは、従来どおりローカルを見る。
     let out = guard
         .decide("gh pr create --base ng-base", repo)
         .expect("deny");
@@ -277,7 +277,7 @@ fn stale_local_base_does_not_make_an_existing_adr_look_new() {
         checker: &real_checker,
     };
     assert_eq!(guard.decide("gh pr create --base stacked", &p), None);
-    // 対照: origin/stacked が無ければ、ローカルの旧 head と比べて新規 ADR に見える。
+    // 対照: origin/stacked がなければ、ローカルの旧 head と比べて新規 ADR に見える。
     git(&p, &["update-ref", "-d", "refs/remotes/origin/stacked"]);
     let out = guard
         .decide("gh pr create --base stacked", &p)
@@ -309,7 +309,7 @@ fn run_hook(cmd: &mut Command, stdin: &str) -> (i32, String) {
     )
 }
 
-/// 新規 ADR(執行点節なし)を 1 コミット積んだ repo。base は main。
+/// 新規 ADR(執行点節なし)を 1 コミット積んだリポジトリ。base は main。
 fn violating_repo() -> tempfile::TempDir {
     let r = Repo::new();
     let p = r.path();

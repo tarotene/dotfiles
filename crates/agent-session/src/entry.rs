@@ -16,7 +16,7 @@
 //! `--check` のような手動モードや、標準入力を読まない bin は、[`enter`] で引数だけを解析し、
 //! 必要になったときに [`read_stdin`] と [`emit`] を呼ぶ。
 //!
-//! `--agent` は厳密に解析する。値が無い・未知・[`Spec::agents`] に無い・2 回以上、はどれも
+//! `--agent` は厳密に解析する。値がない・未知・[`Spec::agents`] にない・2 回以上、はどれも
 //! 標準エラーに理由を出して終了コード 1 で終わる(終了コード 2 は Claude Code で「止める」の意味なので使わない)。
 //! 従来は、未知の値が黙って Claude の形に倒れていた。
 
@@ -34,7 +34,7 @@ use crate::stop::StopInput;
 pub struct Spec {
     /// 標準エラーの接頭辞に使う bin の名前。
     pub name: &'static str,
-    /// この bin が受ける `--agent`。先頭が、`--agent` が無いときの既定。
+    /// この bin が受ける `--agent`。先頭が、`--agent` がないときの既定。
     pub agents: &'static [Agent],
     /// 出力のイベント。`None` は、標準入力の `hook_event_name` で決める(`PermissionRequest` 以外は PreToolUse)。
     pub event: Option<HookEvent>,
@@ -81,7 +81,7 @@ pub fn parse_call(spec: &Spec, argv: &[String]) -> Result<Call, String> {
         let value = if arg == "--agent" {
             let v = it
                 .next()
-                .ok_or_else(|| format!("--agent に値が無い({})", agent_list(spec)))?;
+                .ok_or_else(|| format!("--agent に値がない({})", agent_list(spec)))?;
             Some(v.as_str())
         } else {
             arg.strip_prefix("--agent=")
@@ -157,7 +157,7 @@ pub fn run(spec: &Spec, hook: fn(Agent, &str) -> Option<Outcome>) -> ExitCode {
 pub struct StopSpec {
     /// 標準エラーの接頭辞に使う bin の名前。
     pub name: &'static str,
-    /// この bin が受ける `--agent`。先頭が、`--agent` が無いときの既定。
+    /// この bin が受ける `--agent`。先頭が、`--agent` がないときの既定。
     pub agents: &'static [Agent],
     /// 再入(`stop_hook_active`)の扱い。`Quiet` なら、立っているとき検査せずに黙る。
     pub reentry: Reentry,

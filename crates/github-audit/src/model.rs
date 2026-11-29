@@ -40,7 +40,7 @@ impl Domain {
     /// 明示指定でだけ走るドメイン。run・job・annotation を全件たどって REST を
     /// 多く払うので既定の実行に含めず、bash 版にも足さない(単一正本、
     /// ADR-0035 軸 1)。かつての bash 版との差分テストが見る
-    /// 既定の出力は、これを足しても変わらない。
+    /// 既定の出力は、これを追加しても変わらない。
     pub const OPT_IN: [Domain; 2] = [Domain::Annotations, Domain::GateHealth];
 
     /// 既定の実行順(`ALL`)。
@@ -417,7 +417,7 @@ impl RepoMeta {
 }
 
 /// GraphQL の `object(expression: ...)`。ファイルなら `text`/`id` を持ち、
-/// パスが無ければ JSON の null(= `Option::None`)。
+/// パスがなければ JSON の null(= `Option::None`)。
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Blob {
@@ -541,7 +541,7 @@ impl RepoGql {
     }
 }
 
-/// `$(jq -r '.<blob>.text // ""')`: テキスト(無ければ空)の末尾改行を落としたもの。
+/// `$(jq -r '.<blob>.text // ""')`: テキスト(なければ空)の末尾改行を除去したもの。
 pub fn blob_text(b: &Option<Blob>) -> String {
     jq::sh_trim(b.as_ref().and_then(|b| b.text.as_deref()).unwrap_or("")).to_string()
 }
@@ -560,7 +560,7 @@ pub struct RepoRest {
     pub has_pages: Option<bool>,
     /// `.private`(`plan-free-private` 宣言の stale 判定に使う)。
     pub private: Option<bool>,
-    /// `.topics`(REST の repo オブジェクトが返すトピック名)。
+    /// `.topics`(REST のリポジトリオブジェクトが返すトピック名)。
     pub topics: Vec<String>,
 }
 

@@ -566,12 +566,12 @@ fn pair(value: &Value, as_duration: bool) -> String {
 /// Human-readable form of [`report`]; every figure is median / p90.
 pub fn render(report: &Value) -> String {
     let mut text = format!(
-        "\n依頼〜PR の時間と推論量（直近{}暦日、スレッド{}件、各値は 中央値 / p90）\n",
+        "\n依頼〜PR の時間と推論量(直近{}暦日、スレッド{}件、各値は 中央値 / p90)\n",
         report["days"], report["threads_read"]
     );
     if let Some(experiment) = report["experiment"].as_object() {
         text.push_str(&format!(
-            "  実験: {} 〜 {}（候補 {}）\n",
+            "  実験: {} 〜 {}(候補 {})\n",
             experiment
                 .get("start")
                 .and_then(Value::as_str)
@@ -585,7 +585,7 @@ pub fn render(report: &Value) -> String {
         ));
     }
     text.push_str(
-        "  割当てあり=実験期間に始まったスレッド。観察のみ=それ以外（設定は自分で選んだので、仕事の偏りが混ざる）\n",
+        "  割当てあり=実験期間に始まったスレッド。観察のみ=それ以外(設定は自分で選んだので、仕事の偏りが混ざる)\n",
     );
     let excluded = &report["excluded"];
     text.push_str(&format!(
@@ -607,7 +607,7 @@ pub fn render(report: &Value) -> String {
             "観察のみ"
         };
         text.push_str(&format!(
-            "  [{label}] {} {}: スレッド{}（PR 到達 {}）、中断ターン{}\n",
+            "  [{label}] {} {}: スレッド{}(PR 到達 {})、中断ターン{}\n",
             arm["model"].as_str().unwrap_or("?"),
             arm["effort"].as_str().unwrap_or("?"),
             arm["threads"],
@@ -631,7 +631,7 @@ pub fn render(report: &Value) -> String {
         ));
         if arm["sufficient"] != true {
             text.push_str(&format!(
-                "    件数不足（PR 到達 {} < {}）: 比較には使わない\n",
+                "    件数不足(PR 到達 {} < {}): 比較には使わない\n",
                 arm["threads_with_pr"], MIN_PR_THREADS
             ));
         }

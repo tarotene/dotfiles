@@ -5,7 +5,7 @@
 # - ベンチの定義(`[benchmark.*]`)と測定値(末尾の生成ブロック)は model-equivalence が読む。
 # - 生成ブロックは `model-catalog fetch-aa --write` だけが書く。手で編集しない。ここには測定値のほか、
 #   AA から自動で登録した提供元・モデルも入る(範囲は `[discovery]`)。
-# - 他社・新モデルを足すときは、`[[provider]]` と `[[model]]` の行を足す。コードは変えない。
+# - 他社・新モデルを追加するときは、`[[provider]]` と `[[model]]` の行を追加する。コードは変えない。
 # - エフォートは各社の公式の段階名のまま持つ。他社の段階名へ読み替えない。
 schema_version = 1
 
@@ -24,7 +24,7 @@ api_context = 1050000
 api_max_output = 128000
 conditions = [
   "API: Standard・global・テキスト、USD/100万tokens。ツール料金・税・地域加算を含まない。",
-  "API: 各リクエストの入力（キャッシュを含む）が272,000を超えると入力とキャッシュ2倍、出力1.5倍。",
+  "API: 各リクエストの入力(キャッシュを含む)が272,000を超えると入力とキャッシュ2倍、出力1.5倍。",
   "credits: Standardの別料金表。キャッシュ書込の追加課金なし。定額枠の消費率・ドル上限には換算しない。",
   "Fast/Ultrafast・Batch/Flex・地域指定はこの費用例の対象外。同じ仕事の完了費用・品質・持続時間を示さない。",
 ]
@@ -261,8 +261,8 @@ max = "b0c462cf-f2d0-4126-9434-28db9502219f" # gpt-6-1-terra
 # AA の API が現行モデルに値を返す評価だけを持つ(2026-10-27 の実測: 15 行すべてで非 null)。
 # コード指数・tau2・terminalbench_hard は同じ行で null だったので載せない。
 # unit: fraction = 0..1 の割合 / index_points = 指数の点(0..100)。
-# n: 課題数。公開の信頼区間が無いベンチの区間を、n からの二項区間で計算するのに使う。
-#    n が無いベンチは区間を作れず、判定は「データ不足」になる。
+# n: 課題数。公開の信頼区間がないベンチの区間を、n からの二項区間で計算するのに使う。
+#    n がないベンチは区間を作れず、判定は「データ不足」になる。
 
 [benchmark.terminalbench_v4_0]
 name = "Terminal-Bench 4.0"
@@ -345,7 +345,7 @@ aa_release_since = "2026-07-01"
 
 # capability_margin_points は能力の許容幅の「下限」。役ごとの既定は、役の判定に使うベンチの分解能の最大値
 # (点数 0.5 のとき)を 0.5pt に切り上げた値と、この値の大きい方になる(#1150)。許容幅が分解能より狭いと、
-# 差が無くても「同等」と言えず、行の多くが「データ不足」になるため。速さは区間を持たないので、この値のまま。
+# 差がなくても「同等」と言えず、行の多くが「データ不足」になるため。速さは区間を持たないので、この値のまま。
 
 [equivalence]
 capability_margin_points = 5.0
@@ -374,19 +374,19 @@ benchmarks = ["terminalbench_v4_0", "scicode"]
 #   1. PR タイトルの conventional prefix(`prefixes`)。型の一覧は Conventional Commits 1.0.0
 #      (https://www.conventionalcommits.org/en/v1.0.0/、取得 2026-10-28)が `fix`・`feat` に加えて
 #      推奨する `build`・`chore`・`ci`・`docs`・`style`・`refactor`・`perf`・`test` に、`revert`
-#      (取り消し)と、慣用の別名(`feature`・`bugfix`・`hotfix`・`doc`・`tests`)を足したもの。
+#      (取り消し)と、慣用の別名(`feature`・`bugfix`・`hotfix`・`doc`・`tests`)を追加したもの。
 #      prefix は大文字小文字を区別せず、2 つの種類が同じ prefix を持つと読み込みで拒否する。
-#   2. prefix で決まらなかった PR(prefix が無い、または未知)だけ、変更ファイルの名前(`files`)。
+#   2. prefix で決まらなかった PR(prefix がない、または未知)だけ、変更ファイルの名前(`files`)。
 #      全ファイルが同じ 1 つの種類に当たるときだけ、その種類にする。混在・どれにも当たらない
-#      ファイルがある・取得に失敗したときは `other`。`dirs` が先(最も長い一致が勝つ)、無ければ拡張子。
+#      ファイルがある・取得に失敗したときは `other`。`dirs` が先(最も長い一致が勝つ)、なければ拡張子。
 #   3. どちらでも決まらなければ `other`。
 # fit = direct は、その仕事そのものを測っているベンチ。proxy は近い力を測っているだけの代理。
-# SWE-bench 系は、現行モデルに値のある行が無い(更新停止)ので載せられない。ベンチが空の種類は、
+# SWE-bench 系は、現行モデルに値のある行がない(更新停止)ので載せられない。ベンチが空の種類は、
 # 現行モデルに値のある公開ベンチで測れていない領域として、ページに帯で見せる。
 
 [category.feature]
 name = "機能追加"
-note = "既存の仕組みに機能を足す仕事。直接測るベンチは無く、端末での作業とコード生成を代理にする。"
+note = "既存の仕組みに機能を追加する仕事。直接測るベンチはなく、端末での作業とコード生成を代理にする。"
 prefixes = ["feat", "feature"]
 benchmarks = [
   { id = "terminalbench_v4_0", fit = "proxy" },
@@ -395,7 +395,7 @@ benchmarks = [
 
 [category.bugfix]
 name = "バグ修正"
-note = "不具合の原因を調べて直す仕事(取り消し `revert` も、壊れた変更を戻す修正として含める)。SWE-bench 系が直接のベンチだが現行モデルの行が無いので、代理にする。"
+note = "不具合の原因を調べて直す仕事(取り消し `revert` も、壊れた変更を戻す修正として含める)。SWE-bench 系が直接のベンチだが現行モデルの行がないので、代理にする。"
 prefixes = ["fix", "bugfix", "hotfix", "revert"]
 benchmarks = [
   { id = "terminalbench_v4_0", fit = "proxy" },
@@ -413,7 +413,7 @@ benchmarks = [
 
 [category.test]
 name = "テスト"
-note = "テストを足す・直す仕事。コード生成と端末での作業を代理にする。"
+note = "テストを追加する・直す仕事。コード生成と端末での作業を代理にする。"
 prefixes = ["test", "tests"]
 files = { dirs = ["tests/", "test/", "__tests__/", "spec/"] }
 benchmarks = [
@@ -430,14 +430,14 @@ benchmarks = [{ id = "terminalbench_v4_0", fit = "direct" }]
 
 [category.docs]
 name = "文書・設計"
-note = "文書や設計を書く仕事。文章を書く力を測る公開ベンチは無く、長い文脈の読解を代理にする。"
+note = "文書や設計を書く仕事。文章を書く力を測る公開ベンチはなく、長い文脈の読解を代理にする。"
 prefixes = ["docs", "doc"]
 files = { dirs = ["docs/", "doc/"], extensions = ["md", "rst", "adoc"] }
 benchmarks = [{ id = "lcr", fit = "proxy" }]
 
 [category.other]
 name = "その他"
-note = "prefix でも変更ファイルでも種類を決められなかった PR(prefix の無いタイトルで、変更ファイルが混在しているものなど)。"
+note = "prefix でも変更ファイルでも種類を決められなかった PR(prefix のないタイトルで、変更ファイルが混在しているものなど)。"
 
 # ------------------------------------------------- 純正ハーネスで測られた値
 # Terminal-Bench 公式の leaderboard にある、各社の純正ハーネス(Claude Code・Codex)での値。

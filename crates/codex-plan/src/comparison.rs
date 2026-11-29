@@ -234,7 +234,7 @@ fn display(value: &Value) -> String {
 }
 
 pub fn render(report: &Value) -> String {
-    let mut text = format!("モデル比較（公開情報取得 {}、直近{}暦日）\nAuto（実行／native Default）。承認方式とは別です。\n", catalog::retrieved(), report["days"]);
+    let mut text = format!("モデル比較(公開情報取得 {}、直近{}暦日)\nAuto(実行／native Default)。承認方式とは別です。\n", catalog::retrieved(), report["days"]);
     text.push_str("\nモデル | API context / 最大出力 | Codex既定 / 実効参考 | API $/MTok 入力 / 読取 / 書込短期 / 書込長期 / 出力 | credits/MTok 入力 / 読取 / 出力\n");
     if let Some(models) = report["reference_catalog"].as_array() {
         for m in models {
@@ -252,7 +252,7 @@ pub fn render(report: &Value) -> String {
                 "{}{} | {} / {} | {} / {} | {} / {} / {} / {} / {} | {} / {} / {}\n  {}\n",
                 display(&m["id"]),
                 if m["comparison_only"] == true {
-                    "（比較専用）"
+                    "(比較専用)"
                 } else {
                     ""
                 },
@@ -278,7 +278,7 @@ pub fn render(report: &Value) -> String {
             if let Some(sources) = m["sources"].as_array() {
                 for s in sources {
                     text.push_str(&format!(
-                        "  出典: {} — {}（公開 {} / 取得 {}）{}\n",
+                        "  出典: {} — {}(公開 {} / 取得 {}){}\n",
                         display(&s["author"]),
                         display(&s["title"]),
                         display(&s["published"]),
@@ -289,7 +289,7 @@ pub fn render(report: &Value) -> String {
             }
         }
     }
-    text.push_str("\nnative 選択可能モデル（掲載は推論成功の保証ではありません）\n");
+    text.push_str("\nnative 選択可能モデル(掲載は推論成功の保証ではありません)\n");
     if let Some(models) = report["native_models"].as_array() {
         for model in models {
             let id = model["model"].as_str().unwrap_or("unknown");
@@ -297,7 +297,7 @@ pub fn render(report: &Value) -> String {
                 "  {}{}\n",
                 clean(id),
                 if catalog::lookup(id).is_none() {
-                    " — 価格・仕様は不明（他世代から補完しない）"
+                    " — 価格・仕様は不明(他世代から補完しない)"
                 } else {
                     ""
                 }
@@ -318,7 +318,7 @@ pub fn render(report: &Value) -> String {
             }
         }
     }
-    text.push_str("\n履歴で観測したCodex実効context（設定・remote catalogで変わります）\n");
+    text.push_str("\n履歴で観測したCodex実効context(設定・remote catalogで変わります)\n");
     if contexts.is_empty() {
         text.push_str("  観測なし。現在の実効値は不明。\n");
     }
@@ -369,15 +369,15 @@ pub fn render(report: &Value) -> String {
     if let Some(groups) = report["same_token_scenarios_by_mode"].as_object() {
         for (mode, rows) in groups {
             text.push_str(&format!(
-                "\n{}: 同じトークン量なら（API相当額 範囲 / credits）\n",
+                "\n{}: 同じトークン量なら(API相当額 範囲 / credits)\n",
                 match mode.as_str() {
-                    "default" => "Auto（実行／native Default）",
+                    "default" => "Auto(実行／native Default)",
                     "plan" => "Plan",
                     _ => "帰属不明",
                 }
             ));
             let totals = &report["observed_token_totals_by_mode"][mode];
-            text.push_str(&format!("  観測{}request / 非読取入力（書込含む）{} / キャッシュ読取{} / 報告済み書込{} / 書込数不明{}request / 出力（推論含む）{}\n  観測モデル: {}\n",totals["requests"],totals["non_read_input_including_writes"],totals["cache_read"],totals["cache_write_reported"],totals["cache_write_count_unknown_requests"],totals["output_including_reasoning"],display(&totals["observed_models"])));
+            text.push_str(&format!("  観測{}request / 非読取入力(書込含む){} / キャッシュ読取{} / 報告済み書込{} / 書込数不明{}request / 出力(推論含む){}\n  観測モデル: {}\n",totals["requests"],totals["non_read_input_including_writes"],totals["cache_read"],totals["cache_write_reported"],totals["cache_write_count_unknown_requests"],totals["output_including_reasoning"],display(&totals["observed_models"])));
             for row in rows.as_array().unwrap() {
                 text.push_str(&format!(
                     "  {}: ${:.6}〜${:.6} / {}\n",
@@ -393,7 +393,7 @@ pub fn render(report: &Value) -> String {
             }
         }
     }
-    text.push_str("\n現在の利用枠（resetはUnix秒）\n");
+    text.push_str("\n現在の利用枠(resetはUnix秒)\n");
     text.push_str(&format!(
         "ordinaryUsageAllowed: {}\n",
         display(&report["rate_metadata"]["ordinaryUsageAllowed"])
@@ -416,7 +416,7 @@ pub fn render(report: &Value) -> String {
     }
     if let Some(estimates) = report["remaining_days"].as_array() {
         for e in estimates {
-            text.push_str(&format!("  {} / {}: 残り作業日数 {}（完了{}日、未完了{}、欠測{}、ゼロ{}、reset跨ぎ{}）\n    {}\n",display(&e["bucket"]),display(&e["window"]),display(&e["remaining_workdays_range"]),e["complete_observed_days"],e["incomplete_days"],e["missing_days"],e["zero_consumption_days"],e["reset_crossing_days"],display(&e["reason"])));
+            text.push_str(&format!("  {} / {}: 残り作業日数 {}(完了{}日、未完了{}、欠測{}、ゼロ{}、reset跨ぎ{})\n    {}\n",display(&e["bucket"]),display(&e["window"]),display(&e["remaining_workdays_range"]),e["complete_observed_days"],e["incomplete_days"],e["missing_days"],e["zero_consumption_days"],e["reset_crossing_days"],display(&e["reason"])));
         }
     }
     if report.get("experiment_arms").is_some() {

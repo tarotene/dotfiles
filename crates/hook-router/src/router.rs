@@ -160,7 +160,7 @@ fn to_reply(m: &Merged) -> Reply {
     }
 }
 
-/// Claude Code に返す JSON(整形して末尾に改行)。何も出すものが無ければ `None`。
+/// Claude Code に返す JSON(整形して末尾に改行)。何も出すものがなければ `None`。
 /// 出力の形は `Reply::render` が持つ。PostToolUse は判定を出さない。
 pub fn render(event: Event, m: &Merged) -> Option<String> {
     render_for(Agent::Claude, event, m)

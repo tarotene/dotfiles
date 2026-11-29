@@ -21,7 +21,7 @@ fn command_substitution(s: &str) -> String {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ToolCall {
     pub agent: Agent,
-    /// `jq -r '.tool_name // empty'`(Copilot は `.toolName`)。無ければ空文字。
+    /// `jq -r '.tool_name // empty'`(Copilot は `.toolName`)。なければ空文字。
     pub tool: String,
     /// stdin の JSON 全体(MCP の本文などを見るため)。
     pub raw: Value,
@@ -91,7 +91,7 @@ pub struct JqError;
 
 /// `$(jq -r '.a.b // empty' <<< "$json")` の結果。途中で null でも
 /// object でもない値を添字で引くと jq はエラー(`Err`)、`null`/`false`/
-/// 欠落は `Ok(None)`。コマンド置換なので末尾の改行は落とす。
+/// 欠落は `Ok(None)`。コマンド置換なので末尾の改行は除去する。
 pub fn jq_r_path(v: &Value, path: &[&str]) -> Result<Option<String>, JqError> {
     let mut cur = v;
     for k in path {

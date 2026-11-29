@@ -1,4 +1,4 @@
-# selftest "only-model": display_name が無ければ id
+# selftest "only-model": display_name がなければ id
 bin.name = "claude-statusline"
 stdin = '{"model":{"id":"sonnet"}}'
 status.code = 0

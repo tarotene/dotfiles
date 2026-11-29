@@ -118,7 +118,7 @@ fn the_tool_name_can_come_from_the_marker_file_and_is_required() {
             .output()
             .unwrap()
     };
-    // 名前が無い: 明示して止まる(通知には触れない)。
+    // 名前がない: 明示して止まる(通知には触れない)。
     let out = run(None);
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("通知ツールの名前が未設定"));

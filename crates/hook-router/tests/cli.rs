@@ -482,7 +482,7 @@ mod reply_coverage_through_the_router {
         let reason = denied(&out).expect("deny");
         assert!(reason.contains("get_thread"), "{reason}");
 
-        // get_thread の応答が保存される(PostToolUse。出力は無い)。
+        // get_thread の応答が保存される(PostToolUse。出力はない)。
         let out = run_in(home.path(), &[], &["post"], &post_get_thread());
         assert!(out.status.success());
         let t = store(home.path()).load_thread("gmail:t1").expect("saved");
@@ -528,7 +528,7 @@ mod reply_coverage_through_the_router {
     #[test]
     fn new_drafts_and_machines_without_the_marker_and_the_escape_hatch_are_left_alone() {
         let home = tempfile::tempdir().unwrap();
-        // 目印が無い機体では、返信でも何もしない。保存もしない。
+        // 目印がない機体では、返信でも何もしない。保存もしない。
         let out = run_in(home.path(), &[], &["pre"], &pre_create(Some("m1"), DRAFT));
         assert!(denied(&out).is_none());
         run_in(home.path(), &[], &["post"], &post_get_thread());
@@ -546,7 +546,7 @@ mod reply_coverage_through_the_router {
             &pre_create(Some("m1"), DRAFT),
         );
         assert!(denied(&out).is_none());
-        // 同じ呼び出しでも、逃げ道が無ければ拒否される(逃げ道が効いているのであって、素通りではない)。
+        // 同じ呼び出しでも、逃げ道がなければ拒否される(逃げ道が効いているのであって、素通りではない)。
         let out = run_in(home.path(), &[], &["pre"], &pre_create(Some("m1"), DRAFT));
         assert!(denied(&out).is_some());
     }

@@ -15,12 +15,12 @@ fn extends_has(config: &Value, needle: &str) -> bool {
     }
 }
 
-/// bash: `judge_renovate`。`preset` は extends に要る浮動参照
+/// bash: `judge_renovate`。`preset` は extends に必要な浮動参照
 /// (`Config::renovate_policy_preset`)。
 ///
 /// 適用可否は CI workflow の有無だけで決める。Renovate の `github-actions`
 /// マネージャは workflow の `uses:` を依存として更新するので、言語の
-/// manifest が無いリポジトリ(KiCad・試験対策・設定のみ・Typst)も対象になる。
+/// manifest がないリポジトリ(KiCad・試験対策・設定のみ・Typst)も対象になる。
 /// かつては manifest も要件にしていて、Actions だけが依存のリポジトリが
 /// `not-applicable` のまま ADR-568 D4(共通ポリシーの extends)の展開から漏れ、
 /// Actions のメジャー更新が人手待ちで滞留した(ADR-568 Amendment 2026-10-23)。
@@ -39,8 +39,8 @@ pub fn judge_renovate(gql: &RepoGql, preset: &str) -> Finding {
         return Finding::ok_or_drifted(vec!["renovate-config-missing".into()]);
     }
 
-    // #465: 設定はあるのに Renovate App が一度も動いた形跡が無い(Dependency
-    // Dashboard Issue が無い)サイレント失敗を検出する。App のインストール
+    // #465: 設定はあるのに Renovate App が一度も動いた形跡がない(Dependency
+    // Dashboard Issue がない)サイレント失敗を検出する。App のインストール
     // 範囲は gh の OAuth token では読めない(/user/installations は 403)ので
     // この代理指標を使う。Renovate の ensureDependencyDashboard() は schedule
     // を経ずに毎 run の末尾で無条件に呼ばれる(lib/workers/repository/index.ts、

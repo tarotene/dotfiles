@@ -15,7 +15,7 @@
 //!
 //! opus エイリアスの上書きだけが Fable を Plan 側に置く唯一の手段であり、同時にこの
 //! コマンドが存在する理由でもある — 上書きがあると `/model opus` は Opus に届かなく
-//! なり、Fable 自身のレート制限が尽きても帯域内の戻り道が無い。
+//! なり、Fable 自身のレート制限が尽きても帯域内の戻り道がない。
 //!
 //! `fallbackModel` はこの場合を覆わない(model_not_found / permission_denied /
 //! server_error / overload でだけ発火し、"Usage limit reached" は別経路 = 窓の
@@ -42,7 +42,7 @@
 //! 全体の根拠: docs/claude/opusplan-model-aliases.md
 //!
 //! bash 版との差分(意図的): `--selftest` は `tests/selftest.rs`(cargo test)へ移した。
-//! jq 依存は無くなり、settings.json のキー順は `json` モジュールが保つ。
+//! jq 依存はなくなり、settings.json のキー順は `json` モジュールが保つ。
 
 mod json;
 
@@ -194,7 +194,7 @@ impl Settings {
         }
     }
 
-    /// jq が失敗したときの bash は `set -e` で jq の終了コード 2 のまま落ちる。
+    /// jq が失敗したときの bash は `set -e` で jq の終了コード 2 のまま終了する。
     fn load(&self) -> Result<J, String> {
         let text = fs::read_to_string(&self.path)
             .map_err(|e| format!("jq: error: Could not open {}: {e}", self.path.display()))?;
@@ -435,7 +435,7 @@ fn apply_mode(st: &Settings, mode: &str, ids: &Ids) -> Applied {
             return Applied::Failed;
         }
     };
-    // `.env.X = v`: env が無ければ末尾に作る。
+    // `.env.X = v`: env がなければ末尾に作る。
     let mut env_pairs = match json::get(&J::Obj(pairs.clone()), "env") {
         None | Some(J::Null) => Vec::new(),
         Some(J::Obj(p)) => p.clone(),
@@ -616,7 +616,7 @@ pub fn run(args: &[String]) -> i32 {
     let catalog = match read_catalog() {
         Some(c) if !c.is_empty() => c,
         _ => {
-            // claude が無い、またはこのパターンがもう合わないバイナリ。settings.json は
+            // claude がない、またはこのパターンがもう合わないバイナリ。settings.json は
             // そのまま残す: 入っていないプログラムのための env は無害で、書きかけの
             // モデル設定は有害。
             warn("could not read the model catalog from the installed claude binary; leaving settings.json unchanged.");

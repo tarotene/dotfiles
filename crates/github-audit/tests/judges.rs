@@ -73,7 +73,7 @@ fn rulesets_direct() {
     );
 
     // 正規化後に一致すれば Quality の drift は出ない(Security/Workflow は
-    // 同名の live が無いので出る)。
+    // 同名の live がないので出る)。
     let ok = decl(quality("active"));
     let f = judge_rulesets(&gh, "ruleset-decl-test", true, &ok, &[], false);
     assert!(
@@ -119,7 +119,7 @@ fn rulesets_direct() {
         "bash#54: {f:?}"
     );
 
-    // job_names=[](PR がまだ無い)なら判定しない。
+    // job_names=[](PR がまだない)なら判定しない。
     let f = judge_rulesets(&gh, "ruleset-decl-test", true, &ok, &[], false);
     assert!(
         !f.missing
@@ -146,7 +146,7 @@ fn renovate_direct() {
         "",
     );
     assert_eq!(f.verdict, Verdict::Ok, "bash#57");
-    // #465: Dashboard Issue が一度も無い。
+    // #465: Dashboard Issue が一度もない。
     let f = r(
         r#"{"flakeNix": {"id": "x"}, "workflowsDir": {"entries": [{"name": "ci.yml"}]}, "renovateJson": {"text": "{\"extends\": [\"github>tarotene/dotfiles//renovate/policy\"]}"}, "renovateDashboard": {"totalCount": 0}}"#,
         "",
@@ -176,7 +176,7 @@ fn renovate_direct() {
         "",
     );
     assert_eq!(f.verdict, Verdict::Ok, "bash#61");
-    // D4: extends が無い。
+    // D4: extends がない。
     let f = r(
         r#"{"flakeNix": {"id": "x"}, "workflowsDir": {"entries": [{"name": "ci.yml"}]}, "renovateJson": {"text": "{}"}, "renovateDashboard": {"totalCount": 1}}"#,
         "",
@@ -215,7 +215,7 @@ fn renovate_direct() {
         "",
     );
     assert_eq!(f.verdict, Verdict::Ok, "bash#66");
-    // 適用可否は CI の有無だけ(ADR-568 Amendment 2026-10-23)。manifest が無くても、
+    // 適用可否は CI の有無だけ(ADR-568 Amendment 2026-10-23)。manifest がなくても、
     // CI があれば github-actions マネージャが対象にするので drift を判定する。
     let f = r(r#"{"flakeNix": {"id": "x"}}"#, "");
     assert_eq!(f.verdict, Verdict::NotApplicable, "bash#67");
@@ -698,8 +698,8 @@ fn workflows_direct() {
         json!({"workflowsDir": {"entries": [{"name": "ci.yml"}]}, "declCi": {"text": wf_incomplete_needs}}),
     ));
     assert!(f.has("ci-passed-needs-incomplete:b"), "bash#119: {f:?}");
-    // ADR-591 D1/D3: `if: always()` と失敗判定 step が無い ci-passed は、gate job が
-    // 落ちても緑になる(wf_incomplete_needs はどちらも持たない)。
+    // ADR-591 D1/D3: `if: always()` と失敗判定 step がない ci-passed は、gate job が
+    // 失敗しても緑になる(wf_incomplete_needs はどちらも持たない)。
     assert!(f.has("ci-passed-not-always"), "always: {f:?}");
     assert!(f.has("ci-passed-failure-step-missing"), "failstep: {f:?}");
 
@@ -766,7 +766,7 @@ fn workflows_direct() {
         !f.has("default-branch-run-failed:gone.yml"),
         "deleted workflow: {f:?}"
     );
-    // 既定ブランチの情報が無い(空・CI なし・取得失敗)なら、どちらも報告しない。
+    // 既定ブランチの情報がない(空・CI なし・取得失敗)なら、どちらも報告しない。
     let f = judge_workflows(
         &wf_dir(&[("ci.yml", wf_ok_ci), ("lint-extra.yml", on_pr_only)]),
         &canonical,
@@ -1089,7 +1089,7 @@ fn releaser_and_routines_direct() {
 
 /// `lang-ja` 宣言(docs/agents/lang-ja-declaration.md): 日本語が正本の README/
 /// CONTRIBUTING は、宣言があれば CJK の存在を drift にしない。宣言が嘘
-/// (README に CJK が無い)なら `lang-ja-stale` で検出する。
+/// (README に CJK がない)なら `lang-ja-stale` で検出する。
 /// bash 版 `scripts/github-audit --selftest` の同名ケースと対になる。
 #[test]
 fn charters_lang_ja() {
@@ -1116,7 +1116,7 @@ fn charters_lang_ja() {
         "{f:?}"
     );
 
-    // 宣言あり・README に CJK が無い → 宣言が嘘なので stale。
+    // 宣言あり・README に CJK がない → 宣言が嘘なので stale。
     let f = judge_charters("d", &s(&["automation", "lang-ja"]), &en);
     assert!(f.has("lang-ja-stale"), "{f:?}");
 
@@ -1125,7 +1125,7 @@ fn charters_lang_ja() {
     assert!(!f.has("lang-ja-stale"), "{f:?}");
 }
 
-/// banner 必須(ADR-0028 Amendment): 最初の `# ` 行より前に `<img` が無ければ
+/// banner 必須(ADR-0028 Amendment): 最初の `# ` 行より前に `<img` がなければ
 /// `readme-banner-missing`。bash 版 `scripts/github-audit --selftest` の同名ケースと対になる。
 #[test]
 fn charters_banner() {

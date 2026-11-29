@@ -13,7 +13,7 @@ pub fn get(name: &str) -> Option<&'static str> {
 - 不適合で破棄: 1 / 重複除去: 1 / 不正 severity: 0
 - carry-over: 未応答 0 / 未知 id 1
 
-## open set（ゲート対象）
+## open set(ゲート対象)
 
 ### [BLOCKER][TECHNICAL] Dup  Summary
 - id: R1-M-1 / 軸: IMPLEMENTATION
@@ -21,7 +21,7 @@ pub fn get(name: &str) -> Option<&'static str> {
 - 発生条件: 常に
 - 根拠: evidence.md:1
 
-### [MAJOR][NEEDS_DECISION] 人間の判断が要る
+### [MAJOR][NEEDS_DECISION] 人間の判断が必要
 - id: R1-M-3 / 軸: SCOPE
 - 失敗モード: 壊れる
 - 発生条件: 常に
@@ -29,7 +29,7 @@ pub fn get(name: &str) -> Option<&'static str> {
 
 ## 今ラウンドで解消 / 却下
 
-（なし）
+(なし)
 
 ## backlog (MINOR/NIT)
 
@@ -55,26 +55,26 @@ pub fn get(name: &str) -> Option<&'static str> {
 - 不適合で破棄: 0 / 重複除去: 0 / 不正 severity: 0
 - carry-over: 未応答 0 / 未知 id 0
 
-## open set（ゲート対象）
+## open set(ゲート対象)
 
-（なし）
+(なし)
 
 ## 今ラウンドで解消 / 却下
 
-（なし）
+(なし)
 
 ## backlog (MINOR/NIT)
 
-（なし）
+(なし)
 
 "####
         }
         "advisory_parallel_stderr" => {
-            r####"（注意: lens B が失敗したため残りの critic のみで判定しています）
+            r####"(注意: lens B が失敗したため残りの critic のみで判定しています)
 "####
         }
         "advisory_stderr" => {
-            r####"（注意: 必須フィールドが空の BLOCKER/MAJOR 1 件を破棄しました。open set に無い carry-over id 1 件を無視しました）
+            r####"(注意: 必須フィールドが空の BLOCKER/MAJOR 1 件を破棄しました。open set にない carry-over id 1 件を無視しました)
 "####
         }
         "backlog_r2" => {
@@ -91,7 +91,7 @@ pub fn get(name: &str) -> Option<&'static str> {
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "Copilot プランレビューの上限 (3 ラウンド) に到達しましたが、実装をブロックする指摘が 1 件未解消のまま残っています。\n\n追加のレビューは行いません。**AskUserQuestion で、この状態のまま実装に進んでよいか (GO / NO-GO) をユーザーに確認すること。** あなたの判断で未解消のまま進めてはならない。\n\n- GO なら、そのまま再度 ExitPlanMode を呼ぶ（次回は素通ります）。\n- NO-GO なら、ExitPlanMode を呼ばずにプランの修正を続けること。\n\n--- 未解消の指摘 ---\n\n### [BLOCKER][TECHNICAL] 前ラウンドの指摘\n- id: R1-A-1 / 軸: IMPLEMENTATION\n- 失敗モード: 壊れる\n- 発生条件: 常に\n- 根拠: a.sh:1\nMINOR/NIT は <DIR>/backlog/selftest-cap.md を参照。レビュー全文: <DIR>"
+    "permissionDecisionReason": "Copilot プランレビューの上限 (3 ラウンド) に到達しましたが、実装をブロックする指摘が 1 件未解消のまま残っています。\n\n追加のレビューは行いません。**AskUserQuestion で、この状態のまま実装に進んでよいか (GO / NO-GO) をユーザーに確認すること。** あなたの判断で未解消のまま進めてはならない。\n\n- GO なら、そのまま再度 ExitPlanMode を呼ぶ(次回は素通ります)。\n- NO-GO なら、ExitPlanMode を呼ばずにプランの修正を続けること。\n\n--- 未解消の指摘 ---\n\n### [BLOCKER][TECHNICAL] 前ラウンドの指摘\n- id: R1-A-1 / 軸: IMPLEMENTATION\n- 失敗モード: 壊れる\n- 発生条件: 常に\n- 根拠: a.sh:1\nMINOR/NIT は <DIR>/backlog/selftest-cap.md を参照。レビュー全文: <DIR>"
   }
 }
 "####
@@ -107,20 +107,20 @@ pub fn get(name: &str) -> Option<&'static str> {
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "Copilot プランレビューの最終ラウンド (closer) で改訂プランに対して再判定した結果、実装をブロックする指摘が 1 件未解消のまま残っています。\n\n追加のレビューは行いません。**AskUserQuestion で、この状態のまま実装に進んでよいか (GO / NO-GO) をユーザーに確認すること。** あなたの判断で未解消のまま進めてはならない。\n\n- GO なら、そのまま再度 ExitPlanMode を呼ぶ（次回は素通ります）。\n- NO-GO なら、ExitPlanMode を呼ばずにプランの修正を続けること。\n\n--- 未解消の指摘 ---\n\n### [BLOCKER][TECHNICAL] 前ラウンドの指摘\n- id: R1-A-1 / 軸: IMPLEMENTATION\n- **前ラウンドから未解消**\n- 失敗モード: 壊れる\n- 発生条件: 常に\n- 根拠: a.sh:1\nMINOR/NIT は <DIR>/backlog/selftest-closer-deny.md を参照。レビュー全文: <DIR>/<TS>-selftest.md"
+    "permissionDecisionReason": "Copilot プランレビューの最終ラウンド (closer) で改訂プランに対して再判定した結果、実装をブロックする指摘が 1 件未解消のまま残っています。\n\n追加のレビューは行いません。**AskUserQuestion で、この状態のまま実装に進んでよいか (GO / NO-GO) をユーザーに確認すること。** あなたの判断で未解消のまま進めてはならない。\n\n- GO なら、そのまま再度 ExitPlanMode を呼ぶ(次回は素通ります)。\n- NO-GO なら、ExitPlanMode を呼ばずにプランの修正を続けること。\n\n--- 未解消の指摘 ---\n\n### [BLOCKER][TECHNICAL] 前ラウンドの指摘\n- id: R1-A-1 / 軸: IMPLEMENTATION\n- **前ラウンドから未解消**\n- 失敗モード: 壊れる\n- 発生条件: 常に\n- 根拠: a.sh:1\nMINOR/NIT は <DIR>/backlog/selftest-closer-deny.md を参照。レビュー全文: <DIR>/<TS>-selftest.md"
   }
 }
 "####
         }
         "closer_pass" => {
             r####"{
-  "systemMessage": "Copilot プランレビュー: 前ラウンドの指摘はすべて解消 / 却下されました（closer ラウンド 3/3）。closer は carry-over 判定専用なので、新たに報告された BLOCKER/MAJOR 1 件（うち BLOCKER 0 件）は gate 対象にせず backlog に退避しました。実装前に <DIR>/backlog/selftest-closer-pass.md を確認してください。backlog は計 1 件。全文: <DIR>/<TS>-selftest.md"
+  "systemMessage": "Copilot プランレビュー: 前ラウンドの指摘はすべて解消 / 却下されました(closer ラウンド 3/3)。closer は carry-over 判定専用なので、新たに報告された BLOCKER/MAJOR 1 件(うち BLOCKER 0 件)は gate 対象にせず backlog に退避しました。実装前に <DIR>/backlog/selftest-closer-pass.md を確認してください。backlog は計 1 件。全文: <DIR>/<TS>-selftest.md"
 }
 "####
         }
         "critics_failed" => {
             r####"{
-  "systemMessage": "Copilot プランレビュー: 実行に失敗しました（タイムアウト 20s・未ログイン・ネットワーク等）。fail-open で通過させます。ラウンドは消費していません。"
+  "systemMessage": "Copilot プランレビュー: 実行に失敗しました(タイムアウト 20s・未ログイン・ネットワーク等)。fail-open で通過させます。ラウンドは消費していません。"
 }
 "####
         }
@@ -140,7 +140,7 @@ pub fn get(name: &str) -> Option<&'static str> {
 - 不適合で破棄: 0 / 重複除去: 0 / 不正 severity: 0
 - carry-over: 未応答 0 / 未知 id 0
 
-## open set（ゲート対象）
+## open set(ゲート対象)
 
 ### [BLOCKER][TECHNICAL] 前ラウンドの指摘
 - id: R1-A-1 / 軸: IMPLEMENTATION
@@ -151,7 +151,7 @@ pub fn get(name: &str) -> Option<&'static str> {
 
 ## 今ラウンドで解消 / 却下
 
-（なし）
+(なし)
 
 ## backlog (MINOR/NIT)
 
@@ -167,7 +167,7 @@ pub fn get(name: &str) -> Option<&'static str> {
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "Copilot によるプランレビューの結果、実装をブロックする指摘が 1 件あります（ラウンド 1/1、新規 1 件 / 前ラウンドから未解消 0 件）。\n\n対応の方針:\n\n- **BLOCKER / MAJOR だけが対応対象**です。MINOR/NIT は <DIR>/backlog/selftest-max1.md に退避済みで、いま直す必要はありません。\n- [TECHNICAL] の指摘: リポジトリ等の証拠で検証し、妥当なら反映してください。**反証できた指摘は、反証の根拠をプランに明記して却下してよい**（却下は正当な帰結です）。\n- [NEEDS_DECISION] の指摘: 勝手に採否を判断してプランに反映してはいけません。レビュアーの意見はユーザーの決定ではありません。必ず AskUserQuestion でユーザーに論点と選択肢（あなたの推奨付き）を提示し、回答を得てから修正してください。\n- 「もっと良いプランが存在する」ことは指摘理由になりません。任意の改善提案として書かれているものがあれば無視してよい。\n\n対応が済んでから再度 ExitPlanMode を呼んでください。次のラウンドでは、ここに挙がった各指摘が解消されたか / 反証されたか / 未解消かが判定されます。\n\n--- 未解消の指摘 ---\n\n### [BLOCKER][TECHNICAL] lens M の指摘\n- id: R1-M-1 / 軸: IMPLEMENTATION\n- 失敗モード: 壊れる\n- 発生条件: 常に\n- 根拠: evidence.md:1\nレビュー全文: <DIR>/<TS>-selftest.md"
+    "permissionDecisionReason": "Copilot によるプランレビューの結果、実装をブロックする指摘が 1 件あります(ラウンド 1/1、新規 1 件 / 前ラウンドから未解消 0 件)。\n\n対応の方針:\n\n- **BLOCKER / MAJOR だけが対応対象**です。MINOR/NIT は <DIR>/backlog/selftest-max1.md に退避済みで、いま直す必要はありません。\n- [TECHNICAL] の指摘: リポジトリ等の証拠で検証し、妥当なら反映してください。**反証できた指摘は、反証の根拠をプランに明記して却下してよい**(却下は正当な帰結です)。\n- [NEEDS_DECISION] の指摘: 勝手に採否を判断してプランに反映してはいけません。レビュアーの意見はユーザーの決定ではありません。必ず AskUserQuestion でユーザーに論点と選択肢(あなたの推奨付き)を提示し、回答を得てから修正してください。\n- 「もっと良いプランが存在する」ことは指摘理由になりません。任意の改善提案として書かれているものがあれば無視してよい。\n\n対応が済んでから再度 ExitPlanMode を呼んでください。次のラウンドでは、ここに挙がった各指摘が解消されたか / 反証されたか / 未解消かが判定されます。\n\n--- 未解消の指摘 ---\n\n### [BLOCKER][TECHNICAL] lens M の指摘\n- id: R1-M-1 / 軸: IMPLEMENTATION\n- 失敗モード: 壊れる\n- 発生条件: 常に\n- 根拠: evidence.md:1\nレビュー全文: <DIR>/<TS>-selftest.md"
   }
 }
 "####
@@ -198,9 +198,9 @@ pub fn get(name: &str) -> Option<&'static str> {
             r####"あなたはシニアエンジニアとして、AI コーディングエージェント (Claude) が書いた実装プランをレビューする。
 
 プラン本文: <DIR>/.plan.<RND>.md を読むこと。
-作業ディレクトリは対象リポジトリである。プランの前提（ファイル・関数・設定の存在、既存パターンとの整合）を read-only で自由に探索して検証してよい。
-プランが他のリポジトリやディレクトリ（例: ~/.ghr/github.com/ 配下の別リポジトリ、$HOME 直下の設定ファイル）を参照している場合は、それらも read-only で探索して検証してよい。ただしプランが参照していない場所の探索に迷い込まないこと。
-ネットワークアクセスはできない。外部事実（API 仕様・ライブラリのバージョン・公式推奨）は、プランまたはリポジトリに記録された根拠だけで判定し、追加の web 検索は行わないこと。
+作業ディレクトリは対象リポジトリである。プランの前提(ファイル・関数・設定の存在、既存パターンとの整合)を read-only で自由に探索して検証してよい。
+プランが他のリポジトリやディレクトリ(例: ~/.ghr/github.com/ 配下の別リポジトリ、$HOME 直下の設定ファイル)を参照している場合は、それらも read-only で探索して検証してよい。ただしプランが参照していない場所の探索に迷い込まないこと。
+ネットワークアクセスはできない。外部事実(API 仕様・ライブラリのバージョン・公式推奨)は、プランまたはリポジトリに記録された根拠だけで判定し、追加の web 検索は行わないこと。
 
 ## 受入基準
 
@@ -220,7 +220,7 @@ pub fn get(name: &str) -> Option<&'static str> {
 報告するのは、実装をブロックする問題だけである。
 
 報告してはいけない:
-  - 同等な代替設計（どちらでも成立する設計上の選択）
+  - 同等な代替設計(どちらでも成立する設計上の選択)
   - 将来の拡張案・任意の改善提案
   - スタイル・命名・体裁の好み
   - 「〜した方がよい」で終わり、具体的な失敗を示せないもの
@@ -251,7 +251,7 @@ BLOCKER と MAJOR だけがプラン修正を要求する。確信が持てな�
   readiness_axis  その指摘が壊す軸 (REQUIREMENTS / SCOPE / IMPLEMENTATION / VERIFICATION / NONE)
 
 これらを具体的に埋められない指摘は報告しないこと。空文字や「不明」で埋めた BLOCKER /
-MAJOR は機械的に破棄される（黙って通過扱いになる）。
+MAJOR は機械的に破棄される(黙って通過扱いになる)。
 
 ## readiness
 
@@ -263,7 +263,7 @@ readiness の 4 boolean を出すこと。false にした軸は必ず BLOCKER �
 最終メッセージは以下の JSON にちょうど一致する 1 オブジェクトだけにすること。
 コードフェンス(```)・前置き・要約・末尾のコメントは一切出力しない。
 キーの過不足・型不一致・enum 外の値は機械的に破棄され、critic failure として
-扱われる（黙って通過にはならないが、その critic の指摘は今ラウンドで失われる）。
+扱われる(黙って通過にはならないが、その critic の指摘は今ラウンドで失われる)。
 
   {
     "readiness": {
@@ -303,7 +303,7 @@ readiness の 4 boolean を出すこと。false にした軸は必ず BLOCKER �
   - `差分: 異なる` の理由が成立するか。単なる好みの言い換えではないか
   - `先行例なし:` の探索範囲が、その設計判断の重要度に見合っているか
   - 節に載っていない非自明な設計判断が、プランの他所に紛れていないか
-  - 画面の面に触れるプランの `構造:` の行が、軸の値と整合するか(語彙は
+  - 画面に触れるプランの `構造:` の行が、軸の値と整合するか(語彙は
     config/web/structures.toml)。既定の `step` から外れる理由が成立するか
 
 さらに技術・仕組みの選択(ツール・ライブラリの採否、hook/skill の要否)を
@@ -334,9 +334,9 @@ readiness の 4 boolean を出すこと。false にした軸は必ず BLOCKER �
             r####"あなたはシニアエンジニアとして、AI コーディングエージェント (Claude) が書いた実装プランをレビューする。
 
 プラン本文: <DIR>/.plan.<RND>.md を読むこと。
-作業ディレクトリは対象リポジトリである。プランの前提（ファイル・関数・設定の存在、既存パターンとの整合）を read-only で自由に探索して検証してよい。
-プランが他のリポジトリやディレクトリ（例: ~/.ghr/github.com/ 配下の別リポジトリ、$HOME 直下の設定ファイル）を参照している場合は、それらも read-only で探索して検証してよい。ただしプランが参照していない場所の探索に迷い込まないこと。
-ネットワークアクセスはできない。外部事実（API 仕様・ライブラリのバージョン・公式推奨）は、プランまたはリポジトリに記録された根拠だけで判定し、追加の web 検索は行わないこと。
+作業ディレクトリは対象リポジトリである。プランの前提(ファイル・関数・設定の存在、既存パターンとの整合)を read-only で自由に探索して検証してよい。
+プランが他のリポジトリやディレクトリ(例: ~/.ghr/github.com/ 配下の別リポジトリ、$HOME 直下の設定ファイル)を参照している場合は、それらも read-only で探索して検証してよい。ただしプランが参照していない場所の探索に迷い込まないこと。
+ネットワークアクセスはできない。外部事実(API 仕様・ライブラリのバージョン・公式推奨)は、プランまたはリポジトリに記録された根拠だけで判定し、追加の web 検索は行わないこと。
 
 ## 受入基準
 
@@ -356,7 +356,7 @@ readiness の 4 boolean を出すこと。false にした軸は必ず BLOCKER �
 報告するのは、実装をブロックする問題だけである。
 
 報告してはいけない:
-  - 同等な代替設計（どちらでも成立する設計上の選択）
+  - 同等な代替設計(どちらでも成立する設計上の選択)
   - 将来の拡張案・任意の改善提案
   - スタイル・命名・体裁の好み
   - 「〜した方がよい」で終わり、具体的な失敗を示せないもの
@@ -387,7 +387,7 @@ BLOCKER と MAJOR だけがプラン修正を要求する。確信が持てな�
   readiness_axis  その指摘が壊す軸 (REQUIREMENTS / SCOPE / IMPLEMENTATION / VERIFICATION / NONE)
 
 これらを具体的に埋められない指摘は報告しないこと。空文字や「不明」で埋めた BLOCKER /
-MAJOR は機械的に破棄される（黙って通過扱いになる）。
+MAJOR は機械的に破棄される(黙って通過扱いになる)。
 
 ## readiness
 
@@ -399,7 +399,7 @@ readiness の 4 boolean を出すこと。false にした軸は必ず BLOCKER �
 最終メッセージは以下の JSON にちょうど一致する 1 オブジェクトだけにすること。
 コードフェンス(```)・前置き・要約・末尾のコメントは一切出力しない。
 キーの過不足・型不一致・enum 外の値は機械的に破棄され、critic failure として
-扱われる（黙って通過にはならないが、その critic の指摘は今ラウンドで失われる）。
+扱われる(黙って通過にはならないが、その critic の指摘は今ラウンドで失われる)。
 
   {
     "readiness": {
@@ -433,13 +433,13 @@ adversarial に見る。「このプランを実装した結果、何が壊れ�
 
 新しい観点を無理に増やす必要はない。ブロックすべき問題がなければ findings は空配列でよい。
 
-## carry-over（前ラウンドからの未解決指摘）
+## carry-over(前ラウンドからの未解決指摘)
 
 以下は前ラウンドでブロック要因と判定された指摘である。改訂されたプランを読み、
 **各 id について carryover に必ず 1 件返すこと**。
 
-  RESOLVED         改訂プランで解消された（rationale にプランのどこで解消されたかを書く）
-  REFUTED_BY_PLAN  プランに書かれた反証が妥当で、指摘自体が誤りだった（rationale に理由）
+  RESOLVED         改訂プランで解消された(rationale にプランのどこで解消されたかを書く)
+  REFUTED_BY_PLAN  プランに書かれた反証が妥当で、指摘自体が誤りだった(rationale に理由)
   UNRESOLVED       まだ解消していない
 
 判定を落とした id は保守的に UNRESOLVED として扱われる。落としても通過はしない。
@@ -450,7 +450,7 @@ adversarial に見る。「このプランを実装した結果、何が壊れ�
 
   - 行番号の一致で照合するな。記述内容で照合せよ
   - 前ラウンドの根拠が指していた記述が現行プランに存在しないなら、その指摘は
-    RESOLVED（書き換えで解消された）または REFUTED_BY_PLAN と判定せよ。
+    RESOLVED(書き換えで解消された)または REFUTED_BY_PLAN と判定せよ。
     存在しない記述を根拠に UNRESOLVED を返してはならない
 
 - id: R1-A-1 [BLOCKER] lens A の指摘
@@ -461,9 +461,9 @@ adversarial に見る。「このプランを実装した結果、何が壊れ�
             r####"あなたはシニアエンジニアとして、AI コーディングエージェント (Claude) が書いた実装プランをレビューする。
 
 プラン本文: <DIR>/.plan.<RND>.md を読むこと。
-作業ディレクトリは対象リポジトリである。プランの前提（ファイル・関数・設定の存在、既存パターンとの整合）を read-only で自由に探索して検証してよい。
-プランが他のリポジトリやディレクトリ（例: ~/.ghr/github.com/ 配下の別リポジトリ、$HOME 直下の設定ファイル）を参照している場合は、それらも read-only で探索して検証してよい。ただしプランが参照していない場所の探索に迷い込まないこと。
-ネットワークアクセスはできない。外部事実（API 仕様・ライブラリのバージョン・公式推奨）は、プランまたはリポジトリに記録された根拠だけで判定し、追加の web 検索は行わないこと。
+作業ディレクトリは対象リポジトリである。プランの前提(ファイル・関数・設定の存在、既存パターンとの整合)を read-only で自由に探索して検証してよい。
+プランが他のリポジトリやディレクトリ(例: ~/.ghr/github.com/ 配下の別リポジトリ、$HOME 直下の設定ファイル)を参照している場合は、それらも read-only で探索して検証してよい。ただしプランが参照していない場所の探索に迷い込まないこと。
+ネットワークアクセスはできない。外部事実(API 仕様・ライブラリのバージョン・公式推奨)は、プランまたはリポジトリに記録された根拠だけで判定し、追加の web 検索は行わないこと。
 
 ## 受入基準
 
@@ -483,7 +483,7 @@ adversarial に見る。「このプランを実装した結果、何が壊れ�
 報告するのは、実装をブロックする問題だけである。
 
 報告してはいけない:
-  - 同等な代替設計（どちらでも成立する設計上の選択）
+  - 同等な代替設計(どちらでも成立する設計上の選択)
   - 将来の拡張案・任意の改善提案
   - スタイル・命名・体裁の好み
   - 「〜した方がよい」で終わり、具体的な失敗を示せないもの
@@ -514,7 +514,7 @@ BLOCKER と MAJOR だけがプラン修正を要求する。確信が持てな�
   readiness_axis  その指摘が壊す軸 (REQUIREMENTS / SCOPE / IMPLEMENTATION / VERIFICATION / NONE)
 
 これらを具体的に埋められない指摘は報告しないこと。空文字や「不明」で埋めた BLOCKER /
-MAJOR は機械的に破棄される（黙って通過扱いになる）。
+MAJOR は機械的に破棄される(黙って通過扱いになる)。
 
 ## readiness
 
@@ -526,7 +526,7 @@ readiness の 4 boolean を出すこと。false にした軸は必ず BLOCKER �
 最終メッセージは以下の JSON にちょうど一致する 1 オブジェクトだけにすること。
 コードフェンス(```)・前置き・要約・末尾のコメントは一切出力しない。
 キーの過不足・型不一致・enum 外の値は機械的に破棄され、critic failure として
-扱われる（黙って通過にはならないが、その critic の指摘は今ラウンドで失われる）。
+扱われる(黙って通過にはならないが、その critic の指摘は今ラウンドで失われる)。
 
   {
     "readiness": {
@@ -561,13 +561,13 @@ readiness の 4 boolean を出すこと。false にした軸は必ず BLOCKER �
 
 carry-over の判定精度がこのラウンドの唯一の成果物である。
 
-## carry-over（前ラウンドからの未解決指摘）
+## carry-over(前ラウンドからの未解決指摘)
 
 以下は前ラウンドでブロック要因と判定された指摘である。改訂されたプランを読み、
 **各 id について carryover に必ず 1 件返すこと**。
 
-  RESOLVED         改訂プランで解消された（rationale にプランのどこで解消されたかを書く）
-  REFUTED_BY_PLAN  プランに書かれた反証が妥当で、指摘自体が誤りだった（rationale に理由）
+  RESOLVED         改訂プランで解消された(rationale にプランのどこで解消されたかを書く)
+  REFUTED_BY_PLAN  プランに書かれた反証が妥当で、指摘自体が誤りだった(rationale に理由)
   UNRESOLVED       まだ解消していない
 
 判定を落とした id は保守的に UNRESOLVED として扱われる。落としても通過はしない。
@@ -578,7 +578,7 @@ carry-over の判定精度がこのラウンドの唯一の成果物である。
 
   - 行番号の一致で照合するな。記述内容で照合せよ
   - 前ラウンドの根拠が指していた記述が現行プランに存在しないなら、その指摘は
-    RESOLVED（書き換えで解消された）または REFUTED_BY_PLAN と判定せよ。
+    RESOLVED(書き換えで解消された)または REFUTED_BY_PLAN と判定せよ。
     存在しない記述を根拠に UNRESOLVED を返してはならない
 
 - id: R1-A-1 [BLOCKER] 前ラウンドの指摘
@@ -590,7 +590,7 @@ carry-over の判定精度がこのラウンドの唯一の成果物である。
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "Copilot によるプランレビューの結果、実装をブロックする指摘が 1 件あります（ラウンド 1/3、新規 1 件 / 前ラウンドから未解消 0 件）。\n\n対応の方針:\n\n- **BLOCKER / MAJOR だけが対応対象**です。MINOR/NIT は <DIR>/backlog/selftest-parallel.md に退避済みで、いま直す必要はありません。\n- [TECHNICAL] の指摘: リポジトリ等の証拠で検証し、妥当なら反映してください。**反証できた指摘は、反証の根拠をプランに明記して却下してよい**（却下は正当な帰結です）。\n- [NEEDS_DECISION] の指摘: 勝手に採否を判断してプランに反映してはいけません。レビュアーの意見はユーザーの決定ではありません。必ず AskUserQuestion でユーザーに論点と選択肢（あなたの推奨付き）を提示し、回答を得てから修正してください。\n- 「もっと良いプランが存在する」ことは指摘理由になりません。任意の改善提案として書かれているものがあれば無視してよい。\n\n対応が済んでから再度 ExitPlanMode を呼んでください。次のラウンドでは、ここに挙がった各指摘が解消されたか / 反証されたか / 未解消かが判定されます。\n\n（注意: lens B が失敗したため残りの critic のみで判定しました）\n\n--- 未解消の指摘 ---\n\n### [BLOCKER][TECHNICAL] lens A の指摘\n- id: R1-A-1 / 軸: IMPLEMENTATION\n- 失敗モード: 壊れる\n- 発生条件: 常に\n- 根拠: evidence.md:1\nレビュー全文: <DIR>/<TS>-selftest.md"
+    "permissionDecisionReason": "Copilot によるプランレビューの結果、実装をブロックする指摘が 1 件あります(ラウンド 1/3、新規 1 件 / 前ラウンドから未解消 0 件)。\n\n対応の方針:\n\n- **BLOCKER / MAJOR だけが対応対象**です。MINOR/NIT は <DIR>/backlog/selftest-parallel.md に退避済みで、いま直す必要はありません。\n- [TECHNICAL] の指摘: リポジトリ等の証拠で検証し、妥当なら反映してください。**反証できた指摘は、反証の根拠をプランに明記して却下してよい**(却下は正当な帰結です)。\n- [NEEDS_DECISION] の指摘: 勝手に採否を判断してプランに反映してはいけません。レビュアーの意見はユーザーの決定ではありません。必ず AskUserQuestion でユーザーに論点と選択肢(あなたの推奨付き)を提示し、回答を得てから修正してください。\n- 「もっと良いプランが存在する」ことは指摘理由になりません。任意の改善提案として書かれているものがあれば無視してよい。\n\n対応が済んでから再度 ExitPlanMode を呼んでください。次のラウンドでは、ここに挙がった各指摘が解消されたか / 反証されたか / 未解消かが判定されます。\n\n(注意: lens B が失敗したため残りの critic のみで判定しました)\n\n--- 未解消の指摘 ---\n\n### [BLOCKER][TECHNICAL] lens A の指摘\n- id: R1-A-1 / 軸: IMPLEMENTATION\n- 失敗モード: 壊れる\n- 発生条件: 常に\n- 根拠: evidence.md:1\nレビュー全文: <DIR>/<TS>-selftest.md"
   }
 }
 "####
@@ -600,14 +600,14 @@ carry-over の判定精度がこのラウンドの唯一の成果物である。
   "hookSpecificOutput": {
     "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "Copilot によるプランレビューの結果、実装をブロックする指摘が 1 件あります（ラウンド 2/3、新規 0 件 / 前ラウンドから未解消 1 件）。\n\n対応の方針:\n\n- **BLOCKER / MAJOR だけが対応対象**です。MINOR/NIT は <DIR>/backlog/selftest-r2.md に退避済みで、いま直す必要はありません。\n- [TECHNICAL] の指摘: リポジトリ等の証拠で検証し、妥当なら反映してください。**反証できた指摘は、反証の根拠をプランに明記して却下してよい**（却下は正当な帰結です）。\n- [NEEDS_DECISION] の指摘: 勝手に採否を判断してプランに反映してはいけません。レビュアーの意見はユーザーの決定ではありません。必ず AskUserQuestion でユーザーに論点と選択肢（あなたの推奨付き）を提示し、回答を得てから修正してください。\n- 「もっと良いプランが存在する」ことは指摘理由になりません。任意の改善提案として書かれているものがあれば無視してよい。\n\n対応が済んでから再度 ExitPlanMode を呼んでください。次のラウンドでは、ここに挙がった各指摘が解消されたか / 反証されたか / 未解消かが判定されます。\n\n--- 未解消の指摘 ---\n\n### [BLOCKER][TECHNICAL] 前ラウンドの指摘\n- id: R1-A-1 / 軸: IMPLEMENTATION\n- **前ラウンドから未解消**\n- 失敗モード: 壊れる\n- 発生条件: 常に\n- 根拠: a.sh:1\nレビュー全文: <DIR>/<TS>-selftest.md"
+    "permissionDecisionReason": "Copilot によるプランレビューの結果、実装をブロックする指摘が 1 件あります(ラウンド 2/3、新規 0 件 / 前ラウンドから未解消 1 件)。\n\n対応の方針:\n\n- **BLOCKER / MAJOR だけが対応対象**です。MINOR/NIT は <DIR>/backlog/selftest-r2.md に退避済みで、いま直す必要はありません。\n- [TECHNICAL] の指摘: リポジトリ等の証拠で検証し、妥当なら反映してください。**反証できた指摘は、反証の根拠をプランに明記して却下してよい**(却下は正当な帰結です)。\n- [NEEDS_DECISION] の指摘: 勝手に採否を判断してプランに反映してはいけません。レビュアーの意見はユーザーの決定ではありません。必ず AskUserQuestion でユーザーに論点と選択肢(あなたの推奨付き)を提示し、回答を得てから修正してください。\n- 「もっと良いプランが存在する」ことは指摘理由になりません。任意の改善提案として書かれているものがあれば無視してよい。\n\n対応が済んでから再度 ExitPlanMode を呼んでください。次のラウンドでは、ここに挙がった各指摘が解消されたか / 反証されたか / 未解消かが判定されます。\n\n--- 未解消の指摘 ---\n\n### [BLOCKER][TECHNICAL] 前ラウンドの指摘\n- id: R1-A-1 / 軸: IMPLEMENTATION\n- **前ラウンドから未解消**\n- 失敗モード: 壊れる\n- 発生条件: 常に\n- 根拠: a.sh:1\nレビュー全文: <DIR>/<TS>-selftest.md"
   }
 }
 "####
         }
         "round2_pass" => {
             r####"{
-  "systemMessage": "Copilot プランレビュー: 実装をブロックする指摘はありません（ラウンド 2/3）。MINOR/NIT 0 件は <DIR>/backlog/selftest-parallel.md に退避しました。全文: <DIR>/<TS>-selftest.md"
+  "systemMessage": "Copilot プランレビュー: 実装をブロックする指摘はありません(ラウンド 2/3)。MINOR/NIT 0 件は <DIR>/backlog/selftest-parallel.md に退避しました。全文: <DIR>/<TS>-selftest.md"
 }
 "####
         }

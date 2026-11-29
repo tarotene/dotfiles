@@ -10,7 +10,7 @@ use agent_session::{Agent, Decision, HookEvent, PermissionDecision, Reply};
 use serde_json::Value;
 use std::time::Duration;
 
-/// 正規化した入力のイベント(`hook_event_name`)。agy に無い・読めないイベントは `None`。
+/// 正規化した入力のイベント(`hook_event_name`)。agy にない・読めないイベントは `None`。
 fn event_of(normalized: &Value) -> Option<HookEvent> {
     match normalized.get("hook_event_name")?.as_str()? {
         "PreToolUse" => Some(HookEvent::PreToolUse),
@@ -26,7 +26,7 @@ fn event_of(normalized: &Value) -> Option<HookEvent> {
 /// agy の入力を Claude の形に直して `sh -c <command>` の標準入力に渡し、標準出力を agy の形にする。
 /// 終了コード 2(Claude の「止める」)は、PreToolUse と Stop では deny・continue として扱う。
 /// command が起動できない・時間を越えたときは、何も言わない(fail-open。`hook-router` の他の経路と同じ)。
-/// agy が知らないイベントには、空の JSON を返す。
+/// agy の未知のイベントには、空の JSON を返す。
 pub fn wrap(command: &str, raw: &str, limit: Duration) -> String {
     let normalized = agent_session::antigravity::normalize(raw);
     let value: Value = serde_json::from_str(&normalized).unwrap_or(Value::Null);

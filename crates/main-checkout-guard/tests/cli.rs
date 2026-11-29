@@ -1,4 +1,4 @@
-//! 実バイナリ越しの検証: stdin JSON → stdout JSON。一時 repo と linked
+//! 実バイナリ越しの検証: stdin JSON → stdout JSON。一時リポジトリと linked
 //! worktree を作り、deny/allow の境界と Stop の事後検出を見る。
 
 use serde_json::{json, Value};
@@ -260,7 +260,7 @@ fn read_only_touch_then_foreign_rebase_does_not_block() {
     assert_eq!(run(&f, "stop", &stop(&f.linked, false)), "");
 }
 
-/// 対照: 同じ非 fast-forward でも、書きうる操作(許可リストに無い Bash)で触れた
+/// 対照: 同じ非 fast-forward でも、書き得る操作(許可リストにない Bash)で触れた
 /// checkout なら、従来どおり block する。
 #[test]
 fn may_write_touch_then_non_ff_move_still_blocks() {
@@ -281,7 +281,7 @@ fn may_write_touch_then_non_ff_move_still_blocks() {
     assert!(v["reason"].as_str().unwrap().contains("not a fast-forward"));
 }
 
-/// 読み取りで記録した後に書きうる操作で触れたら、その時点の状態を基準に取り直す。
+/// 読み取りで記録した後に書き得る操作で触れたら、その時点の状態を基準に取り直す。
 /// それ以前の(別セッションによる)移動は報告せず、以後の移動だけを block する。
 #[test]
 fn upgrade_to_may_write_rebases_the_baseline() {
@@ -293,13 +293,13 @@ fn upgrade_to_may_write_rebases_the_baseline() {
         &f.main,
         &["commit", "-q", "--amend", "-m", "init (rebased)"],
     );
-    // その後に、書きうる操作で触れた(基準を取り直す)。
+    // その後に、書き得る操作で触れた(基準を取り直す)。
     run(
         &f,
         "pre",
         &bash(&format!("sed -i s/a/b/ {m}/a.txt"), &f.linked),
     );
-    // 書きうる操作のあとは、動いていない: 何も出ない。
+    // 書き得る操作のあとは、動いていない: 何も出ない。
     assert_eq!(run(&f, "stop", &stop(&f.linked, false)), "");
     // 以後の変更(迂回の書き込み)は block する。
     std::fs::write(f.main.join("a.txt"), "changed\n").unwrap();
@@ -307,7 +307,7 @@ fn upgrade_to_may_write_rebases_the_baseline() {
     assert!(out.contains("\"decision\": \"block\""), "{out}");
 }
 
-/// 後方互換: 列が無い旧い書式の baseline 行は、書きうる操作で触れたものとして読み、
+/// 後方互換: 列がない古い書式の baseline 行は、書き得る操作で触れたものとして読み、
 /// 従来どおり block する。
 #[test]
 fn legacy_five_column_ledger_line_still_blocks() {
@@ -323,7 +323,7 @@ fn legacy_five_column_ledger_line_still_blocks() {
             .stdout,
     )
     .unwrap();
-    // status_hash が現在と食い違う(= 作業ツリーが変わった)旧い書式の行。
+    // status_hash が現在と食い違う(= 作業ツリーが変わった)古い書式の行。
     let line = format!("{}\tmain\t{}\t1\t1\n", f.main.display(), sha.trim());
     std::fs::write(f.state.join("s1.baseline"), line).unwrap();
     let out = run(&f, "stop", &stop(&f.linked, false));
@@ -363,7 +363,7 @@ fn already_collapsed_checkout_warns_but_never_blocks() {
 }
 
 /// #845: `git clone --branch gh-pages --depth 5 ... /tmp/x` のような使い捨ての clone
-/// (`origin/HEAD` が無く、既定ブランチが分からない。既定ブランチ以外にいる)は、
+/// (`origin/HEAD` がなく、既定ブランチが分からない。既定ブランチ以外にいる)は、
 /// 「既定ブランチで clean でない」という助言の前提に当たらない。助言は出さない。
 #[test]
 fn scratch_clone_off_default_without_origin_head_gets_no_advice() {

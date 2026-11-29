@@ -1,5 +1,5 @@
 //! `config/claude/hooks/issue-index.sh --selftest` の全ケースを、実際の一時 git
-//! repo と gh スタブで再現する統合テスト(#413、docs/rust-migration.md の段 1-2)。
+//! リポジトリと gh スタブで再現する統合テスト(#413、docs/rust-migration.md の段 1-2)。
 //!
 //! テスト対象は、cargo がビルドした bin(Rust 版)。
 //! 各ケースの stdout / stderr は `tests/expected/` のバイト列と完全一致させる
@@ -110,7 +110,7 @@ impl Fx {
         self.dir.path().join(rel)
     }
 
-    /// github remote 付き(または任意の remote 付き)の git repo を作る。
+    /// github remote 付き(または任意の remote 付き)の git リポジトリを作る。
     fn repo(&self, rel: &str, remote: Option<&str>) -> PathBuf {
         let r = self.p(rel);
         std::fs::create_dir_all(&r).unwrap();
@@ -127,7 +127,7 @@ impl Fx {
         f
     }
 
-    /// PATH を `path` に固定し、`env` を足して hook を 1 回実行する。
+    /// PATH を `path` に固定し、`env` を追加して hook を 1 回実行する。
     fn run(&self, path: &str, project: &Path, env: &[(&str, &Path)], stdin: &str) -> Out {
         let mut cmd = target();
         for (k, _) in std::env::vars() {
@@ -215,7 +215,7 @@ fn snap(name: &str, out: &Out) {
             std::fs::write(&f, got).unwrap();
         } else {
             let want = std::fs::read_to_string(&f)
-                .unwrap_or_else(|_| panic!("snapshot {} が無い", f.display()));
+                .unwrap_or_else(|_| panic!("snapshot {} がない", f.display()));
             assert_eq!(got, &want, "{name}.{ext}");
         }
     }
@@ -256,18 +256,18 @@ fn out_of_scope_is_silent() {
     let norepo = fx.p("norepo");
     std::fs::create_dir_all(&norepo).unwrap();
     let o = fx.run_stub(&norepo, &[]);
-    assert_eq!(o.code, 0, "git repo でない: exit 0");
-    assert_eq!(o.stdout, "", "git repo でない: stdout 空");
-    assert_eq!(o.stderr, "", "git repo でない: stderr 空");
+    assert_eq!(o.code, 0, "git リポジトリでない: exit 0");
+    assert_eq!(o.stdout, "", "git リポジトリでない: stdout 空");
+    assert_eq!(o.stderr, "", "git リポジトリでない: stderr 空");
 
     let nogh_remote = fx.repo(
         "nogh-remote",
         Some("https://gitlab.com/example/example.git"),
     );
     let o = fx.run_stub(&nogh_remote, &[]);
-    assert_eq!(o.code, 0, "GitHub remote が無い: exit 0");
-    assert_eq!(o.stdout, "", "GitHub remote が無い: stdout 空");
-    assert_eq!(o.stderr, "", "GitHub remote が無い: stderr 空");
+    assert_eq!(o.code, 0, "GitHub remote がない: exit 0");
+    assert_eq!(o.stdout, "", "GitHub remote がない: stdout 空");
+    assert_eq!(o.stderr, "", "GitHub remote がない: stderr 空");
 
     let zero = fx.json("zero.json", &zero());
     let repo = fx.repo("repo", Some("https://github.com/example/example.git"));
@@ -302,7 +302,7 @@ fn dotted_repo_name() {
     }
 }
 
-/// jq / gh が PATH に無い。Rust 版は jq を使わないので jq 不在は前提ではなくなるが、
+/// jq / gh が PATH にない。Rust 版は jq を使わないので jq 不在は前提ではなくなるが、
 /// 同じ PATH で stdout が空のままであることは保つ(既定のスタブ応答は 0 件)。
 #[test]
 fn missing_jq_or_gh() {
@@ -426,7 +426,7 @@ fn injection_body() {
     assert_eq!(
         count(
             &ctx,
-            "repo 全体の open Issue 12 件を更新の新しい順に全件示す"
+            "リポジトリ全体の open Issue 12 件を更新の新しい順に全件示す"
         ),
         1,
         "@me 0件フォールバック: 全体件数の文が出る"
@@ -618,7 +618,7 @@ fn handoff_human_section() {
     assert_eq!(
         count(&ctx, "tester/other#9 別リポジトリの人手タスク"),
         1,
-        "作業中の repo と別の repo の Issue も出る"
+        "作業中のリポジトリと別のリポジトリの Issue も出る"
     );
     assert_eq!(
         count(
@@ -628,11 +628,11 @@ fn handoff_human_section() {
         1,
         "blocked_by が 1 以上も出す(待ちは予定化を止める理由にならない)。待ちの件数を添える"
     );
-    let pos = |needle: &str| ctx.find(needle).unwrap_or_else(|| panic!("無い: {needle}"));
+    let pos = |needle: &str| ctx.find(needle).unwrap_or_else(|| panic!("ない: {needle}"));
     assert!(
         pos("tester/other#9 別リポジトリの人手タスク")
             < pos("tester/lab#8 blocker 未 close の人手タスク"),
-        "待ちの無いものが先に並ぶ: {ctx}"
+        "待ちのないものが先に並ぶ: {ctx}"
     );
     assert_eq!(count(&ctx, section), 1);
     snap("handoff-human-mixed", &o);
@@ -681,7 +681,7 @@ fn handoff_human_section() {
     );
 }
 
-/// #831: cwd のリポジトリに open Issue が 1 件も無くても、軽い人手タスクの節は
+/// #831: cwd のリポジトリに open Issue が 1 件もなくても、軽い人手タスクの節は
 /// 出す(人手タスクは作業中のリポジトリと無関係な場所で起きる)。
 #[test]
 fn handoff_human_section_without_open_issues() {
@@ -722,7 +722,7 @@ fn handoff_human_section_without_open_issues() {
 
     // 対照: 人手タスクが 0 件なら従来どおり沈黙。
     let o = fx.run_stub(&repo, &[(MINE, &zero), (ALL, &zero)]);
-    assert_eq!(o.stdout, "", "人手タスクも無ければ沈黙");
+    assert_eq!(o.stdout, "", "人手タスクもなければ沈黙");
 
     // owner が viewer と別(会社など)なら、個人の予定に流さず沈黙。
     let o = fx.run_stub(&other, &[(MINE, &zero), (ALL, &zero), (HUMAN, &human)]);
@@ -933,7 +933,7 @@ fn verify_ledger_section_follows_merge_and_application() {
         "ほかの機体の台帳は出さない: {ctx}"
     );
 
-    // 機体の marker が無ければ、台帳の節を出さない。
+    // 機体の marker がなければ、台帳の節を出さない。
     let empty = fx.p("xdg-empty");
     std::fs::create_dir_all(&empty).unwrap();
     let o = fx.run_stub(

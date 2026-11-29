@@ -1,7 +1,7 @@
 //! hook / advisory 経路の統合テスト(旧 `copilot-plan-review.sh --selftest` の
 //! 「ログ衛生」「hook 経路」「copilot 呼び出し契約」「critic の JSON 厳格検証」節)。
 //!
-//! 実行対象は `COPILOT_PLAN_REVIEW_UNDER_TEST`(パス)があればそれ、無ければ
+//! 実行対象は `COPILOT_PLAN_REVIEW_UNDER_TEST`(パス)があればそれ、なければ
 //! この crate のバイナリ。移植時はまず bash 版
 //! (`COPILOT_PLAN_REVIEW_UNDER_TEST=$PWD/config/claude/hooks/copilot-plan-review.sh`)
 //! に対して緑にし、同じテストを Rust 版に向けた(docs/rust-migration.md 段2→段3)。
@@ -66,7 +66,7 @@ esac
 } > "$FAKE_COPILOT_DIR/last-invocation-$lens.txt" 2>/dev/null
 printf '%s' "$prompt" > "$FAKE_COPILOT_DIR/last-prompt-$lens.txt"
 if [ -e "$FAKE_COPILOT_DIR/$lens.fail" ]; then
-  # 実 copilot が catalog に無いモデルで返す Error: ... のように、stderr に理由を出して落ちる
+  # 実 copilot が catalog にないモデルで返す Error: ... のように、stderr に理由を出して終了する
   [ -e "$FAKE_COPILOT_DIR/$lens.stderr" ] && cat "$FAKE_COPILOT_DIR/$lens.stderr" >&2
   exit 1
 fi
@@ -233,7 +233,7 @@ fn chmod_x(p: &Path) {
     use std::os::unix::fs::PermissionsExt;
     fs::set_permissions(p, fs::Permissions::from_mode(0o755)).unwrap();
     // 並列テストの別スレッドが fork した瞬間に書き込み fd を持っていくと、
-    // 直後の exec が ETXTBSY(Text file busy)で落ちる。実行できるまで待つ。
+    // 直後の exec が ETXTBSY(Text file busy)で失敗する。実行できるまで待つ。
     for _ in 0..200 {
         match Command::new(p)
             .stdin(Stdio::null())
@@ -290,7 +290,7 @@ fn golden(name: &str, actual: &str) {
         fs::write(Path::new(&dir).join(format!("{name}.txt")), actual).unwrap();
         return;
     }
-    let expected = golden::get(name).unwrap_or_else(|| panic!("golden {name} が無い"));
+    let expected = golden::get(name).unwrap_or_else(|| panic!("golden {name} がない"));
     assert_eq!(actual, expected, "golden {name}");
 }
 
@@ -515,7 +515,7 @@ fn gate_events_record_fail_open_then_pass() {
     );
 }
 
-/// critic が stderr に理由を出して落ちたとき、fail-open の systemMessage にその先頭行が
+/// critic が stderr に理由を出して失敗したとき、fail-open の systemMessage にその先頭行が
 /// 載る(利用不可のモデル名等が「タイムアウト・未ログイン…」に埋もれない)。
 #[test]
 fn critics_failed_surfaces_stderr_first_line() {
@@ -573,7 +573,7 @@ fn critics_failed_stderr_line_is_truncated() {
     assert!(!msg.contains(&"あ".repeat(201)), "{msg}");
 }
 
-/// タイムアウトで落ちたときは、秒数を原因として載せる。
+/// タイムアウトで失敗したときは、秒数を原因として載せる。
 #[test]
 fn critics_timeout_surfaces_reason() {
     let e = Env::new();
@@ -595,7 +595,7 @@ fn critics_timeout_surfaces_reason() {
 }
 
 /// 実 sibling(テスト対象と同じディレクトリにある plan-precedent-gate /
-/// plan-scope-gate、bash 版なら `.sh`)との統合。無ければ skip。
+/// plan-scope-gate、bash 版なら `.sh`)との統合。なければ skip。
 #[test]
 fn precheck_real_sibling() {
     let e = Env::new();
@@ -998,7 +998,7 @@ fn advisory_failure_surfaces_stderr_first_line() {
     assert_eq!(out, "");
     assert_eq!(
         err,
-        "copilot レビューの実行に失敗しました（タイムアウト・未ログイン・モデル利用不可・ネットワーク等）。\n原因(copilot の stderr 先頭行): lens M: Error: Model \"gpt-x\" from --model flag is not available.\n"
+        "copilot レビューの実行に失敗しました(タイムアウト・未ログイン・モデル利用不可・ネットワーク等)。\n原因(copilot の stderr 先頭行): lens M: Error: Model \"gpt-x\" from --model flag is not available.\n"
     );
 }
 
@@ -1009,7 +1009,7 @@ fn advisory_renders_full_log() {
     fs::write(&plan, "# plan\n").unwrap();
     let mut empty_ev = finding("BLOCKER", "根拠なし");
     empty_ev["evidence"] = json!("  ");
-    let mut needs = finding("MAJOR", "人間の判断が要る");
+    let mut needs = finding("MAJOR", "人間の判断が必要");
     needs["kind"] = json!("NEEDS_DECISION");
     needs["readiness_axis"] = json!("SCOPE");
     let data = json!({"readiness": {"requirements": false, "scope": true,
@@ -1065,7 +1065,7 @@ fn advisory_errors() {
     );
     let (rc, _, err) = advisory(&e, &["/nonexistent.md"], &[("COPILOT_BIN", "true")]);
     assert_eq!(rc, 1);
-    assert_eq!(err, "copilot レビューの実行に失敗しました（タイムアウト・未ログイン・モデル利用不可・ネットワーク等）。\n");
+    assert_eq!(err, "copilot レビューの実行に失敗しました(タイムアウト・未ログイン・モデル利用不可・ネットワーク等)。\n");
     let (rc, _, _) = advisory(&e, &[], &[("COPILOT_BIN", "true")]);
     assert_ne!(rc, 0);
 }

@@ -5,15 +5,15 @@
 //!
 //! 段 2(scripts/adr-number-check + CI required check)だけで採番衝突は既に
 //! 構造的に不可能になっている。この hook は段 3 の利便性層に過ぎず、何も
-//! deny しない — commit を跨いだフォローアップ push が要る事実だけを
+//! deny しない — commit を跨いだフォローアップ push が必要な事実だけを
 //! additionalContext で伝え、忘れても CI が red になって気づける。
 //!
 //! opt-in: 対象プロジェクトに `scripts/adr-number-check`(governance
-//! テンプレートが播く bash 複製)が無ければ何もしない。checker 自体は他
+//! テンプレートが播く bash 複製)がなければ何もしない。checker 自体は他
 //! リポジトリに播かれる単一ソースなので bash のまま(Rust 化しない)で、
 //! この hook は従来どおり対象プロジェクトのそれを子プロセスとして呼ぶ。
 //!
-//! 早期 exit: `docs/adr/0000-*.md` が無ければ stdin を読まずに終わる
+//! 早期 exit: `docs/adr/0000-*.md` がなければ stdin を読まずに終わる
 //! (プロジェクト dir が環境変数で分かるときだけ)。
 //!
 //! PR 番号は tool_response を読まず `gh pr view --json number,baseRefName`
@@ -91,14 +91,14 @@ pub fn command_ran_pr_create(cmd: &str) -> bool {
 }
 
 /// 改番したことを伝える文(additionalContext の中身)。`changed` は改番で書き換わり、
-/// hook が stage まで済ませたファイル(#1072)。無ければ従来の文のまま。
+/// hook が stage まで済ませたファイル(#1072)。なければ従来の文のまま。
 pub fn context_message(pr_number: &str, fix_out: &str, changed: &[String]) -> String {
     let mut msg = format!("ADR-0000 を PR #{pr_number} の番号へ改番しました({fix_out})。");
     if changed.is_empty() {
         msg.push_str("commit して push してください。");
     } else {
         msg.push_str(&format!(
-            "書き換えたファイルは stage 済みです: {}。`git add` は要りません(旧パス `docs/adr/0000-…` は指定しない)。`git commit` して push してください。",
+            "書き換えたファイルは stage 済みです: {}。`git add` は不要です(旧パス `docs/adr/0000-…` は指定しない)。`git commit` して push してください。",
             changed.join(", ")
         ));
     }
@@ -148,7 +148,7 @@ pub fn context_output(pr_number: &str, fix_out: &str, changed: &[String]) -> Str
     Reply::context(msg).render(Agent::Claude, HookEvent::PostToolUse)
 }
 
-/// `$(...)` と同じく末尾の改行を落とす。
+/// `$(...)` と同じく末尾の改行を除去する。
 fn strip_trailing_newlines(mut s: String) -> String {
     while s.ends_with('\n') {
         s.pop();

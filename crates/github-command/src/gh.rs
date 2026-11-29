@@ -27,7 +27,7 @@ pub fn has_heredoc(tokens: &[String]) -> bool {
 }
 
 /// `$(cat -- "$p")` 相当: 通常ファイルで読めれば中身(末尾の改行をすべて
-/// 落とす — コマンド置換の規則)。bash の `[[ -f $p && -r $p ]]` が偽なら
+/// 除去する — コマンド置換の規則)。bash の `[[ -f $p && -r $p ]]` が偽なら
 /// `None`。
 pub fn read_body_file(p: &str) -> Option<String> {
     if p.is_empty() {
@@ -41,7 +41,7 @@ pub fn read_body_file(p: &str) -> Option<String> {
     Some(command_substitution(&String::from_utf8_lossy(&bytes)))
 }
 
-/// bash の `$(…)` が値に施す変形: NUL を落とし、末尾の改行をすべて落とす。
+/// bash の `$(…)` が値に施す変形: NUL を除去し、末尾の改行をすべて除去する。
 pub fn command_substitution(s: &str) -> String {
     let s: String = s.chars().filter(|&c| c != '\0').collect();
     s.trim_end_matches('\n').to_string()
@@ -55,7 +55,7 @@ pub struct BodyFlags {
     pub have_flag: bool,
     /// 取れた本文の値(出現順)。`--body-file` は読めたものだけ。
     pub texts: Vec<String>,
-    /// `texts` のうち、`--body` / `-b` / `--body=` で渡された値(シェルのコマンド置換を含みうる)。
+    /// `texts` のうち、`--body` / `-b` / `--body=` で渡された値(シェルのコマンド置換を含み得る)。
     pub inline_texts: Vec<String>,
     /// `texts` のうち、`--body-file` / `-F` の中身(読んだ後の確定した文字列)。
     pub file_texts: Vec<String>,
@@ -157,7 +157,7 @@ pub fn assemble_body_text(
 }
 
 /// 本文フラグの値を取り出して判定対象テキストにする(pr-confirm-guard.sh の
-/// `extract_body` と同じ)。本文フラグが無い・値が取れない・コマンド置換で
+/// `extract_body` と同じ)。本文フラグがない・値が取れない・コマンド置換で
 /// 中身が不明なら `None`(判定不能 → 通す)。
 pub fn extract_body(tokens: &[String], heredoc_bodies: &str) -> Option<String> {
     let flags = BodyFlags::scan(tokens);
@@ -184,9 +184,9 @@ pub struct ValueFlag<'a> {
 /// [`scan_value_flags`] の 1 フラグぶんの結果(bash の `F_HAS_X` / `F_X`)。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FlagValue {
-    /// フラグが現れた(末尾にあって値が無い場合も真)。
+    /// フラグが現れた(末尾にあって値がない場合も真)。
     pub present: bool,
-    /// 最後に現れた値(bash は後勝ちで上書きする)。値が無ければ空文字。
+    /// 最後に現れた値(bash は後勝ちで上書きする)。値がなければ空文字。
     pub value: String,
 }
 
@@ -195,7 +195,7 @@ pub struct FlagValue {
 ///
 /// 1 パスで全フラグを見るのは、`--title -R` のように値トークンが別フラグの
 /// 綴りを持つ場合に bash と同じ結果にするため(フラグごとに独立に走査すると
-/// `-R` を `--repo` と誤読する)。`specs` に無いトークンは値を消費せず
+/// `-R` を `--repo` と誤読する)。`specs` にないトークンは値を消費せず
 /// 読み飛ばす。
 pub fn scan_value_flags(tokens: &[String], specs: &[ValueFlag<'_>]) -> Vec<FlagValue> {
     let n = tokens.len();
@@ -244,7 +244,7 @@ pub fn api_method(tokens: &[String]) -> Option<String> {
 }
 
 /// `gh api` の範囲から、`is_judged` に一致する最初のパスを返す。各トークンを
-/// 先頭 `/` 1 つを外してから `/` を付け直した形(bash の `t="/${tok#/}"`)で
+/// 先頭 `/` 1 つを取り除いてから `/` を付け直した形(bash の `t="/${tok#/}"`)で
 /// 判定する — `repos/o/r/…` と `/repos/o/r/…` を同一視するため。
 pub fn api_path(tokens: &[String], mut is_judged: impl FnMut(&str) -> bool) -> Option<String> {
     tokens.iter().find_map(|tok| {
@@ -260,7 +260,7 @@ pub struct ApiBody {
     /// 本文フラグがあった(`--input -` も真 — 値は取れない)。
     pub have_flag: bool,
     pub texts: Vec<String>,
-    /// `texts` のうち、`-f body=…` などの値(シェルのコマンド置換を含みうる)。
+    /// `texts` のうち、`-f body=…` などの値(シェルのコマンド置換を含み得る)。
     pub inline_texts: Vec<String>,
     /// `texts` のうち、`--input <file>` の `.body`(読んだ後の確定した文字列)。
     pub file_texts: Vec<String>,
@@ -300,7 +300,7 @@ impl ApiBody {
                 _ => {
                     if t.starts_with("--field=body=") || t.starts_with("--raw-field=body=") {
                         out.have_flag = true;
-                        // bash の `${tok#*=body=}`(最短一致の接頭辞を落とす)
+                        // bash の `${tok#*=body=}`(最短一致の接頭辞を除去する)
                         let at = t.find("=body=").map_or(0, |p| p + "=body=".len());
                         out.texts.push(t[at..].to_string());
                         out.inline_texts.push(t[at..].to_string());
@@ -351,7 +351,7 @@ fn input_file_body(p: &str) -> Option<String> {
 }
 
 /// `jq -r 'X // empty'` が値 X に対して出す文字列。`null` / `false` は
-/// `None`(`//` の代替に落ちる)。
+/// `None`(`//` の代替にフォールバックする)。
 pub use jq_json_compat::raw::jq_raw;
 
 #[cfg(test)]

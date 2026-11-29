@@ -49,7 +49,7 @@ pub fn messages_path() -> Result<PathBuf, String> {
     Ok(Path::new(&hub).join("docs/style/messages.toml"))
 }
 
-/// メール・メッセージの下書きの基準: 文体規約に、例文集と、例文を保つ指示を足したもの。例文集が読めない
+/// メール・メッセージの下書きの基準: 文体規約に、例文集と、例文を保つ指示を追加したもの。例文集が読めない
 /// ときは `Err`で、基準なしでは送らない(文書の基準だけで書き直すと、例文どおりの言い回しを書き換えてしまう)。
 pub fn load_message() -> Result<String, String> {
     let writing = load()?;

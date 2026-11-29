@@ -49,7 +49,7 @@ pub fn remote_v_github_url(remote_v: &str) -> Option<&str> {
 
 /// `sed -nE 's#.*github\.com[:/]+([^/]+)/([^/.]+)(\.git)?/?$#\1/\2#p'`。
 ///
-/// repo 名にドットを含む URL(`o/foo.bar`)は一致しない — bash と同じ。
+/// リポジトリ名にドットを含む URL(`o/foo.bar`)は一致しない — bash と同じ。
 pub fn parse_owner_repo_url(url: &str) -> Option<String> {
     // `.*` は最長一致なので、最後の `github.com` から順に試す。
     let mut idx: Vec<usize> = url.match_indices("github.com").map(|(i, _)| i).collect();
@@ -75,7 +75,7 @@ pub fn parse_owner_repo_url(url: &str) -> Option<String> {
 }
 
 /// `default_branch()`(stack-base-guard.sh 版): `origin/HEAD` の symref を
-/// ローカルで読み、無ければ `gh repo view -R <nwo>` に問い合わせる
+/// ローカルで読み、なければ `gh repo view -R <nwo>` に問い合わせる
 /// (ローカルで解決できればネットワーク往復を増やさない)。空なら `None`。
 pub fn default_branch_or_gh(project: &Path, nwo: &str) -> Option<String> {
     if let Some(b) = crate::default_branch(project) {

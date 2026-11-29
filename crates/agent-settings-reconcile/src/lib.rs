@@ -123,7 +123,7 @@ fn with_json_spec<S: serde::de::DeserializeOwned>(
 /// `claude-hooks` / `codex-hooks-spec` / `copilot-hooks-spec` `<hooks ファイル> <spec-json>`。
 /// 3 つは同じ spec を取り、ファイルの形だけが違う(`flavor`: Claude と Codex は入れ子、
 /// Copilot は event 配列に直接並べる平らな形)。spec に `state` があれば、所有の記録
-/// (`managed`)を使う: 前回書いたが今回の宣言に無い hook を消し、今回の宣言を記録する。
+/// (`managed`)を使う: 前回書いたが今回の宣言にない hook を消し、今回の宣言を記録する。
 /// 記録は settings.json の書き込みが成功したあとにだけ更新する(失敗した適用を
 /// 「書いた」ことにしない)。
 fn hooks_spec(rest: &[String], flavor: Flavor) -> Result<(), Failure> {
@@ -146,8 +146,8 @@ fn hooks_spec(rest: &[String], flavor: Flavor) -> Result<(), Failure> {
 }
 
 /// `claude-permissions <settings.json> <spec-json>`。spec に `state` があれば、所有の記録を
-/// 使う: 前回書いたが今回の宣言に無い `allow` を消し、今回の宣言を記録する。記録は
-/// settings.json の書き込みが成功したあとにだけ更新する（`claude_hooks` と同じ）。
+/// 使う: 前回書いたが今回の宣言にない `allow` を消し、今回の宣言を記録する。記録は
+/// settings.json の書き込みが成功したあとにだけ更新する(`claude_hooks` と同じ)。
 fn claude_permissions(rest: &[String]) -> Result<(), Failure> {
     let [file, spec] = rest else {
         return Err(usage(USAGE));
@@ -188,7 +188,7 @@ fn antigravity_permissions(rest: &[String]) -> Result<(), Failure> {
 }
 
 /// `antigravity-mcp-servers <mcp_config.json> <spec-json>`。所有の記録(`state`)に載せた名前だけを管理する
-/// (`agy mcp add` で本人が足したサーバーは残す)。記録は、書き込みが成功したあとにだけ更新する。
+/// (`agy mcp add` で本人が追加したサーバーは残す)。記録は、書き込みが成功したあとにだけ更新する。
 fn antigravity_mcp_servers(rest: &[String]) -> Result<(), Failure> {
     let [file, spec] = rest else {
         return Err(usage(USAGE));
