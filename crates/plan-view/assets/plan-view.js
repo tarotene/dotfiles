@@ -154,6 +154,94 @@
     });
   }
 
+  /** 本文の `h2`。ページ内の JS が足す要素と、plan-view が生成する HTML は、見出しを使わない。 */
+  function headings() {
+    return Array.prototype.slice.call(document.querySelectorAll("h2"));
+  }
+
+  /**
+   * 目次(広い画面だけ、CSS が出す)。現在の節は `aria-current="location"` で示す。画面の上の 3 分の 1 に
+   * 入った最初の `h2` を、現在とする。入っている `h2` がないとき(節の途中)は、直前のままにする。
+   */
+  function addToc(heads) {
+    if (heads.length < 3) return;
+    var nav = make("nav", "plan-toc");
+    nav.setAttribute("aria-label", "目次");
+    nav.appendChild(make("p", "plan-block-title", "目次"));
+    var ol = make("ol");
+    var links = {};
+    heads.forEach(function (h) {
+      if (!h.id) return;
+      var li = make("li");
+      var a = make("a", "", h.textContent);
+      a.href = "#" + h.id;
+      li.appendChild(a);
+      ol.appendChild(li);
+      links[h.id] = a;
+    });
+    nav.appendChild(ol);
+    document.body.appendChild(nav);
+    if (!("IntersectionObserver" in window)) return;
+    var current = null;
+    var visible = {};
+    function mark(id) {
+      if (current === id) return;
+      if (current && links[current]) links[current].removeAttribute("aria-current");
+      current = id;
+      if (links[id]) links[id].setAttribute("aria-current", "location");
+    }
+    var io = new IntersectionObserver(
+      function (entries) {
+        entries.forEach(function (e) {
+          visible[e.target.id] = e.isIntersecting;
+        });
+        for (var i = 0; i < heads.length; i++) {
+          if (visible[heads[i].id]) {
+            mark(heads[i].id);
+            return;
+          }
+        }
+      },
+      { rootMargin: "0px 0px -65% 0px" }
+    );
+    heads.forEach(function (h) {
+      if (h.id) io.observe(h);
+    });
+  }
+
+  /** j / k(と ] / [)で、次・前の節の見出しへ。共有部品の `keyguard` を使う(ボタンの Enter・Space などを奪わない)。 */
+  function addKeys(heads) {
+    if (!window.pageBehavior || heads.length === 0) return;
+    function jump(dir) {
+      var target = null;
+      var i;
+      if (dir > 0) {
+        for (i = 0; i < heads.length; i++) {
+          if (heads[i].getBoundingClientRect().top > 8) {
+            target = heads[i];
+            break;
+          }
+        }
+      } else {
+        for (i = heads.length - 1; i >= 0; i--) {
+          if (heads[i].getBoundingClientRect().top < -8) {
+            target = heads[i];
+            break;
+          }
+        }
+      }
+      if (target) target.scrollIntoView({ block: "start" });
+      else if (dir < 0) window.scrollTo(0, 0);
+    }
+    var next = function () {
+      jump(1);
+    };
+    var prev = function () {
+      jump(-1);
+    };
+    window.pageBehavior.keyguard({ j: next, "]": next, k: prev, "[": prev });
+  }
+
   ready(function () {
     var tools = document.querySelector(".plan-tools");
     var notify = notifier(tools ? tools.querySelector(".status") : null);
@@ -170,5 +258,8 @@
     }
     if (src !== null) addSectionCopy(src, notify);
     addCodeCopy(notify);
+    var heads = headings();
+    addToc(heads);
+    addKeys(heads);
   });
 })();

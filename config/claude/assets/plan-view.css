@@ -152,6 +152,251 @@ body {
 }
 
 /* ---------------------------------------------------------------------------
+ * 構造化した要約(段2) — 冒頭の 1 画面。生成元は crates/plan-view/src/summary.rs
+ * ------------------------------------------------------------------------ */
+
+.plan-hint {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+/* 小さな見出し代わりのラベル。ページの見出し(h1〜h6)は、ページ内の JS が数えるので、生成物には使わない。 */
+.plan-block-title {
+  max-width: none;
+  margin: 0 0 var(--space-2);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-label);
+  letter-spacing: var(--ls-label);
+}
+
+.plan-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+
+.plan-summary dl > div {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+  background-color: var(--bg);
+}
+
+.plan-summary dt,
+.plan-card-vs dt {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-label);
+  letter-spacing: var(--ls-label);
+}
+
+.plan-summary dd {
+  margin: 0;
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-tight);
+}
+
+/* 本人の番。検査札のように、太い枠で囲む。 */
+.plan-turn {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border: 2px solid var(--text);
+  border-radius: var(--radius-m);
+}
+
+.plan-turn p,
+.plan-turn li {
+  max-width: none;
+}
+
+.plan-turn p:first-child {
+  margin: var(--space-2) 0;
+  font-weight: var(--fw-label);
+  letter-spacing: var(--ls-label);
+}
+
+.plan-turn ul {
+  margin: var(--space-2) 0;
+}
+
+/* 要求と段の対応(閉じておく)と、設計判断の一覧(開いておく)。開くと、表は自分の枠の中でスクロールする。 */
+.plan-matrix,
+.plan-decisions {
+  margin: 0 0 var(--space-4);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+}
+
+.plan-decisions .plan-cards {
+  padding-bottom: var(--space-3);
+}
+
+.plan-matrix > summary,
+.plan-decisions > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  font-weight: var(--fw-strong);
+  cursor: pointer;
+}
+
+.plan-matrix-scroll {
+  overflow-x: auto;
+  padding-bottom: var(--space-3);
+}
+
+.plan-matrix table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.plan-matrix th[scope="row"] {
+  min-width: 13rem;
+  background: none;
+  font-weight: normal;
+  white-space: normal;
+}
+
+.plan-matrix td {
+  min-width: 2.5rem;
+  text-align: center;
+}
+
+/* 設計判断のカード。 */
+.plan-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+  background-color: var(--surface);
+}
+
+/* pandoc の組み込み CSS は header に `margin-bottom: 4em; text-align: center` を付ける(題名ブロック用)。 */
+.plan-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  text-align: left;
+}
+
+.plan-card-id {
+  font-family: var(--font-mono);
+  font-weight: var(--fw-label);
+  letter-spacing: var(--ls-label);
+}
+
+.plan-badge {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  font-size: var(--fs-small);
+}
+
+/* 色だけでなく、枠と文言(「戻せない: …」)でも伝える。 */
+.plan-badge-warn {
+  border-color: var(--warn);
+  background-color: var(--warn-bg);
+  color: var(--warn);
+  font-weight: var(--fw-strong);
+}
+
+.plan-card-summary {
+  max-width: none;
+  margin: 0;
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-tight);
+}
+
+/* minmax(0, 1fr) と overflow-wrap: anywhere は、長い英字の語(`Plannotator(PermissionRequest` など)が
+ * 片方の列を押し広げ、もう片方を縦に割るのを防ぐ。 */
+.plan-card-vs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.plan-card-vs dd {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+
+.plan-card-summary {
+  overflow-wrap: anywhere;
+}
+
+.plan-card-src {
+  max-width: none;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+/* 目次。広い画面(本文の左に余白ができる幅)だけ、左に固定で出す。いまの節に、黄色の印(「いま」の印)を付ける。 */
+.plan-toc {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .plan-toc {
+    display: block;
+    position: fixed;
+    top: var(--space-6);
+    left: var(--space-4);
+    width: 12.5rem;
+    max-height: calc(100vh - 4rem);
+    overflow-y: auto;
+    font-size: var(--fs-small);
+  }
+
+  .plan-toc ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .plan-toc li {
+    max-width: none;
+    margin: 0;
+  }
+
+  .plan-toc a,
+  .plan-toc a:visited {
+    display: block;
+    padding: var(--space-1) var(--space-2);
+    border-left: var(--frame) solid transparent;
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+
+  .plan-toc a[aria-current="location"] {
+    border-left-color: var(--marker);
+    outline: 1px solid var(--text);
+    color: var(--text);
+    font-weight: var(--fw-strong);
+  }
+}
+
+/* ---------------------------------------------------------------------------
  * 見出し — h1 は太い罫、h2 は細い罫。h3 以下はウェイトとサイズだけで階層を出す
  * ------------------------------------------------------------------------ */
 
@@ -293,6 +538,15 @@ code {
   /* `path/to/file.sh:12` の類が行末で割れると読めない。 */
   word-break: keep-all;
   white-space: nowrap;
+}
+
+/* 狭い画面では、行内コードも折り返す。折り返さないと、長いコマンド 1 つで横スクロールが出る(共通基準 C4:
+ * 幅 390px で横スクロールが出ない。2026-11-30 に、390px で 508px の行内コードを実測)。 */
+@media (max-width: 600px) {
+  :not(pre) > code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 pre {
@@ -497,8 +751,25 @@ caption {
 
   .plan-tools,
   .section-tools,
-  .copy-code {
+  .copy-code,
+  .plan-toc {
     display: none;
+  }
+
+  .plan-card,
+  .plan-turn,
+  .plan-summary dl > div {
+    break-inside: avoid;
+    border-color: #999999;
+    background: #ffffff;
+  }
+
+  .plan-turn {
+    border-color: #000000;
+  }
+
+  .plan-cards {
+    grid-template-columns: 1fr 1fr;
   }
 
   h1 {

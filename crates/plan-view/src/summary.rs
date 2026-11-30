@@ -1,0 +1,372 @@
+//! プランの冒頭に足す、構造化した要約(段2)。
+//!
+//! 入れるのは次の 4 つ。どれも、プランの本文を**読み取って**並べ直すだけで、LLM は呼ばない。本文の行は
+//! 書き換えない(元の節は、そのまま下に残る)。読み取れなかったものは、黙って出さない(エラーにしない)。
+//!
+//! 1. 要約(段の数・要求の処分の内訳・設計判断の数・戻せないものの有無・本人の番の件数)
+//! 2. 本人の番(`## 本人の番` の項目。節がなければ、そう書く)
+//! 3. 要求と段の対応表(`<details>`。要求ごとに、実装する段に印を付ける)
+//! 4. 設計判断のカード(軸・本命と対抗馬の横並び・先行例・戻せないもの)
+//!
+//! 読み取りは `agent_session::outline`(gate とは別の、寛容な読み)。
+//!
+//! 出力は、Markdown の中に差し込む raw HTML。**HTML のブロックの中に空行を入れない**(空行で、
+//! commonmark の HTML ブロックが終わり、続きが Markdown として読まれる)。例外は `<aside class="plan-turn">`
+//! で、中身を Markdown として描かせるために、わざと空行で挟む(項目に `code` やリンクがあるため)。
+//! 生成する HTML に `h1`〜`h6` は使わない(ページ内の JS が、本文の `h2` と原文の `## ` を数で突き合わせるため)。
+
+use crate::html_escape;
+use agent_session::outline::{self, Decision, Disposition, Requirement, Stage};
+
+/// 表・カードの 1 行の長さの上限(文字数)。長い文は、全文が本文にあるので、ここでは切る。
+const CELL_CHARS: usize = 34;
+const CARD_SUMMARY_CHARS: usize = 64;
+const CARD_VALUE_CHARS: usize = 44;
+
+/// 表示用に、Markdown の飾りを外して、長ければ切る。
+fn plain(s: &str, max: usize) -> String {
+    let t = s.replace(['`', '*'], "");
+    let t = t.trim();
+    if t.chars().count() <= max {
+        t.to_string()
+    } else {
+        let head: String = t.chars().take(max).collect();
+        format!("{head}…")
+    }
+}
+
+/// `値 — 理由` の、値だけ。
+fn head_of(s: &str) -> &str {
+    s.split(" — ").next().unwrap_or(s).trim()
+}
+
+fn dt_dd(label: &str, value: &str) -> String {
+    format!(
+        "<div><dt>{}</dt><dd>{}</dd></div>\n",
+        html_escape(label),
+        html_escape(value)
+    )
+}
+
+fn grid(reqs: &[Requirement], decs: &[Decision], stages: &[Stage], turn: &[String]) -> String {
+    let mut s =
+        String::from("<section class=\"plan-summary\" aria-label=\"プランの要約\">\n<dl>\n");
+    if !stages.is_empty() {
+        s.push_str(&dt_dd("段", &format!("{} 段", stages.len())));
+    }
+    if !reqs.is_empty() {
+        let staged = reqs
+            .iter()
+            .filter(|r| matches!(r.disposition, Disposition::Stages(_)))
+            .count();
+        let tagged = reqs
+            .iter()
+            .filter(|r| matches!(r.disposition, Disposition::Tag(_)))
+            .count();
+        let none = reqs.len() - staged - tagged;
+        let mut v = format!(
+            "{} 件(段に割当 {staged}・棄却や参照のみ {tagged}",
+            reqs.len()
+        );
+        if none > 0 {
+            v.push_str(&format!("・未記載 {none}"));
+        }
+        v.push(')');
+        s.push_str(&dt_dd("要求", &v));
+    }
+    if !decs.is_empty() {
+        s.push_str(&dt_dd("設計判断", &format!("{} 件", decs.len())));
+        let irreversible: Vec<&str> = decs
+            .iter()
+            .filter(|d| d.field("戻せない").is_some())
+            .map(|d| d.id.as_str())
+            .collect();
+        let v = if irreversible.is_empty() {
+            "なし".to_string()
+        } else {
+            format!("あり({})", irreversible.join("・"))
+        };
+        s.push_str(&dt_dd("戻せないもの", &v));
+    }
+    let v = if turn.is_empty() {
+        "なし".to_string()
+    } else {
+        format!("{} 件", turn.len())
+    };
+    s.push_str(&dt_dd("本人の番", &v));
+    s.push_str("</dl>\n</section>");
+    s
+}
+
+/// 本人の番。中身は Markdown として描かせる(空行で挟む)。
+fn turn_block(turn: &[String]) -> String {
+    let mut s =
+        String::from("<aside class=\"plan-turn\" aria-label=\"本人の番\">\n\n**本人の番**\n\n");
+    if turn.is_empty() {
+        s.push_str("なし(`## 本人の番` の節がありません)\n");
+    } else {
+        for t in turn {
+            s.push_str(&format!("- {t}\n"));
+        }
+    }
+    s.push_str("\n</aside>");
+    s
+}
+
+fn matrix(reqs: &[Requirement], stages: &[Stage]) -> Option<String> {
+    let any = reqs
+        .iter()
+        .any(|r| matches!(&r.disposition, Disposition::Stages(v) if v.iter().any(|n| stages.iter().any(|s| s.number == *n))));
+    if !any {
+        return None;
+    }
+    let mut s = format!(
+        "<details class=\"plan-matrix\">\n<summary>要求と段の対応({} 件 × {} 段)</summary>\n<div class=\"plan-matrix-scroll\">\n<table>\n<thead>\n<tr><th scope=\"col\">要求</th>",
+        reqs.len(),
+        stages.len()
+    );
+    for st in stages {
+        s.push_str(&format!(
+            "<th scope=\"col\" title=\"{}\">段{}</th>",
+            html_escape(&plain(&st.title, 40)).replace('"', "&quot;"),
+            st.number
+        ));
+    }
+    s.push_str("<th scope=\"col\">その他</th></tr>\n</thead>\n<tbody>\n");
+    for r in reqs {
+        let label = plain(head_of(&r.text), CELL_CHARS);
+        s.push_str(&format!(
+            "<tr><th scope=\"row\">{} {}</th>",
+            html_escape(&r.id),
+            html_escape(&label)
+        ));
+        let assigned: &[u32] = match &r.disposition {
+            Disposition::Stages(v) => v,
+            _ => &[],
+        };
+        for st in stages {
+            if assigned.contains(&st.number) {
+                s.push_str(&format!("<td aria-label=\"段{}で実装\">●</td>", st.number));
+            } else {
+                s.push_str("<td></td>");
+            }
+        }
+        let other = match &r.disposition {
+            Disposition::Tag(t) => t.clone(),
+            Disposition::Unspecified => "未記載".to_string(),
+            // 段の一覧にない番号(例: 段0)だけを指す要求は、番号を出す。
+            Disposition::Stages(v) => v
+                .iter()
+                .filter(|n| !stages.iter().any(|s| s.number == **n))
+                .map(|n| format!("段{n}"))
+                .collect::<Vec<_>>()
+                .join("・"),
+        };
+        s.push_str(&format!("<td>{}</td></tr>\n", html_escape(&other)));
+    }
+    s.push_str("</tbody>\n</table>\n</div>\n</details>");
+    Some(s)
+}
+
+fn card(d: &Decision) -> String {
+    let mut s = String::from("<article class=\"plan-card\">\n<header>");
+    s.push_str(&format!(
+        "<span class=\"plan-card-id\">{}</span>",
+        html_escape(&d.id)
+    ));
+    if let Some(axis) = d.field("軸") {
+        let a = head_of(axis);
+        if !a.is_empty() {
+            s.push_str(&format!(
+                "<span class=\"plan-badge\">軸: {}</span>",
+                html_escape(&plain(a, 12))
+            ));
+        }
+    }
+    if let Some(irr) = d.field("戻せない") {
+        s.push_str(&format!(
+            "<span class=\"plan-badge plan-badge-warn\">戻せない: {}</span>",
+            html_escape(&plain(head_of(irr), 12))
+        ));
+    }
+    s.push_str("</header>\n");
+    s.push_str(&format!(
+        "<p class=\"plan-card-summary\">{}</p>\n",
+        html_escape(&plain(&d.summary, CARD_SUMMARY_CHARS))
+    ));
+    let (honmei, taikoba) = (d.field("本命"), d.field("対抗馬"));
+    if honmei.is_some() || taikoba.is_some() {
+        s.push_str("<dl class=\"plan-card-vs\">\n");
+        for (label, v) in [("本命", honmei), ("対抗馬", taikoba)] {
+            s.push_str(&format!(
+                "<div><dt>{label}</dt><dd>{}</dd></div>\n",
+                html_escape(&plain(v.unwrap_or("—"), CARD_VALUE_CHARS))
+            ));
+        }
+        s.push_str("</dl>\n");
+    }
+    let src = if d.field("先行例なし").is_some() {
+        "先行例なし".to_string()
+    } else if d.field("先行例").is_some() {
+        match d.field("差分").map(head_of) {
+            Some(diff) if !diff.is_empty() => format!("先行例あり(差分: {})", plain(diff, 8)),
+            _ => "先行例あり".to_string(),
+        }
+    } else {
+        "先行例の記載なし".to_string()
+    };
+    s.push_str(&format!(
+        "<p class=\"plan-card-src\">{}</p>\n</article>\n",
+        html_escape(&src)
+    ));
+    s
+}
+
+/// 設計判断のカードの一覧。開いた状態の `<details>`(高いので、閉じられるようにする)。
+fn cards(decs: &[Decision]) -> String {
+    let mut s = format!(
+        "<details class=\"plan-decisions\" open>\n<summary>設計判断の一覧({} 件。全文は「先行例との対比」の節)</summary>\n<div class=\"plan-cards\">\n",
+        decs.len()
+    );
+    for d in decs {
+        s.push_str(&card(d));
+    }
+    s.push_str("</div>\n</details>");
+    s
+}
+
+/// 冒頭に足すブロック(空行で区切った raw HTML と Markdown)。読み取れる骨格が何もなければ `None`。
+pub fn summary_blocks(plan: &str) -> Option<String> {
+    let reqs = outline::requirements(plan);
+    let decs = outline::decisions(plan);
+    let stages: Vec<Stage> = outline::stages(plan)
+        .into_iter()
+        .filter(|s| s.number >= 1)
+        .collect();
+    let turn = outline::human_turn(plan);
+    if reqs.is_empty() && decs.is_empty() && stages.is_empty() && turn.is_empty() {
+        return None;
+    }
+    let mut blocks = vec![grid(&reqs, &decs, &stages, &turn), turn_block(&turn)];
+    if let Some(m) = matrix(&reqs, &stages) {
+        blocks.push(m);
+    }
+    if !decs.is_empty() {
+        blocks.push(cards(&decs));
+    }
+    Some(blocks.join("\n\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PLAN: &str = "# 題\n\n## 要求インベントリ\n\n- R1: 「依頼 <1>」 — 段1〜2\n- R2: 回答 — 段2\n- R3: 保留 — Obsolete: 済\n- R4: 処分なし\n\n## 先行例との対比\n\n- D1: 前処理で行う\n  本命: なし — 延長\n  対抗馬: Lua フィルタ\n  先行例: crates/x/src/lib.rs (取得 2026-11-30)\n  差分: 一致\n  軸: 表現不可能 — 型\n- D2: 待受けは自前 <script>\n  先行例なし: 探した範囲\n  戻せない: 人手 — 手順\n  軸: 還元\n\n## 段\n\n- 段1: 土台\n- 段2: 構造化\n\n## 本人の番\n\n- 1 回抜ける `claude`\n";
+
+    #[test]
+    fn plain_text_has_no_summary() {
+        assert_eq!(summary_blocks("# 題\n\n本文だけ\n"), None);
+    }
+
+    #[test]
+    fn grid_counts() {
+        let b = summary_blocks(PLAN).unwrap();
+        assert!(b.contains("<dt>段</dt><dd>2 段</dd>"), "{b}");
+        assert!(
+            b.contains("<dt>要求</dt><dd>4 件(段に割当 2・棄却や参照のみ 1・未記載 1)</dd>"),
+            "{b}"
+        );
+        assert!(b.contains("<dt>設計判断</dt><dd>2 件</dd>"), "{b}");
+        assert!(b.contains("<dt>戻せないもの</dt><dd>あり(D2)</dd>"), "{b}");
+        assert!(b.contains("<dt>本人の番</dt><dd>1 件</dd>"), "{b}");
+    }
+
+    #[test]
+    fn turn_is_markdown_and_empty_is_said() {
+        let b = summary_blocks(PLAN).unwrap();
+        assert!(b.contains("<aside class=\"plan-turn\" aria-label=\"本人の番\">\n\n**本人の番**\n\n- 1 回抜ける `claude`\n\n</aside>"), "{b}");
+        let none = summary_blocks("# t\n\n## 要求インベントリ\n\n- R1: x — 段1\n").unwrap();
+        assert!(
+            none.contains("なし(`## 本人の番` の節がありません)"),
+            "{none}"
+        );
+        assert!(none.contains("<dt>本人の番</dt><dd>なし</dd>"), "{none}");
+    }
+
+    #[test]
+    fn matrix_marks_stages_and_other() {
+        let b = summary_blocks(PLAN).unwrap();
+        assert!(
+            b.contains("<summary>要求と段の対応(4 件 × 2 段)</summary>"),
+            "{b}"
+        );
+        // R1(段1〜2): 両方に印。R2(段2): 段2 だけ。R3: その他に Obsolete。R4: 未記載。
+        assert!(b.contains("<th scope=\"row\">R1 「依頼 &lt;1&gt;」</th><td aria-label=\"段1で実装\">●</td><td aria-label=\"段2で実装\">●</td><td></td></tr>"), "{b}");
+        assert!(b.contains("<th scope=\"row\">R2 回答</th><td></td><td aria-label=\"段2で実装\">●</td><td></td></tr>"), "{b}");
+        assert!(
+            b.contains("<th scope=\"row\">R3 保留</th><td></td><td></td><td>Obsolete</td></tr>"),
+            "{b}"
+        );
+        assert!(
+            b.contains("<th scope=\"row\">R4 処分なし</th><td></td><td></td><td>未記載</td></tr>"),
+            "{b}"
+        );
+    }
+
+    #[test]
+    fn matrix_is_omitted_without_staged_requirements() {
+        let b = summary_blocks("# t\n\n## 要求インベントリ\n\n- R1: x — Obsolete: 済\n").unwrap();
+        assert!(!b.contains("plan-matrix"), "{b}");
+    }
+
+    #[test]
+    fn cards_show_axis_pair_and_irreversible() {
+        let b = summary_blocks(PLAN).unwrap();
+        assert!(b.contains("<span class=\"plan-card-id\">D1</span><span class=\"plan-badge\">軸: 表現不可能</span></header>"), "{b}");
+        assert!(b.contains("<dl class=\"plan-card-vs\">\n<div><dt>本命</dt><dd>なし — 延長</dd></div>\n<div><dt>対抗馬</dt><dd>Lua フィルタ</dd></div>\n</dl>"), "{b}");
+        assert!(b.contains("先行例あり(差分: 一致)"), "{b}");
+        assert!(
+            b.contains("<span class=\"plan-badge plan-badge-warn\">戻せない: 人手</span>"),
+            "{b}"
+        );
+        assert!(b.contains("先行例なし</p>"), "{b}");
+        // 本命・対抗馬のないカードに、空の対を出さない。
+        let d2 = &b[b.find("<span class=\"plan-card-id\">D2</span>").unwrap()..];
+        assert!(!d2.contains("plan-card-vs"), "{d2}");
+    }
+
+    #[test]
+    fn user_text_is_escaped_and_no_heading_or_blank_inside_html() {
+        let b = summary_blocks(PLAN).unwrap();
+        // プラン由来の `<script>` は、そのまま出ない。
+        assert!(!b.contains("<script>"), "{b}");
+        assert!(b.contains("待受けは自前 &lt;script&gt;"), "{b}");
+        // 生成する HTML に見出しを使わない(ページ内の JS が `h2` の数を原文と突き合わせる)。
+        for tag in ["<h1", "<h2", "<h3", "<h4", "<h5", "<h6"] {
+            assert!(!b.contains(tag), "{tag}");
+        }
+        // 空行で終わる HTML ブロックは、ブロックの間(と、本人の番の Markdown の前後)にしかない。
+        for block in b.split("\n\n") {
+            let first = block.lines().next().unwrap_or("");
+            assert!(
+                first.starts_with('<')
+                    || first.starts_with("**")
+                    || first.starts_with("- ")
+                    || first.starts_with("なし"),
+                "HTML ブロックが空行で割れた: {block}"
+            );
+        }
+    }
+
+    #[test]
+    fn long_text_is_ellipsized() {
+        let long = "あ".repeat(200);
+        let p = format!("# t\n\n## 先行例との対比\n\n- D1: {long}\n  軸: 還元\n");
+        let b = summary_blocks(&p).unwrap();
+        assert!(
+            b.contains(&format!("{}…", "あ".repeat(CARD_SUMMARY_CHARS))),
+            "{b}"
+        );
+        assert!(!b.contains(&long), "全文は本文にあるので、カードでは切る");
+    }
+}

@@ -10,6 +10,7 @@ pub mod hook;
 pub mod input;
 pub mod ledger;
 pub mod outcome;
+pub mod outline;
 pub mod plan;
 pub mod reply;
 pub mod stop;
