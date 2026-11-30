@@ -186,7 +186,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [`agents/calendar-handshake.md`](agents/calendar-handshake.md) — calendar-handshake — 個人と勤務先のカレンダー連携に使う状態マークの語彙
 - [`agents/ci-consumers.md`](agents/ci-consumers.md) — ci-consumers — 編集するパスを入力とする CI の検査を編集前に確認する
 - [`agents/ci-wait-guard.md`](agents/ci-wait-guard.md) — ci-wait-guard — 不適切な CI 待ち方を実行前に止め、`pr-checks-wait` へ案内する
-- [`agents/ci-warning-sweep.md`](agents/ci-warning-sweep.md) — ci-warning-sweep: 成功した CI が静かに出す警告の掃き出し(#1796)
+- [`agents/ci-warning-sweep.md`](agents/ci-warning-sweep.md) — ci-warning-sweep: 成功した CI が出す警告の掃き出し(#1796)
 - [`agents/codex-network-exceptions.md`](agents/codex-network-exceptions.md) — Codex の調査用ネットワーク例外
 - [`agents/codify-signals.md`](agents/codify-signals.md) — as-code 化の候補を振り返りで記録する(段・兆候・既存手段)
 - [`agents/copilot-plan-review.md`](agents/copilot-plan-review.md) — プランレビューは critic を黙らせるのではなく、受入基準で閉じる

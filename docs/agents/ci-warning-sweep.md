@@ -1,4 +1,4 @@
-# ci-warning-sweep: 成功した CI が静かに出す警告の掃き出し(#1796)
+# ci-warning-sweep: 成功した CI が出す警告の掃き出し(#1796)
 
 skill `config/agents/skills/ci-warning-sweep/`(手順は `SKILL.md`、クエリと関数は `queries.md`)の設計の説明。
 裁定は #1796(2026-11-30、本人が「skill 化する」「道具の方針が決まるまで暫定」の 2 点を承認)。
