@@ -224,7 +224,8 @@ body {
 
 /* 要求と段の対応(閉じておく)と、設計判断の一覧(開いておく)。開くと、表は自分の枠の中でスクロールする。 */
 .plan-matrix,
-.plan-decisions {
+.plan-decisions,
+.plan-diff {
   margin: 0 0 var(--space-4);
   padding: 0 var(--space-3);
   border: 1px solid var(--border-subtle);
@@ -236,7 +237,8 @@ body {
 }
 
 .plan-matrix > summary,
-.plan-decisions > summary {
+.plan-decisions > summary,
+.plan-diff > summary {
   display: flex;
   align-items: center;
   min-height: var(--target);
@@ -349,6 +351,86 @@ body {
   margin: 0;
   color: var(--text-muted);
   font-size: var(--fs-small);
+}
+
+/* 前の版との差分(段3)。生成元は crates/plan-view/src/diff.rs。行の頭の `+`・`-` が、色に頼らない手がかりになる。 */
+.plan-diff-pick,
+.plan-diff-stat,
+.plan-diff-note {
+  max-width: none;
+  margin: var(--space-2) 0;
+}
+
+/* 入力欄の文字は 16px 以上(iOS Safari が、フォーカスでページを拡大して戻さない。共通基準 C17)。 */
+.plan-diff-pick select {
+  min-height: var(--target);
+  padding: 0 var(--space-2);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-m);
+  background-color: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.plan-diff-section {
+  margin: var(--space-3) 0;
+}
+
+.plan-diff-title {
+  max-width: none;
+  margin: 0 0 var(--space-1);
+  font-weight: var(--fw-strong);
+}
+
+.plan-diff-count {
+  margin-left: var(--space-2);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: normal;
+}
+
+.plan-diff-lines {
+  margin: 0;
+  padding: var(--space-2) 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  line-height: 1.55;
+}
+
+.plan-diff-lines > span {
+  display: block;
+  padding: 0 var(--space-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.plan-diff-add {
+  background-color: var(--ok-bg);
+}
+
+.plan-diff-del {
+  background-color: var(--ng-bg);
+}
+
+.plan-diff-eq,
+.plan-diff-gap {
+  color: var(--text-muted);
+}
+
+.plan-diff-gap {
+  text-align: center;
+}
+
+/* 見出しに付く、「追加」「変更」の印(ページ内の JS が、選んだ版との差分で付け替える)。 */
+.plan-changed {
+  margin-left: var(--space-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-small);
+  font-weight: normal;
+  vertical-align: middle;
 }
 
 /* 目次。広い画面(本文の左に余白ができる幅)だけ、左に固定で出す。いまの節に、黄色の印(「いま」の印)を付ける。 */
@@ -752,8 +834,14 @@ caption {
   .plan-tools,
   .section-tools,
   .copy-code,
-  .plan-toc {
+  .plan-toc,
+  .plan-diff-pick {
     display: none;
+  }
+
+  .plan-diff-add,
+  .plan-diff-del {
+    background: #eeeeee;
   }
 
   .plan-card,

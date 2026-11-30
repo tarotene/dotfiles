@@ -726,6 +726,137 @@ fn structured_summary_is_rendered_without_swallowing_the_body() {
     assert_eq!(html.matches("<h3 ").count(), 0);
 }
 
+// --- 版の記録と、前の版との差分(段3) --------------------------------
+
+const V1: &str = "# 版のプラン\n\n## 一\n\n古い行\n\n## 消える\n\nx\n";
+const V2: &str = "# 版のプラン\n\n## 一\n\n新しい行\n\n## 増える\n\ny\n";
+
+/// hook の出力ファイル名は、秒までの時刻とセッションの先頭で決まる。同じセッションで続けて走らせるときは、
+/// 1 秒以上あけて、別のファイルにする(実際の ExitPlanMode は、人が読んで直す間隔であけて起きる)。
+fn next_second() {
+    std::thread::sleep(Duration::from_millis(1100));
+}
+
+#[test]
+fn second_submission_in_a_session_shows_the_diff() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    assert!(e
+        .run(e.cmd(&[]), &e.hook_input("sess-v", Some(V1), None))
+        .status
+        .success());
+    next_second();
+    let out = e.run(e.cmd(&[]), &e.hook_input("sess-v", Some(V2), None));
+    assert!(out.status.success());
+    assert_eq!(out.stdout, b"", "hook は何も出さない");
+    let htmls = e.htmls();
+    assert_eq!(htmls.len(), 2, "{htmls:?}");
+    let first = fs::read_to_string(&htmls[0]).unwrap();
+    let second = fs::read_to_string(&htmls[1]).unwrap();
+    // 初めての提出には、差分を出さない。
+    assert!(!first.contains("class=\"plan-diff\""));
+    // 2 回目: 変更・追加・削除の数と、行の差分、見出しに印を付けるための一覧。
+    assert!(second.contains("class=\"plan-diff\""), "{second}");
+    assert!(second.contains("v1 → v2: 変更 1 節・追加 1 節・削除 1 節"));
+    assert!(second.contains("- 古い行") && second.contains("+ 新しい行"));
+    assert!(second.contains("id=\"plan-diff-select\""));
+    assert!(second.contains("id=\"plan-diff-marks\""));
+    // 版は、置き場に、他人に読ませない権限で残る。
+    assert_eq!(mode(&e.view_dir().join("versions")), 0o700);
+    assert_eq!(mode(&e.view_dir().join("versions/sess-v")), 0o700);
+    assert_eq!(mode(&e.view_dir().join("versions/sess-v/1.md")), 0o600);
+    assert_eq!(mode(&e.view_dir().join("versions/sess-v/2.md")), 0o600);
+}
+
+#[test]
+fn resubmitting_the_same_plan_is_not_a_new_version() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    e.run(e.cmd(&[]), &e.hook_input("sess-same", Some(V1), None));
+    next_second();
+    e.run(e.cmd(&[]), &e.hook_input("sess-same", Some(V1), None));
+    let htmls = e.htmls();
+    assert_eq!(htmls.len(), 2);
+    for h in &htmls {
+        let s = fs::read_to_string(h).unwrap();
+        assert!(!s.contains("class=\"plan-diff\""), "同じ内容は、差分なし");
+    }
+    assert!(e.view_dir().join("versions/sess-same/1.md").exists());
+    assert!(!e.view_dir().join("versions/sess-same/2.md").exists());
+}
+
+#[test]
+fn sessions_do_not_share_versions() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    e.run(e.cmd(&[]), &e.hook_input("sess-a", Some(V1), None));
+    e.run(e.cmd(&[]), &e.hook_input("sess-b", Some(V2), None));
+    for h in e.htmls() {
+        let s = fs::read_to_string(h).unwrap();
+        assert!(
+            !s.contains("class=\"plan-diff\""),
+            "別のセッションの版とは比べない"
+        );
+    }
+}
+
+#[test]
+fn cli_file_keeps_versions_across_edits_but_stdin_does_not() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let plan = e.path("edit.md");
+    fs::write(&plan, V1).unwrap();
+    let out1 = e.path("o1.html");
+    let out2 = e.path("o2.html");
+    let run = |out: &Path| {
+        let o = e.run(
+            e.cmd(&[
+                "--no-open",
+                "--out",
+                out.to_str().unwrap(),
+                plan.to_str().unwrap(),
+            ]),
+            "",
+        );
+        assert!(o.status.success(), "{o:?}");
+    };
+    run(&out1);
+    fs::write(&plan, V2).unwrap();
+    run(&out2);
+    assert!(!fs::read_to_string(&out1)
+        .unwrap()
+        .contains("class=\"plan-diff\""));
+    assert!(fs::read_to_string(&out2)
+        .unwrap()
+        .contains("v1 → v2: 変更 1 節・追加 1 節・削除 1 節"));
+
+    // 標準入力には、同じものを指す印がないので、版を記録しない(2 回流しても、差分は出ない)。
+    let before = fs::read_dir(e.view_dir().join("versions")).unwrap().count();
+    for (i, text) in [V1, V2].iter().enumerate() {
+        let out = e.path(&format!("s{i}.html"));
+        let o = e.run(
+            e.cmd(&["--no-open", "--out", out.to_str().unwrap(), "-"]),
+            text,
+        );
+        assert!(o.status.success());
+        assert!(!fs::read_to_string(&out)
+            .unwrap()
+            .contains("class=\"plan-diff\""));
+    }
+    assert_eq!(
+        fs::read_dir(e.view_dir().join("versions")).unwrap().count(),
+        before
+    );
+}
+
 #[test]
 fn plain_plan_has_no_summary() {
     if !have_pandoc() {
