@@ -8,7 +8,9 @@ Plan モードから抜けるとき、プランは端末内のプレーンテキ
 | 部品 | 役割 |
 |------|------|
 | `crates/plan-view` | hook / CLI を兼ねる 1 本(旧 `--selftest` のケースは `tests/cli.rs`) |
-| `config/claude/assets/plan-view.css` | 見た目。pandoc の `--include-in-header` に `<style>` で包んで渡される |
+| `config/claude/assets/plan-view.css` | plan-view 固有の見た目(共通基準の役割を参照する)。pandoc の `--include-in-header` に `<style>` で包んで渡される |
+| `config/web/variables.css`・`components.css` | 共通基準の原色・役割・部品。**バイナリが `include_str!` で埋め込む**(複写しない。下の「共通基準と印刷」) |
+| `crates/plan-view/assets/plan-view.js` | ページ内の振る舞い(印刷・コピー)。バイナリが `include_str!` で埋め込む |
 | `config/claude/commands/plan-view.md` | `/plan-view`(執筆中のプランを手動で開く) |
 | `~/.local/bin/plan-view` | hook を持たないエージェント・素のシェルからの入口 |
 
@@ -100,17 +102,56 @@ JS ゼロで出力される。軽量な `cmark-gfm` はトークン単位のハ�
 渡せば単一ファイルになり、pandoc のバージョン差(2.x の `--self-contained` との
 フラグ名の違い)に影響されない。
 
+## 共通基準と印刷
+
+### 見た目の正本は `config/web`(単一正本)
+
+色と寸法は、共通基準(ADR-1677・ADR-1685)の役割(`--bg`・`--surface`・`--text`・`--text-muted`・
+`--border-subtle`・`--accent-text` など)を参照し、`plan-view.css` は独自の配色を持たない。
+`variables.css`(原色と役割。明暗は `light-dark()`)と `components.css`(ボタン・状態の表示)は、
+バイナリが `include_str!` で埋め込み、style 要素の中で `plan-view.css` の前に並べる。ほかの面のように
+複写して pin しないのは、この面の配備物がバイナリ 1 本と CSS 1 枚で、正本をそのまま読めるため。Nix の
+ビルドでも読めるよう、`flake.nix` の crane の `src` の絞り込みに例外を置いた(`calendar-handshake-reminder` と同じ型)。
+`PLAN_VIEW_CSS`(CSS の差し替え)が差し替えるのは `plan-view.css` だけで、共通基準は常に入る。
+
+pandoc の組み込み CSS との差が出る所は 1 つ: タスクリスト(`ul.task-list`)のチェック欄に、組み込みが
+`margin-left: -1.6em` を付ける。この表示は箇条書きの記号を持たないので、欄が紙の余白の外へはみ出して欠けた
+(段1 の実測)。`plan-view.css` が `margin: 0 0.5em 0 0` で打ち消す。
+
+### 印刷(紙で読んで書き込む / 検証のチェックリスト)
+
+- `@media print` は、紙を明色に固定する(ダークの設定の機体でも白地・黒字)。A4・余白 14mm、本文の幅を
+  135mm に絞って、右に約 45mm の書き込みの余白を残す。ページ番号は `@page` の `@bottom-center`
+  (Chrome 131 以降で効く。155 で確認)。
+- `段` で始まる `h2` は、新しいページから始める(`h2[id^="段"]`。pandoc は見出しの id を本文の語から作るので、
+  `段1: …` は `id="段1-…"` になる)。表・コード・引用は、ページの途中で割らない。外部リンクは、行き先を括弧で添える。
+- 「検証のチェックリストだけ印刷」: 見出しに `検証`・`本人の番`・`本人の作業` を含む `## ` の節の、**行頭の項目だけ**
+  (`- `・`* `・`1. `。入れ子・続きの行・表・フェンスの中は取らない)を、チェック欄つきの 1 枚にする。Rust(`print_checklist_block`)が
+  Markdown の末尾に `<section class="print-checklist">` として足し、画面には出さない。ボタンは、`html[data-print="checklist"]`
+  を付けて `window.print()` を呼び、`afterprint` で外す。プランに該当の節がなければ、ボタンも出さない。
+- 既知の限界: 紙の各ページの上に題名・日時を繰り返すことはできない(CSS の余白ボックスは、文書の見出しを
+  `string()` で引けない)。題名と日時は 1 ページ目の h1 とメタ行にある。自動リンク(本文が URL そのもの)は、行き先が 2 回出る。
+
+### コピー(プラン全文・節・コードブロック)
+
+プランの Markdown は、文書の末尾の `<script type="application/json" id="plan-source">` に文字列として入れる。`<` を
+`<` にするので、本文に `</script>` や `<!--` があっても script 要素は閉じない(`tests/cli.rs`)。ページ内の JS が、
+(1)「Markdown をコピー」、(2) 各 `h2` の直下の「この節をコピー」(原文の `## ` の数と DOM の `h2` の数が合わないときは足さない)、
+(3) コードブロックごとの「コピー」を作る。JS は、HTML を文字列で組まず、スタイルを属性で書かず、外部の URL を持たない
+(`config/web/behavior.js` と同じ流儀。`embedded_assets_cannot_break_out_of_their_elements` が検査する)。末尾が閉じていない
+フェンスのプランは、足す HTML がコードに取り込まれないよう、同じ記号でフェンスを閉じてから足す。
+
 ## CSS の順序依存とライトテーマ
 
 **skylighting のハイライト色は pandoc が固定で出力する。** `--highlight-style` は 1 つしか
 選べず、メディアクエリでは切り替わらない。そこで:
 
 - 基底 = `breezeDark` を前提にしたダーク配色(hook は `--highlight-style=breezeDark`)
-- `@media (prefers-color-scheme: light)` で背景・本文と **ハイライト色の両方** を上書き
+- `@media (prefers-color-scheme: light), print` で **ハイライト色** を上書き(背景・本文は、共通基準の役割が自分で切り替わる)
 
 ライト側で `code span.*` を上書きしないと、breezeDark の keyword / operator
 (`#cfcfc2` = ほぼ白)が白背景で完全に読めなくなる。実測した既知の欠陥であり、
-`plan-view.css` のライト節を削るとそこに戻る。
+`plan-view.css` のライト節を削るとそこに戻る。印刷は、ダークの設定の機体でも紙が白いので、同じ節に入れる。
 
 **上書きはクラスごとの色だけでは足りない。** skylighting は個別クラスのほかに 2 つの
 基底色を置く:
@@ -133,9 +174,9 @@ CSS は style 要素の中に埋め込まれる。ブラウザは style 要素�
 解説コメントに終了タグを書いて一度壊した。
 
 このバグは grep ベースの検査では捕まらない(文字列は「存在する」ので全部通る)。
-selftest は 2 段で守っている:
+テストは 2 段で守っている:
 
-- `plan-view.css` に `</style` の並びがないこと
+- `plan-view.css` と、埋め込む共通基準(`variables.css`・`components.css`)に `</style` の並びがないこと
 - 生成 HTML の最後の `</style>` が `<body` より前に来ること(原因が何であれ漏れを検出)
 
 上書きが成立するのは pandoc の `default.html5` の出力順に依存している(pandoc 3.1.3 で
@@ -143,11 +184,12 @@ selftest は 2 段で守っている:
 
 ```
 <style> 組み込み CSS + skylighting の色 </style>   ← 先
-$for(header-includes)$ … $endfor$                  ← 後(plan-view.css はここ)
+$for(header-includes)$ … $endfor$                  ← 後(共通基準 → plan-view.css → JS はここ)
 ```
 
-selftest はこの順序を、双方に固有のマーカー(skylighting が付ける `/* Keyword */` と
-自前 CSS だけが定義する `--measure:`)の行番号比較で守っている。`code span.kw` を
+テストはこの順序を、固有のマーカーの行番号比較で守っている: skylighting が付ける `/* Keyword */` <
+共通基準の `--ref-white:` < 共通基準の `.btn-main {` < 自前 CSS だけが定義する `--plan-measure:`(共通基準にも
+`--measure:` があるので、それは目印にならない)。`code span.kw` を
 目印にすると自前 CSS 側の上書き規則にも当たって空振りするので、そこは戻さないこと。
 順序テストのフィクスチャにはコードブロックを必ず含める — 本文にハイライト対象がないと
 pandoc は skylighting の CSS を一切出さず、テストが空振りする。
@@ -244,6 +286,11 @@ jq '.hooks.PreToolUse' ~/.claude/settings.json
 # 手動経路
 plan-view ~/.claude/plans/<slug>.md
 plan-view --no-open --out /tmp/p.html ~/.claude/plans/<slug>.md
+
+# 印刷の確認(紙の体裁は画面では見えない。ヘッドレスで PDF にして目で見る)
+# - `PLAN_VIEW_DIR` を書き込める場所に向ける(sandbox の中では、既定の ~/.claude/plan-views に書けない)
+# - ブラウザで emulate_media(media="print") にして page.pdf(prefer_css_page_size=True)。pdftoppm で画像にする
+# - 見る点: 白地・右の余白・ページ番号・`段` の見出しで改ページ・チェック欄(□)と 1 文字目が欠けていないこと
 
 # 無効化
 SKIP_PLAN_VIEW=1 claude

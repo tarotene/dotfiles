@@ -231,10 +231,23 @@ fn hook_inline_plan() {
     // メタ行のラベルは cwd の basename
     let label = e.dir.path().file_name().unwrap().to_string_lossy();
     assert!(html.contains(&format!("{label} · ")), "ラベル: {label}");
-    // 自前 CSS が skylighting より後ろに入る(順序依存の回帰テスト)
+    // 自前 CSS が skylighting より後ろに入る(順序依存の回帰テスト)。目印は、自前 CSS だけが
+    // 定義する `--plan-measure:`(共通基準の `--measure:` は別物で、順序の目印にならない)。
     let hl = line_of(&html, "/* Keyword */").expect("skylighting");
-    let own = line_of(&html, "--measure:").expect("own css");
+    let own = line_of(&html, "--plan-measure:").expect("own css");
     assert!(own > hl, "hl={hl} own={own}");
+    // 共通基準(原色と役割・部品)が、skylighting の後ろ、自前 CSS の前に入る(自前 CSS が役割を参照できる)。
+    let tokens = line_of(&html, "--ref-white:").expect("web tokens");
+    let components = line_of(&html, ".btn-main {").expect("web components");
+    assert!(hl < tokens && tokens < components && components < own);
+    // 印刷・コピーの操作と、ページ内の JS が読む原文が入る。
+    assert!(html.contains("data-act=\"print\""));
+    assert!(html.contains("data-act=\"copy-plan\""));
+    assert!(html.contains("id=\"plan-source\""));
+    assert!(html.contains("window.print()"));
+    // 検証の節がないプランには、チェックリストの印刷も出さない。
+    assert!(!html.contains("print-checklist\">"));
+    assert!(!html.contains("data-act=\"print-checklist\""));
     // style 要素が本文の前で閉じている(CSS が本文に漏れていない)
     let last_style_end = html
         .lines()
@@ -593,7 +606,112 @@ fn cli_script_dir_adjacent_css() {
     assert!(out.status.success(), "{out:?}");
     assert!(fs::read_to_string(&out_html)
         .unwrap()
-        .contains("--measure:"));
+        .contains("--plan-measure:"));
+}
+
+// --- 印刷・コピー(段1) -------------------------------------------------
+
+const CHECKLIST_PLAN: &str = "# 印刷のプラン\n\n## Context\n\n- これは載らない\n\n## 検証\n\n- `cargo test` が通る\n- [x] 画面を撮る\n  - 入れ子は載らない\n\n```text\n- フェンスの中は載らない\n```\n\n## 本人の番\n\n1. 実機で開く\n";
+
+fn render_cli(e: &Env, plan: &str) -> String {
+    let src = e.path("p.md");
+    fs::write(&src, plan).unwrap();
+    let out_html = e.path("out.html");
+    let out = e.run(
+        e.cmd(&[
+            "--no-open",
+            "--out",
+            out_html.to_str().unwrap(),
+            src.to_str().unwrap(),
+        ]),
+        "",
+    );
+    assert!(out.status.success(), "{out:?}");
+    fs::read_to_string(&out_html).unwrap()
+}
+
+#[test]
+fn checklist_block_collects_top_level_items_of_verification_sections() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(&e, CHECKLIST_PLAN);
+    let start = html.find("<section class=\"print-checklist\">").unwrap();
+    let end = start + html[start..].find("</section>").unwrap();
+    let block = &html[start..end];
+    assert!(block.contains("印刷用チェックリスト"), "{block}");
+    // pandoc が `</code>` の後ろで行を折ることがあるので、続きの語は別に見る。
+    assert!(block.contains("<code>cargo test</code>"), "{block}");
+    assert!(block.contains("が通る"), "{block}");
+    assert!(block.contains("画面を撮る"), "{block}");
+    assert!(block.contains("実機で開く"), "{block}");
+    assert!(block.contains("type=\"checkbox\""), "{block}");
+    // 対象の節以外・入れ子・フェンスの中は載らない。
+    assert!(!block.contains("これは載らない"), "{block}");
+    assert!(!block.contains("入れ子は載らない"), "{block}");
+    assert!(!block.contains("フェンスの中は載らない"), "{block}");
+    // 書き込み済みの `[x]` も、紙では空の欄から始める。
+    assert!(!block.contains("checked"), "{block}");
+    // 検証のチェックリストだけを刷るボタンが出る。
+    assert!(html.contains("data-act=\"print-checklist\""));
+}
+
+#[test]
+fn plan_source_cannot_close_the_script_element() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(
+        &e,
+        "# 閉じない\n\n本文に </script><b id=\"evil\">x</b> と <!-- がある。\n",
+    );
+    // 原文の script は文書の末尾にある(同じ文字列は、head の JS の説明にも出るので、後ろから探す)。
+    let tag = "<script type=\"application/json\" id=\"plan-source\">";
+    let start = html.rfind(tag).unwrap();
+    let end = start + html[start..].find("</script>").unwrap();
+    let json = &html[start + tag.len()..end];
+    assert!(json.contains("\\u003c/script>"), "{json}");
+    assert!(!json.contains('<'), "script の中に生の < が残る: {json}");
+    // JSON として読み戻すと、原文に一致する。
+    let v: serde_json::Value = serde_json::from_str(json).unwrap();
+    assert!(v.as_str().unwrap().contains("</script><b id=\"evil\">"));
+}
+
+#[test]
+fn open_fence_at_end_does_not_swallow_the_appendix() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(&e, "# 閉じ忘れ\n\n## 検証\n\n- 通る\n\n```bash\necho hi\n");
+    // 付録(原文の script・チェックリスト)がコードブロックの中に取り込まれない。
+    let pre_end = html.rfind("</pre>").unwrap();
+    let source = html
+        .rfind("<script type=\"application/json\" id=\"plan-source\">")
+        .unwrap();
+    assert!(pre_end < source, "script がコードの中にある");
+    assert!(html.contains("<section class=\"print-checklist\">"));
+}
+
+#[test]
+fn print_rules_are_declared() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(&e, "# t\n");
+    for needle in [
+        "@media print",
+        "@page",
+        "h2[id^=\"段\"]",
+        "break-before: page",
+        "html[data-print=\"checklist\"]",
+        "prefers-color-scheme: light), print",
+    ] {
+        assert!(html.contains(needle), "{needle}");
+    }
 }
 
 #[test]

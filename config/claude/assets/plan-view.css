@@ -1,6 +1,17 @@
-/* plan-view.css — pandoc が吐くプラン HTML の見た目。JS は使わない。
+/* plan-view.css — pandoc が吐くプラン HTML の見た目。
  *
  * 設計と根拠: docs/agents/plan-view.md
+ *
+ * ============================================================================
+ * 色と寸法は、共通基準(config/web)の役割を使う
+ * ============================================================================
+ *
+ * plan-view は、このファイルより前に config/web/variables.css(原色と役割)と
+ * config/web/components.css(ボタン・状態の表示)を style 要素へ並べる(`include_str!`。正本は 1 か所)。
+ * ここでは役割(--bg・--surface・--text・--text-muted・--border-subtle・--accent-text など)だけを
+ * 参照し、16 進の原色は書かない。例外は 2 つ: 印刷(紙は明色に固定する)と、ライト用の
+ * シンタックスハイライト(skylighting が固定色を出すので、色名ごとに上書きするしかない)。
+ * 明暗は OS の設定に追従するだけで、切り替えの UI は持たない(light-dark() は variables.css が持つ)。
  *
  * ============================================================================
  * 順序依存(壊すと配色が全部無効になる)
@@ -10,17 +21,17 @@
  * pandoc の default.html5 テンプレートは
  *
  *     1. style 要素(組み込み CSS + skylighting のハイライト色)
- *     2. $for(header-includes)$ … $endfor$      ← このファイルはここ
+ *     2. $for(header-includes)$ … $endfor$      ← 共通基準とこのファイルはここ
  *
  * の順に出すので、このファイルは常に最後に来て両方を上書きできる。pandoc 3.1.3 で
  * 実測(組み込み style がドキュメント 8 行目、こちらが 233 行目)。`--css=` で
  * link 要素として渡しても同じ位置に入るが、それだと単一ファイルにならないので
  * --include-in-header を使っている。
  *
- * **このファイルに HTML の終了タグ `</` + `style>` を書いてはいけない。** ブラウザは
+ * **このファイルに HTML の style 要素の終了タグを書いてはいけない。** ブラウザは
  * style 要素の中では CSS のコメント構文を解釈せず、その並びを見た時点で要素を閉じる。
  * コメント内に書いただけでも、そこから下の CSS 全部が本文に漏れて表示される(実際に
- * 一度やった)。selftest がこの並びの不在を検査している。
+ * 一度やった)。テストがこの並びの不在を検査している。
  *
  * 上書きが必要な pandoc 組み込みの指定(3.x で実測):
  *   html { color: #1a1a1a; background-color: #fdfdfd; }
@@ -28,62 +39,44 @@
  *   a, a:visited { color: #1a1a1a; }
  *
  * ============================================================================
- * ダークが基底、ライトが上書き
+ * ダークが基底、ライト(と印刷)が上書き
  * ============================================================================
  *
  * skylighting のハイライト色は pandoc が固定で吐く(`--highlight-style` は 1 つしか
  * 選べず、メディアクエリでは切り替わらない)。そこで
  *
- *   - 基底 = breezeDark を前提にしたダーク配色(フックは breezeDark で呼ぶ)
- *   - @media (prefers-color-scheme: light) で背景・本文と **ハイライト色の両方** を上書き
+ *   - 基底 = breezeDark を前提にしたダークの配色(hook は breezeDark で呼ぶ)
+ *   - @media (prefers-color-scheme: light), print で **ハイライト色** を上書きする
  *
  * とする。ライト側でハイライト色を上書きしないと、breezeDark の keyword/operator
  * (#cfcfc2 = ほぼ白) が白背景で完全に読めなくなる。これは実測した既知の欠陥であり、
- * ライト側の `code span.*` 群を削るとそこに戻る。
+ * ライト側の `code span.*` 群を削るとそこに戻る。印刷は、ダークの設定の機体でも紙が白なので、
+ * ライトと同じ節に入れる。
  */
 
 :root {
-  --bg: #16181d;
-  --fg: #d6d9de;
-  --fg-muted: #8b929e;
-  --fg-strong: #f0f2f5;
-  --rule: #2c313a;
-  --accent: #7aa2f7;
-  --code-bg: #1b1e24;
-  --code-border: #2c313a;
-  --inline-bg: #23272e;
-  --quote-bar: #3a4150;
-  --measure: 46rem;
+  /* 本文の幅。段落だけは共通基準の --measure(和文で約 40 字)に絞る。表とコードは、この幅まで使う。 */
+  --plan-measure: 52rem;
 }
 
 /* ---------------------------------------------------------------------------
- * 土台
+ * 土台 — 地(--bg)の上に、紙の 1 枚(--surface)として置く
  * ------------------------------------------------------------------------ */
 
 html {
-  color: var(--fg);
+  color: var(--text);
   background-color: var(--bg);
   -webkit-text-size-adjust: 100%;
 }
 
 body {
-  max-width: var(--measure);
-  margin: 0 auto;
-  padding: 3.5rem 1.5rem 6rem;
-  background-color: var(--bg);
-  color: var(--fg);
-  /* 日本語の本文は行間を広めに取らないと視線が迷子になる。 */
-  line-height: 1.8;
-  font-size: 16px;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    "Noto Sans CJK JP",
-    "Noto Sans JP",
-    "Hiragino Sans",
-    Meiryo,
-    sans-serif;
+  max-width: var(--plan-measure);
+  margin: var(--space-6) auto;
+  padding: var(--space-6) var(--space-6) var(--space-6);
+  background-color: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-l);
   /* 組み込みの hyphens/overflow-wrap は英語前提。日本語では不要。 */
   hyphens: manual;
   overflow-wrap: break-word;
@@ -91,13 +84,75 @@ body {
 
 @media (max-width: 600px) {
   body {
-    padding: 2rem 1rem 4rem;
-    font-size: 15px;
+    margin: 0;
+    padding: var(--space-5) var(--space-4);
+    border-radius: 0;
+    border-width: 0;
+    font-size: 0.9375rem;
   }
 }
 
 /* ---------------------------------------------------------------------------
- * 見出し — h1/h2 は罫線で区切り、h3 以下はウェイトとサイズだけで階層を出す
+ * 操作(印刷・コピー) — 本文の上に 1 行。紙には刷らない
+ * ------------------------------------------------------------------------ */
+
+.plan-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-5);
+}
+
+.plan-tools .btn {
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--fs-small);
+}
+
+.plan-tools .status {
+  margin-left: var(--space-2);
+}
+
+/* 節ごとのコピー。見出しの直下の右端に小さく置く。 */
+.section-tools {
+  margin: calc(-1 * var(--space-3)) 0 var(--space-2);
+  text-align: right;
+  font-size: var(--fs-small);
+}
+
+.section-tools .btn-link {
+  min-height: var(--target-min);
+}
+
+/* コードブロックのコピー。ブロックの上の行に、右寄せで置く(コードの文字に重ねない)。 */
+.copy-code {
+  display: block;
+  min-height: var(--target-min);
+  margin: 0 0 var(--space-1) auto;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+  background-color: var(--surface);
+  color: var(--accent-text);
+  font-size: var(--fs-small);
+  text-decoration: none;
+}
+
+/* クリップボードへ書く代替経路の textarea。画面の外に置く。 */
+.copy-buffer {
+  position: fixed;
+  top: 0;
+  left: -9999px;
+}
+
+/* 検証のチェックリスト(印刷専用)。画面には出さない。 */
+.print-checklist {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------------
+ * 見出し — h1 は太い罫、h2 は細い罫。h3 以下はウェイトとサイズだけで階層を出す
  * ------------------------------------------------------------------------ */
 
 h1,
@@ -106,44 +161,50 @@ h3,
 h4,
 h5,
 h6 {
-  color: var(--fg-strong);
-  line-height: 1.4;
-  font-weight: 600;
+  color: var(--text);
+  line-height: var(--lh-tight);
+  font-weight: var(--fw-strong);
   /* 見出しの直前は広く、直後は狭く。段落との結合を視覚的に示す。 */
-  margin: 2.6em 0 0.8em;
+  margin: 2.4em 0 0.8em;
 }
 
 h1 {
-  font-size: 1.9em;
-  font-weight: 700;
+  font-size: var(--fs-h1);
   margin-top: 0;
   padding-bottom: 0.4em;
-  border-bottom: 2px solid var(--rule);
+  border-bottom: 3px solid var(--text);
+}
+
+/* 狭い画面では、題名が 2rem だと 5 行に割れる。h1 の規則より後ろに置く(同じ詳細度では後ろが勝つ)。 */
+@media (max-width: 600px) {
+  h1 {
+    font-size: var(--fs-h2);
+  }
 }
 
 h2 {
-  font-size: 1.4em;
+  font-size: var(--fs-h2);
   padding-bottom: 0.3em;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 h3 {
-  font-size: 1.15em;
+  font-size: var(--fs-h3);
 }
 
 h4,
 h5,
 h6 {
-  font-size: 1em;
-  color: var(--fg);
+  font-size: var(--fs-body);
 }
 
-/* h1 直下に差し込まれるメタ行(リポジトリ名 · 時刻)。 */
+/* h1 直下に差し込まれるメタ行(リポジトリ名 · 時刻)。ステンシルのラベルのように、太く間を空けて読ませる。 */
 .plan-view-meta {
-  margin: -0.4em 0 2.4em;
-  color: var(--fg-muted);
-  font-size: 0.85em;
-  letter-spacing: 0.02em;
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  letter-spacing: var(--ls-label);
 }
 
 /* ---------------------------------------------------------------------------
@@ -151,19 +212,20 @@ h6 {
  * ------------------------------------------------------------------------ */
 
 p {
+  max-width: var(--measure);
   margin: 1em 0;
 }
 
 a,
 a:visited {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }
 
 strong {
-  color: var(--fg-strong);
-  font-weight: 600;
+  color: var(--text);
+  font-weight: var(--fw-strong);
 }
 
 ul,
@@ -173,6 +235,7 @@ ol {
 }
 
 li {
+  max-width: var(--measure);
   margin: 0.35em 0;
 }
 
@@ -180,28 +243,31 @@ li > p {
   margin: 0.35em 0;
 }
 
-/* GFM のタスクリスト。pandoc は <ul class="task-list"> を出す。 */
+/* GFM のタスクリスト。pandoc は <ul class="task-list"> を出す。pandoc の組み込み CSS は、チェック欄に
+ * `margin-left: -1.6em` を付けて箇条書きの記号の位置へ出す。この表示では記号を持たないので、左の
+ * はみ出しをなくす(紙では、はみ出した欄が余白の外へ出て、欄と 1 文字目が欠けた)。 */
 ul.task-list {
   list-style: none;
   padding-left: 0.4em;
 }
 
-ul.task-list > li > input[type="checkbox"] {
-  margin-right: 0.5em;
+ul.task-list > li > input[type="checkbox"],
+ul.task-list > li > label > input[type="checkbox"] {
+  margin: 0 0.5em 0 0;
 }
 
 blockquote {
   margin: 1.2em 0;
   padding: 0.2em 0 0.2em 1.1em;
-  border-left: 3px solid var(--quote-bar);
-  color: var(--fg-muted);
+  border-left: 3px solid var(--border);
+  color: var(--text-muted);
 }
 
 hr {
   height: 1px;
   margin: 2.5em 0;
   border: 0;
-  background-color: var(--rule);
+  background-color: var(--border-subtle);
 }
 
 img {
@@ -213,23 +279,17 @@ img {
  * ------------------------------------------------------------------------ */
 
 code {
-  font-family:
-    ui-monospace,
-    "JetBrains Mono",
-    "Cascadia Code",
-    Menlo,
-    Consolas,
-    "Noto Sans Mono CJK JP",
-    monospace;
+  font-family: var(--font-mono), "Noto Sans Mono CJK JP", monospace;
   font-size: 0.875em;
 }
 
 /* インラインコード。pre の中の code には効かせない。 */
 :not(pre) > code {
   padding: 0.15em 0.4em;
-  border-radius: 4px;
-  background-color: var(--inline-bg);
-  color: var(--fg-strong);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+  background-color: var(--bg);
+  color: var(--text);
   /* `path/to/file.sh:12` の類が行末で割れると読めない。 */
   word-break: keep-all;
   white-space: nowrap;
@@ -238,9 +298,9 @@ code {
 pre {
   margin: 1.2em 0;
   padding: 0.9em 1.1em;
-  border: 1px solid var(--code-border);
-  border-radius: 6px;
-  background-color: var(--code-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+  background-color: var(--surface);
   /* 折り返さずに、このブロックの内側だけでスクロールさせる。 */
   overflow-x: auto;
   line-height: 1.6;
@@ -248,6 +308,7 @@ pre {
 
 pre code {
   padding: 0;
+  border: 0;
   background: none;
   white-space: pre;
 }
@@ -282,43 +343,30 @@ table {
 th,
 td {
   padding: 0.45em 0.85em;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--border-subtle);
   text-align: left;
   vertical-align: top;
 }
 
 th {
-  background-color: var(--inline-bg);
-  color: var(--fg-strong);
-  font-weight: 600;
+  background-color: var(--bg);
+  color: var(--text);
+  font-weight: var(--fw-strong);
   white-space: nowrap;
 }
 
 caption {
   margin-bottom: 0.5em;
-  color: var(--fg-muted);
+  color: var(--text-muted);
   font-size: 0.9em;
   text-align: left;
 }
 
 /* ---------------------------------------------------------------------------
- * ライトテーマ — 配色とハイライト色の両方を上書きする
+ * ライトテーマと印刷 — ハイライト色を上書きする(配色は役割が自分で切り替わる)
  * ------------------------------------------------------------------------ */
 
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: #fcfcfd;
-    --fg: #2b3038;
-    --fg-muted: #6b7280;
-    --fg-strong: #14171c;
-    --rule: #e0e3e8;
-    --accent: #1a56b8;
-    --code-bg: #f6f7f9;
-    --code-border: #e0e3e8;
-    --inline-bg: #eef0f3;
-    --quote-bar: #cfd4dc;
-  }
-
+@media (prefers-color-scheme: light), print {
   /* breezeDark の色をライト背景で読める値に差し替える。役割ごとにまとめて指定し、
    * skylighting の全クラスを漏らさず覆う(al an at bn bu cf ch cn co cv do dt dv
    * er ex fl fu im in kw op ot pp re sc ss st va vs wa)。
@@ -332,7 +380,7 @@ caption {
    * 下の個別クラスはクラスセレクタの分だけ詳細度が高いので、この規則に潰されない。 */
   div.sourceCode,
   code span {
-    color: var(--fg);
+    color: var(--text);
   }
 
   /* キーワード・制御構文・プリプロセッサ */
@@ -403,5 +451,166 @@ caption {
   /* 行番号のアンカー */
   pre > code.sourceCode > span > a:first-child::before {
     color: #9aa1ad;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 印刷 — 紙で読んで書き込む / 検証のチェックリストだけを刷る
+ *
+ * 紙は明色に固定する(ダークの設定の機体でも、白い紙に黒い字)。本文の幅を A4 の左 3/4 ほどに絞り、
+ * 右に手書きの余白を残す。`段` で始まる見出しは、新しいページから始める(pandoc は見出しの id を
+ * 本文の語から作るので、`段1: …` は `id="段1-…"` になる)。
+ * ------------------------------------------------------------------------ */
+
+@page {
+  size: A4;
+  margin: 14mm;
+
+  @bottom-center {
+    content: counter(page) " / " counter(pages);
+    font-size: 8pt;
+    color: #555555;
+  }
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  html,
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+
+  body {
+    /* 右に残る約 45mm が、書き込みの余白。 */
+    max-width: 135mm;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    font-size: 10pt;
+    line-height: 1.65;
+  }
+
+  .plan-tools,
+  .section-tools,
+  .copy-code {
+    display: none;
+  }
+
+  h1 {
+    font-size: 17pt;
+    border-bottom-color: #000000;
+  }
+
+  h2 {
+    font-size: 13pt;
+    break-after: avoid;
+  }
+
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+
+  h2[id^="段"] {
+    break-before: page;
+  }
+
+  /* リンクは、紙では辿れない。行き先を括弧で添える。 */
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+    word-break: break-all;
+  }
+
+  pre,
+  table,
+  blockquote {
+    break-inside: avoid;
+  }
+
+  pre {
+    white-space: pre-wrap;
+    word-break: break-all;
+    border-color: #999999;
+    background: #ffffff;
+  }
+
+  pre code {
+    white-space: pre-wrap;
+  }
+
+  table {
+    display: table;
+    width: 100%;
+    overflow: visible;
+    font-size: 9pt;
+  }
+
+  th {
+    background: #eeeeee;
+  }
+
+  th,
+  td {
+    border-color: #999999;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :not(pre) > code {
+    background: #f3f3f3;
+    border-color: #cccccc;
+    color: #000000;
+    white-space: normal;
+    word-break: break-all;
+  }
+
+  /* 通常の印刷では、検証のチェックリストは刷らない(本文に同じ節がある)。 */
+  html:not([data-print]) .print-checklist {
+    display: none;
+  }
+
+  /* チェックリストだけを刷るとき。本文を隠し、チェックリストと書き込みの欄だけを残す。 */
+  html[data-print="checklist"] body > :not(.print-checklist) {
+    display: none;
+  }
+
+  html[data-print="checklist"] .print-checklist {
+    display: block;
+  }
+
+  .print-checklist ul.task-list {
+    padding-left: 0;
+  }
+
+  .print-checklist ul.task-list > li {
+    max-width: none;
+    margin: 0;
+    padding: 0.55em 0;
+    border-bottom: 1px dotted #777777;
+    break-inside: avoid;
+  }
+
+  .print-checklist ul.task-list > li > label > input[type="checkbox"] {
+    width: 1.1em;
+    height: 1.1em;
+    margin: 0 0.6em 0 0;
+    vertical-align: -0.15em;
+  }
+
+  .print-checklist::after {
+    content: "メモ";
+    display: block;
+    min-height: 40mm;
+    margin-top: 1.6em;
+    padding-top: 0.3em;
+    border-top: 1px solid #000000;
+    font-size: 9pt;
+    color: #555555;
   }
 }
