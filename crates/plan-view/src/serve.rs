@@ -16,7 +16,11 @@
 //! - 待受けは `127.0.0.1` だけ。合言葉(128 ビット)がパスに入り、`Host` が `127.0.0.1:<port>` と一致し、`/decide` は
 //!   `Origin` が同じオリジンで `Content-Type` が JSON のときだけ受ける(別のページからの送り込み・DNS の書き換えを通さない)。
 //!   合言葉は、Chrome の起動引数と状態ファイル(0600)に現れる(単一利用者の機体で許容する。ADR に記録)。
-//! - 決まったあと(または、30 分の無操作のあと)は、自分で終わる。
+//! - **待受けは、セッションごとに 1 つ**。出し直しは、生きている待受けに `replace` で新しい版を渡す(版が増え、段階は `checking` に戻る)。
+//!   窓が開いているか(ページが `/state` を最近読んでいて、`bye` がない)を、`replace` の返事 `alive` で呼び出し側に伝え、
+//!   開いていれば、呼び出し側は窓を開かない(ページが、版の違いに気づいて、自分で更新する)。版ごとに窓が増えない。
+//! - 決定(`/decide`)は、ページが表示している版が、いまの版と同じときだけ受ける(旧版のページから送られた承認が、新版の承認にならない)。
+//! - 決まったあとも、窓が開いている間は残る(次の版を受ける)。窓が閉じて猶予が過ぎるか、30 分の無操作、20 時間の寿命の上限で、自分で終わる。
 
 use serde_json::{json, Value};
 use std::fs;
@@ -38,6 +42,8 @@ pub const MAX_MESSAGE_CHARS: usize = 20_000;
 const MAX_CONNS: usize = 16;
 /// 操作が何もないまま、待ち続ける上限。
 const IDLE_LIMIT: Duration = Duration::from_secs(30 * 60);
+/// 差し替える(`replace`)ページの大きさの上限。
+const MAX_PAGE: u64 = 64 * 1024 * 1024;
 /// 承認後のモードとして受ける値(`updatedPermissions` の `setMode`)。実測で効くことを確かめたものだけを入れる
 /// (ADR-1794 D4。`default`・`acceptEdits` は最初の S0、`auto` は 2026-11-30 の S0 の追加)。
 ///
@@ -68,6 +74,13 @@ pub fn wait_slice() -> Duration {
 /// hook の呼び直しがこれだけ途切れたら、hook がいなくなったとみなす。
 pub fn wait_grace() -> Duration {
     env_ms("PLAN_VIEW_WAIT_GRACE_MS", 8_000)
+}
+
+/// ページが `/state` を読んでから、これだけ過ぎるまでは、窓が開いているとみなす。ページは 1 秒ごとに読む(終わったあとは 3 秒ごと)が、
+/// 見えない窓のタイマーは、ブラウザに間隔を延ばされる(最大で 1 分ごと)ので、余裕を持たせる。窓を閉じたときは、ページが `bye` で
+/// 知らせるので、この時間を待たずに「閉じた」と分かる。
+pub fn page_alive_window() -> Duration {
+    env_ms("PLAN_VIEW_PAGE_ALIVE_MS", 75_000)
 }
 
 // ── 段階と決定 ────────────────────────────────────────────────────────────────
@@ -172,10 +185,14 @@ impl Decision {
 struct Inner {
     phase: Phase,
     decision: Option<Decision>,
+    /// 配っているページの版(1 から。`replace` のたびに増える)。決定は、ページが表示している版と同じときだけ受ける。
+    version: u64,
     /// hook が最後に `/wait` を呼んだ(または閉じた)時刻。
     last_wait: Instant,
     /// 何かが最後に操作した時刻(無操作の見張り)。
     last_seen: Instant,
+    /// ページ(窓)が最後に `GET /`・`/state` した時刻。窓が閉じた(`bye`)ら `None`。
+    last_page: Option<Instant>,
     final_at: Option<Instant>,
 }
 
@@ -184,12 +201,23 @@ struct Shared {
     cv: Condvar,
     token: String,
     port: u16,
-    page: Vec<u8>,
+    /// 配るページ(`replace` で差し替わる)。
+    page: Mutex<Vec<u8>>,
+    /// 最初のページのあるディレクトリ(正規化済み)。`replace` が受けるのは、この直下のファイルだけ。
+    html_dir: PathBuf,
+    /// 起動した時刻(寿命の上限)。
+    started: Instant,
 }
 
 impl Shared {
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// 窓が開いているか(ページが最近 `/state` を読んでいて、`bye` がない)。
+    fn page_alive(&self, g: &Inner) -> bool {
+        g.last_page
+            .is_some_and(|t| t.elapsed() < page_alive_window())
     }
 
     /// 終わりの段階に移す(すでに終わっていれば、何もしない)。
@@ -202,7 +230,7 @@ impl Shared {
     }
 
     fn state_json(&self, g: &Inner) -> Value {
-        let mut v = json!({ "phase": g.phase.name() });
+        let mut v = json!({ "phase": g.phase.name(), "version": g.version });
         if let (Phase::Decided, Some(d)) = (g.phase, &g.decision) {
             v["action"] = d.to_json()["action"].clone();
         }
@@ -341,7 +369,10 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
         respond_json(&mut stream, 400, &json!({"error": "Host が違います"}));
         return;
     }
-    let path = req.path.split(['?', '#']).next().unwrap_or("");
+    let (path, query) = {
+        let p = req.path.split('#').next().unwrap_or("");
+        p.split_once('?').unwrap_or((p, ""))
+    };
     let Some((token, tail)) = path.strip_prefix('/').and_then(|p| p.split_once('/')) else {
         respond_json(&mut stream, 404, &json!({"error": "ありません"}));
         return;
@@ -352,15 +383,32 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
     }
     match (req.method.as_str(), tail) {
         ("GET", "") => {
-            sh.lock().last_seen = Instant::now();
-            respond(&mut stream, 200, "text/html; charset=utf-8", &sh.page, true);
+            let version = {
+                let mut g = sh.lock();
+                let now = Instant::now();
+                g.last_seen = now;
+                g.last_page = Some(now);
+                g.version
+            };
+            let page = {
+                let p = sh.page.lock().unwrap_or_else(|e| e.into_inner());
+                page_with_version(&p, version)
+            };
+            respond(&mut stream, 200, "text/html; charset=utf-8", &page, true);
         }
         ("GET", "state") => {
             let mut g = sh.lock();
-            g.last_seen = Instant::now();
+            let now = Instant::now();
+            g.last_seen = now;
+            g.last_page = Some(now);
             let v = sh.state_json(&g);
             drop(g);
             respond_json(&mut stream, 200, &v);
+        }
+        // ページ(窓)が閉じられるとき(`pagehide` の `sendBeacon`)の合図。窓が閉じたと、すぐ分かる。
+        ("POST", "bye") => {
+            sh.lock().last_page = None;
+            respond_json(&mut stream, 200, &json!({"ok": true}));
         }
         // hook(`--decide`)から: 承認を待ち始めた。
         ("POST", "awaiting") => {
@@ -376,15 +424,17 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
             drop(g);
             respond_json(&mut stream, 200, &v);
         }
-        // hook から: 決定を待つ(1 回は `wait_slice()`。決まれば、すぐ返す)。
+        // hook から: 決定を待つ(1 回は `wait_slice()`。決まれば、すぐ返す)。`v` は、hook が待ち始めたときの版で、
+        // 版が替わった(`replace` された)ら、`superseded` を返して、待っていた hook が手を引く。
         ("GET", "wait") => {
+            let wanted: Option<u64> = query_param(query, "v").and_then(|s| s.parse().ok());
             let slice = wait_slice();
             let started = Instant::now();
             let mut g = sh.lock();
             g.last_wait = started;
             g.last_seen = started;
             loop {
-                if g.phase.is_final() {
+                if g.phase.is_final() || wanted.is_some_and(|w| w != g.version) {
                     break;
                 }
                 let left = slice.saturating_sub(started.elapsed());
@@ -398,20 +448,71 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
                     .0;
             }
             g.last_wait = Instant::now();
-            let v = match (g.phase, &g.decision) {
-                (Phase::Decided, Some(d)) => {
-                    let mut v = d.to_json();
-                    v["phase"] = json!("decided");
-                    v
+            let v = if wanted.is_some_and(|w| w != g.version) {
+                json!({"phase": "superseded", "version": g.version})
+            } else {
+                match (g.phase, &g.decision) {
+                    (Phase::Decided, Some(d)) => {
+                        let mut v = d.to_json();
+                        v["phase"] = json!("decided");
+                        v["version"] = json!(g.version);
+                        v
+                    }
+                    _ => sh.state_json(&g),
                 }
-                _ => sh.state_json(&g),
             };
             drop(g);
             respond_json(&mut stream, 200, &v);
         }
-        // 新しい版の plan-view から: この版は、新しい窓に替わった。
+        // 新しい版の plan-view から: 配るページを、同じ置き場の新しいファイルに差し替える。版が増え、段階は `checking` に戻る
+        // (前の版の決定は捨てる)。窓が開いていれば(`alive`)、ページが自分で更新するので、呼び出し側は窓を開かない。
+        ("POST", "replace") => {
+            let Some(path) = serde_json::from_slice::<Value>(&req.body)
+                .ok()
+                .and_then(|v| v.get("html").and_then(Value::as_str).map(PathBuf::from))
+            else {
+                respond_json(&mut stream, 400, &json!({"error": "html が読めません"}));
+                return;
+            };
+            // 最初のページと同じディレクトリの、実在するファイルだけ(`..` やシンボリックリンクで外へ出さない)。
+            let Ok(real) = fs::canonicalize(&path) else {
+                respond_json(&mut stream, 404, &json!({"error": "ファイルがありません"}));
+                return;
+            };
+            if real.parent() != Some(sh.html_dir.as_path()) {
+                respond_json(
+                    &mut stream,
+                    403,
+                    &json!({"error": "この置き場のファイルではありません"}),
+                );
+                return;
+            }
+            let bytes = match fs::metadata(&real) {
+                Ok(m) if m.is_file() && m.len() <= MAX_PAGE => fs::read(&real).ok(),
+                _ => None,
+            };
+            let Some(bytes) = bytes else {
+                respond_json(&mut stream, 400, &json!({"error": "ファイルを読めません"}));
+                return;
+            };
+            *sh.page.lock().unwrap_or_else(|e| e.into_inner()) = bytes;
+            let mut g = sh.lock();
+            let now = Instant::now();
+            g.version += 1;
+            g.phase = Phase::Checking;
+            g.decision = None;
+            g.final_at = None;
+            g.last_wait = now;
+            g.last_seen = now;
+            let reply = json!({"ok": true, "version": g.version, "alive": sh.page_alive(&g)});
+            sh.cv.notify_all();
+            drop(g);
+            respond_json(&mut stream, 200, &reply);
+        }
+        // この待受けを終わらせる(テストの片づけと、手での停止用)。
         ("POST", "supersede") => {
             let mut g = sh.lock();
+            g.last_page = None; // 窓が開いていても、終わる(窓が開いている間は残る、という規則の例外)。
             sh.finish(&mut g, Phase::Superseded);
             let v = sh.state_json(&g);
             drop(g);
@@ -442,8 +543,23 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
                     return;
                 }
             };
+            // ページが表示している版が、いまの版と同じときだけ受ける。旧版のページから送られた承認が、読んでいない新版の
+            // 承認として受理されないように(版のない本文も、受けない)。
+            let sent: Option<u64> = serde_json::from_slice::<Value>(&req.body)
+                .ok()
+                .and_then(|v| v.get("version").and_then(Value::as_u64));
             let mut g = sh.lock();
             g.last_seen = Instant::now();
+            if sent != Some(g.version) {
+                let v = json!({
+                    "error": "新しい版が出ました(ページが古い版です。窓の更新を待つか、開き直してください)",
+                    "phase": g.phase.name(),
+                    "version": g.version,
+                });
+                drop(g);
+                respond_json(&mut stream, 409, &v);
+                return;
+            }
             if g.phase != Phase::Awaiting {
                 let msg = match g.phase {
                     Phase::Checking => "まだ承認できません(gate の検査の結果を待っています)",
@@ -517,21 +633,62 @@ fn remove_own_state(path: &Path, token: &str) {
     }
 }
 
+/// クエリ文字列(`a=1&v=2`)から、キーの値を取る。
+fn query_param(query: &str, key: &str) -> Option<String> {
+    query.split('&').find_map(|kv| {
+        let (k, v) = kv.split_once('=')?;
+        (k == key).then(|| v.to_string())
+    })
+}
+
+/// 配るページに、いまの版を差し込む(`<meta name="plan-view-version">`。ページ内の JS が、自分の版として読む)。
+/// ページが表示している版そのもの(`/state` の最初の値では、差し替えと前後すると取り違える)。`<head>` がなければ、そのまま返す。
+fn page_with_version(page: &[u8], version: u64) -> Vec<u8> {
+    let tag = b"<head>";
+    let Some(i) = page.windows(tag.len()).position(|w| w == tag) else {
+        return page.to_vec();
+    };
+    let at = i + tag.len();
+    let meta = format!("<meta name=\"plan-view-version\" content=\"{version}\">");
+    let mut out = Vec::with_capacity(page.len() + meta.len());
+    out.extend_from_slice(&page[..at]);
+    out.extend_from_slice(meta.as_bytes());
+    out.extend_from_slice(&page[at..]);
+    out
+}
+
+/// 待受けの寿命の上限。窓を開けたままでも、状態ファイルの掃除(1 日)より前に終わる。
+const MAX_LIFETIME: Duration = Duration::from_secs(20 * 3600);
+
 /// 見張り: 1 回分。終わるべきなら `true`。
 fn tick(sh: &Shared, grace: Duration) -> bool {
     let mut g = sh.lock();
     if g.phase == Phase::Awaiting && g.last_wait.elapsed() > grace {
         sh.finish(&mut g, Phase::Terminal);
     }
+    if sh.started.elapsed() > MAX_LIFETIME {
+        return true;
+    }
     if let Some(at) = g.final_at {
+        // 決まったあと(承認・差し戻し・端末で決めた・終了)も、窓が開いている間は残る: 次の版が出たら、`replace` で受けて、
+        // 同じ窓が更新される(版ごとに新しい窓を開かない)。窓が閉じていれば、最後の状態を読める猶予のあとに終わる。
+        if sh.page_alive(&g) {
+            return g.last_seen.elapsed() > IDLE_LIMIT;
+        }
         return at.elapsed() > final_grace();
     }
     g.last_seen.elapsed() > IDLE_LIMIT
 }
 
-/// `plan-view --serve <html> <状態ファイル>`。決まるまで(または無操作が続くまで)動き、終わると 0 で戻る。
+/// `plan-view --serve <html> <状態ファイル>`。窓が閉じて決まる(または無操作が続く)まで動き、終わると 0 で戻る。
 pub fn run_server(html: &Path, state_path: &Path) -> i32 {
     let Ok(page) = fs::read(html) else { return 1 };
+    let Some(html_dir) = fs::canonicalize(html)
+        .ok()
+        .and_then(|p| p.parent().map(Path::to_path_buf))
+    else {
+        return 1;
+    };
     let Ok(listener) = TcpListener::bind("127.0.0.1:0") else {
         return 1;
     };
@@ -549,14 +706,18 @@ pub fn run_server(html: &Path, state_path: &Path) -> i32 {
         inner: Mutex::new(Inner {
             phase: Phase::Checking,
             decision: None,
+            version: 1,
             last_wait: now,
             last_seen: now,
+            last_page: None,
             final_at: None,
         }),
         cv: Condvar::new(),
         token: token.clone(),
         port: addr.port(),
-        page,
+        page: Mutex::new(page),
+        html_dir,
+        started: now,
     });
     if write_state(state_path, addr.port(), &token).is_err() {
         return 1;
@@ -647,21 +808,42 @@ pub fn prune_state(view_dir: &Path, older_than: Duration) {
     }
 }
 
-/// 待受けを切り離して起動し、ページの URL を返す。前の版の待受けがあれば、先に「新しい版に替わった」と伝える。
+/// 手元の待受けでページを出した結果。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shown {
+    /// ページの URL(`http://127.0.0.1:<port>/<合言葉>/`)。
+    pub url: String,
+    /// 新しく窓を開く必要があるか。すでに窓が開いていれば `false`(その窓が、ページ自身の更新で、新しい版を見せる)。
+    pub open_window: bool,
+}
+
+/// 同じセッションの待受けが生きていれば、新しい版を渡す(`replace`)。窓が開いていれば、窓は開かない。
+/// 待受けがなければ(または届かなければ)、切り離して起動し、窓を開く。
 /// 起動できなければ `None`(呼び出し側は、`file://` で開く)。
-pub fn start(view_dir: &Path, html: &Path, key: &str) -> Option<String> {
+pub fn start(view_dir: &Path, html: &Path, key: &str) -> Option<Shown> {
     let state = state_path(view_dir, key);
     fs::create_dir_all(state.parent()?).ok()?;
     let _ = fs::set_permissions(state.parent()?, fs::Permissions::from_mode(0o700));
     if let Some((port, token)) = read_state(&state) {
-        let _ = http(
+        let real = fs::canonicalize(html).unwrap_or_else(|_| html.to_path_buf());
+        let body = json!({ "html": real }).to_string();
+        if let Some((200, reply)) = http(
             port,
             "POST",
-            &format!("/{token}/supersede"),
+            &format!("/{token}/replace"),
             &[],
-            None,
-            Duration::from_secs(1),
-        );
+            Some(&body),
+            Duration::from_secs(3),
+        ) {
+            let alive = serde_json::from_str::<Value>(&reply)
+                .ok()
+                .and_then(|v| v.get("alive").and_then(Value::as_bool))
+                .unwrap_or(false);
+            return Some(Shown {
+                url: format!("http://127.0.0.1:{port}/{token}/"),
+                open_window: !alive,
+            });
+        }
     }
     let _ = fs::remove_file(&state);
     let exe = std::env::current_exe().ok()?;
@@ -684,7 +866,10 @@ pub fn start(view_dir: &Path, html: &Path, key: &str) -> Option<String> {
     let deadline = Instant::now() + Duration::from_secs(3);
     while Instant::now() < deadline {
         if let Some((port, token)) = read_state(&state) {
-            return Some(format!("http://127.0.0.1:{port}/{token}/"));
+            return Some(Shown {
+                url: format!("http://127.0.0.1:{port}/{token}/"),
+                open_window: true,
+            });
         }
         std::thread::sleep(Duration::from_millis(20));
     }

@@ -390,6 +390,10 @@
         return buildFeedback(collect(), document.title || "プラン");
       },
       open: openPanel,
+      /** 保存していた入力を消す。新しい版のプランに、前の版への裁定を引き継がないため(同じページのパスなので、残ってしまう)。 */
+      forget: function () {
+        storageDel(key);
+      },
     };
   }
 
@@ -398,8 +402,8 @@
   var APPROVAL_TEXT = {
     checking: "gate の検査の結果を待っています(端末でも決められます)。",
     awaiting: "検査を通りました。ここで承認・差し戻しできます(端末でも決められます)。",
-    terminal: "端末で決まりました(または、時間切れです)。この窓は閉じて構いません。",
-    superseded: "新しい版が出ました。新しい窓を見てください。",
+    terminal: "端末で決まりました(または、時間切れです)。次の版が出ると、この窓が更新されます(閉じて構いません)。",
+    superseded: "この待受けは終わりました。新しい版は、新しい窓で開きます。",
   };
 
   /**
@@ -416,6 +420,9 @@
     var reject = box.querySelector('[data-act="reject"]');
     var failures = 0;
     var current = "";
+    // このページが表示している版。待受けが、配るときに `<meta name="plan-view-version">` として差し込む。
+    var meta = document.querySelector('meta[name="plan-view-version"]');
+    var myVersion = meta ? Number(meta.getAttribute("content")) : 0;
     box.hidden = false;
 
     function isFinal(p) {
@@ -431,7 +438,7 @@
     }
     function decidedText(action) {
       return action === "reject"
-        ? "差し戻しを送りました。Claude が直した版は、新しい窓で開きます。"
+        ? "差し戻しを送りました。Claude が直した版は、この窓が更新されて出ます。"
         : "承認を送りました。端末に戻ってください。";
     }
     function poll() {
@@ -441,10 +448,19 @@
         })
         .then(function (v) {
           failures = 0;
+          // 新しい版が出た(同じ窓で、新しい版を見せる)。前の版への裁定・メモは、新しい版に引き継がない。
+          if (myVersion && typeof v.version === "number" && v.version !== myVersion) {
+            if (review) review.forget();
+            window.location.reload();
+            return;
+          }
           if (v.phase !== current) show(v.phase, v.phase === "decided" ? decidedText(v.action) : null);
-          if (!isFinal(v.phase)) setTimeout(poll, 1000);
+          // 決まったあとも、読み続ける(新しい版が出たら、この窓を更新するため)。間隔は、決まる前より長い。
+          setTimeout(poll, isFinal(v.phase) ? 3000 : 1000);
         })
         .catch(function () {
+          // 決まったあとに待受けがいなくなった(窓を開いたまま、時間が過ぎた)ときは、最後の表示のまま、静かに止める。
+          if (isFinal(current)) return;
           failures += 1;
           if (failures >= 3) show("gone", "待受けとの接続が切れました。端末で決めてください。");
           else setTimeout(poll, 1000);
@@ -456,7 +472,8 @@
       fetch(base + "decide", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        // 表示している版を付ける。待受けは、いまの版と違う要求を受けない(旧版のページから送った承認が、新版の承認にならない)。
+        body: JSON.stringify(Object.assign({ version: myVersion }, body)),
       })
         .then(function (r) {
           return r.json().then(function (v) {
@@ -493,6 +510,14 @@
         return;
       }
       send({ action: "reject", message: text });
+    });
+    // 窓(ページ)が閉じられるとき、待受けに知らせる。待受けは、窓が閉じたと分かって、次の版を新しい窓で開く。
+    window.addEventListener("pagehide", function () {
+      try {
+        navigator.sendBeacon(base + "bye", "");
+      } catch (_) {
+        /* 知らせられなくても、待受けは、読み取りの途切れで、窓が閉じたと判断する */
+      }
     });
     show("checking");
     poll();

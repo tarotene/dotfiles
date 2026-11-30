@@ -249,12 +249,16 @@ impl Config {
         self.window.open_file(html);
     }
 
-    /// hook で、プランの HTML を窓に出す。承認の待受けを起動できれば、その URL を開く(承認・差し戻しのボタンが働く)。
-    /// 起動できなければ(または止めてあれば)、HTML をそのまま `file://` で開く(ボタンは出ず、承認は端末で行う)。
+    /// hook で、プランの HTML を窓に出す。承認の待受けを使えれば、その URL を出す(承認・差し戻しのボタンが働く)。
+    /// 同じセッションの待受けがあり、窓が開いていれば、窓は**開かない**(新しい版を待受けに渡し、ページが自分で更新する。
+    /// 版ごとに窓が増えない)。窓がなければ、同じ URL で開く。
+    /// 待受けを使えなければ(または止めてあれば)、HTML をそのまま `file://` で開く(ボタンは出ず、承認は端末で行う)。
     pub fn show(&self, html: &Path, key: &str) {
         if self.serve {
-            if let Some(url) = serve::start(&self.view_dir, html, key) {
-                self.window.open_url(&url);
+            if let Some(shown) = serve::start(&self.view_dir, html, key) {
+                if shown.open_window {
+                    self.window.open_url(&shown.url);
+                }
                 return;
             }
         }
