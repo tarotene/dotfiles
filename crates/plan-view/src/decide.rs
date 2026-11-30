@@ -74,7 +74,7 @@ pub fn run_decide_with(cfg: &Config, stdin: &str, give_up: Duration, out: &mut d
     let slice = serve::wait_slice();
     let io_timeout = slice + Duration::from_secs(3);
     // 待ち始めた、と待受けに伝える。ここで、ページの承認のボタンが有効になる。
-    let Some((200, _)) = serve::http(
+    let Some((200, awaiting)) = serve::http(
         port,
         "POST",
         &format!("/{token}/awaiting"),
@@ -84,16 +84,17 @@ pub fn run_decide_with(cfg: &Config, stdin: &str, give_up: Duration, out: &mut d
     ) else {
         return;
     };
+    // 待ち始めたときの版。以後の `/wait` に付け、版が替わったら(新しい版が出たら)、待受けが `superseded` を返して、手を引く。
+    let wait_path = match serde_json::from_str::<Value>(&awaiting)
+        .ok()
+        .and_then(|v| v.get("version").and_then(Value::as_u64))
+    {
+        Some(version) => format!("/{token}/wait?v={version}"),
+        None => format!("/{token}/wait"),
+    };
     let started = Instant::now();
     while started.elapsed() < give_up {
-        let Some((200, body)) = serve::http(
-            port,
-            "GET",
-            &format!("/{token}/wait"),
-            &[],
-            None,
-            io_timeout,
-        ) else {
+        let Some((200, body)) = serve::http(port, "GET", &wait_path, &[], None, io_timeout) else {
             return; // 待受けがいなくなった。通常の承認の確認へ。
         };
         let Ok(v) = serde_json::from_str::<Value>(&body) else {

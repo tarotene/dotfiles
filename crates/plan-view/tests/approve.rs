@@ -33,6 +33,8 @@ fn fast(c: &mut Command) -> &mut Command {
     c.env("PLAN_VIEW_WAIT_SLICE_MS", "300")
         .env("PLAN_VIEW_WAIT_GRACE_MS", "1500")
         .env("PLAN_VIEW_FINAL_GRACE_MS", "400")
+        // ページが `/state` を読んでから、窓が開いているとみなす時間(既定は 75 秒)。
+        .env("PLAN_VIEW_PAGE_ALIVE_MS", "600")
         .env_remove("SKIP_PLAN_VIEW")
 }
 
@@ -120,8 +122,44 @@ impl Server {
         (code, serde_json::from_str(&body).unwrap_or(Value::Null))
     }
 
-    fn browser(&self, body: Value) -> (u16, Value) {
+    /// いまの版(`/state` の `version`)。
+    fn version(&self) -> u64 {
+        let (_, body) = self.get("state").unwrap();
+        serde_json::from_str::<Value>(&body).unwrap()["version"]
+            .as_u64()
+            .unwrap()
+    }
+
+    /// ブラウザのふりをして、いまの版のページから送る(版を付ける)。版を決めたいときは、`body` に `version` を入れる。
+    fn browser(&self, mut body: Value) -> (u16, Value) {
+        if body.get("version").is_none() {
+            body["version"] = json!(self.version());
+        }
         self.decide(&body.to_string(), None, "application/json")
+    }
+
+    /// 同じ置き場に、新しい版のページを置いて、`replace` する。`(状態コード, 返事)`。
+    fn replace_with(&self, name: &str, text: &str) -> (u16, Value) {
+        let path = self.dir_path().join(name);
+        std::fs::write(&path, format!("<!doctype html><head></head><p>{text}</p>")).unwrap();
+        self.replace_path(&path.to_string_lossy())
+    }
+
+    fn replace_path(&self, path: &str) -> (u16, Value) {
+        let (code, body) = http(
+            self.port,
+            "POST",
+            &format!("/{}/replace", self.token),
+            &[],
+            Some(&json!({ "html": path }).to_string()),
+            Duration::from_secs(3),
+        )
+        .unwrap();
+        (code, serde_json::from_str(&body).unwrap_or(Value::Null))
+    }
+
+    fn dir_path(&self) -> PathBuf {
+        self._dir.path().to_path_buf()
     }
 
     /// 終わる(決まったあとの猶予ののち)のを待つ。状態ファイルも消える。
@@ -225,10 +263,11 @@ fn the_page_is_served_with_a_strict_csp_and_the_routes_are_guarded() {
     assert!(bad_host.starts_with("HTTP/1.1 400"), "{bad_host}");
 
     // /decide: まだ承認できない(checking)・Origin が違う・Content-Type が JSON でない・本文が読めない。
-    let ok_body = json!({"action": "approve"}).to_string();
+    let ok_body = json!({"action": "approve", "version": 1}).to_string();
     let (c, v) = srv.decide(&ok_body, None, "application/json");
     assert_eq!(c, 409, "{v}");
     assert_eq!(v["phase"], "checking");
+    assert!(v["error"].as_str().unwrap().contains("gate"), "{v}");
     let (c, _) = srv.decide(&ok_body, Some("http://evil.example"), "application/json");
     assert_eq!(c, 403);
     let (c, _) = srv.decide(&ok_body, None, "text/plain");
@@ -362,8 +401,9 @@ fn when_the_hook_goes_away_the_page_learns_it_was_decided_in_the_terminal() {
     srv.wait_exit();
 }
 
+/// `supersede` は、この待受けを終わらせる(テストの片づけ・手での停止)。待っている hook は、何も出さずに手を引く。
 #[test]
-fn a_newer_version_supersedes_and_the_waiting_hook_withdraws_silently() {
+fn superseding_ends_the_server_and_the_waiting_hook_withdraws_silently() {
     let mut srv = start_server();
     let hook = srv.spawn_decide();
     srv.wait_phase("awaiting", 5);
@@ -382,6 +422,206 @@ fn a_newer_version_supersedes_and_the_waiting_hook_withdraws_silently() {
     assert_eq!(out, "", "手を引くときは、何も出さない(通常の確認へ)");
     srv.wait_phase("superseded", 3);
     srv.wait_exit();
+}
+
+/// 新しい版(`replace`)で、ページと版が替わり、前の版を待っていた hook は、何も出さずに手を引く。待受けは、終わらない(同じ窓を更新する)。
+#[test]
+fn replacing_swaps_the_page_and_the_version_and_the_old_hook_withdraws_silently() {
+    let mut srv = start_server();
+    let hook = srv.spawn_decide();
+    srv.wait_phase("awaiting", 5);
+    assert_eq!(srv.version(), 1);
+    let (c, v) = srv.replace_with("page2.html", "PAGE-V2");
+    assert_eq!(c, 200, "{v}");
+    assert_eq!(v["version"], 2);
+    let (ok, out) = stdout_of(hook);
+    assert!(ok);
+    assert_eq!(out, "", "前の版を待っていた hook は、何も出さずに手を引く");
+    // 段階は checking に戻り、新しいページが、新しい版つきで配られる。
+    assert_eq!(srv.phase(), "checking");
+    let page = raw(
+        srv.port,
+        &format!(
+            "GET /{}/ HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
+            srv.token, srv.port
+        ),
+    );
+    assert!(
+        page.contains("PAGE-V2") && !page.contains("PAGE-MARKER"),
+        "{page}"
+    );
+    assert!(
+        page.contains("<meta name=\"plan-view-version\" content=\"2\">"),
+        "ページが、自分の版を読める: {page}"
+    );
+    // 新しい版の hook は、新しい版を待って、決定を受け取れる。
+    let hook2 = srv.spawn_decide();
+    srv.wait_phase("awaiting", 5);
+    let (c, _) = srv.browser(json!({"action": "approve"}));
+    assert_eq!(c, 200);
+    let (_, out) = stdout_of(hook2);
+    assert!(out.contains("\"allow\""), "{out}");
+    srv.wait_exit();
+}
+
+/// `replace` が受けるのは、最初のページと同じ置き場の、実在するファイルだけ(外のファイルを読ませない)。
+#[test]
+fn replace_refuses_files_outside_the_pages_directory() {
+    let srv = start_server();
+    // 置き場の外(絶対パス・`..`・外を指すシンボリックリンク)。
+    let (c, _) = srv.replace_path("/etc/hostname");
+    assert_eq!(c, 403);
+    let via_dotdot = srv.dir_path().join("views/../page.html");
+    // `..` を含んでも、正規化すれば同じ置き場の page.html。これは通る(置き場の外ではない)。
+    let (c, _) = srv.replace_path(&via_dotdot.to_string_lossy());
+    assert_eq!(c, 200);
+    let outside = tempfile::tempdir().unwrap();
+    let secret = outside.path().join("secret.html");
+    std::fs::write(&secret, "SECRET").unwrap();
+    let link = srv.dir_path().join("link.html");
+    std::os::unix::fs::symlink(&secret, &link).unwrap();
+    let (c, _) = srv.replace_path(&link.to_string_lossy());
+    assert_eq!(c, 403, "外を指すシンボリックリンクは、正規化して外と分かる");
+    let (c, _) = srv.replace_path(&srv.dir_path().join("nowhere.html").to_string_lossy());
+    assert_eq!(c, 404);
+    // ディレクトリ(ファイルでない)・html の欠けた本文。
+    let (c, _) = srv.replace_path(&srv.dir_path().to_string_lossy());
+    assert_eq!(c, 403, "置き場そのものは、置き場の直下のファイルではない");
+    let (c, _) = http(
+        srv.port,
+        "POST",
+        &format!("/{}/replace", srv.token),
+        &[],
+        Some("{}"),
+        Duration::from_secs(3),
+    )
+    .unwrap();
+    assert_eq!(c, 400);
+    // 合言葉が違えば、届かない。
+    let (c, _) = http(
+        srv.port,
+        "POST",
+        "/0123456789abcdef0123456789abcdef/replace",
+        &[],
+        Some(&json!({"html": srv.dir_path().join("page.html")}).to_string()),
+        Duration::from_secs(3),
+    )
+    .unwrap();
+    assert_eq!(c, 404);
+}
+
+/// 旧版のページから送った決定は、新版が承認を待っていても、通さない(版が `/wait` だけにあると、読んでいない新版が承認される)。
+/// `replace` の前に送った決定は、新版に持ち越さない。どちらの順序でも、決定は、ページが表示している版にだけ効く。
+#[test]
+fn a_decision_from_an_older_page_never_approves_a_newer_version() {
+    // (a) replace のあとに、旧版のページから届く。新版は、承認を待っている。
+    let mut srv = start_server();
+    assert_eq!(srv.replace_with("page2.html", "PAGE-V2").0, 200);
+    let hook = srv.spawn_decide();
+    srv.wait_phase("awaiting", 5);
+    let (c, v) = srv.browser(json!({"action": "approve", "version": 1}));
+    assert_eq!(c, 409, "{v}");
+    assert_eq!(v["version"], 2);
+    assert_eq!(srv.phase(), "awaiting", "旧版の要求で、決まらない");
+    // 版のない本文も、受けない。
+    let (c, _) = srv.decide(
+        &json!({"action": "approve"}).to_string(),
+        None,
+        "application/json",
+    );
+    assert_eq!(c, 409);
+    assert_eq!(srv.phase(), "awaiting");
+    // いまの版のページからなら、通る。
+    let (c, _) = srv.browser(json!({"action": "approve", "version": 2}));
+    assert_eq!(c, 200);
+    let (_, out) = stdout_of(hook);
+    assert!(out.contains("\"allow\""), "{out}");
+    srv.wait_exit();
+
+    // (b) 決定のあとに replace する。決定は新版に持ち越さず、旧版のページからの再送も通らない。
+    let srv = start_server();
+    let hook = srv.spawn_decide();
+    srv.wait_phase("awaiting", 5);
+    let (c, _) = srv.browser(json!({"action": "reject", "message": "D1 は NG", "version": 1}));
+    assert_eq!(c, 200);
+    let (_, out) = stdout_of(hook);
+    assert!(out.contains("\"deny\""), "{out}");
+    assert_eq!(srv.replace_with("page2.html", "PAGE-V2").0, 200);
+    let (_, state) = srv.get("state").unwrap();
+    let state: Value = serde_json::from_str(&state).unwrap();
+    assert_eq!(state["phase"], "checking", "新版は、前の決定を引き継がない");
+    assert!(state.get("action").is_none(), "{state}");
+    let (c, _) = srv.browser(json!({"action": "approve", "version": 1}));
+    assert_eq!(c, 409, "旧版のページの再送は、通らない");
+    assert_eq!(srv.phase(), "checking");
+}
+
+/// 窓が開いているか(`alive`)は、ページが `/state` を読んでいることと、`bye`(窓が閉じた合図)がないことで決まる。
+#[test]
+fn replace_tells_whether_a_window_is_open() {
+    let srv = start_server();
+    // ページが読んでいる間は、窓がある。
+    srv.get("state").unwrap();
+    assert_eq!(srv.replace_with("p2.html", "V2").1["alive"], true);
+    // 読みが途切れて、窓が開いているとみなす時間(テストでは 0.6 秒)を過ぎると、窓はない。
+    std::thread::sleep(Duration::from_millis(900));
+    assert_eq!(srv.replace_with("p3.html", "V3").1["alive"], false);
+    // 窓が閉じた合図(`bye`)があれば、読みの直後でも、窓はない。
+    srv.get("state").unwrap();
+    let (c, _) = http(
+        srv.port,
+        "POST",
+        &format!("/{}/bye", srv.token),
+        &[],
+        None,
+        Duration::from_secs(3),
+    )
+    .unwrap();
+    assert_eq!(c, 200);
+    assert_eq!(srv.replace_with("p4.html", "V4").1["alive"], false);
+    // もう一度読めば、窓がある(窓を再読み込みした)。
+    srv.get("state").unwrap();
+    assert_eq!(srv.replace_with("p5.html", "V5").1["alive"], true);
+}
+
+/// 決まったあとも、窓が開いている間は、待受けは残る(次の版を、同じ窓で受ける)。窓が閉じれば、猶予のあとに終わる。
+#[test]
+fn after_a_decision_the_server_stays_while_a_window_is_open_and_ends_when_it_is_gone() {
+    let mut srv = start_server();
+    let hook = srv.spawn_decide();
+    srv.wait_phase("awaiting", 5);
+    let (c, _) = srv.browser(json!({"action": "reject", "message": "D2 は NG"}));
+    assert_eq!(c, 200);
+    let _ = stdout_of(hook);
+    // 窓が読み続けている間(猶予 0.4 秒より長く)は、終わらない。
+    let start = Instant::now();
+    while start.elapsed() < Duration::from_millis(1800) {
+        srv.get("state").unwrap();
+        assert!(
+            srv.child.try_wait().unwrap().is_none(),
+            "窓が開いている間は残る"
+        );
+        std::thread::sleep(Duration::from_millis(150));
+    }
+    // 窓が消えれば(読みが止まれば)、猶予のあとに終わる。
+    srv.wait_exit();
+}
+
+/// 差し戻したあと、窓が開いたままなら、直した版は、同じ待受け・同じ窓で受ける(窓は増えない)。
+#[test]
+fn the_revised_plan_after_a_rejection_goes_to_the_same_server() {
+    let srv = start_server();
+    let hook = srv.spawn_decide();
+    srv.wait_phase("awaiting", 5);
+    let (c, _) = srv.browser(json!({"action": "reject", "message": "D2 は NG"}));
+    assert_eq!(c, 200);
+    let _ = stdout_of(hook);
+    srv.get("state").unwrap(); // 窓が開いている
+    let (c, v) = srv.replace_with("page2.html", "PAGE-REVISED");
+    assert_eq!(c, 200, "{v}");
+    assert_eq!(v["alive"], true, "窓が開いているので、新しい窓は要らない");
+    assert_eq!(v["version"], 2);
+    assert_eq!(srv.phase(), "checking");
 }
 
 #[test]

@@ -741,6 +741,7 @@ fn structured_summary_is_rendered_without_swallowing_the_body() {
 
 const V1: &str = "# 版のプラン\n\n## 一\n\n古い行\n\n## 消える\n\nx\n";
 const V2: &str = "# 版のプラン\n\n## 一\n\n新しい行\n\n## 増える\n\ny\n";
+const V3: &str = "# 版のプラン\n\n## 一\n\n三番目の行\n\n## 増える\n\ny\n";
 
 /// hook の出力ファイル名は、秒までの時刻とセッションの先頭で決まる。同じセッションで続けて走らせるときは、
 /// 1 秒以上あけて、別のファイルにする(実際の ExitPlanMode は、人が読んで直す間隔であけて起きる)。
@@ -1118,14 +1119,18 @@ fn hook_serves_the_page_and_opens_its_url_and_a_newer_version_supersedes_it() {
     .unwrap();
     assert!(st.contains("\"checking\""), "{st}");
 
-    // 同じセッションで出し直すと、前の待受けは「新しい版に替わった」になり、新しい URL で窓が開く。
+    // 窓が開いている(ページが `/state` を読んだ。上で読んだ)ときに、同じセッションで出し直すと、**窓は増えない**:
+    // 同じ待受けが新しい版を受け、ページが差し替わって、版が 2 になる。
     next_second();
     run(V2);
-    let log = e.wait_log(&e.browser_log(), 2);
-    let urls2 = served_urls(&log);
-    assert_eq!(urls2.len(), 2, "{log}");
-    assert_ne!(urls2[0], urls2[1]);
-    let (_, old_state) = plan_view::serve::http(
+    std::thread::sleep(Duration::from_millis(500));
+    let log = e.wait_log(&e.browser_log(), 1);
+    assert_eq!(
+        served_urls(&log).len(),
+        1,
+        "窓が開いているので、新しい窓は開かない: {log}"
+    );
+    let (_, st) = plan_view::serve::http(
         port,
         "GET",
         &format!("/{token}/state"),
@@ -1133,13 +1138,44 @@ fn hook_serves_the_page_and_opens_its_url_and_a_newer_version_supersedes_it() {
         None,
         Duration::from_secs(3),
     )
-    .unwrap_or((0, String::new()));
-    // 前の待受けは、猶予のあとに終わる(終わっていれば、接続できない)。終わる前なら、superseded。
+    .unwrap();
     assert!(
-        old_state.is_empty() || old_state.contains("superseded"),
-        "{old_state}"
+        st.contains("\"version\":2") && st.contains("\"checking\""),
+        "{st}"
     );
-    stop_server(&urls2[1]);
+    let (_, page2) = plan_view::serve::http(
+        port,
+        "GET",
+        &format!("/{token}/"),
+        &[],
+        None,
+        Duration::from_secs(3),
+    )
+    .unwrap();
+    assert!(
+        page2.contains("新しい行")
+            && page2.contains("<meta name=\"plan-view-version\" content=\"2\">"),
+        "同じ URL で、新しい版のプランが、新しい版つきで出る"
+    );
+
+    // 窓が閉じた(`bye`)あとに出し直すと、同じ URL で、窓がもう一度開く(待受けは、そのまま)。
+    let (c, _) = plan_view::serve::http(
+        port,
+        "POST",
+        &format!("/{token}/bye"),
+        &[],
+        None,
+        Duration::from_secs(3),
+    )
+    .unwrap();
+    assert_eq!(c, 200);
+    next_second();
+    run(V3);
+    let log = e.wait_log(&e.browser_log(), 2);
+    let urls = served_urls(&log);
+    assert_eq!(urls.len(), 2, "{log}");
+    assert_eq!(urls[0], urls[1], "同じ待受け・同じ URL");
+    stop_server(&urls[1]);
 }
 
 #[test]
