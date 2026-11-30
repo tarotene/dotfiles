@@ -603,6 +603,33 @@
     apply();
   }
 
+  /**
+   * 印刷の準備。(1) `段` + 数字で始まる見出しに `plan-stage` を付ける(CSS が、その見出しの前で改ページする。
+   * `段の構成` のような、段でない見出しには付けない)。(2) 閉じた `details`(要求と段の対応など)は、刷ると中身が
+   * 紙に出ない。刷る前(`beforeprint`。ボタンでも Ctrl+P でも発火する)に開き、刷ったあと(`afterprint`)に戻す。
+   */
+  function addPrintSupport(heads) {
+    heads.forEach(function (h) {
+      if (/^段[0-9]/.test(h.textContent.trim())) h.classList.add("plan-stage");
+    });
+    var reopened = [];
+    window.addEventListener("beforeprint", function () {
+      reopened = [];
+      Array.prototype.forEach.call(document.querySelectorAll("details"), function (d) {
+        if (!d.open) {
+          d.open = true;
+          reopened.push(d);
+        }
+      });
+    });
+    window.addEventListener("afterprint", function () {
+      reopened.forEach(function (d) {
+        d.open = false;
+      });
+      reopened = [];
+    });
+  }
+
   /** j / k(と ] / [)で、次・前の節の見出しへ。共有部品の `keyguard` を使う(ボタンの Enter・Space などを奪わない)。 */
   function addKeys(heads) {
     if (!window.pageBehavior || heads.length === 0) return;
@@ -655,6 +682,7 @@
     var heads = headings();
     // 目次は、見出しに印が付く前の文字で作る(印の文字が目次に入らない)。
     addToc(heads);
+    addPrintSupport(heads);
     addDiff(heads);
     addKeys(heads);
     addApproval(addReview());
