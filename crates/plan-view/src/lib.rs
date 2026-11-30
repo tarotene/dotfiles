@@ -4,7 +4,8 @@
 //! 設計と根拠: docs/agents/plan-view.md
 //!
 //! **構造の再解釈はしない。** 入力の Markdown を 1:1 で HTML(pandoc)に写すだけ。
-//! LLM は呼ばない。
+//! LLM は呼ばない。本文に足すのは、メタ行・操作(印刷・コピー)・印刷用の検証のチェックリスト・
+//! ページ内の JS が読む原文(いずれも raw HTML で、本文の行は書き換えない)と、共通基準の CSS・JS(`include_str!`)。
 //!
 //! - hook モード(引数なし): PreToolUse (matcher: ExitPlanMode) から stdin JSON で
 //!   呼ばれる。**stdout に何も出さず、常に exit 0**(stdout の JSON は
@@ -28,6 +29,14 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
+
+/// 共通基準の原色と役割(`config/web/variables.css`)。見た目の正本は 1 か所で、複写しない。
+/// Nix のビルドでも読めるよう、`flake.nix` の `src` の絞り込みに例外を置いている。
+const TOKENS_CSS: &str = include_str!("../../../config/web/variables.css");
+/// 共通基準の部品(`config/web/components.css`。ボタン・状態の表示)。
+const COMPONENTS_CSS: &str = include_str!("../../../config/web/components.css");
+/// ページ内の振る舞い(印刷・コピー)。外部の URL を持たない。
+const PAGE_JS: &str = include_str!("../assets/plan-view.js");
 
 /// 環境変数由来の設定(bash 版の冒頭のグローバル)。
 #[derive(Debug, Clone)]
@@ -173,24 +182,29 @@ impl Config {
             "--metadata".into(),
             format!("pagetitle={title}").into(),
         ];
-        let mut hdr: Option<PathBuf> = None;
+        // --css= で <link> にすると単一ファイルにならない。<style> に包んで
+        // --include-in-header で渡すと、pandoc の組み込み CSS と skylighting の
+        // 色より後ろに入り、かつ 1 ファイルで完結する。並びは、共通基準(原色と役割・
+        // 部品)→ plan-view の CSS → ページ内の JS。共通基準は常に入る(plan-view.css が
+        // 役割だけを参照するため)。
+        let Some((hdr, mut f)) = mktemp(&self.view_dir, ".hdr.", ".html") else {
+            return false;
+        };
+        let _ = f.write_all(b"<style>\n");
+        let _ = f.write_all(TOKENS_CSS.as_bytes());
+        let _ = f.write_all(b"\n");
+        let _ = f.write_all(COMPONENTS_CSS.as_bytes());
+        let _ = f.write_all(b"\n");
         if let Some(css) = self.find_css() {
-            // --css= で <link> にすると単一ファイルにならない。<style> に包んで
-            // --include-in-header で渡すと、pandoc の組み込み CSS と skylighting の
-            // 色より後ろに入り、かつ 1 ファイルで完結する。
-            let Some((path, mut f)) = mktemp(&self.view_dir, ".hdr.", ".html") else {
-                return false;
-            };
-            let body = fs::read(&css).unwrap_or_default();
-            let _ = f.write_all(b"<style>\n");
-            let _ = f.write_all(&body);
-            let _ = f.write_all(b"\n</style>\n");
-            drop(f);
-            let mut a = OsString::from("--include-in-header=");
-            a.push(&path);
-            args.push(a);
-            hdr = Some(path);
+            let _ = f.write_all(&fs::read(&css).unwrap_or_default());
         }
+        let _ = f.write_all(b"\n</style>\n<script>\n");
+        let _ = f.write_all(PAGE_JS.as_bytes());
+        let _ = f.write_all(b"\n</script>\n");
+        drop(f);
+        let mut a = OsString::from("--include-in-header=");
+        a.push(&hdr);
+        args.push(a);
         args.push("-o".into());
         args.push(out.into());
         args.push(src.into());
@@ -202,9 +216,7 @@ impl Config {
             .status()
             .map(|s| s.success())
             .unwrap_or(false);
-        if let Some(h) = hdr {
-            let _ = fs::remove_file(h);
-        }
+        let _ = fs::remove_file(hdr);
         ok
     }
 
@@ -226,19 +238,20 @@ impl Config {
             title = base.strip_suffix(".md").unwrap_or(&base).to_string();
         }
 
+        let stamp = process_control::date("%Y-%m-%d %H:%M");
         let mut meta = String::from("<p class=\"plan-view-meta\">");
         if !label.is_empty() {
             meta.push_str(&html_escape(label));
             meta.push_str(" · ");
         }
-        meta.push_str(&process_control::date("%Y-%m-%d %H:%M"));
+        meta.push_str(&stamp);
         meta.push_str("</p>");
 
         let Some((tmp, mut f)) = mktemp(&self.view_dir, ".plan.", ".md") else {
             return false;
         };
         let src_bytes = fs::read(src).unwrap_or_default();
-        let _ = f.write_all(&insert_meta(&src_bytes, &meta));
+        let _ = f.write_all(&compose_document(&src_bytes, &title, &meta, &stamp));
         drop(f);
 
         if !self.render_html(&tmp, &title, out) {
@@ -368,6 +381,165 @@ pub fn insert_meta(src: &[u8], meta: &str) -> Vec<u8> {
         }
     }
     out
+}
+
+/// 印刷用のチェックリストに載せる節の見出し(部分一致)。プラン 155 本のうち、`検証` は 147 本、
+/// `本人の番` は 10 本にある(2026-11-30 の集計。docs/agents/plan-view.md)。
+const CHECKLIST_HEADINGS: [&str; 3] = ["検証", "本人の番", "本人の作業"];
+
+/// `## ` で始まる節に分ける(フェンスの内側の `##` は見出しにしない)。最初の `## ` より前は含めない。
+/// 戻り値は (見出しの文, 見出しの次の行から次の見出しの前までの行)。
+pub fn h2_sections(src: &str) -> Vec<(String, Vec<&str>)> {
+    let mut out: Vec<(String, Vec<&str>)> = Vec::new();
+    let mut fence = false;
+    for line in src.lines() {
+        let fence_line = is_fence(line.as_bytes());
+        let b = line.as_bytes();
+        if !fence && !fence_line && b.len() >= 3 && b.starts_with(b"##") && is_space(b[2]) {
+            out.push((line[2..].trim().to_string(), Vec::new()));
+        } else if let Some((_, body)) = out.last_mut() {
+            body.push(line);
+        }
+        if fence_line {
+            fence = !fence;
+        }
+    }
+    out
+}
+
+/// 節の本文の、行頭から始まる項目(`- ` `* ` `1. `)だけを取り出す。入れ子・続きの行・表・フェンスの中は取らない。
+/// `[ ]` `[x]` は外す(紙のチェック欄は、いつも未記入から始める)。
+pub fn top_level_items(lines: &[&str]) -> Vec<String> {
+    let mut items = Vec::new();
+    let mut fence = false;
+    for line in lines {
+        if is_fence(line.as_bytes()) {
+            fence = !fence;
+            continue;
+        }
+        if fence {
+            continue;
+        }
+        let rest = if let Some(r) = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) {
+            r
+        } else {
+            let digits = line.bytes().take_while(u8::is_ascii_digit).count();
+            match line[digits..].strip_prefix(". ") {
+                Some(r) if digits > 0 => r,
+                _ => continue,
+            }
+        };
+        let rest = rest.trim();
+        let rest = ["[ ] ", "[x] ", "[X] "]
+            .iter()
+            .find_map(|p| rest.strip_prefix(p))
+            .unwrap_or(rest)
+            .trim();
+        if !rest.is_empty() {
+            items.push(rest.to_string());
+        }
+    }
+    items
+}
+
+/// 印刷用の検証のチェックリスト(`<section class="print-checklist">` に包んだ Markdown)。
+/// 対象の節(`CHECKLIST_HEADINGS`)に項目がなければ `None`。
+pub fn print_checklist_block(src: &str, title: &str, stamp: &str) -> Option<String> {
+    let mut body = String::new();
+    for (heading, lines) in h2_sections(src) {
+        if !CHECKLIST_HEADINGS.iter().any(|k| heading.contains(k)) {
+            continue;
+        }
+        let items = top_level_items(&lines);
+        if items.is_empty() {
+            continue;
+        }
+        body.push_str(&format!("**{heading}**\n\n"));
+        for it in items {
+            body.push_str(&format!("- [ ] {it}\n"));
+        }
+        body.push('\n');
+    }
+    if body.is_empty() {
+        return None;
+    }
+    Some(format!(
+        "<section class=\"print-checklist\">\n\n**印刷用チェックリスト** — {title} · {stamp}\n\n{body}</section>\n"
+    ))
+}
+
+/// 本文の上に置く操作(印刷・コピー)。チェックリストがないときは、その印刷のボタンを出さない。
+pub fn toolbar_html(has_checklist: bool) -> String {
+    let mut s = String::from(
+        "<div class=\"plan-tools\" role=\"toolbar\" aria-label=\"プランの操作\">\n\
+<button type=\"button\" class=\"btn btn-sub\" data-act=\"print\">印刷</button>\n",
+    );
+    if has_checklist {
+        s.push_str(
+            "<button type=\"button\" class=\"btn btn-sub\" data-act=\"print-checklist\">検証のチェックリストだけ印刷</button>\n",
+        );
+    }
+    s.push_str(
+        "<button type=\"button\" class=\"btn btn-sub\" data-act=\"copy-plan\">Markdown をコピー</button>\n\
+<span class=\"status\" role=\"status\" data-state=\"saved\" hidden></span>\n\
+</div>",
+    );
+    s
+}
+
+/// ページ内の JS が読む、プランの Markdown(JSON の文字列)。`<` を `<` にするので、本文に
+/// `</script>` や `<!--` があっても、script 要素は閉じない。
+pub fn source_script(src: &str) -> String {
+    let json = serde_json::to_string(src)
+        .unwrap_or_else(|_| "\"\"".into())
+        .replace('<', "\\u003c");
+    format!("<script type=\"application/json\" id=\"plan-source\">{json}</script>\n")
+}
+
+/// 閉じられていないフェンスがあれば、それを閉じる行を返す(末尾に足す HTML が、コードの中に
+/// 取り込まれないようにする)。フェンスは、同じ文字で、開きより長い(以上の)並びで閉じる。
+fn closing_for_open_fence(src: &str) -> Option<String> {
+    let mut open: Option<(u8, usize)> = None;
+    for line in src.lines() {
+        let t = line.trim_start();
+        let b = t.as_bytes();
+        let Some(&c) = b.first() else { continue };
+        if c != b'`' && c != b'~' {
+            continue;
+        }
+        let run = b.iter().take_while(|x| **x == c).count();
+        if run < 3 {
+            continue;
+        }
+        match open {
+            None => open = Some((c, run)),
+            Some((oc, olen)) if oc == c && run >= olen && t[run..].trim().is_empty() => open = None,
+            Some(_) => {}
+        }
+    }
+    open.map(|(c, run)| format!("{}\n", (c as char).to_string().repeat(run.max(3))))
+}
+
+/// プランの Markdown に、メタ行・操作・印刷用のチェックリスト・ページ内の JS が読む原文を差し込む。
+/// 本文は書き換えない(差し込むのは raw HTML と、末尾の付録だけ)。
+pub fn compose_document(src: &[u8], title: &str, meta: &str, stamp: &str) -> Vec<u8> {
+    let text = String::from_utf8_lossy(src);
+    let checklist = print_checklist_block(&text, title, stamp);
+    let meta_block = format!("{meta}\n\n{}", toolbar_html(checklist.is_some()));
+    let mut doc = insert_meta(src, &meta_block);
+    if !doc.ends_with(b"\n") {
+        doc.push(b'\n');
+    }
+    if let Some(close) = closing_for_open_fence(&text) {
+        doc.extend_from_slice(close.as_bytes());
+    }
+    if let Some(c) = checklist {
+        doc.push(b'\n');
+        doc.extend_from_slice(c.as_bytes());
+    }
+    doc.push(b'\n');
+    doc.extend_from_slice(source_script(&text).as_bytes());
+    doc
 }
 
 /// `sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'`
@@ -839,6 +1011,113 @@ mod tests {
         assert_eq!(c.find_css(), Some(d.path().join("assets/plan-view.css")));
         c.css_override = "/nonexistent.css".into();
         assert_eq!(c.find_css(), Some(c.script_dir.join("plan-view.css")));
+    }
+
+    #[test]
+    fn embedded_assets_cannot_break_out_of_their_elements() {
+        // style 要素の中では CSS のコメントも解釈されず、終了タグの並びで要素が閉じる。
+        for (name, css) in [("variables", TOKENS_CSS), ("components", COMPONENTS_CSS)] {
+            assert!(!css.to_lowercase().contains("</style"), "{name}.css");
+        }
+        assert!(!PAGE_JS.to_lowercase().contains("</script"));
+        // config/web/behavior.js と同じ流儀: HTML を文字列で組まない。スタイルを属性で書かない。
+        assert!(!PAGE_JS.contains("innerHTML"));
+        assert!(!PAGE_JS.contains(".style"));
+        assert!(!PAGE_JS.contains("http://") && !PAGE_JS.contains("https://"));
+    }
+
+    #[test]
+    fn h2_sections_skip_fences_and_deeper_headings() {
+        let src = "# t\n\n前置き\n\n## 一\n\n本文\n\n```bash\n## これは見出しでない\n```\n\n### 子\n\n## 二\n- x\n";
+        let s = h2_sections(src);
+        assert_eq!(s.len(), 2);
+        assert_eq!(s[0].0, "一");
+        assert!(s[0].1.contains(&"### 子"));
+        assert!(s[0].1.contains(&"## これは見出しでない"));
+        assert_eq!(s[1].0, "二");
+        assert_eq!(s[1].1, vec!["- x"]);
+    }
+
+    #[test]
+    fn top_level_items_only() {
+        let lines = [
+            "- 一つ目",
+            "  - 入れ子",
+            "* 二つ目",
+            "12. 三つ目",
+            "- [ ] 四つ目",
+            "- [x] 五つ目",
+            "| 表 | 行 |",
+            "続きの文",
+            "```",
+            "- 中",
+            "```",
+            "-",
+            "1.x",
+        ];
+        assert_eq!(
+            top_level_items(&lines),
+            vec!["一つ目", "二つ目", "三つ目", "四つ目", "五つ目"]
+        );
+    }
+
+    #[test]
+    fn checklist_needs_a_matching_section_with_items() {
+        assert_eq!(
+            print_checklist_block("# t\n\n## 設計\n\n- a\n", "t", "s"),
+            None
+        );
+        assert_eq!(
+            print_checklist_block("# t\n\n## 検証\n\n文だけ\n", "t", "s"),
+            None
+        );
+        let b = print_checklist_block("# t\n\n## 検証(実機)\n\n- a\n", "題", "2026-11-30 10:00")
+            .unwrap();
+        assert!(b.starts_with("<section class=\"print-checklist\">\n\n"));
+        assert!(b.contains("題 · 2026-11-30 10:00"));
+        assert!(b.contains("**検証(実機)**\n\n- [ ] a\n"));
+        assert!(b.ends_with("</section>\n"));
+    }
+
+    #[test]
+    fn source_script_escapes_angle_brackets() {
+        let s = source_script("a </script> <!-- b\n\"q\"");
+        assert!(s.starts_with("<script type=\"application/json\" id=\"plan-source\">"));
+        assert!(s.ends_with("</script>\n"));
+        let inner = &s["<script type=\"application/json\" id=\"plan-source\">".len()..s.len() - 10];
+        assert!(!inner.contains('<'));
+        let back: String = serde_json::from_str(inner).unwrap();
+        assert_eq!(back, "a </script> <!-- b\n\"q\"");
+    }
+
+    #[test]
+    fn open_fence_is_closed_with_the_same_marker() {
+        assert_eq!(closing_for_open_fence("```bash\nx\n```\n"), None);
+        assert_eq!(closing_for_open_fence("```bash\nx\n"), Some("```\n".into()));
+        assert_eq!(closing_for_open_fence("~~~\nx\n"), Some("~~~\n".into()));
+        // 長い開きは、同じ長さ以上で閉じる。短い並びでは閉じない。
+        assert_eq!(
+            closing_for_open_fence("````md\n```\nx\n"),
+            Some("````\n".into())
+        );
+        assert_eq!(closing_for_open_fence("````md\n```\nx\n````\n"), None);
+    }
+
+    #[test]
+    fn compose_keeps_the_body_and_appends_after_a_trailing_fence() {
+        let src = "# 題\n\n## 検証\n\n- a\n\n```sh\nls\n";
+        let doc = String::from_utf8(compose_document(
+            src.as_bytes(),
+            "題",
+            "<p class=\"plan-view-meta\">m</p>",
+            "now",
+        ))
+        .unwrap();
+        // 本文は、元の行がそのまま並ぶ(メタ行と操作は h1 の直後に入る)。
+        assert!(doc
+            .starts_with("# 題\n\n<p class=\"plan-view-meta\">m</p>\n\n<div class=\"plan-tools\""));
+        assert!(doc.contains("\n```sh\nls\n```\n\n<section class=\"print-checklist\">"));
+        assert!(doc.trim_end().ends_with("</script>"));
     }
 
     #[test]

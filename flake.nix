@@ -331,7 +331,10 @@
               # calendar-handshake-reminder が include_str! で読む、握手の印の語彙の正本(docs/agents/calendar-handshake.md)。
               || (builtins.match ".*/config/agents/calendar-handshake/vocabulary\\.json" path != null)
               # pkexec-guard のテストが include_str! で読む、全文を出す polkit action の正本(docs/agents/pkexec-guard.md)。
-              || (builtins.match ".*/config/polkit/agent-root\\.policy" path != null);
+              || (builtins.match ".*/config/polkit/agent-root\\.policy" path != null)
+              # plan-view が include_str! で読む、共通基準の原色・役割・部品の正本と、ページ内の JS(docs/agents/plan-view.md)。
+              || (builtins.match ".*/config/web/(variables|components)\\.css" path != null)
+              || (builtins.match ".*/crates/plan-view/assets/plan-view\\.js" path != null);
             name = "source";
           };
           commonArgs = {
