@@ -11,7 +11,7 @@
 //! | PreToolUse | `hookSpecificOutput{hookEventName, permissionDecision, permissionDecisionReason, additionalContext}` | 判定は平ら `{permissionDecision, permissionDecisionReason}`。文脈だけなら入れ子 |
 //! | PostToolUse | `hookSpecificOutput{hookEventName, additionalContext}`(判定は捨てる) | 入れ子(従来の adr-number と同じ) |
 //! | SessionStart | `hookSpecificOutput{hookEventName, additionalContext}`(判定は捨てる) | 平ら `{additionalContext}` |
-//! | PermissionRequest | deny だけ `hookSpecificOutput{hookEventName, decision{behavior, message}}` | 捨てる |
+//! | PermissionRequest | deny だけ `hookSpecificOutput{hookEventName, decision{behavior, message}}`(allow は `render_permission_allow`) | 捨てる |
 //! | Stop | deny だけ、最上位の `decision: "block"` と `reason`(`hookSpecificOutput` は使わない)。ただし Claude の feedback(`StopOutcome::Feedback`)は `hookSpecificOutput{hookEventName, additionalContext}` | 捨てる |
 //!
 //! Copilot の SessionStart が最上位の `additionalContext` だけを読むことの出典: GitHub Docs,
@@ -136,6 +136,39 @@ impl Reply {
             context,
             system_message: None,
         }
+    }
+
+    /// `PermissionRequest` の **allow**(Claude)。`updatedInput` に入力の全体を置き、`set_mode` があれば、
+    /// 承認後のモードを `updatedPermissions` の `setMode`(`destination: session`)で選ぶ。
+    ///
+    /// [`Reply`] の `decision` は deny だけを PermissionRequest に描く(従来の挙動)ので、allow は別の入口にした。
+    /// ExitPlanMode は、`allow` に `updatedInput` が要る(Claude Code 2.1.322 で実測。`docs/agents/plan-view.md`)。
+    pub fn render_permission_allow(
+        updated_input: &serde_json::Value,
+        set_mode: Option<&str>,
+    ) -> String {
+        let mut decision = vec![
+            ("behavior", J::str("allow")),
+            ("updatedInput", J::from(updated_input)),
+        ];
+        if let Some(mode) = set_mode {
+            decision.push((
+                "updatedPermissions",
+                J::Arr(vec![J::obj(vec![
+                    ("type", J::str("setMode")),
+                    ("mode", J::str(mode)),
+                    ("destination", J::str("session")),
+                ])]),
+            ));
+        }
+        let top = vec![(
+            "hookSpecificOutput",
+            J::obj(vec![
+                ("hookEventName", J::str(HookEvent::PermissionRequest.name())),
+                ("decision", J::obj(decision)),
+            ]),
+        )];
+        format!("{}\n", J::obj(top).pretty())
     }
 
     /// 返答を、エージェントとイベントの形の JSON にする。言うことがなければ空の文字列。
@@ -362,6 +395,26 @@ mod tests {
                 "{message:?}"
             );
         }
+    }
+
+    #[test]
+    fn permission_allow_echoes_the_input_and_sets_the_mode_only_when_asked() {
+        let input = serde_json::json!({"plan": "# P", "planFilePath": "/tmp/p.md"});
+        let plain: serde_json::Value =
+            serde_json::from_str(&Reply::render_permission_allow(&input, None)).unwrap();
+        assert_eq!(
+            plain,
+            serde_json::json!({"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {
+                "behavior": "allow", "updatedInput": {"plan": "# P", "planFilePath": "/tmp/p.md"}
+            }}})
+        );
+        let with_mode: serde_json::Value =
+            serde_json::from_str(&Reply::render_permission_allow(&input, Some("acceptEdits")))
+                .unwrap();
+        assert_eq!(
+            with_mode["hookSpecificOutput"]["decision"]["updatedPermissions"],
+            serde_json::json!([{"type": "setMode", "mode": "acceptEdits", "destination": "session"}])
+        );
     }
 
     // ---- 描画の表(exact bytes) ----

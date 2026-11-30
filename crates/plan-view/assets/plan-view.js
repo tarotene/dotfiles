@@ -384,6 +384,116 @@
     });
 
     restore();
+    return {
+      /** いまの入力から組み立てた、フィードバックの文(入力がなければ "")。承認のボタン(差し戻し)が使う。 */
+      feedback: function () {
+        return buildFeedback(collect(), document.title || "プラン");
+      },
+      open: openPanel,
+    };
+  }
+
+  // ── 承認・差し戻し(段6。手元の待受けから配られたページだけで働く) ─────────────────
+
+  var APPROVAL_TEXT = {
+    checking: "gate の検査の結果を待っています(端末でも決められます)。",
+    awaiting: "検査を通りました。ここで承認・差し戻しできます(端末でも決められます)。",
+    terminal: "端末で決まりました(または、時間切れです)。この窓は閉じて構いません。",
+    superseded: "新しい版が出ました。新しい窓を見てください。",
+  };
+
+  /**
+   * 承認・差し戻しのボタン。`http:` で配られたとき(承認の待受けがあるとき)だけ出す。`file:` で開いたページには出ない。
+   * 状態は、待受けの `/state` を 1 秒ごとに読む。`awaiting`(hook が待っている)の間だけ、ボタンが押せる。
+   * 決定は `/decide` に送る。待受けは、決定を hook に渡し、hook が Claude Code に返す。端末で先に決めると、状態が `terminal` になる。
+   */
+  function addApproval(review) {
+    var box = document.querySelector(".plan-approval");
+    if (!box || window.location.protocol !== "http:") return;
+    var base = window.location.pathname.replace(/[^/]*$/, "");
+    var stateEl = box.querySelector(".plan-approval-state");
+    var approve = box.querySelector('[data-act="approve"]');
+    var reject = box.querySelector('[data-act="reject"]');
+    var failures = 0;
+    var current = "";
+    box.hidden = false;
+
+    function isFinal(p) {
+      return p === "decided" || p === "terminal" || p === "superseded";
+    }
+    function show(phase, text) {
+      current = phase;
+      box.setAttribute("data-phase", phase);
+      stateEl.textContent = text || APPROVAL_TEXT[phase] || "";
+      var on = phase === "awaiting";
+      approve.disabled = !on;
+      reject.disabled = !on;
+    }
+    function decidedText(action) {
+      return action === "reject"
+        ? "差し戻しを送りました。Claude が直した版は、新しい窓で開きます。"
+        : "承認を送りました。端末に戻ってください。";
+    }
+    function poll() {
+      fetch(base + "state", { cache: "no-store" })
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (v) {
+          failures = 0;
+          if (v.phase !== current) show(v.phase, v.phase === "decided" ? decidedText(v.action) : null);
+          if (!isFinal(v.phase)) setTimeout(poll, 1000);
+        })
+        .catch(function () {
+          failures += 1;
+          if (failures >= 3) show("gone", "待受けとの接続が切れました。端末で決めてください。");
+          else setTimeout(poll, 1000);
+        });
+    }
+    function send(body) {
+      approve.disabled = true;
+      reject.disabled = true;
+      fetch(base + "decide", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      })
+        .then(function (r) {
+          return r.json().then(function (v) {
+            return { ok: r.ok, v: v };
+          });
+        })
+        .then(function (res) {
+          if (res.ok) show("decided", decidedText(body.action));
+          else {
+            stateEl.textContent = (res.v && res.v.error) || "送れませんでした。";
+            if (current === "awaiting") {
+              approve.disabled = false;
+              reject.disabled = false;
+            }
+          }
+        })
+        .catch(function () {
+          stateEl.textContent = "送れませんでした(待受けに届きません)。端末で決めてください。";
+        });
+    }
+
+    approve.addEventListener("click", function () {
+      var m = box.querySelector("input[name=approval-mode]:checked");
+      send({ action: "approve", mode: m ? m.value : "default" });
+    });
+    reject.addEventListener("click", function () {
+      var text = review ? review.feedback() : "";
+      if (!text) {
+        stateEl.textContent =
+          "差し戻すには、先に「フィードバックの文」の枠に、設計判断の裁定かメモを書いてください(枠を開きました)。";
+        if (review) review.open();
+        return;
+      }
+      send({ action: "reject", message: text });
+    });
+    show("checking");
+    poll();
   }
 
   /** 本文の `h2`。ページ内の JS が足す要素と、plan-view が生成する HTML は、見出しを使わない。 */
@@ -547,6 +657,6 @@
     addToc(heads);
     addDiff(heads);
     addKeys(heads);
-    addReview();
+    addApproval(addReview());
   });
 })();

@@ -597,6 +597,7 @@ let
   codexWrapupSessionStartCmd = "WRAPUP_TRIAL_AGENT=codex ${wrapupSessionStartCmd}";
   legacyWrapupSessionStartCmd = "bash '${hooksDir}/wrapup-session-start.sh'";
   planViewCmd = "'${hooksDir}/plan-view'";
+  planViewDecideCmd = "'${hooksDir}/plan-view' --decide";
   issueIndexCmd = "'${hooksDir}/issue-index'";
   legacyIssueIndexCmd = "bash '${hooksDir}/issue-index.sh'";
   esaMirrorContextCmd = "'${hooksDir}/esa-mirror-context'";
@@ -1246,6 +1247,16 @@ let
       command = planViewCmd;
       timeout = 15;
     }
+    # plan-view --decide は PermissionRequest(gate を全部通ったあと、承認の確認を出す直前)で、ブラウザのページで
+    # 本人が決めるのを待つ。出力するのは本人がボタンを押したときだけで、それ以外は何も出さずに通常の承認の確認へ落ちる
+    # (docs/agents/plan-view.md「ブラウザでの承認」)。待つ hook なので timeout は長い(コード側の待ちの上限は 870 秒)。
+    {
+      event = "PermissionRequest";
+      node = "plan-view-decide";
+      matcher = "ExitPlanMode";
+      command = planViewDecideCmd;
+      timeout = 900;
+    }
     # plan-scope-gate・plan-precedent-gate(ExitPlanMode の拒否)は、ここに登録しない。
     # 下の hook-router の表に載せた(#991、docs/agents/hook-router.md)。plan-view・plan-fresh-gate・
     # copilot-plan-review は、副作用か待ち時間のために、ここに残す。
@@ -1583,6 +1594,7 @@ let
   codexPlanNodes = [
     "copilot-plan-review"
     "plan-view"
+    "plan-view-decide"
     "plan-fresh-gate"
   ];
   codexHookDeclarations =
@@ -1810,6 +1822,7 @@ let
     "git-worktree-allow"
     "gh-edit-allow-judge"
     "plan-view"
+    "plan-view-decide"
   ];
   antigravityEvents = [
     "PreToolUse"

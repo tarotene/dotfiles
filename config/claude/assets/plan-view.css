@@ -465,6 +465,59 @@ body {
   vertical-align: middle;
 }
 
+/* 承認・差し戻し(段6)。手元の待受けから配られたページにだけ出る(JS が hidden を外す)。固定の操作の行の中の、2 行目。 */
+.plan-approval {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.plan-approval-state {
+  flex: 1 1 100%;
+  max-width: none;
+  margin: 0;
+  padding-left: var(--space-2);
+  border-left: var(--frame) solid var(--border-subtle);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+}
+
+/* 承認できる(hook が待っている)ときは、「いま」の黄色の印と、墨の輪郭(共通基準の「印には輪郭を対にする」)。 */
+.plan-approval[data-phase="awaiting"] .plan-approval-state {
+  border-left-color: var(--marker);
+  outline: 1px solid var(--text);
+}
+
+.plan-approval-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.plan-approval-mode > span {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.plan-approval-mode label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target);
+  font-size: var(--fs-small);
+}
+
+.plan-approval-mode input[type="radio"] {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
 /* フィードバックの文の組み立て(段5。コピーするだけで、送信はしない)。入力欄の文字は 16px 以上(共通基準 C17)。 */
 .plan-card-review {
   display: flex;

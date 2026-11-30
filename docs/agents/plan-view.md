@@ -15,6 +15,7 @@ Plan モードから抜けるとき、プランは端末内のプレーンテキ
 | `crates/plan-view/src/summary.rs` | 冒頭の要約・本人の番・対応表・設計判断のカード(下の「構造化」) |
 | `crates/plan-view/src/versions.rs`・`diff.rs` | 版の記録と、前の版との差分(下の「版の記録と、前の版との差分」) |
 | `crates/plan-view/src/figures.rs` | 図(d2)・画面のモック・ローカルの画像の置き換えと、段の連鎖図(下の「図・画面のモック・画像」) |
+| `crates/plan-view/src/serve.rs`・`decide.rs` | ブラウザでの承認: 手元の待受け(`--serve`)と、`PermissionRequest` の hook(`--decide`)(下の「ブラウザでの承認」) |
 | `config/claude/commands/plan-view.md` | `/plan-view`(執筆中のプランを手動で開く) |
 | `~/.local/bin/plan-view` | hook を持たないエージェント・素のシェルからの入口 |
 
@@ -48,12 +49,17 @@ review(最大 300 秒、deny あり)の結果を待たずにウィンドウを�
 
 ## 承認フローに干渉しない
 
-hook モードは **成否に関わらず stdout に何も出さず `exit 0`** する。これが唯一の
-不変条件であり、selftest が全経路で守っている。
+**`PreToolUse` の plan-view(表示)は、成否に関わらず stdout に何も出さず `exit 0`** する。これが
+不変条件であり、`tests/cli.rs` が全経路で守っている。
 
 `PreToolUse` hook が stdout に JSON を出すと `permissionDecision` として解釈される。
-plan-view は表示するだけのツールなので、承認を許可も拒否もしてはならない。プラン本文が
+表示するだけの plan-view は、承認を許可も拒否もしてはならない。プラン本文が
 取得できない / pandoc がない / 画面がない、いずれの場合も黙って何もしない。
+
+承認の判断を返すのは、別のイベント(`PermissionRequest`)の別の入口(`plan-view --decide`)だけである。
+そこでも、**出力を返すのは本人がページのボタンを押したときだけ**で、待受けがない・端末で先に決めた・
+時間切れ・逃げ道・入力が読めない、のどれでも何も出さずに `exit 0` し、通常の承認の確認へ落ちる
+(下の「ブラウザでの承認」)。
 
 エスケープハッチは 2 系統(ADR-0005 の binary-existence gating と同じ流儀で、認証情報
 ではなく存在だけを見る):
@@ -261,6 +267,64 @@ pandoc の組み込み CSS との差が出る所は 1 つ: タスクリスト(`u
 - 生成元は、`summary.rs` の `review_fieldset`(カードの入力欄)と `review_panel`(枠)。組み立ては、ページ内の JS(`buildFeedback`)。
   共通基準の要件に合わせた: 入力欄の文字は 16px 以上(C17)、操作部は 24px 以上(C3)、確認のダイアログを使わない(F4)。
 
+## ブラウザでの承認(段6)
+
+プランのページに「承認する」「差し戻す」のボタンを置き、端末の承認の確認を、ブラウザで済ませられるようにした
+(ADR「ブラウザでの承認」。以前の「スコープ外: ブラウザ側での承認 — hook は人間の入力を待てない」を、実測で覆した)。
+端末の承認の確認は、そのまま使える(どちらで決めてもよい)。
+
+```
+PreToolUse(ExitPlanMode)         plan-view          版を記録 → plan-view --serve を切り離して起動 → 窓を開く(stdout は空)
+PreToolUse(ExitPlanMode)         各 gate            並列。deny があれば差し戻し(新しい版が出て、前の待受けは「新しい版に替わった」になる)
+PermissionRequest(ExitPlanMode)  plan-view --decide  gate を全部通ったあとだけ発火。待受けに「待っている」と伝え、本人の決定を待つ
+```
+
+### 経路を `PermissionRequest` にした理由と、S0 の実測
+
+`PreToolUse` が `allow` を返す案は採らない: 同じイベントの hook は並列で、全部が終わるまで結果が返らない
+(公式文書「matching hooks run in parallel」「deny > defer > ask > allow」)ので、本人の判断を待つ間、gate の deny が止まる。
+`PermissionRequest` は gate を通ったあとにしか発火しない。公式文書が書いていない点は、使い捨ての settings で
+**実際に Plan モードを抜けて**確かめた(Claude Code 2.1.322、2026-11-30、5 つの試行):
+
+| 問い | 結果 |
+|---|---|
+| `allow` + `updatedInput`(`tool_input` をそのまま)で承認になるか | **承認になり、確認は出ない**。`updatedInput` は ExitPlanMode では必須 |
+| 承認後のモードは選べるか | `updatedPermissions` の `setMode`(`destination: session`)で、`default`・`acceptEdits` が効く。`default` は `setMode` なしと同じ結果 |
+| `deny` + `message` | **Claude に message が届き、plan mode に残って**、直して出し直す |
+| hook が待っている間、端末の確認は | **並行して出ている**。端末で先に決めると、hook は止められる(出力は読まれない)。確認が出ているところへ `allow` を返すと、確認は消えて承認される |
+| 切り離した待受けは、hook の終了のあとも生きるか | 通常終了では生きる。**止められた hook の子は残らない**(だから、待受けは hook の子にせず、PreToolUse が切り離して起動する) |
+
+### 設計
+
+- **待受け(`--serve`)は、版ごとに 1 つ、PreToolUse の plan-view が切り離して起動する**。新しい版が出ると、前の版の待受けに
+  「新しい版に替わった」と伝えてから、新しいものを立てる。決まったあと(または 30 分の無操作のあと)は、自分で終わる。
+- ページは `http://127.0.0.1:<port>/<合言葉>/` で配る。ページの JS が 1 秒ごとに `/state` を読み、段階に応じた文を出す:
+  `checking`(gate の結果待ち。ボタンは無効)→ `awaiting`(hook が待っている。承認できる)→ `decided`(ブラウザで決めた)。
+  別の終わり方が `terminal`(端末で先に決めた・時間切れ)と `superseded`(新しい版が出た)。
+- **hook の不在は、長い待ち(`/wait`)の途切れで見張る**: hook は 3 秒ごとに `/wait` を呼び直し、8 秒呼ばれなければ `terminal` にする。
+- 承認後のモードは、ページのラジオ(「確認しながら進める」「編集を自動で許可する」)で選ぶ。差し戻しの message は、
+  「フィードバックの文の組み立て」の文をそのまま使う。**差し戻しで文が空のときは、`deny` を返さず、ページが「差し戻す理由を書いて」と案内する**
+  (理由のない差し戻しは、Claude に何も伝えない)。
+- `file://` で開いたページ(逃げ道・待受けの起動に失敗したとき)には、承認の枠は出ない。
+
+### 安全
+
+- 待受けは `127.0.0.1` だけ。合言葉(128 ビット)がパスに入り、`Host` が `127.0.0.1:<port>` と一致し、`/decide` は
+  `Origin` が同じオリジンで `Content-Type` が JSON のときだけ受ける。別のページからの送り込み・DNS の書き換えを通さない。
+- 配るページの CSP は `default-src 'none'; …; connect-src 'self'`。ページの外へは、何も送らない(Playwright で、外への要求が 0 件であることを確かめた)。
+- **合言葉は、Chrome の起動引数(`ps` で見える)と状態ファイル(`~/.claude/plan-views/serve/<キー>.json`、0600)に現れる。**
+  単一利用者の機体では許容する(同じ利用者のプロセスは、もともとプランのファイルを読める)。状態ファイルは 1 日で掃除する。
+- 失敗は、全部「何も出さずに通常の承認の確認へ」に落ちる(上の「承認フローに干渉しない」)。
+
+### 環境変数
+
+| 変数 | 意味 |
+|---|---|
+| `PLAN_VIEW_SERVE=0` | 待受けを起動しない(窓は `file://` で開く。承認の枠は出ない) |
+| `PLAN_VIEW_WAIT_SLICE_MS`・`PLAN_VIEW_WAIT_GRACE_MS`・`PLAN_VIEW_FINAL_GRACE_MS` | `/wait` の 1 回の長さ(3000)・hook の不在とみなすまで(8000)・決定後に待受けが残る時間(8000)。テスト用 |
+
+hook の `timeout` は 900 秒(`home/modules/agents.nix`)。コード側の待ちの上限は 870 秒で、先に自分で手を引く。
+
 ## CSS の順序依存とライトテーマ
 
 **skylighting のハイライト色は pandoc が固定で出力する。** `--highlight-style` は 1 つしか
@@ -355,7 +419,8 @@ pandoc は skylighting の CSS を一切出さず、テストが空振りする�
 
 ## スコープ外
 
-- **ブラウザ側での承認** — hook は人間の入力を待てない。承認は端末で行う
+- **「コンテキストを消して承認」の選択肢** — hook で承認すると使えない可能性がある(二次情報。未確認)。必要なときは端末で決める
+- **承認後のモードの、`default`・`acceptEdits` 以外**(`plan`・`bypassPermissions` など) — S0 で確かめたのは 2 つだけ
 - **mermaid 等の図のレンダリング** — 機械変換に限定した(上記「LLM を呼ばない」)
 - **`path:line` のエディタジャンプ** — この環境に GUI エディタがなく(`vim`/`nvim`
   のみ)、`vscode://` 的なスキームが成立しない

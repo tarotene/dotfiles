@@ -22,8 +22,10 @@
 //! - `--metadata pagetitle=` は `<title>` だけを設定する(`title=` にすると
 //!   title-block が描かれ h1 と二重になる)。
 
+pub mod decide;
 pub mod diff;
 pub mod figures;
+pub mod serve;
 pub mod summary;
 pub mod versions;
 
@@ -56,6 +58,8 @@ pub struct Config {
     pub css_override: String,
     /// 図を描く `d2`(名前か絶対パス)。なければ、図のフェンスは描かずに、理由を 1 行出す。
     pub d2: String,
+    /// hook で、承認の待受け(`serve`)を起動して、その URL を開く。`PLAN_VIEW_SERVE=0` で止める(窓は `file://` で開く)。
+    pub serve: bool,
     /// 専用ウィンドウの開き方(ブラウザ・ウィンドウの大きさ・darwin の .app・OS の上書き)。show-image と共有する。
     pub window: app_window::AppWindow,
     /// bash の `SCRIPT_DIR`(`argv[0]` のディレクトリ。シンボリックリンクは解決しない)。
@@ -85,6 +89,7 @@ impl Config {
             retention_days: env_or("PLAN_VIEW_RETENTION_DAYS", "30"),
             css_override: std::env::var("PLAN_VIEW_CSS").unwrap_or_default(),
             d2: env_or("PLAN_VIEW_D2", "d2"),
+            serve: env_or("PLAN_VIEW_SERVE", "1") != "0",
             window: app_window::AppWindow {
                 browser: env_or("PLAN_VIEW_BROWSER", "google-chrome"),
                 window_size: env_or("PLAN_VIEW_WINDOW_SIZE", "1000,900"),
@@ -164,6 +169,9 @@ impl Config {
     /// 保持期限より古い生成物を掃除する(`find -mtime +N -delete`)。skip は
     /// エスケープハッチなので絶対に消さない。
     pub fn prune_old(&self) {
+        // 待受けの状態ファイル(`serve/<key>.json`。段6)は、待受けが終わっても残る(次の出し直しで上書きされる)。
+        // 保持の設定に関わらず、1 日を過ぎたものを消す(合言葉を含むので、長く置かない)。
+        serve::prune_state(&self.view_dir, Duration::from_secs(86400));
         let days: u64 = match self.retention_days.as_str() {
             "" | "0" => return,
             s if s.bytes().all(|b| b.is_ascii_digit()) => match s.parse() {
@@ -239,6 +247,18 @@ impl Config {
     /// 承認ダイアログが出ない。darwin は `open -a`(LaunchServices に渡してすぐ戻る)。
     pub fn open_window(&self, html: &Path) {
         self.window.open_file(html);
+    }
+
+    /// hook で、プランの HTML を窓に出す。承認の待受けを起動できれば、その URL を開く(承認・差し戻しのボタンが働く)。
+    /// 起動できなければ(または止めてあれば)、HTML をそのまま `file://` で開く(ボタンは出ず、承認は端末で行う)。
+    pub fn show(&self, html: &Path, key: &str) {
+        if self.serve {
+            if let Some(url) = serve::start(&self.view_dir, html, key) {
+                self.window.open_url(&url);
+                return;
+            }
+        }
+        self.open_window(html);
     }
 
     /// プラン 1 本を HTML にして(必要なら)発射する。
@@ -472,6 +492,16 @@ pub fn toolbar_html(has_checklist: bool) -> String {
 <button type=\"button\" class=\"btn btn-sub\" data-act=\"review\">フィードバックの文</button>\n\
 <span class=\"status\" role=\"status\" data-state=\"saved\" hidden></span>\n\
 <span class=\"plan-hint\">j / k で次・前の節へ</span>\n\
+<div class=\"plan-approval\" hidden>\n\
+<p class=\"plan-approval-state\" role=\"status\"></p>\n\
+<div class=\"plan-approval-mode\" role=\"radiogroup\" aria-labelledby=\"approval-mode-label\">\n\
+<span id=\"approval-mode-label\">承認したあと</span>\n\
+<label><input type=\"radio\" name=\"approval-mode\" value=\"default\" checked> 確認しながら進める</label>\n\
+<label><input type=\"radio\" name=\"approval-mode\" value=\"acceptEdits\"> 編集を自動で許可する</label>\n\
+</div>\n\
+<button type=\"button\" class=\"btn btn-main\" data-act=\"approve\" disabled>承認する</button>\n\
+<button type=\"button\" class=\"btn btn-sub\" data-act=\"reject\" disabled title=\"フィードバックの枠で組み立てた文を、Claude に返す\">差し戻す</button>\n\
+</div>\n\
 </div>",
     );
     s
@@ -878,17 +908,20 @@ pub fn run_hook(cfg: &Config, stdin: &str) {
         .and_then(|v| v.as_str())
         .and_then(|p| Path::new(p).parent().map(Path::to_path_buf))
         .filter(|p| p.is_dir());
-    let _ = cfg.view_plan(
+    let key = versions::safe_key(&session);
+    if cfg.view_plan(
         &plan_file,
         "",
         &basename(&cwd.to_string_lossy()),
         &out,
-        true,
+        false,
         &ViewOpts {
-            history_key: Some(&versions::safe_key(&session)),
+            history_key: Some(&key),
             plan_dir: plan_dir.as_deref(),
         },
-    );
+    ) {
+        cfg.show(&out, &key);
+    }
     if let Some(t) = plan_tmp {
         let _ = fs::remove_file(t);
     }
@@ -986,6 +1019,7 @@ mod tests {
             retention_days: "30".into(),
             css_override: String::new(),
             d2: "d2".into(),
+            serve: false,
             window: app_window::AppWindow {
                 browser: "google-chrome".into(),
                 window_size: "1000,900".into(),
