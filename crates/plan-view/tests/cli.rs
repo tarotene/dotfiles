@@ -1220,6 +1220,29 @@ fn print_rules_are_declared() {
     );
 }
 
+/// 承認後のモードのラジオ。初めの選択は「Plan に入る前のモード」(値が空 = `setMode` を返さない)で、実測した 3 つのモードが並ぶ。
+/// 値は `serve::MODES` と同じ集合(ページの JS が閉語彙の外を送れないようにする)。
+#[test]
+fn approval_radios_offer_the_measured_modes_and_start_on_the_original_mode() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(&e, "# t\n");
+    assert!(
+        html.contains("name=\"approval-mode\" value=\"\" checked"),
+        "初めの選択は、Plan に入る前のモード(値が空)"
+    );
+    for mode in plan_view::serve::MODES {
+        assert!(
+            html.contains(&format!("name=\"approval-mode\" value=\"{mode}\">")),
+            "{mode}"
+        );
+    }
+    // 閉語彙の外(`plan`・`bypassPermissions` など)のラジオは、出さない。
+    assert_eq!(html.matches("name=\"approval-mode\"").count(), 4);
+}
+
 /// 要約の枠の印刷の規則(2026-11-30 に、実 Chrome の PDF で崩れを確かめた 4 点)。紙の体裁そのものは、
 /// この試験では守れない(実 Chrome の PDF を読む手順が `docs/agents/plan-view.md` の「検証」にある)。
 /// ここで守るのは、規則と、JS の仕掛けが消えないこと。

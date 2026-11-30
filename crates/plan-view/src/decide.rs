@@ -6,7 +6,7 @@
 //!
 //! S0 の実測(Claude Code 2.1.322、2026-11-30。`docs/agents/plan-view.md`):
 //! - `allow` + `updatedInput`(`tool_input` をそのまま)で承認になり、確認は出ない。`updatedPermissions` の `setMode` で、
-//!   承認後のモード(`default`・`acceptEdits`)を選べる。
+//!   承認後のモード(`default`・`acceptEdits`、2026-11-30 の S0 で `auto` も)を選べる。`setMode` を返さなければ、Plan に入る前のモードに戻る。
 //! - `deny` + `message` は、Claude に届き、plan mode に残って、直して出し直す。
 //! - hook が待っている間も、端末の承認の確認は出ている。端末で先に決めると、hook は止められる(出力は読まれない)。
 //!   確認が出ているところへ、hook が `allow` を返すと、確認は消えて承認される。
@@ -24,11 +24,9 @@ const GIVE_UP: Duration = Duration::from_secs(870);
 /// `tool_input` は、そのまま返す(公式文書: ExitPlanMode は `allow` に `updatedInput` が要る。入力の全体を置き換える)。
 pub fn decision_output(tool_input: &Value, d: &Decision) -> String {
     match d.action {
-        // `default` は、`setMode` を返さないのと同じ結果になる(S0 の実測)ので、返さない。
-        Action::Approve => Reply::render_permission_allow(
-            tool_input,
-            d.mode.as_deref().filter(|m| *m != "default"),
-        ),
+        // モードがなければ、`setMode` を返さない(Plan に入る前のモードに戻る)。`default` も、返す: 開始が auto の session で、
+        // `setMode` なしは auto に戻り、`default` を返すと default になる(2026-11-30 の S0)。省いてよいのは「元のモードでよい」だけ。
+        Action::Approve => Reply::render_permission_allow(tool_input, d.mode.as_deref()),
         Action::Reject => Reply::deny(d.message.clone().unwrap_or_default())
             .render(Agent::Claude, HookEvent::PermissionRequest),
     }
@@ -129,7 +127,8 @@ mod tests {
     }
 
     #[test]
-    fn approve_echoes_the_whole_input_and_omits_default_mode() {
+    fn approve_echoes_the_whole_input_and_sets_no_mode_when_none_is_chosen() {
+        // モードを選ばない = `setMode` を返さない(Plan に入る前のモードに戻る)。
         let d = Decision::parse(br#"{"action":"approve"}"#).unwrap();
         assert_eq!(
             out(&d),
@@ -138,10 +137,27 @@ mod tests {
                 "updatedInput": {"plan": "# P\n\n- x", "planFilePath": "/tmp/p.md"}
             }}})
         );
+    }
+
+    /// `default` は、省かずに返す。開始が auto の session で、省くと auto に戻り、返すと default になる(2026-11-30 の S0)。
+    #[test]
+    fn approve_with_default_mode_sets_it_explicitly() {
         let d = Decision::parse(br#"{"action":"approve","mode":"default"}"#).unwrap();
-        assert!(out(&d)["hookSpecificOutput"]["decision"]
-            .get("updatedPermissions")
-            .is_none());
+        assert_eq!(
+            out(&d)["hookSpecificOutput"]["decision"]["updatedPermissions"],
+            json!([{"type": "setMode", "mode": "default", "destination": "session"}])
+        );
+    }
+
+    #[test]
+    fn approve_with_auto_mode_sets_the_session_mode() {
+        let d = Decision::parse(br#"{"action":"approve","mode":"auto"}"#).unwrap();
+        let dec = &out(&d)["hookSpecificOutput"]["decision"];
+        assert_eq!(dec["behavior"], "allow");
+        assert_eq!(
+            dec["updatedPermissions"],
+            json!([{"type": "setMode", "mode": "auto", "destination": "session"}])
+        );
     }
 
     #[test]

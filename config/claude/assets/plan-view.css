@@ -505,6 +505,11 @@ body {
   font-size: var(--fs-small);
 }
 
+/* 自動モードの注意書き。ラジオの下に、1 行で。 */
+.plan-approval-mode > .plan-approval-note {
+  flex: 1 1 100%;
+}
+
 .plan-approval-mode label {
   display: inline-flex;
   align-items: center;

@@ -299,10 +299,35 @@ PermissionRequest(ExitPlanMode)  plan-view --decide  gate を全部通ったあ�
 | 問い | 結果 |
 |---|---|
 | `allow` + `updatedInput`(`tool_input` をそのまま)で承認になるか | **承認になり、確認は出ない**。`updatedInput` は ExitPlanMode では必須 |
-| 承認後のモードは選べるか | `updatedPermissions` の `setMode`(`destination: session`)で、`default`・`acceptEdits` が効く。`default` は `setMode` なしと同じ結果 |
+| 承認後のモードは選べるか | `updatedPermissions` の `setMode`(`destination: session`)で、`default`・`acceptEdits` が効く。開始が default の session では、`default` は `setMode` なしと同じ結果(**開始が auto の session では違う。下の追加の実測**) |
 | `deny` + `message` | **Claude に message が届き、plan mode に残って**、直して出し直す |
 | hook が待っている間、端末の確認は | **並行して出ている**。端末で先に決めると、hook は止められる(出力は読まれない)。確認が出ているところへ `allow` を返すと、確認は消えて承認される |
 | 切り離した待受けは、hook の終了のあとも生きるか | 通常終了では生きる。**止められた hook の子は残らない**(だから、待受けは hook の子にせず、PreToolUse が切り離して起動する) |
+
+#### 追加の実測: `auto`(2026-11-30、Claude Code 2.1.322、対話の TUI を疑似端末で動かした 4 回)
+
+方法: 使い捨ての settings(`--setting-sources local --settings <使い捨て>`、MCP と skill は無効)に、`PermissionRequest`(ExitPlanMode)で
+`allow` + `updatedInput` + `setMode` を返す hook と、`PreToolUse` でそのときの `permission_mode` を記録する hook を置き、承認の直後に
+Bash を 1 回呼び出させて、記録された `permission_mode` を読んだ。`claude -p` では ExitPlanMode が提供されないため(承認を受ける側が存在しない。
+公式文書の「Tools that require user interaction」どおり)、対話の TUI を使った。
+
+| 開始のモード・モデル | hook が返した `setMode` | 承認の直後の `permission_mode` |
+|---|---|---|
+| plan・Haiku 5.5(auto 対応) | `auto` | **`auto`**(効く) |
+| auto から Plan に入る・Haiku 5.5 | なし | **`auto`**(Plan に入る前のモードに戻る) |
+| auto から Plan に入る・Haiku 5.5 | `default` | **`default`**(開始のモードを上書きできる) |
+| plan・Sonnet 4.5(**auto 非対応**。画面に「auto mode unavailable for this model」) | `auto` | **`auto`**(非対応でも効いてしまう。状態表示も「auto mode on」) |
+
+読み取れること:
+
+- `auto` は hook から選べる。ページに「自動モード(auto)で進める」を追加した。
+- **`setMode` を返さないのは、「確認しながら進める」ではなく「Plan に入る前のモードに戻る」**。以前のページは、前者のラベルを`setMode`
+  なしの選択肢に付けていた(開始が default の session では同じ結果だったため、気づかなかった)。開始が auto の session でそのボタンを
+  押すと、auto のまま進む。ページでは、「Plan に入る前のモードで進める」(初期選択。`setMode` なし)と「確認しながら進める」(`setMode: default`)を分けた。
+- **auto に対応しないモデルでも、hook の `setMode: auto` は効いてしまう**(端末の承認の確認は、その場合、この選択肢を出さない)。ページは、
+  注意書きで、対応するモデルで選ぶよう添える。hook はモデルを知らない(`PermissionRequest` の入力にない。確認していない)ので、
+  選択肢を隠せない。非対応のモデルで auto になったときに、分類器(auto の安全装置)が動くかは、確かめていない(未確認)。
+- 管理設定の `permissions.disableAutoMode` が hook の `setMode: auto` を抑止するかは未確認である(この機体にその設定がない)。
 
 ### 設計
 
@@ -312,9 +337,10 @@ PermissionRequest(ExitPlanMode)  plan-view --decide  gate を全部通ったあ�
   `checking`(gate の結果待ち。ボタンは無効)→ `awaiting`(hook が待っている。承認できる)→ `decided`(ブラウザで決めた)。
   別の終わり方が `terminal`(端末で先に決めた・時間切れ)と `superseded`(新しい版が出た)。
 - **hook の不在は、長い待ち(`/wait`)の途切れで見張る**: hook は 3 秒ごとに `/wait` を呼び直し、8 秒呼ばれなければ `terminal` にする。
-- 承認後のモードは、ページのラジオ(「確認しながら進める」「編集を自動で許可する」)で選ぶ。差し戻しの message は、
-  「フィードバックの文の組み立て」の文をそのまま使う。**差し戻しで文が空のときは、`deny` を返さず、ページが「差し戻す理由を書いて」と案内する**
-  (理由のない差し戻しは、Claude に何も伝えない)。
+- 承認後のモードは、ページのラジオボタン(「Plan に入る前のモードで進める」(初期設定。`setMode` なし)・「確認しながら進める」(`default`)・
+  「編集を自動で許可する」(`acceptEdits`)・「自動モード(auto)で進める」(`auto`))で選ぶ。差し戻しの message には、
+  「フィードバックの文の組み立て」の文をそのまま使う。**差し戻しで文が空のときは `deny` を返さず、ページが「差し戻す理由を書いて」と案内する**
+  (理由のない差し戻しでは Claude に何も伝わらない)。
 - `file://` で開いたページ(逃げ道・待受けの起動に失敗したとき)には、承認の枠は出ない。
 
 ### 安全
@@ -430,7 +456,7 @@ pandoc は skylighting の CSS を一切出さず、テストが空振りする�
 ## スコープ外
 
 - **「コンテキストを消して承認」の選択肢** — hook で承認すると使えない可能性がある(二次情報。未確認)。必要なときは端末で決める
-- **承認後のモードの、`default`・`acceptEdits` 以外**(`plan`・`bypassPermissions` など) — S0 で確かめたのは 2 つだけ
+- **承認後のモードのうち、`default`・`acceptEdits`・`auto` 以外**(`plan`・`dontAsk`・`bypassPermissions` など) — 実測で確認したのは 3 つのみ
 - **mermaid 等の図のレンダリング** — 機械変換に限定した(上記「LLM を呼ばない」)
 - **`path:line` のエディタジャンプ** — この環境に GUI エディタがなく(`vim`/`nvim`
   のみ)、`vscode://` 的なスキームが成立しない

@@ -291,18 +291,58 @@ fn rejecting_in_the_browser_sends_the_message_back_as_a_deny() {
     srv.wait_exit();
 }
 
+/// モードを選ばない承認(ページの「Plan に入る前のモードに戻す」)は、`setMode` を返さない。
 #[test]
-fn approving_with_the_default_mode_returns_no_set_mode() {
+fn approving_without_a_mode_returns_no_set_mode() {
     let mut srv = start_server();
     let hook = srv.spawn_decide();
     srv.wait_phase("awaiting", 5);
-    srv.browser(json!({"action": "approve", "mode": "default"}));
+    srv.browser(json!({"action": "approve", "mode": ""}));
     let (_, out) = stdout_of(hook);
     let v: Value = serde_json::from_str(out.trim()).unwrap();
     assert_eq!(v["hookSpecificOutput"]["decision"]["behavior"], "allow");
     assert!(v["hookSpecificOutput"]["decision"]
         .get("updatedPermissions")
         .is_none());
+    srv.wait_exit();
+}
+
+/// 3 つのモードは、どれも `setMode`(`destination: session`)になる。`default` も省かない(開始が auto の session で、省くと auto に戻る)。
+#[test]
+fn each_chosen_mode_reaches_the_hook_as_a_set_mode() {
+    for mode in ["default", "acceptEdits", "auto"] {
+        let mut srv = start_server();
+        let hook = srv.spawn_decide();
+        srv.wait_phase("awaiting", 5);
+        let (c, v) = srv.browser(json!({"action": "approve", "mode": mode}));
+        assert_eq!(c, 200, "{mode}: {v}");
+        let (_, out) = stdout_of(hook);
+        let v: Value = serde_json::from_str(out.trim()).unwrap();
+        assert_eq!(
+            v["hookSpecificOutput"]["decision"]["updatedPermissions"],
+            json!([{"type": "setMode", "mode": mode, "destination": "session"}]),
+            "{mode}"
+        );
+        srv.wait_exit();
+    }
+}
+
+/// 実測していないモードは、決定にならない(閉語彙。ADR-1794 D4)。
+#[test]
+fn a_mode_outside_the_closed_set_is_refused_and_decides_nothing() {
+    let mut srv = start_server();
+    let hook = srv.spawn_decide();
+    srv.wait_phase("awaiting", 5);
+    for mode in ["bypassPermissions", "plan", "dontAsk"] {
+        let (c, _) = srv.browser(json!({"action": "approve", "mode": mode}));
+        assert_eq!(c, 400, "{mode}");
+        assert_eq!(srv.phase(), "awaiting", "{mode}");
+    }
+    // 閉語彙の中のモードなら、そのあとでも通る。
+    let (c, _) = srv.browser(json!({"action": "approve", "mode": "auto"}));
+    assert_eq!(c, 200);
+    let (_, out) = stdout_of(hook);
+    assert!(out.contains("\"auto\""));
     srv.wait_exit();
 }
 
