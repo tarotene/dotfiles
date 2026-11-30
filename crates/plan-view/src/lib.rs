@@ -22,7 +22,9 @@
 //! - `--metadata pagetitle=` は `<title>` だけを設定する(`title=` にすると
 //!   title-block が描かれ h1 と二重になる)。
 
+pub mod diff;
 pub mod summary;
+pub mod versions;
 
 use agent_session::outline::{h2_sections, top_level_items};
 use std::ffi::OsString;
@@ -166,6 +168,8 @@ impl Config {
             },
             _ => return,
         };
+        // 版の記録(`versions/<key>/`)も、同じ期限で掃除する。
+        versions::Store::new(&self.view_dir).prune(days);
         let now = SystemTime::now();
         for (path, meta) in self.direct_files() {
             let Ok(mtime) = meta.modified() else { continue };
@@ -235,7 +239,16 @@ impl Config {
 
     /// プラン 1 本を HTML にして(必要なら)発射する。
     /// `$1=src md $2=title override(空可) $3=meta label(空可) $4=out html $5=open?`
-    pub fn view_plan(&self, src: &Path, title: &str, label: &str, out: &Path, open: bool) -> bool {
+    /// `history_key` があれば、この版を記録し(`versions`)、前の版との差分を載せる(hook はセッション、CLI はファイル)。
+    pub fn view_plan(
+        &self,
+        src: &Path,
+        title: &str,
+        label: &str,
+        out: &Path,
+        open: bool,
+        history_key: Option<&str>,
+    ) -> bool {
         let mut title = title.to_string();
         if title.is_empty() {
             title = extract_h1(&fs::read(src).unwrap_or_default());
@@ -258,7 +271,20 @@ impl Config {
             return false;
         };
         let src_bytes = fs::read(src).unwrap_or_default();
-        let _ = f.write_all(&compose_document(&src_bytes, &title, &meta, &stamp));
+        // 版の記録は、表示のための付随で、失敗しても描く(記録できなければ、差分を出さないだけ)。
+        let history: Option<(Vec<versions::Version>, u32)> = history_key.and_then(|key| {
+            let store = versions::Store::new(&self.view_dir);
+            let n = store.record(key, &String::from_utf8_lossy(&src_bytes))?;
+            Some((store.earlier(key, n, versions::SHOWN), n))
+        });
+        let history_ref = history.as_ref().map(|(v, n)| (v.as_slice(), *n));
+        let _ = f.write_all(&compose_document(
+            &src_bytes,
+            &title,
+            &meta,
+            &stamp,
+            history_ref,
+        ));
         drop(f);
 
         if !self.render_html(&tmp, &title, out) {
@@ -475,10 +501,21 @@ fn closing_for_open_fence(src: &str) -> Option<String> {
 
 /// プランの Markdown に、メタ行・操作・印刷用のチェックリスト・ページ内の JS が読む原文を差し込む。
 /// 本文は書き換えない(差し込むのは raw HTML と、末尾の付録だけ)。
-pub fn compose_document(src: &[u8], title: &str, meta: &str, stamp: &str) -> Vec<u8> {
+pub fn compose_document(
+    src: &[u8],
+    title: &str,
+    meta: &str,
+    stamp: &str,
+    history: Option<(&[versions::Version], u32)>,
+) -> Vec<u8> {
     let text = String::from_utf8_lossy(src);
     let checklist = print_checklist_block(&text, title, stamp);
     let mut meta_block = format!("{meta}\n\n{}", toolbar_html(checklist.is_some()));
+    // 前の版との差分は、操作の行のすぐ下(再レビューで、まず見たいもの)。
+    if let Some(d) = history.and_then(|(earlier, n)| diff::render(earlier, n, &text)) {
+        meta_block.push_str("\n\n");
+        meta_block.push_str(&d);
+    }
     if let Some(s) = summary::summary_blocks(&text) {
         meta_block.push_str("\n\n");
         meta_block.push_str(&s);
@@ -706,7 +743,18 @@ pub fn run_cli(cfg: &Config, args: &[String]) -> i32 {
     }
 
     let label = basename(&logical_pwd().to_string_lossy());
-    let ok = cfg.view_plan(&src_path, &title, &label, &out_path, open);
+    // 標準入力は、同じものを指す印がないので、版を記録しない。ファイルは、パスを印にする。
+    let history_key = (src != "-").then(|| {
+        versions::key_for_path(&fs::canonicalize(&src_path).unwrap_or_else(|_| src_path.clone()))
+    });
+    let ok = cfg.view_plan(
+        &src_path,
+        &title,
+        &label,
+        &out_path,
+        open,
+        history_key.as_deref(),
+    );
     if let Some(t) = &tmp {
         let _ = fs::remove_file(t);
     }
@@ -782,6 +830,7 @@ pub fn run_hook(cfg: &Config, stdin: &str) {
         &basename(&cwd.to_string_lossy()),
         &out,
         true,
+        Some(&versions::safe_key(&session)),
     );
     if let Some(t) = plan_tmp {
         let _ = fs::remove_file(t);
@@ -1039,6 +1088,7 @@ mod tests {
             "題",
             "<p class=\"plan-view-meta\">m</p>",
             "now",
+            None,
         ))
         .unwrap();
         // 本文は、元の行がそのまま並ぶ(メタ行と操作は h1 の直後に入る)。

@@ -138,6 +138,8 @@
   /** コードブロックごとに、ブロックの上の行へ、右寄せでコピーのボタンを足す(文字に重ねない)。 */
   function addCodeCopy(notify) {
     Array.prototype.forEach.call(document.querySelectorAll("pre"), function (pre) {
+      // 差分の表示(`+`・`-` つきの行)は、コードではないので、コピーのボタンを付けない。
+      if (pre.classList.contains("plan-diff-lines")) return;
       var parent = pre.parentElement;
       var host = parent && parent.classList.contains("sourceCode") ? parent : null;
       if (!host) {
@@ -209,6 +211,58 @@
     });
   }
 
+  function two(n) {
+    return n < 10 ? "0" + n : String(n);
+  }
+
+  /** 見出しの文を、突き合わせ用に整える(Rust の `diff::norm_title` と同じ規則: 飾りと空白を落とす)。 */
+  function normTitle(s) {
+    return s.replace(/[`*\s]/g, "");
+  }
+
+  /**
+   * 前の版との差分。比べる版の選択(`#plan-diff-select`)で、差分のブロックを切り替え、見出しに「追加」「変更」の印を付ける。
+   * 版の保存時刻は、端末のタイムゾーンの時刻にして、選択肢に添える(Rust は時刻の書式を持たない)。
+   */
+  function addDiff(heads) {
+    var sel = document.getElementById("plan-diff-select");
+    var marksEl = document.getElementById("plan-diff-marks");
+    if (!sel || !marksEl) return;
+    var marks;
+    try {
+      marks = JSON.parse(marksEl.textContent);
+    } catch (_) {
+      return;
+    }
+    Array.prototype.forEach.call(sel.options, function (o) {
+      var saved = Number(o.getAttribute("data-saved"));
+      if (saved > 0) {
+        var d = new Date(saved * 1000);
+        o.textContent = "v" + o.value + "(" + two(d.getHours()) + ":" + two(d.getMinutes()) + ")";
+      }
+    });
+    function apply() {
+      var from = Number(sel.value);
+      Array.prototype.forEach.call(document.querySelectorAll(".plan-diff-body"), function (b) {
+        b.hidden = Number(b.getAttribute("data-from")) !== from;
+      });
+      Array.prototype.forEach.call(document.querySelectorAll(".plan-changed"), function (e) {
+        e.parentNode.removeChild(e);
+      });
+      var m = marks.filter(function (x) {
+        return x.from === from;
+      })[0];
+      if (!m) return;
+      heads.forEach(function (h) {
+        var t = normTitle(h.textContent);
+        var kind = m.added.indexOf(t) >= 0 ? "追加" : m.changed.indexOf(t) >= 0 ? "変更" : null;
+        if (kind) h.appendChild(make("span", "plan-badge plan-changed", kind + "(v" + from + " から)"));
+      });
+    }
+    sel.addEventListener("change", apply);
+    apply();
+  }
+
   /** j / k(と ] / [)で、次・前の節の見出しへ。共有部品の `keyguard` を使う(ボタンの Enter・Space などを奪わない)。 */
   function addKeys(heads) {
     if (!window.pageBehavior || heads.length === 0) return;
@@ -259,7 +313,9 @@
     if (src !== null) addSectionCopy(src, notify);
     addCodeCopy(notify);
     var heads = headings();
+    // 目次は、見出しに印が付く前の文字で作る(印の文字が目次に入らない)。
     addToc(heads);
+    addDiff(heads);
     addKeys(heads);
   });
 })();

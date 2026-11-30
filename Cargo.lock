@@ -1729,6 +1729,7 @@ dependencies = [
  "libc",
  "process-control",
  "serde_json",
+ "similar",
  "tempfile",
  "trycmd",
 ]
