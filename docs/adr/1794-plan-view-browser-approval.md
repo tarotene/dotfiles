@@ -110,6 +110,13 @@ S0 で効くことを確かめたのは、この 2 つだけである。`plan`�
 
 軸: 表現不可能 — 閉語彙を維持したまま、実測で確認できた値のみを追加した。
 
+### 執行点
+
+- `crates/plan-view/src/serve.rs`
+- `crates/plan-view/src/decide.rs`
+- `crates/plan-view/src/lib.rs`
+- `crates/plan-view/tests/approve.rs`
+
 ## 執行点
 
 - `crates/plan-view/src/serve.rs`
