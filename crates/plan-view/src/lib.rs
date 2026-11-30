@@ -23,6 +23,7 @@
 //!   title-block が描かれ h1 と二重になる)。
 
 pub mod diff;
+pub mod figures;
 pub mod summary;
 pub mod versions;
 
@@ -53,6 +54,8 @@ pub struct Config {
     pub highlight: String,
     pub retention_days: String,
     pub css_override: String,
+    /// 図を描く `d2`(名前か絶対パス)。なければ、図のフェンスは描かずに、理由を 1 行出す。
+    pub d2: String,
     /// 専用ウィンドウの開き方(ブラウザ・ウィンドウの大きさ・darwin の .app・OS の上書き)。show-image と共有する。
     pub window: app_window::AppWindow,
     /// bash の `SCRIPT_DIR`(`argv[0]` のディレクトリ。シンボリックリンクは解決しない)。
@@ -81,6 +84,7 @@ impl Config {
             highlight: env_or("PLAN_VIEW_HIGHLIGHT", "breezeDark"),
             retention_days: env_or("PLAN_VIEW_RETENTION_DAYS", "30"),
             css_override: std::env::var("PLAN_VIEW_CSS").unwrap_or_default(),
+            d2: env_or("PLAN_VIEW_D2", "d2"),
             window: app_window::AppWindow {
                 browser: env_or("PLAN_VIEW_BROWSER", "google-chrome"),
                 window_size: env_or("PLAN_VIEW_WINDOW_SIZE", "1000,900"),
@@ -239,7 +243,8 @@ impl Config {
 
     /// プラン 1 本を HTML にして(必要なら)発射する。
     /// `$1=src md $2=title override(空可) $3=meta label(空可) $4=out html $5=open?`
-    /// `history_key` があれば、この版を記録し(`versions`)、前の版との差分を載せる(hook はセッション、CLI はファイル)。
+    /// `opts.history_key` があれば、この版を記録し(`versions`)、前の版との差分を載せる(hook はセッション、CLI はファイル)。
+    /// `opts.plan_dir` は、プランの中の相対パスの画像を探す場所(許した場所の 1 つ。`figures::default_roots`)。
     pub fn view_plan(
         &self,
         src: &Path,
@@ -247,7 +252,7 @@ impl Config {
         label: &str,
         out: &Path,
         open: bool,
-        history_key: Option<&str>,
+        opts: &ViewOpts,
     ) -> bool {
         let mut title = title.to_string();
         if title.is_empty() {
@@ -272,18 +277,22 @@ impl Config {
         };
         let src_bytes = fs::read(src).unwrap_or_default();
         // 版の記録は、表示のための付随で、失敗しても描く(記録できなければ、差分を出さないだけ)。
-        let history: Option<(Vec<versions::Version>, u32)> = history_key.and_then(|key| {
+        let history: Option<(Vec<versions::Version>, u32)> = opts.history_key.and_then(|key| {
             let store = versions::Store::new(&self.view_dir);
             let n = store.record(key, &String::from_utf8_lossy(&src_bytes))?;
             Some((store.earlier(key, n, versions::SHOWN), n))
         });
-        let history_ref = history.as_ref().map(|(v, n)| (v.as_slice(), *n));
+        let fig_env = figures::Env::new(
+            &self.d2,
+            figures::default_roots(opts.plan_dir),
+            format!("{TOKENS_CSS}\n{COMPONENTS_CSS}"),
+        );
+        let extras = Extras {
+            history: history.as_ref().map(|(v, n)| (v.as_slice(), *n)),
+            figures: Some(&fig_env),
+        };
         let _ = f.write_all(&compose_document(
-            &src_bytes,
-            &title,
-            &meta,
-            &stamp,
-            history_ref,
+            &src_bytes, &title, &meta, &stamp, &extras,
         ));
         drop(f);
 
@@ -499,35 +508,65 @@ fn closing_for_open_fence(src: &str) -> Option<String> {
     open.map(|(c, run)| format!("{}\n", (c as char).to_string().repeat(run.max(3))))
 }
 
+/// `compose_document` の、省略できる材料。
+#[derive(Default)]
+pub struct Extras<'a> {
+    /// 前の版(番号の昇順)と、この版の番号。あれば、差分を載せる。
+    pub history: Option<(&'a [versions::Version], u32)>,
+    /// 図・モック・ローカルの画像を置き換える環境。あれば、置き換える。
+    pub figures: Option<&'a figures::Env>,
+}
+
+/// `view_plan` の、省略できる指定。
+#[derive(Default)]
+pub struct ViewOpts<'a> {
+    /// 版を記録する key(hook はセッション、CLI はファイル)。なければ、記録しない。
+    pub history_key: Option<&'a str>,
+    /// プランの中の相対パスの画像を探す場所(hook は `planFilePath` のあるディレクトリ、CLI はファイルのある所)。
+    pub plan_dir: Option<&'a Path>,
+}
+
 /// プランの Markdown に、メタ行・操作・印刷用のチェックリスト・ページ内の JS が読む原文を差し込む。
-/// 本文は書き換えない(差し込むのは raw HTML と、末尾の付録だけ)。
+/// 本文の行は書き換えない。例外は、`figures`(```` ```d2 ```` と ```` ```html mock ```` のフェンス、ローカルの画像の
+/// 参照)で、図・iframe・`data:` の URI に置き換える。差し込む本体は raw HTML と、末尾の付録。
 pub fn compose_document(
     src: &[u8],
     title: &str,
     meta: &str,
     stamp: &str,
-    history: Option<(&[versions::Version], u32)>,
+    extras: &Extras,
 ) -> Vec<u8> {
     let text = String::from_utf8_lossy(src);
+    // 要約・チェックリスト・差分・コピーの原文は、置き換える前のプランから作る。
+    let body: std::borrow::Cow<str> = match extras.figures {
+        Some(env) => figures::transform(&text, env).into(),
+        None => text.clone(),
+    };
     let checklist = print_checklist_block(&text, title, stamp);
     let mut meta_block = format!("{meta}\n\n{}", toolbar_html(checklist.is_some()));
     // 前の版との差分は、操作の行のすぐ下(再レビューで、まず見たいもの)。
-    if let Some(d) = history.and_then(|(earlier, n)| diff::render(earlier, n, &text)) {
+    if let Some(d) = extras
+        .history
+        .and_then(|(earlier, n)| diff::render(earlier, n, &text))
+    {
         meta_block.push_str("\n\n");
         meta_block.push_str(&d);
     }
-    if let Some(s) = summary::summary_blocks(&text) {
+    let chain = extras
+        .figures
+        .and_then(|env| figures::stage_chain_block(&agent_session::outline::stages(&text), env));
+    if let Some(s) = summary::summary_blocks_with(&text, chain) {
         meta_block.push_str("\n\n");
         meta_block.push_str(&s);
     }
     // 最後の HTML ブロックの後ろに空行を 1 つ置く(`insert_meta` が改行を足すので、ここは 1 つ)。
     // 置かないと、h1 の直後の本文の行が、HTML ブロックの続きとして飲み込まれる。
     meta_block.push('\n');
-    let mut doc = insert_meta(src, &meta_block);
+    let mut doc = insert_meta(body.as_bytes(), &meta_block);
     if !doc.ends_with(b"\n") {
         doc.push(b'\n');
     }
-    if let Some(close) = closing_for_open_fence(&text) {
+    if let Some(close) = closing_for_open_fence(&body) {
         doc.extend_from_slice(close.as_bytes());
     }
     if let Some(c) = checklist {
@@ -588,7 +627,7 @@ const USAGE_BASE: &str = "使い方: plan-view [FILE|-] [--title T] [--no-open] 
   --out     HTML の出力先。既定は ~/.claude/plan-views/ 配下。
 
 環境変数: PLAN_VIEW_DIR PLAN_VIEW_PANDOC PLAN_VIEW_BROWSER PLAN_VIEW_CSS
-          PLAN_VIEW_HIGHLIGHT PLAN_VIEW_WINDOW_SIZE PLAN_VIEW_RETENTION_DAYS
+          PLAN_VIEW_HIGHLIGHT PLAN_VIEW_WINDOW_SIZE PLAN_VIEW_RETENTION_DAYS PLAN_VIEW_D2
 ";
 
 /// 使い方。無効化の行は、逃げ道の表(`agent_session::escape`)から作る。
@@ -753,7 +792,10 @@ pub fn run_cli(cfg: &Config, args: &[String]) -> i32 {
         &label,
         &out_path,
         open,
-        history_key.as_deref(),
+        &ViewOpts {
+            history_key: history_key.as_deref(),
+            plan_dir: src_path.parent().filter(|p| !p.as_os_str().is_empty()),
+        },
     );
     if let Some(t) = &tmp {
         let _ = fs::remove_file(t);
@@ -824,13 +866,23 @@ pub fn run_hook(cfg: &Config, stdin: &str) {
         "{}-{sid8}.html",
         process_control::date("%Y%m%d-%H%M%S")
     ));
+    // 相対パスの画像は、プランのファイルのあるディレクトリから探す(`tool_input.plan` だけのときは、探さない)。
+    let plan_dir: Option<PathBuf> = input
+        .tool_input
+        .get("planFilePath")
+        .and_then(|v| v.as_str())
+        .and_then(|p| Path::new(p).parent().map(Path::to_path_buf))
+        .filter(|p| p.is_dir());
     let _ = cfg.view_plan(
         &plan_file,
         "",
         &basename(&cwd.to_string_lossy()),
         &out,
         true,
-        Some(&versions::safe_key(&session)),
+        &ViewOpts {
+            history_key: Some(&versions::safe_key(&session)),
+            plan_dir: plan_dir.as_deref(),
+        },
     );
     if let Some(t) = plan_tmp {
         let _ = fs::remove_file(t);
@@ -928,6 +980,7 @@ mod tests {
             highlight: "breezeDark".into(),
             retention_days: "30".into(),
             css_override: String::new(),
+            d2: "d2".into(),
             window: app_window::AppWindow {
                 browser: "google-chrome".into(),
                 window_size: "1000,900".into(),
@@ -1088,7 +1141,7 @@ mod tests {
             "題",
             "<p class=\"plan-view-meta\">m</p>",
             "now",
-            None,
+            &Extras::default(),
         ))
         .unwrap();
         // 本文は、元の行がそのまま並ぶ(メタ行と操作は h1 の直後に入る)。

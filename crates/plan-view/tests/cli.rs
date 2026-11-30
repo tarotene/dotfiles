@@ -50,6 +50,11 @@ impl Env {
             &e.fake_browser(),
             "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$FAKE_BROWSER_LOG\"\nexit 0\n",
         );
+        // 偽の d2: 標準入力を捨てて、決まった SVG を出す。`FAKE_D2_FAIL` があれば、`err:` の行を出して失敗する。
+        write_exec(
+            &e.path("fake-d2"),
+            "#!/bin/sh\ncat >/dev/null\nif [ -n \"$FAKE_D2_FAIL\" ]; then echo 'err: -:1:1: boom' >&2; exit 1; fi\nprintf '<svg xmlns=\"http://www.w3.org/2000/svg\"><title>fake d2</title></svg>'\n",
+        );
         fs::create_dir_all(e.path("fake-open-bin")).unwrap();
         write_exec(
             &e.path("fake-open-bin/open"),
@@ -89,6 +94,8 @@ impl Env {
             "SKIP_PLAN_VIEW",
             "PLAN_VIEW_UNAME_OVERRIDE",
             "PLAN_VIEW_DARWIN_CHROME_APP",
+            "PLAN_VIEW_D2",
+            "FAKE_D2_FAIL",
             "WAYLAND_DISPLAY",
         ] {
             c.env_remove(k);
@@ -97,6 +104,7 @@ impl Env {
             .env("PLAN_VIEW_DIR", self.view_dir())
             .env("PLAN_VIEW_BROWSER", self.fake_browser())
             .env("PLAN_VIEW_CSS", repo_css())
+            .env("PLAN_VIEW_D2", self.path("fake-d2"))
             .env("FAKE_BROWSER_LOG", self.browser_log())
             .env("FAKE_OPEN_LOG", self.open_log())
             .env("DISPLAY", ":99");
@@ -854,6 +862,175 @@ fn cli_file_keeps_versions_across_edits_but_stdin_does_not() {
     assert_eq!(
         fs::read_dir(e.view_dir().join("versions")).unwrap().count(),
         before
+    );
+}
+
+// --- 図と画像(段4) ------------------------------------------------------
+
+#[test]
+fn d2_fence_is_drawn_as_an_image_with_its_source() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(
+        &e,
+        "# 図のプラン\n\n## 一\n\n```d2\na -> b\n\nb -> c\n```\n\n## 二\n\n後ろの文。\n",
+    );
+    assert!(html.contains("<figure class=\"plan-figure\">"), "{html}");
+    assert!(
+        html.contains("<img src=\"data:image/svg+xml;base64,"),
+        "図は画像として読み込む"
+    );
+    // ソースは、図の下の details に、全文が残る。
+    assert!(html.contains("<summary>d2 のソース</summary>"));
+    assert!(
+        html.contains("a -&gt; b\n\nb -&gt; c") || html.contains("a -&gt; b&#10;&#10;b -&gt; c")
+    );
+    // 図のフェンスは、コードブロックとして残らない。見出しの数(原文の `## `)も変わらない。
+    assert!(!html.contains("class=\"sourceCode d2\""), "{html}");
+    assert_eq!(html.matches("<h2 ").count(), 2);
+    assert!(
+        html.contains("<p>後ろの文。</p>"),
+        "図のあとの本文が、HTML のブロックに飲み込まれない"
+    );
+    // 図の中のスクリプトを文書にインラインで入れない。
+    assert!(!html.contains("<svg xmlns"), "SVG をインラインで入れない");
+}
+
+#[test]
+fn failed_d2_shows_the_reason_and_keeps_the_code() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let src = e.path("p.md");
+    fs::write(&src, "# 失敗\n\n```d2\na ->\n```\n").unwrap();
+    let out_html = e.path("out.html");
+    let mut c = e.cmd(&[
+        "--no-open",
+        "--out",
+        out_html.to_str().unwrap(),
+        src.to_str().unwrap(),
+    ]);
+    c.env("FAKE_D2_FAIL", "1");
+    let o = e.run(c, "");
+    assert!(o.status.success(), "{o:?}");
+    let html = fs::read_to_string(&out_html).unwrap();
+    assert!(
+        html.contains(
+            "<p class=\"plan-figure-error\" role=\"note\">図を描けませんでした: -:1:1: boom</p>"
+        ),
+        "{html}"
+    );
+    assert!(html.contains("a -&gt;"), "元のコードが残る");
+    assert!(!html.contains("<figure class=\"plan-figure\">"));
+}
+
+#[test]
+fn missing_d2_does_not_break_the_page() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let src = e.path("p.md");
+    fs::write(&src, "# d2 なし\n\n```d2\na -> b\n```\n\n## 二\n\n本文\n").unwrap();
+    let out_html = e.path("out.html");
+    let mut c = e.cmd(&[
+        "--no-open",
+        "--out",
+        out_html.to_str().unwrap(),
+        src.to_str().unwrap(),
+    ]);
+    c.env("PLAN_VIEW_D2", "/nonexistent/d2");
+    let o = e.run(c, "");
+    assert!(o.status.success(), "{o:?}");
+    let html = fs::read_to_string(&out_html).unwrap();
+    assert!(
+        html.contains("図を描けませんでした: d2 が見つかりません(/nonexistent/d2)"),
+        "{html}"
+    );
+    assert!(
+        html.contains("<h2 id=\"二\">二</h2>"),
+        "ページの残りは描かれる"
+    );
+}
+
+#[test]
+fn stage_chain_is_drawn_in_the_summary() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(&e, STRUCTURED_PLAN);
+    let chain = html.find("class=\"plan-chain\"").expect("段の連鎖");
+    let grid = html.find("class=\"plan-summary\"").unwrap();
+    let turn = html.find("class=\"plan-turn\"").unwrap();
+    assert!(grid < chain && chain < turn, "要約の枠の次、本人の番の前");
+    assert!(html.contains("alt=\"段の連鎖: 段1 → 段2\""));
+    // 段が 1 つしかないプランには、連鎖図を出さない。
+    let one = render_cli(&e, "# 一段\n\n## 段\n\n- 段1: 土台\n");
+    assert!(!one.contains("class=\"plan-chain\""));
+}
+
+#[test]
+fn html_mock_is_a_sandboxed_iframe_and_plain_html_is_code() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(
+        &e,
+        "# モック\n\n```html mock\n<button class=\"btn btn-main\">押す</button>\n```\n\n```html\n<b>コードのまま</b>\n```\n",
+    );
+    assert!(
+        html.contains("<iframe sandbox title=\"画面のモック\" srcdoc=\""),
+        "{html}"
+    );
+    assert!(html.contains("default-src 'none'"), "外への通信を止める");
+    // 共通基準の CSS(`.btn-main`)が、モックの中に入っている。
+    assert!(html.matches(".btn-main").count() >= 2);
+    // `html` だけのフェンスは、コードとして描かれる。
+    // (pandoc は、HTML のコードを構文ごとに `<span>` で割るので、文字列の全体では探さない。)
+    assert!(html.contains("sourceCode html"), "{html}");
+    assert!(html.contains("コードのまま"), "{html}");
+    assert_eq!(
+        html.matches("<iframe").count(),
+        1,
+        "iframe は mock の 1 つだけ"
+    );
+}
+
+#[test]
+fn local_images_are_embedded_only_from_allowed_places() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    fs::write(e.path("pic.png"), b"PNG").unwrap();
+    // 「許した場所の外」は、`/tmp/claude-<uid>`(許した場所の 1 つ)の下にならない置き場にする。
+    // `tempdir()` は、TMPDIR が `/tmp/claude-<uid>` の環境(エージェントの sandbox)では、許した場所の中になる。
+    let outside = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let secret = outside.path().join("secret.png");
+    fs::write(&secret, b"SECRET").unwrap();
+    let html = render_cli(
+        &e,
+        &format!(
+            "# 画像\n\n![図](pic.png)\n\n![外]({})\n\n![URL](https://example.com/x.png)\n",
+            secret.display()
+        ),
+    );
+    assert!(
+        html.contains("<img src=\"data:image/png;base64,UE5H\" alt=\"図\""),
+        "{html}"
+    );
+    assert!(
+        !html.contains("U0VDUkVU"),
+        "許した場所の外の画像(SECRET の base64)は埋め込まない"
+    );
+    assert!(
+        html.contains("src=\"https://example.com/x.png\""),
+        "URL はそのまま"
     );
 }
 

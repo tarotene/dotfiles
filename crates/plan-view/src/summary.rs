@@ -237,6 +237,11 @@ fn cards(decs: &[Decision]) -> String {
 
 /// 冒頭に足すブロック(空行で区切った raw HTML と Markdown)。読み取れる骨格が何もなければ `None`。
 pub fn summary_blocks(plan: &str) -> Option<String> {
+    summary_blocks_with(plan, None)
+}
+
+/// [`summary_blocks`] に、要約の 1 行(枠)の次へ差し込むブロック(段の連鎖図)を足せる版。
+pub fn summary_blocks_with(plan: &str, after_grid: Option<String>) -> Option<String> {
     let reqs = outline::requirements(plan);
     let decs = outline::decisions(plan);
     let stages: Vec<Stage> = outline::stages(plan)
@@ -247,7 +252,9 @@ pub fn summary_blocks(plan: &str) -> Option<String> {
     if reqs.is_empty() && decs.is_empty() && stages.is_empty() && turn.is_empty() {
         return None;
     }
-    let mut blocks = vec![grid(&reqs, &decs, &stages, &turn), turn_block(&turn)];
+    let mut blocks = vec![grid(&reqs, &decs, &stages, &turn)];
+    blocks.extend(after_grid);
+    blocks.push(turn_block(&turn));
     if let Some(m) = matrix(&reqs, &stages) {
         blocks.push(m);
     }
