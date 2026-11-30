@@ -225,7 +225,8 @@ body {
 /* 要求と段の対応(閉じておく)と、設計判断の一覧(開いておく)。開くと、表は自分の枠の中でスクロールする。 */
 .plan-matrix,
 .plan-decisions,
-.plan-diff {
+.plan-diff,
+.plan-chain {
   margin: 0 0 var(--space-4);
   padding: 0 var(--space-3);
   border: 1px solid var(--border-subtle);
@@ -238,7 +239,8 @@ body {
 
 .plan-matrix > summary,
 .plan-decisions > summary,
-.plan-diff > summary {
+.plan-diff > summary,
+.plan-chain > summary {
   display: flex;
   align-items: center;
   min-height: var(--target);
@@ -431,6 +433,73 @@ body {
   font-size: var(--fs-small);
   font-weight: normal;
   vertical-align: middle;
+}
+
+/* 図と画像(段4)。生成元は crates/plan-view/src/figures.rs。図は d2 の SVG を img で読み込ませたもの(中のスクリプトは動かない)。 */
+.plan-figure {
+  margin: var(--space-4) 0;
+  padding: 0;
+}
+
+.plan-figure > img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+}
+
+.plan-figure-src {
+  margin-top: var(--space-2);
+  font-size: var(--fs-small);
+}
+
+.plan-figure-src > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.plan-figure-src pre {
+  margin: var(--space-2) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 段の連鎖。広い図は、枠の中で横にスクロールさせる(縮めると、文字が読めない)。 */
+.plan-chain .plan-figure {
+  margin: 0 0 var(--space-3);
+  overflow-x: auto;
+}
+
+.plan-chain .plan-figure > img {
+  max-width: none;
+  margin: 0;
+}
+
+/* 画面のモック。共通基準の CSS を当てた、スクリプトなし・外への通信なしの iframe。縦だけ、手で広げられる。 */
+.plan-mock iframe {
+  display: block;
+  width: 100%;
+  height: 26rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background-color: var(--bg);
+  resize: vertical;
+}
+
+/* 図を描けなかったときの、理由の 1 行。色だけでなく、左の太い罫と文言(「図を描けませんでした」)でも伝える。 */
+.plan-figure-error {
+  max-width: none;
+  margin: var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--warn);
+  border-left-width: var(--frame);
+  background-color: var(--warn-bg);
+  color: var(--text);
 }
 
 /* 目次。広い画面(本文の左に余白ができる幅)だけ、左に固定で出す。いまの節に、黄色の印(「いま」の印)を付ける。 */
@@ -842,6 +911,15 @@ caption {
   .plan-diff-add,
   .plan-diff-del {
     background: #eeeeee;
+  }
+
+  .plan-figure > img,
+  .plan-mock iframe {
+    break-inside: avoid;
+  }
+
+  .plan-figure-src {
+    display: none;
   }
 
   .plan-card,
