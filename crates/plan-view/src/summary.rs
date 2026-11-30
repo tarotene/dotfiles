@@ -216,10 +216,27 @@ fn card(d: &Decision) -> String {
         "先行例の記載なし".to_string()
     };
     s.push_str(&format!(
-        "<p class=\"plan-card-src\">{}</p>\n</article>\n",
+        "<p class=\"plan-card-src\">{}</p>\n",
         html_escape(&src)
     ));
+    s.push_str(&review_fieldset(&d.id));
+    s.push_str("</article>\n");
     s
+}
+
+/// 設計判断ごとの裁定の入力欄。初めは**どれも選ばない**(未決を、OK にしない。共通基準 F2)。ページ内の JS が、
+/// 差し戻しの文の組み立てに読む(`data-dn`)。
+fn review_fieldset(id: &str) -> String {
+    let id = html_escape(id);
+    format!(
+        "<fieldset class=\"plan-card-review\" data-dn=\"{id}\">\n<legend>{id} の裁定</legend>\n<label><input type=\"radio\" name=\"review-{id}\" value=\"OK\"> OK</label>\n<label><input type=\"radio\" name=\"review-{id}\" value=\"NG\"> NG</label>\n<label><input type=\"radio\" name=\"review-{id}\" value=\"保留\"> 保留</label>\n<input type=\"text\" class=\"plan-card-memo\" aria-label=\"{id} のメモ\" placeholder=\"メモ(NG・保留の理由)\" autocomplete=\"off\">\n</fieldset>\n"
+    )
+}
+
+/// フィードバックの文を組み立てる枠(`<details>`)。ページ内の JS が、設計判断の裁定・文へのメモ・全体のメモから、
+/// 端末に貼る文を作る。**送信はしない**(コピーするだけ)。プランに骨格がなくても、文へのメモのために、常に出す。
+pub fn review_panel() -> String {
+    "<details class=\"plan-review\">\n<summary>フィードバックの文を組み立てる</summary>\n<p class=\"plan-review-help\">設計判断の OK・NG・保留、文を選んで付けたメモ、全体のメモから、端末の差し戻しの欄に貼る文を作ります(この画面から送りはしません)。文は、画面の上の「選んだ文にメモ」で付けます。</p>\n<ul class=\"plan-notes\" aria-label=\"文へのメモ\"></ul>\n<p class=\"plan-review-overall\"><label>全体へのメモ<textarea class=\"plan-review-overall-text\" rows=\"3\"></textarea></label></p>\n<p class=\"plan-review-actions\"><button type=\"button\" class=\"btn btn-main\" data-act=\"build-feedback\">文を組み立ててコピー</button><button type=\"button\" class=\"btn btn-sub\" data-act=\"clear-review\">入力を消す</button><span class=\"status\" role=\"status\" hidden></span></p>\n<textarea class=\"plan-review-preview\" rows=\"9\" readonly hidden aria-label=\"組み立てた文\"></textarea>\n</details>".to_string()
 }
 
 /// 設計判断のカードの一覧。開いた状態の `<details>`(高いので、閉じられるようにする)。
@@ -363,6 +380,43 @@ mod tests {
                 "HTML ブロックが空行で割れた: {block}"
             );
         }
+    }
+
+    #[test]
+    fn each_card_has_an_undecided_review_fieldset() {
+        let b = summary_blocks(PLAN).unwrap();
+        for id in ["D1", "D2"] {
+            assert!(
+                b.contains(&format!(
+                    "<fieldset class=\"plan-card-review\" data-dn=\"{id}\">"
+                )),
+                "{id}"
+            );
+            for v in ["OK", "NG", "保留"] {
+                assert!(
+                    b.contains(&format!(
+                        "<input type=\"radio\" name=\"review-{id}\" value=\"{v}\">"
+                    )),
+                    "{id} {v}"
+                );
+            }
+        }
+        // 初めは、どれも選ばない(未決を OK にしない)。
+        assert!(!b.contains("checked"), "{b}");
+        assert!(b.contains("aria-label=\"D1 のメモ\""), "{b}");
+    }
+
+    #[test]
+    fn review_panel_is_one_html_block_without_blank_lines_or_headings() {
+        let p = review_panel();
+        assert!(p.starts_with("<details class=\"plan-review\">"));
+        assert!(p.ends_with("</details>"));
+        assert!(!p.contains("\n\n"), "{p:?}");
+        for tag in ["<h1", "<h2", "<h3", "<h4", "<h5", "<h6"] {
+            assert!(!p.contains(tag), "{tag}");
+        }
+        assert!(p.contains("data-act=\"build-feedback\""));
+        assert!(p.contains("data-act=\"clear-review\""));
     }
 
     #[test]

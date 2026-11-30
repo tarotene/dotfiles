@@ -156,6 +156,236 @@
     });
   }
 
+  // ── フィードバックの文の組み立て(段5。コピーするだけで、送信はしない) ─────────────────
+
+  /** localStorage は、読めない・書けない環境がある(プライベートウィンドウなど)。失敗は黙って飲み、画面は保存なしで動く。 */
+  function storageGet(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch (_) {
+      return null;
+    }
+  }
+  function storageSet(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch (_) {
+      /* 保存できなくても、入力は画面に残る */
+    }
+  }
+  function storageDel(key) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch (_) {
+      /* 同上 */
+    }
+  }
+
+  function clip(s, n) {
+    return s.length > n ? s.slice(0, n) + "…" : s;
+  }
+
+  /** `D12` の数の順に並べる。 */
+  function byDn(a, b) {
+    return Number(a.slice(1)) - Number(b.slice(1));
+  }
+
+  /**
+   * 設計判断の裁定(OK・NG・保留)と、文へのメモ、全体のメモから、端末に貼る文を作る。何も入力がなければ ""。
+   * 状態は `{ dn: { D1: {v, memo} }, notes: [{quote, memo}], overall }`。
+   */
+  function buildFeedback(st, title) {
+    var oks = [];
+    var rest = [];
+    Object.keys(st.dn)
+      .sort(byDn)
+      .forEach(function (id) {
+        var d = st.dn[id];
+        if (d.v === "OK" && !d.memo) oks.push(id);
+        else if (d.v || d.memo) rest.push("- " + id + ": " + (d.v || "(未選択)") + (d.memo ? " — " + d.memo : ""));
+      });
+    var notes = st.notes.filter(function (n) {
+      return n.memo;
+    });
+    var out = [];
+    if (oks.length || rest.length) {
+      out.push("設計判断");
+      if (oks.length) out.push("- OK: " + oks.join("・"));
+      out = out.concat(rest);
+    }
+    if (notes.length) {
+      if (out.length) out.push("");
+      out.push("文へのメモ");
+      notes.forEach(function (n) {
+        out.push("- 「" + clip(n.quote, 80) + "」 — " + n.memo);
+      });
+    }
+    if (st.overall) {
+      if (out.length) out.push("");
+      out.push("全体");
+      out.push(st.overall);
+    }
+    if (!out.length) return "";
+    return "プランへのフィードバック: " + title + "\n\n" + out.join("\n") + "\n";
+  }
+
+  function addReview() {
+    var panel = document.querySelector(".plan-review");
+    if (!panel) return;
+    var list = panel.querySelector(".plan-notes");
+    var overall = panel.querySelector(".plan-review-overall-text");
+    var preview = panel.querySelector(".plan-review-preview");
+    var noteBtn = document.querySelector('.plan-tools [data-act="note"]');
+    var panelNotify = notifier(panel.querySelector(".status"));
+    var key = "plan-view-review:" + window.location.pathname;
+    var lastSel = "";
+
+    function addNote(quote, memo) {
+      var li = make("li", "plan-note");
+      li.setAttribute("data-quote", quote);
+      li.appendChild(make("blockquote", "plan-note-quote", clip(quote, 160)));
+      var input = make("input", "plan-note-memo");
+      input.type = "text";
+      input.placeholder = "この文へのメモ";
+      input.setAttribute("aria-label", "この文へのメモ");
+      input.autocomplete = "off";
+      input.value = memo || "";
+      var del = make("button", "btn-link", "消す");
+      del.type = "button";
+      del.addEventListener("click", function () {
+        list.removeChild(li);
+        save();
+      });
+      li.appendChild(input);
+      li.appendChild(del);
+      list.appendChild(li);
+      return input;
+    }
+
+    function collect() {
+      var dn = {};
+      Array.prototype.forEach.call(document.querySelectorAll(".plan-card-review"), function (fs) {
+        var checked = fs.querySelector("input[type=radio]:checked");
+        var memo = fs.querySelector(".plan-card-memo");
+        dn[fs.getAttribute("data-dn")] = {
+          v: checked ? checked.value : "",
+          memo: memo ? memo.value.trim() : "",
+        };
+      });
+      var notes = Array.prototype.map.call(list.querySelectorAll(".plan-note"), function (li) {
+        return { quote: li.getAttribute("data-quote") || "", memo: li.querySelector(".plan-note-memo").value.trim() };
+      });
+      return { dn: dn, notes: notes, overall: overall.value.trim() };
+    }
+
+    function save() {
+      storageSet(key, JSON.stringify(collect()));
+    }
+
+    function restore() {
+      var raw = storageGet(key);
+      if (!raw) return;
+      var st;
+      try {
+        st = JSON.parse(raw);
+      } catch (_) {
+        return;
+      }
+      if (!st || typeof st !== "object") return;
+      Object.keys(st.dn || {}).forEach(function (id) {
+        // 保存した値は信用しない(`D` と数字だけ。セレクタに入れるため)。
+        if (!/^D\d+$/.test(id)) return;
+        var fs = document.querySelector('.plan-card-review[data-dn="' + id + '"]');
+        if (!fs) return;
+        var d = st.dn[id] || {};
+        Array.prototype.forEach.call(fs.querySelectorAll("input[type=radio]"), function (r) {
+          r.checked = r.value === d.v;
+        });
+        var memo = fs.querySelector(".plan-card-memo");
+        if (memo && typeof d.memo === "string") memo.value = d.memo;
+      });
+      (Array.isArray(st.notes) ? st.notes : []).forEach(function (n) {
+        if (n && typeof n.quote === "string" && n.quote) addNote(n.quote, typeof n.memo === "string" ? n.memo : "");
+      });
+      if (typeof st.overall === "string") overall.value = st.overall;
+      if (list.children.length || st.overall) panel.open = true;
+    }
+
+    function clear() {
+      Array.prototype.forEach.call(document.querySelectorAll(".plan-card-review"), function (fs) {
+        Array.prototype.forEach.call(fs.querySelectorAll("input[type=radio]"), function (r) {
+          r.checked = false;
+        });
+        var memo = fs.querySelector(".plan-card-memo");
+        if (memo) memo.value = "";
+      });
+      while (list.firstChild) list.removeChild(list.firstChild);
+      overall.value = "";
+      preview.value = "";
+      preview.hidden = true;
+      storageDel(key);
+    }
+
+    function openPanel() {
+      panel.open = true;
+      panel.scrollIntoView({ block: "start" });
+    }
+
+    // 選んだ文を覚える。ボタンを押すと選択が消える環境があるので、直前の選択を持っておく。
+    document.addEventListener("selectionchange", function () {
+      var sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0) return;
+      var text = String(sel).replace(/\s+/g, " ").trim();
+      if (!text) return;
+      var n = sel.anchorNode;
+      var el = n && (n.nodeType === 1 ? n : n.parentElement);
+      if (el && el.closest && el.closest(".plan-review, .plan-tools, .plan-toc, .plan-card-review")) return;
+      lastSel = text;
+      if (noteBtn) noteBtn.disabled = false;
+    });
+
+    document.addEventListener("click", function (ev) {
+      var t = ev.target;
+      var act = t && t.getAttribute ? t.getAttribute("data-act") : null;
+      if (act === "note" && lastSel) {
+        panel.open = true;
+        var input = addNote(lastSel, "");
+        lastSel = "";
+        if (noteBtn) noteBtn.disabled = true;
+        window.getSelection().removeAllRanges();
+        save();
+        panel.scrollIntoView({ block: "start" });
+        input.focus();
+      } else if (act === "review") {
+        openPanel();
+      } else if (act === "clear-review") {
+        clear();
+        panelNotify("入力を消しました", "saved");
+      } else if (act === "build-feedback") {
+        var text = buildFeedback(collect(), document.title || "プラン");
+        if (!text) {
+          panelNotify("入力がありません(設計判断・文へのメモ・全体のメモのどれかを書いてください)", "failed");
+          return;
+        }
+        preview.value = text;
+        preview.hidden = false;
+        copyWithNotice(text, panelNotify, "フィードバックの文");
+      }
+    });
+
+    // 入力のたびに保存する(閉じてしまっても、同じページを開き直せば戻る)。
+    document.addEventListener("input", function (ev) {
+      var t = ev.target;
+      if (t && t.closest && t.closest(".plan-card-review, .plan-review")) save();
+    });
+    document.addEventListener("change", function (ev) {
+      var t = ev.target;
+      if (t && t.closest && t.closest(".plan-card-review")) save();
+    });
+
+    restore();
+  }
+
   /** 本文の `h2`。ページ内の JS が足す要素と、plan-view が生成する HTML は、見出しを使わない。 */
   function headings() {
     return Array.prototype.slice.call(document.querySelectorAll("h2"));
@@ -317,5 +547,6 @@
     addToc(heads);
     addDiff(heads);
     addKeys(heads);
+    addReview();
   });
 })();

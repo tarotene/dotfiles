@@ -468,6 +468,8 @@ pub fn toolbar_html(has_checklist: bool) -> String {
     }
     s.push_str(
         "<button type=\"button\" class=\"btn btn-sub\" data-act=\"copy-plan\">Markdown をコピー</button>\n\
+<button type=\"button\" class=\"btn btn-sub\" data-act=\"note\" disabled>選んだ文にメモ</button>\n\
+<button type=\"button\" class=\"btn btn-sub\" data-act=\"review\">フィードバックの文</button>\n\
 <span class=\"status\" role=\"status\" data-state=\"saved\" hidden></span>\n\
 <span class=\"plan-hint\">j / k で次・前の節へ</span>\n\
 </div>",
@@ -559,6 +561,9 @@ pub fn compose_document(
         meta_block.push_str("\n\n");
         meta_block.push_str(&s);
     }
+    // フィードバックの文を組み立てる枠。骨格のないプランでも、文へのメモのために出す。
+    meta_block.push_str("\n\n");
+    meta_block.push_str(&summary::review_panel());
     // 最後の HTML ブロックの後ろに空行を 1 つ置く(`insert_meta` が改行を足すので、ここは 1 つ)。
     // 置かないと、h1 の直後の本文の行が、HTML ブロックの続きとして飲み込まれる。
     meta_block.push('\n');
