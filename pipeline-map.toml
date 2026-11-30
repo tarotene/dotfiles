@@ -80,6 +80,7 @@ node = [
   # --- Plan approval: ExitPlanMode で並列に走る gate 群
   { id = "copilot-plan-review", label = "copilot-plan-review", lane = "plan-approval", group = "plan-critic", stack = "rust", llm = true, pipelines = ["plan-approval"], entity = "crates/copilot-plan-review", doc = "docs/agents/copilot-plan-review.md", auto = true },
   { id = "plan-view", label = "plan-view", lane = "plan-approval", group = "plan-display", stack = "rust", pipelines = ["plan-approval"], entity = "crates/plan-view", doc = "docs/agents/plan-view.md", auto = true },
+  { id = "plan-view-decide", label = "plan-view --decide", lane = "plan-approval", group = "plan-display", stack = "rust", pipelines = ["plan-approval"], entity = "crates/plan-view", doc = "docs/agents/plan-view.md", auto = true },
   { id = "plan-scope-gate", label = "plan-scope-gate", lane = "plan-approval", group = "plan-gates", stack = "rust", pipelines = ["plan-approval"], entity = "crates/plan-scope-gate", doc = "docs/agents/requirements-inventory.md", auto = true },
   { id = "plan-precedent-gate", label = "plan-precedent-gate", lane = "plan-approval", group = "plan-gates", stack = "rust", pipelines = ["plan-approval"], entity = "crates/plan-precedent-gate", doc = "docs/agents/precedent-grounding.md", auto = true },
   { id = "plan-fresh-gate", label = "plan-fresh-gate", lane = "plan-approval", group = "plan-gates", stack = "rust", pipelines = ["plan-approval"], entity = "crates/plan-fresh-gate", doc = "docs/agents/plan-fresh-gate.md", auto = true },
@@ -249,6 +250,9 @@ edge = [
   { from = "plan-precedent-gate", to = "agent-session", kind = "deny", label = "missing Dn / axis", pipelines = ["plan-approval"] },
   { from = "plan-fresh-gate", to = "agent-session", kind = "deny", label = "base moved", pipelines = ["plan-approval"] },
   { from = "plan-view", to = "user", kind = "notify", label = "HTML window", pipelines = ["plan-approval"] },
+  { from = "agent-session", to = "plan-view-decide", kind = "invoke", label = "PermissionRequest", pipelines = ["plan-approval"] },
+  { from = "user", to = "plan-view-decide", kind = "context", label = "approve / reject in the page", pipelines = ["plan-approval"] },
+  { from = "plan-view-decide", to = "agent-session", kind = "context", label = "allow + mode / deny + feedback", pipelines = ["plan-approval"] },
   { from = "user", to = "agent-session", kind = "context", label = "GO / feedback", pipelines = ["plan-approval"] },
   { from = "model-catalog", to = "model-equivalence", kind = "context", label = "catalog.toml", pipelines = ["plan-approval"] },
   { from = "model-catalog", to = "codex-plan", kind = "context", label = "pricing data", pipelines = ["plan-approval"] },

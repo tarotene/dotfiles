@@ -334,14 +334,14 @@ pub fn stages(plan: &str) -> Vec<Stage> {
             continue;
         }
         let t = line.trim_start();
-        let body = if t.starts_with('#') {
+        let (body, heading) = if t.starts_with('#') {
             let hashes = t.bytes().take_while(|b| *b == b'#').count();
             if !(2..=4).contains(&hashes) {
                 continue;
             }
-            t[hashes..].trim_start()
+            (t[hashes..].trim_start(), true)
         } else if let Some(r) = t.strip_prefix("- ").or_else(|| t.strip_prefix("* ")) {
-            r.trim_start().trim_start_matches('*')
+            (r.trim_start().trim_start_matches('*'), false)
         } else {
             continue;
         };
@@ -356,12 +356,15 @@ pub fn stages(plan: &str) -> Vec<Stage> {
             continue;
         };
         let rest = after[digits..].trim_start_matches('*');
-        let title = rest
-            .strip_prefix(':')
-            .or_else(|| rest.strip_prefix('：'))
-            .unwrap_or(rest)
-            .trim()
-            .to_string();
+        // 番号の直後は、`:`(項目も見出しも)か、空白(見出しだけ)。`段1〜4 は…` のような、段の範囲を述べる文は、段の項目ではない。
+        let title = match rest.strip_prefix(':').or_else(|| rest.strip_prefix('：')) {
+            Some(t) => t,
+            None if heading && rest.starts_with(char::is_whitespace) => rest,
+            None if heading && rest.is_empty() => rest,
+            None => continue,
+        }
+        .trim()
+        .to_string();
         if !found.iter().any(|s| s.number == number) {
             found.push(Stage { number, title });
         }
@@ -445,6 +448,17 @@ mod tests {
         assert_eq!(s[3].title, "版の差分");
         // フェンスの中の `段9:` は、段に数えない。
         assert!(s.iter().all(|x| x.number != 9));
+    }
+
+    #[test]
+    fn a_sentence_about_a_range_of_stages_is_not_a_stage() {
+        let plan = "## 設計の骨子\n\n- 段1〜4 は **サーバーなしの静的 HTML**。段5 だけが待受けを持つ。\n- 段2 のあとで決める\n\n## 段\n\n- 段1: 土台\n- **段2**: 構造化\n\n### 段3 版の差分\n\n#### 段4\n";
+        let s = stages(plan);
+        let got: Vec<(u32, &str)> = s.iter().map(|x| (x.number, x.title.as_str())).collect();
+        assert_eq!(
+            got,
+            vec![(1, "土台"), (2, "構造化"), (3, "版の差分"), (4, "")]
+        );
     }
 
     #[test]

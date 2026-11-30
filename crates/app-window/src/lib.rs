@@ -56,7 +56,12 @@ impl AppWindow {
 
     /// ウィンドウを開く 1 本のコマンド(先頭が実行ファイル)。`have_setsid` は Linux で切り離しに使う `setsid` の有無。
     pub fn argv(&self, file: &Path, have_setsid: bool) -> Vec<OsString> {
-        let app = OsString::from(format!("--app={}", file_url(file)));
+        self.argv_url(&file_url(file), have_setsid)
+    }
+
+    /// [`argv`](Self::argv) の、URL を直接渡す版(`http://127.0.0.1:…` など。手元の待受けのページを開く)。
+    pub fn argv_url(&self, url: &str, have_setsid: bool) -> Vec<OsString> {
+        let app = OsString::from(format!("--app={url}"));
         let size = OsString::from(format!("--window-size={}", self.window_size));
         let mut v: Vec<OsString> = if self.is_darwin() {
             vec![
@@ -78,7 +83,15 @@ impl AppWindow {
     /// `file` を専用ウィンドウで開き、待たずに戻る。起動できたかは問わない(呼び出し側は、先に
     /// [`browser_available`](Self::browser_available) と [`has_display`](Self::has_display) で見る)。
     pub fn open_file(&self, file: &Path) {
-        let argv = self.argv(file, process_control::command_exists("setsid"));
+        self.spawn_detached(self.argv(file, process_control::command_exists("setsid")));
+    }
+
+    /// `url` を専用ウィンドウで開き、待たずに戻る(`open_file` と同じ作法)。
+    pub fn open_url(&self, url: &str) {
+        self.spawn_detached(self.argv_url(url, process_control::command_exists("setsid")));
+    }
+
+    fn spawn_detached(&self, argv: Vec<OsString>) {
         let mut cmd = Command::new(&argv[0]);
         cmd.args(&argv[1..])
             .stdin(Stdio::null())
@@ -149,6 +162,20 @@ mod tests {
             "file:///tmp/%E5%9B%B3.png"
         );
         assert_eq!(file_url(Path::new("/a-b_c.d~e/f")), "file:///a-b_c.d~e/f");
+    }
+
+    #[test]
+    fn a_url_is_passed_as_it_is() {
+        let argv = strings(window("Linux").argv_url("http://127.0.0.1:4321/tok/", true));
+        assert_eq!(
+            argv,
+            [
+                "setsid",
+                "google-chrome",
+                "--app=http://127.0.0.1:4321/tok/",
+                "--window-size=1000,900"
+            ]
+        );
     }
 
     #[test]

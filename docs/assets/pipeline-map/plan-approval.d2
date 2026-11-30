@@ -185,6 +185,9 @@ n_agent_session: "Agent session (Claude / Codex / Copilot)" {
     n_plan_view: "plan-view" {
       class: s_rust
     }
+    n_plan_view_decide: "plan-view --decide" {
+      class: s_rust
+    }
     n_plan_scope_gate: "plan-scope-gate" {
       class: s_rust
       style.stroke: "#D55E00"
@@ -283,6 +286,9 @@ l_cloud.n_copilot_cli_critic -> n_agent_session.l_plan_approval.n_copilot_plan_r
 }
 n_agent_session.l_plan_approval.n_plan_view -> l_external.n_user: "HTML window" {
   class: e_notify
+}
+l_external.n_user -> n_agent_session.l_plan_approval.n_plan_view_decide: "approve / reject in the page" {
+  class: e_context
 }
 l_external.n_user -> n_agent_session: "GO / feedback" {
   class: e_context

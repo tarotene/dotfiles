@@ -95,6 +95,7 @@ impl Env {
             "PLAN_VIEW_UNAME_OVERRIDE",
             "PLAN_VIEW_DARWIN_CHROME_APP",
             "PLAN_VIEW_D2",
+            "PLAN_VIEW_SERVE",
             "FAKE_D2_FAIL",
             "WAYLAND_DISPLAY",
         ] {
@@ -105,6 +106,8 @@ impl Env {
             .env("PLAN_VIEW_BROWSER", self.fake_browser())
             .env("PLAN_VIEW_CSS", repo_css())
             .env("PLAN_VIEW_D2", self.path("fake-d2"))
+            // hook で承認の待受けを起動しない(窓は `file://` で開く)。起動するテストは、個別に `1` にする。
+            .env("PLAN_VIEW_SERVE", "0")
             .env("FAKE_BROWSER_LOG", self.browser_log())
             .env("FAKE_OPEN_LOG", self.open_log())
             .env("DISPLAY", ":99");
@@ -1032,6 +1035,132 @@ fn local_images_are_embedded_only_from_allowed_places() {
         html.contains("src=\"https://example.com/x.png\""),
         "URL はそのまま"
     );
+}
+
+// --- 承認の待受け(段6)を、hook が起動する ------------------------------------
+
+/// ブラウザの起動の記録から、`--app=http://…` の URL を取る。
+fn served_urls(log: &str) -> Vec<String> {
+    log.lines()
+        .filter_map(|l| l.split_whitespace().find_map(|w| w.strip_prefix("--app=")))
+        .filter(|u| u.starts_with("http://127.0.0.1:"))
+        .map(str::to_string)
+        .collect()
+}
+
+/// URL から (port, token)。
+fn port_token(url: &str) -> (u16, String) {
+    let rest = url.strip_prefix("http://127.0.0.1:").unwrap();
+    let (port, tail) = rest.split_once('/').unwrap();
+    (
+        port.parse().unwrap(),
+        tail.trim_end_matches('/').to_string(),
+    )
+}
+
+/// 起動した待受けを、片づける(`supersede`)。
+fn stop_server(url: &str) {
+    let (port, token) = port_token(url);
+    let _ = plan_view::serve::http(
+        port,
+        "POST",
+        &format!("/{token}/supersede"),
+        &[],
+        None,
+        Duration::from_secs(1),
+    );
+}
+
+#[test]
+fn hook_serves_the_page_and_opens_its_url_and_a_newer_version_supersedes_it() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let run = |plan: &str| {
+        let mut c = e.cmd(&[]);
+        c.env("PLAN_VIEW_SERVE", "1")
+            .env("PLAN_VIEW_FINAL_GRACE_MS", "300");
+        let out = e.run(c, &e.hook_input("sess-serve", Some(plan), None));
+        assert!(out.status.success());
+        assert_eq!(out.stdout, b"", "hook は何も出さない");
+    };
+    run(V1);
+    let log = e.wait_log(&e.browser_log(), 1);
+    let urls = served_urls(&log);
+    assert_eq!(urls.len(), 1, "待受けの URL で窓が開く: {log}");
+    let (port, token) = port_token(&urls[0]);
+    // 配られたページは、承認の枠と、プランの本文を持つ。
+    let (c, body) = plan_view::serve::http(
+        port,
+        "GET",
+        &format!("/{token}/"),
+        &[],
+        None,
+        Duration::from_secs(3),
+    )
+    .unwrap();
+    assert_eq!(c, 200);
+    assert!(body.contains("class=\"plan-approval\""), "承認の枠");
+    assert!(body.contains("data-act=\"approve\"") && body.contains("data-act=\"reject\""));
+    assert!(body.contains("古い行"));
+    // 状態ファイルは、0600 で、`serve/<session>.json` にある。
+    let state = e.view_dir().join("serve/sess-serve.json");
+    assert_eq!(mode(&state), 0o600);
+    let (_, st) = plan_view::serve::http(
+        port,
+        "GET",
+        &format!("/{token}/state"),
+        &[],
+        None,
+        Duration::from_secs(3),
+    )
+    .unwrap();
+    assert!(st.contains("\"checking\""), "{st}");
+
+    // 同じセッションで出し直すと、前の待受けは「新しい版に替わった」になり、新しい URL で窓が開く。
+    next_second();
+    run(V2);
+    let log = e.wait_log(&e.browser_log(), 2);
+    let urls2 = served_urls(&log);
+    assert_eq!(urls2.len(), 2, "{log}");
+    assert_ne!(urls2[0], urls2[1]);
+    let (_, old_state) = plan_view::serve::http(
+        port,
+        "GET",
+        &format!("/{token}/state"),
+        &[],
+        None,
+        Duration::from_secs(3),
+    )
+    .unwrap_or((0, String::new()));
+    // 前の待受けは、猶予のあとに終わる(終わっていれば、接続できない)。終わる前なら、superseded。
+    assert!(
+        old_state.is_empty() || old_state.contains("superseded"),
+        "{old_state}"
+    );
+    stop_server(&urls2[1]);
+}
+
+#[test]
+fn hook_falls_back_to_the_file_when_the_server_cannot_start() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    // `serve` ディレクトリを、ファイルで塞ぐ(待受けの状態ファイルを置けない)。
+    fs::create_dir_all(e.view_dir()).unwrap();
+    fs::write(e.view_dir().join("serve"), "x").unwrap();
+    let mut c = e.cmd(&[]);
+    c.env("PLAN_VIEW_SERVE", "1");
+    let out = e.run(c, &e.hook_input("sess-fallback", Some(V1), None));
+    assert!(out.status.success());
+    let log = e.wait_log(&e.browser_log(), 1);
+    assert!(
+        served_urls(&log).is_empty(),
+        "待受けなしで、file:// に戻る: {log}"
+    );
+    assert!(log.contains("--app=file://"), "{log}");
 }
 
 #[test]
