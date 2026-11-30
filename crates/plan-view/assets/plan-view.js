@@ -480,7 +480,9 @@
 
     approve.addEventListener("click", function () {
       var m = box.querySelector("input[name=approval-mode]:checked");
-      send({ action: "approve", mode: m ? m.value : "default" });
+      // 値が空のラジオは「Plan に入る前のモード」(`setMode` を返さない)。ラジオが読めないときも、これに倒す
+      // (`default` に倒すと、開始が auto の session のモードを、黙って変えてしまう)。
+      send({ action: "approve", mode: m ? m.value : "" });
     });
     reject.addEventListener("click", function () {
       var text = review ? review.feedback() : "";

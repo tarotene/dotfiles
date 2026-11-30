@@ -38,8 +38,12 @@ pub const MAX_MESSAGE_CHARS: usize = 20_000;
 const MAX_CONNS: usize = 16;
 /// 操作が何もないまま、待ち続ける上限。
 const IDLE_LIMIT: Duration = Duration::from_secs(30 * 60);
-/// 承認後のモードとして受ける値(`updatedPermissions` の `setMode`)。S0 で、`default`・`acceptEdits` が効くことを実測した。
-pub const MODES: [&str; 2] = ["default", "acceptEdits"];
+/// 承認後のモードとして受ける値(`updatedPermissions` の `setMode`)。実測で効くことを確かめたものだけを入れる
+/// (ADR-1794 D4。`default`・`acceptEdits` は最初の S0、`auto` は 2026-11-30 の S0 の追加)。
+///
+/// 値を省く(または空)は、`setMode` を返さない = **Plan に入る前のモードに戻る**(開始が auto の session では auto に戻る。
+/// 2026-11-30 に実測)。`default` を返すと、開始のモードに関わらず、確認しながら進める(同じ実測)。
+pub const MODES: [&str; 3] = ["default", "acceptEdits", "auto"];
 
 /// 環境変数のミリ秒(テストで時間を縮めるため)。
 fn env_ms(name: &str, default_ms: u64) -> Duration {
@@ -103,7 +107,8 @@ pub enum Action {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Decision {
     pub action: Action,
-    /// 承認後のモード(`MODES` のどれか)。承認のときだけ。`default` は、`setMode` を返さないのと同じ。
+    /// 承認後のモード(`MODES` のどれか)。承認のときだけ。`None` は、`setMode` を返さない(= Plan に入る前のモードに戻る)。
+    /// `default` は、`None` と**同じではない**(開始が auto の session で、`None` は auto に戻り、`default` は default になる)。
     pub mode: Option<String>,
     /// 差し戻しの文。差し戻しのときだけ(空でない)。
     pub message: Option<String>,
@@ -720,7 +725,7 @@ mod tests {
         assert_eq!(a.action, Action::Approve);
         assert_eq!(a.mode.as_deref(), Some("acceptEdits"));
         assert_eq!(a.message, None);
-        // モードの省略・空は、`default` と同じ(`setMode` を返さない)。
+        // モードの省略・空は、`setMode` を返さない(Plan に入る前のモードに戻る)。`default` とは別。
         assert_eq!(
             Decision::parse(br#"{"action":"approve"}"#).unwrap().mode,
             None
@@ -730,6 +735,21 @@ mod tests {
                 .unwrap()
                 .mode,
             None
+        );
+        assert_eq!(
+            Decision::parse(br#"{"action":"approve","mode":"default"}"#)
+                .unwrap()
+                .mode
+                .as_deref(),
+            Some("default")
+        );
+        // 2026-11-30 の S0 で、hook の `setMode: auto` が効くことを実測した。
+        assert_eq!(
+            Decision::parse(br#"{"action":"approve","mode":"auto"}"#)
+                .unwrap()
+                .mode
+                .as_deref(),
+            Some("auto")
         );
         let r =
             Decision::parse(r#"{"action":"reject","message":"  D2 は NG  "}"#.as_bytes()).unwrap();
@@ -744,8 +764,10 @@ mod tests {
             &b"not json"[..],
             br#"{}"#,
             br#"{"action":"nope"}"#,
+            // 実測していないモードは、送れない(閉語彙。ADR-1794 D4)。
             br#"{"action":"approve","mode":"bypassPermissions"}"#,
-            br#"{"action":"approve","mode":"auto"}"#,
+            br#"{"action":"approve","mode":"plan"}"#,
+            br#"{"action":"approve","mode":"dontAsk"}"#,
             br#"{"action":"reject"}"#,
             br#"{"action":"reject","message":"   "}"#,
         ] {
