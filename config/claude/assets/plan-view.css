@@ -355,6 +355,26 @@ body {
   font-size: var(--fs-small);
 }
 
+/* 折りたたみの見出し(summary)は flex にしたので、開閉の三角形の印が消える。開いていること・閉じていることが見た目で分かるよう、
+ * 印を足す(`▸` 閉・`▾` 開)。 */
+.plan-matrix > summary::before,
+.plan-decisions > summary::before,
+.plan-diff > summary::before,
+.plan-chain > summary::before,
+.plan-figure-src > summary::before {
+  content: "▸";
+  flex: none;
+  width: 1.2em;
+}
+
+.plan-matrix[open] > summary::before,
+.plan-decisions[open] > summary::before,
+.plan-diff[open] > summary::before,
+.plan-chain[open] > summary::before,
+.plan-figure-src[open] > summary::before {
+  content: "▾";
+}
+
 /* 前の版との差分(段3)。生成元は crates/plan-view/src/diff.rs。行の頭の `+`・`-` が、色に頼らない手がかりになる。 */
 .plan-diff-pick,
 .plan-diff-stat,
