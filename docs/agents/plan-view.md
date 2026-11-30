@@ -10,7 +10,9 @@ Plan モードから抜けるとき、プランは端末内のプレーンテキ
 | `crates/plan-view` | hook / CLI を兼ねる 1 本(旧 `--selftest` のケースは `tests/cli.rs`) |
 | `config/claude/assets/plan-view.css` | plan-view 固有の見た目(共通基準の役割を参照する)。pandoc の `--include-in-header` に `<style>` で包んで渡される |
 | `config/web/variables.css`・`components.css` | 共通基準の原色・役割・部品。**バイナリが `include_str!` で埋め込む**(複写しない。下の「共通基準と印刷」) |
-| `crates/plan-view/assets/plan-view.js` | ページ内の振る舞い(印刷・コピー)。バイナリが `include_str!` で埋め込む |
+| `config/web/behavior.js` | 共通基準の振る舞い(ショートカットのキーは `pageBehavior.keyguard`)。バイナリが `include_str!` で埋め込む |
+| `crates/plan-view/assets/plan-view.js` | ページ内の振る舞い(印刷・コピー・目次・キー)。バイナリが `include_str!` で埋め込む |
+| `crates/plan-view/src/summary.rs` | 冒頭の要約・本人の番・対応表・設計判断のカード(下の「構造化」) |
 | `config/claude/commands/plan-view.md` | `/plan-view`(執筆中のプランを手動で開く) |
 | `~/.local/bin/plan-view` | hook を持たないエージェント・素のシェルからの入口 |
 
@@ -140,6 +142,36 @@ pandoc の組み込み CSS との差が出る所は 1 つ: タスクリスト(`u
 (3) コードブロックごとの「コピー」を作る。JS は、HTML を文字列で組まず、スタイルを属性で書かず、外部の URL を持たない
 (`config/web/behavior.js` と同じ流儀。`embedded_assets_cannot_break_out_of_their_elements` が検査する)。末尾が閉じていない
 フェンスのプランは、足す HTML がコードに取り込まれないよう、同じ記号でフェンスを閉じてから足す。
+
+## 構造化(冒頭の要約・本人の番・対応表・設計判断のカード)
+
+プランの定型(要求インベントリ・先行例との対比・段・本人の番)を読み取って、本文の**上**に並べ直す。元の節は、そのまま下に残る
+(読み取れなかったものは、黙って出さない。本文の行は書き換えない。LLM は呼ばない)。
+
+| 部品 | 中身 | 読む節 |
+|---|---|---|
+| 要約 | 段の数・要求の処分の内訳(段に割当・棄却や参照のみ・未記載)・設計判断の数・戻せないものの有無と該当の Dn・本人の番の件数 | 全部 |
+| 本人の番 | 節の行頭の項目。中身は Markdown として描かれる(`code`・リンク)。節がなければ「なし(`## 本人の番` の節がありません)」と出す(「本人の番がない」とは言わない) | `## 本人の番` |
+| 要求と段の対応 | `<details>`(閉)。要求ごとに、実装する段へ印(`段1〜3`・`段1・2` を展開)。段の一覧にない番号・棄却タグ・未記載は「その他」の列 | `## 要求インベントリ`、段の見出しと項目 |
+| 設計判断のカード | `<details open>`(閉じられる)。軸・戻せないもののバッジ、本命と対抗馬の横並び、先行例の有無。長い文は切る(全文は本文) | `## 先行例との対比` |
+| 目次・現在位置 | 幅 1280px 以上で、左に固定(`h2` の一覧)。画面の上の 3 分の 1 に入った節に、黄色の印(`aria-current="location"`) | `h2` |
+| キー | `j`・`]` で次の節、`k`・`[` で前の節。共通基準の `pageBehavior.keyguard`(ボタンの Enter・Space などを奪わない) | — |
+
+- **読み取りは `agent_session::outline`**(`crates/agent-session/src/outline.rs`)。`plan-scope-gate`・`plan-precedent-gate` も同じ節を
+  読むが、gate は書式の欠けを deny するために**厳しく**読み、ここは見せるために**寛容に**読む(読めない行は飛ばす)。向きが違うので、
+  この段では gate の抽出を共有に寄せていない。寄せるなら、`plan-scope-gate/tests/cmd/*.toml` のメッセージのバイト一致を守ったまま、
+  gate 側が `outline` を呼ぶ形にする(別の変更)。plan-view が gate の crate に直接依存しないのは、`repo-structure-check` の依存規則
+  (機能 crate は他の機能 crate に依存しない。ライブラリへ寄せる)に従うため。
+- **生成する HTML に `h1`〜`h6` を使わない。** ページ内の JS が、本文の `h2` の数と原文の `## ` の数を突き合わせて、節ごとのコピーの
+  ボタンを足す(合わないときは足さない)。ラベルは `<p class="plan-block-title">` で書く。
+- **HTML のブロックの中に空行を入れない**(commonmark は、空行で HTML ブロックを閉じ、続きを Markdown として読む)。例外の
+  `<aside class="plan-turn">` は、中の項目を Markdown として描かせるために、空行で挟む。最後のブロックの後ろには空行を 1 つ置く
+  (置かないと、h1 の直後の `## ` の行が HTML ブロックの続きに飲み込まれる。`tests/cli.rs` が検査する)。
+- 書き手側の規約: 本人の操作・判断が要る項目は `## 本人の番` の節に書く(`requirements-inventory` スキル §8)。書かれなければ、枠に出ない。
+- 実測した見た目の不具合(2026-11-30): pandoc の組み込み CSS は `header` に `margin-bottom: 4em; text-align: center` を付ける(題名ブロック用)
+  ので、カードの `header` を打ち消した。長い英字の語が、カードの本命・対抗馬の列の片方を押し広げたので、`minmax(0, 1fr)` と
+  `overflow-wrap: anywhere` にした。幅 390px で、行内コード(`white-space: nowrap`)が 508px になって横スクロールが出たので、
+  狭い画面では折り返す(共通基準 C4)。
 
 ## CSS の順序依存とライトテーマ
 

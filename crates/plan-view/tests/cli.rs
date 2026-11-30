@@ -695,6 +695,70 @@ fn open_fence_at_end_does_not_swallow_the_appendix() {
     assert!(html.contains("<section class=\"print-checklist\">"));
 }
 
+// --- 構造化した要約(段2) ---------------------------------------------
+
+const STRUCTURED_PLAN: &str = "# 構造のプラン\n## Context\n\nh1 の直後に空行がない書き方。\n\n## 要求インベントリ\n\n- R1: 「依頼」 — 段1〜2\n- R2: 保留 — Obsolete: 済\n\n## 先行例との対比\n\n- D1: 前処理で行う\n  本命: なし — 延長\n  対抗馬: Lua フィルタ\n  先行例: crates/x/src/lib.rs (取得 2026-11-30)\n  差分: 一致\n  軸: 表現不可能 — 型\n\n## 段\n\n- 段1: 土台\n- 段2: 構造化\n\n## 本人の番\n\n- `claude` を 1 回抜ける\n";
+
+#[test]
+fn structured_summary_is_rendered_without_swallowing_the_body() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(&e, STRUCTURED_PLAN);
+    // 要約・本人の番(中身は Markdown として描かれる)・対応表・カード。
+    assert!(html.contains("class=\"plan-summary\""), "要約");
+    assert!(html.contains("<dt>要求</dt><dd>2 件"), "要求の内訳");
+    assert!(
+        html.contains("<aside class=\"plan-turn\"")
+            && html.contains("<code>claude</code> を 1 回抜ける"),
+        "本人の番(Markdown の `code` が描かれる)"
+    );
+    assert!(html.contains("class=\"plan-matrix\""), "対応表");
+    assert!(html.contains("class=\"plan-card\""), "カード");
+    assert!(html.contains("軸: 表現不可能"), "軸のバッジ");
+    // h1 の直後に空行がなくても、本文の見出しが HTML ブロックに飲み込まれない。
+    assert!(html.contains("<h2 id=\"context\">Context</h2>"), "{html}");
+    // 元の節は、そのまま残る(見出しの数 = 原文の `## ` の数。ページ内の JS がこの一致を前提にする)。
+    assert_eq!(html.matches("<h2 ").count(), 5, "h2 の数");
+    // 生成した部品の側に、見出し(h1〜h6)を足していない(h1 は題名の 1 つだけ)。
+    assert_eq!(html.matches("<h1 ").count(), 1);
+    assert_eq!(html.matches("<h3 ").count(), 0);
+}
+
+#[test]
+fn plain_plan_has_no_summary() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(&e, "# ただのメモ\n\n本文だけ。\n");
+    for needle in [
+        "class=\"plan-summary\"",
+        "class=\"plan-turn\"",
+        "class=\"plan-card\"",
+        "class=\"plan-matrix\"",
+    ] {
+        assert!(!html.contains(needle), "{needle}");
+    }
+}
+
+#[test]
+fn shared_behavior_is_embedded_before_the_page_script() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(&e, "# t\n");
+    let shared = html
+        .find("window.pageBehavior")
+        .or_else(|| html.find("root.pageBehavior"))
+        .expect("behavior.js");
+    let own = html.find("function addToc").expect("plan-view.js");
+    assert!(shared < own, "共通の振る舞いを先に定義する");
+    assert!(html.contains("keyguard"));
+}
+
 #[test]
 fn print_rules_are_declared() {
     if !have_pandoc() {

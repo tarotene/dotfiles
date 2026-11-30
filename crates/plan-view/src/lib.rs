@@ -22,6 +22,9 @@
 //! - `--metadata pagetitle=` は `<title>` だけを設定する(`title=` にすると
 //!   title-block が描かれ h1 と二重になる)。
 
+pub mod summary;
+
+use agent_session::outline::{h2_sections, top_level_items};
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
@@ -35,7 +38,9 @@ use std::time::{Duration, SystemTime};
 const TOKENS_CSS: &str = include_str!("../../../config/web/variables.css");
 /// 共通基準の部品(`config/web/components.css`。ボタン・状態の表示)。
 const COMPONENTS_CSS: &str = include_str!("../../../config/web/components.css");
-/// ページ内の振る舞い(印刷・コピー)。外部の URL を持たない。
+/// 共通基準の振る舞い(`config/web/behavior.js`。ショートカットのキーは `pageBehavior.keyguard` を使う)。
+const BEHAVIOR_JS: &str = include_str!("../../../config/web/behavior.js");
+/// ページ内の振る舞い(印刷・コピー・目次・キー)。外部の URL を持たない。
 const PAGE_JS: &str = include_str!("../assets/plan-view.js");
 
 /// 環境変数由来の設定(bash 版の冒頭のグローバル)。
@@ -199,6 +204,8 @@ impl Config {
             let _ = f.write_all(&fs::read(&css).unwrap_or_default());
         }
         let _ = f.write_all(b"\n</style>\n<script>\n");
+        let _ = f.write_all(BEHAVIOR_JS.as_bytes());
+        let _ = f.write_all(b"\n");
         let _ = f.write_all(PAGE_JS.as_bytes());
         let _ = f.write_all(b"\n</script>\n");
         drop(f);
@@ -387,61 +394,6 @@ pub fn insert_meta(src: &[u8], meta: &str) -> Vec<u8> {
 /// `本人の番` は 10 本にある(2026-11-30 の集計。docs/agents/plan-view.md)。
 const CHECKLIST_HEADINGS: [&str; 3] = ["検証", "本人の番", "本人の作業"];
 
-/// `## ` で始まる節に分ける(フェンスの内側の `##` は見出しにしない)。最初の `## ` より前は含めない。
-/// 戻り値は (見出しの文, 見出しの次の行から次の見出しの前までの行)。
-pub fn h2_sections(src: &str) -> Vec<(String, Vec<&str>)> {
-    let mut out: Vec<(String, Vec<&str>)> = Vec::new();
-    let mut fence = false;
-    for line in src.lines() {
-        let fence_line = is_fence(line.as_bytes());
-        let b = line.as_bytes();
-        if !fence && !fence_line && b.len() >= 3 && b.starts_with(b"##") && is_space(b[2]) {
-            out.push((line[2..].trim().to_string(), Vec::new()));
-        } else if let Some((_, body)) = out.last_mut() {
-            body.push(line);
-        }
-        if fence_line {
-            fence = !fence;
-        }
-    }
-    out
-}
-
-/// 節の本文の、行頭から始まる項目(`- ` `* ` `1. `)だけを取り出す。入れ子・続きの行・表・フェンスの中は取らない。
-/// `[ ]` `[x]` は外す(紙のチェック欄は、いつも未記入から始める)。
-pub fn top_level_items(lines: &[&str]) -> Vec<String> {
-    let mut items = Vec::new();
-    let mut fence = false;
-    for line in lines {
-        if is_fence(line.as_bytes()) {
-            fence = !fence;
-            continue;
-        }
-        if fence {
-            continue;
-        }
-        let rest = if let Some(r) = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) {
-            r
-        } else {
-            let digits = line.bytes().take_while(u8::is_ascii_digit).count();
-            match line[digits..].strip_prefix(". ") {
-                Some(r) if digits > 0 => r,
-                _ => continue,
-            }
-        };
-        let rest = rest.trim();
-        let rest = ["[ ] ", "[x] ", "[X] "]
-            .iter()
-            .find_map(|p| rest.strip_prefix(p))
-            .unwrap_or(rest)
-            .trim();
-        if !rest.is_empty() {
-            items.push(rest.to_string());
-        }
-    }
-    items
-}
-
 /// 印刷用の検証のチェックリスト(`<section class="print-checklist">` に包んだ Markdown)。
 /// 対象の節(`CHECKLIST_HEADINGS`)に項目がなければ `None`。
 pub fn print_checklist_block(src: &str, title: &str, stamp: &str) -> Option<String> {
@@ -482,6 +434,7 @@ pub fn toolbar_html(has_checklist: bool) -> String {
     s.push_str(
         "<button type=\"button\" class=\"btn btn-sub\" data-act=\"copy-plan\">Markdown をコピー</button>\n\
 <span class=\"status\" role=\"status\" data-state=\"saved\" hidden></span>\n\
+<span class=\"plan-hint\">j / k で次・前の節へ</span>\n\
 </div>",
     );
     s
@@ -525,7 +478,14 @@ fn closing_for_open_fence(src: &str) -> Option<String> {
 pub fn compose_document(src: &[u8], title: &str, meta: &str, stamp: &str) -> Vec<u8> {
     let text = String::from_utf8_lossy(src);
     let checklist = print_checklist_block(&text, title, stamp);
-    let meta_block = format!("{meta}\n\n{}", toolbar_html(checklist.is_some()));
+    let mut meta_block = format!("{meta}\n\n{}", toolbar_html(checklist.is_some()));
+    if let Some(s) = summary::summary_blocks(&text) {
+        meta_block.push_str("\n\n");
+        meta_block.push_str(&s);
+    }
+    // 最後の HTML ブロックの後ろに空行を 1 つ置く(`insert_meta` が改行を足すので、ここは 1 つ)。
+    // 置かないと、h1 の直後の本文の行が、HTML ブロックの続きとして飲み込まれる。
+    meta_block.push('\n');
     let mut doc = insert_meta(src, &meta_block);
     if !doc.ends_with(b"\n") {
         doc.push(b'\n');
@@ -1020,46 +980,14 @@ mod tests {
             assert!(!css.to_lowercase().contains("</style"), "{name}.css");
         }
         assert!(!PAGE_JS.to_lowercase().contains("</script"));
+        assert!(!BEHAVIOR_JS.to_lowercase().contains("</script"));
         // config/web/behavior.js と同じ流儀: HTML を文字列で組まない。スタイルを属性で書かない。
         assert!(!PAGE_JS.contains("innerHTML"));
         assert!(!PAGE_JS.contains(".style"));
         assert!(!PAGE_JS.contains("http://") && !PAGE_JS.contains("https://"));
     }
 
-    #[test]
-    fn h2_sections_skip_fences_and_deeper_headings() {
-        let src = "# t\n\n前置き\n\n## 一\n\n本文\n\n```bash\n## これは見出しでない\n```\n\n### 子\n\n## 二\n- x\n";
-        let s = h2_sections(src);
-        assert_eq!(s.len(), 2);
-        assert_eq!(s[0].0, "一");
-        assert!(s[0].1.contains(&"### 子"));
-        assert!(s[0].1.contains(&"## これは見出しでない"));
-        assert_eq!(s[1].0, "二");
-        assert_eq!(s[1].1, vec!["- x"]);
-    }
-
-    #[test]
-    fn top_level_items_only() {
-        let lines = [
-            "- 一つ目",
-            "  - 入れ子",
-            "* 二つ目",
-            "12. 三つ目",
-            "- [ ] 四つ目",
-            "- [x] 五つ目",
-            "| 表 | 行 |",
-            "続きの文",
-            "```",
-            "- 中",
-            "```",
-            "-",
-            "1.x",
-        ];
-        assert_eq!(
-            top_level_items(&lines),
-            vec!["一つ目", "二つ目", "三つ目", "四つ目", "五つ目"]
-        );
-    }
+    // 節の分割と項目の抽出のテストは、移した先(`agent_session::outline`)にある。
 
     #[test]
     fn checklist_needs_a_matching_section_with_items() {
