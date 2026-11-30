@@ -133,12 +133,22 @@ pandoc の組み込み CSS との差が出る所は 1 つ: タスクリスト(`u
 - `@media print` は、紙を明色に固定する(ダークの設定の機体でも白地・黒字)。A4・余白 14mm、本文の幅を
   135mm に絞って、右に約 45mm の書き込みの余白を残す。ページ番号は `@page` の `@bottom-center`
   (Chrome 131 以降で効く。155 で確認)。
-- `段` で始まる `h2` は、新しいページから始める(`h2[id^="段"]`。pandoc は見出しの id を本文の語から作るので、
-  `段1: …` は `id="段1-…"` になる)。表・コード・引用は、ページの途中で割らない。外部リンクは、行き先を括弧で添える。
+- `段` + 数字で始まる `h2` は、新しいページから始める(ページ内の JS が付与するクラス `h2.plan-stage`。以前は `h2[id^="段"]` の
+  前方一致だったため、`段の構成` のような段以外の見出しにも改ページが入っていた)。コード・引用は、ページの途中で分割しない
+  (表は、行単位で分割する)。外部リンクは、遷移先を括弧書きで添える。
 - 「検証のチェックリストだけ印刷」: 見出しに `検証`・`本人の番`・`本人の作業` を含む `## ` の節の、**行頭の項目だけ**
   (`- `・`* `・`1. `。入れ子・続きの行・表・フェンスの中は取らない)を、チェック欄つきの 1 枚にする。Rust(`print_checklist_block`)が
   Markdown の末尾に `<section class="print-checklist">` として足し、画面には出さない。ボタンは、`html[data-print="checklist"]`
   を付けて `window.print()` を呼び、`afterprint` で外す。プランに該当の節がなければ、ボタンも出さない。
+- **要約枠の印刷(2026-11-30 に、実 Chrome の PDF で 4 点の崩れを確認して修正)**: 構造化(下の節)の部品は、
+  印刷の確認後に追加したため、紙面では次のように崩れていた。修正内容と確認方法は次のとおりである。
+  | 崩れ | 直し |
+  |---|---|
+  | 段の連鎖の図が右端で切れ、横スクロールバーまで印刷される(画面用の `overflow-x: auto` と `max-width: none` が印刷に残る) | 紙では枠の `overflow` を外し、`img` を `max-width: 100%; height: auto` に変更する(紙幅に合わせて縮める) |
+  | 「要求と段の対応」 が見出し 1 行だけになり、表が印刷されない(閉じた `details` の中身は印刷されない) | ページ内の JS が、`beforeprint` で閉じた `details` を開き、`afterprint` で戻す(ボタン操作でも Ctrl+P でも発火する)。表は行単位で分割する(`tr { break-inside: avoid }`) |
+  | 枠(`.plan-matrix` など)がページ下部で分割されて大きな空白が生じる。`▸`・`▾` の記号が残る | 紙では枠線・余白・記号を外し、中身を流し込む。見出しは次の行から離さない(`break-after: avoid`) |
+  | `段の構成` のような、段以外の `段` 始まりの見出しでも改ページが入る(`h2[id^="段"]` は前方一致) | JS が `段` + 数字の見出しだけにクラス `plan-stage` を付与し、`h2.plan-stage` で改ページする |
+  差分の行(`+`・`-`)は、ページをまたいで流し込む(`pre` の `break-inside: avoid` により、長い差分が次ページへ送られるのを防ぐ)。
 - 既知の限界: 紙の各ページの上に題名・日時を繰り返すことはできない(CSS の余白ボックスは、文書の見出しを
   `string()` で引けない)。題名と日時は 1 ページ目の h1 とメタ行にある。自動リンク(本文が URL そのもの)は、行き先が 2 回出る。
 
@@ -472,10 +482,19 @@ jq '.hooks.PreToolUse' ~/.claude/settings.json
 plan-view ~/.claude/plans/<slug>.md
 plan-view --no-open --out /tmp/p.html ~/.claude/plans/<slug>.md
 
-# 印刷の確認(紙の体裁は画面では見えない。ヘッドレスで PDF にして目で見る)
-# - `PLAN_VIEW_DIR` を書き込める場所に向ける(sandbox の中では、既定の ~/.claude/plan-views に書けない)
-# - ブラウザで emulate_media(media="print") にして page.pdf(prefer_css_page_size=True)。pdftoppm で画像にする
-# - 見る点: 白地・右の余白・ページ番号・`段` の見出しで改ページ・チェック欄(□)と 1 文字目が欠けていないこと
+# 印刷の確認(紙の体裁は画面では見えない。実 Chrome でヘッドレスに PDF にして、ページを画像で読む)
+# - `PLAN_VIEW_DIR` を書き込める場所に向ける(sandbox の中では、既定の ~/.claude/plan-views に書けない)。`PLAN_VIEW_CSS` は
+#   リポジトリの config/claude/assets/plan-view.css に向ける(配備済みの版は古いことがある)
+# - **Chrome は sandbox の外で動かす**(sandbox の中は、ソケットの作成が `Operation not permitted` で、Chrome が落ちる)。
+#   使い捨てのプロファイルで、出力は scratchpad に置く:
+#     google-chrome --headless=new --disable-gpu --user-data-dir=<使い捨て> --no-pdf-header-footer \
+#       --print-to-pdf=<出力>.pdf file://<HTML のパス>
+#   `pdfinfo` で `Page size: 594.96 x 841.92 pts (A4)` を確かめ、`pdftoppm -r 80 -png` で画像にして読む
+# - **Playwright の `page.pdf` は検証に使えない**(2026-11-30 に実測: 紙のサイズが A4 にならず 241×312pt になり、本文が右で切れる。
+#   `emulate_media(print)` も効かない環境があった)。崩れの有無を、これで判断しない
+# - 見る点: 白地・右の余白・ページ番号・`段` + 数字の見出しで改ページ・チェック欄(□)と 1 文字目が欠けていないこと・
+#   段の連鎖の図が紙の幅に収まること・閉じていた「要求と段の対応」の表が刷られること・枠の下に大きな空白が残らないこと。
+#   差分は、同じファイルを書き換えて 2 回描いた版(`versions` に 2 つ記録される)で、差分の行が刷られることも見る
 
 # 無効化
 SKIP_PLAN_VIEW=1 claude

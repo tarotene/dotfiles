@@ -1206,10 +1206,53 @@ fn print_rules_are_declared() {
     for needle in [
         "@media print",
         "@page",
-        "h2[id^=\"段\"]",
+        "h2.plan-stage",
         "break-before: page",
         "html[data-print=\"checklist\"]",
         "prefers-color-scheme: light), print",
+    ] {
+        assert!(html.contains(needle), "{needle}");
+    }
+    // 段でない `段` 始まりの見出し(`段の構成`)に当たる、前方一致の属性セレクタは使わない。
+    assert!(
+        !html.contains("h2[id^="),
+        "改ページの対象は、JS が付けるクラスで決める"
+    );
+}
+
+/// 要約の枠の印刷の規則(2026-11-30 に、実 Chrome の PDF で崩れを確かめた 4 点)。紙の体裁そのものは、
+/// この試験では守れない(実 Chrome の PDF を読む手順が `docs/agents/plan-view.md` の「検証」にある)。
+/// ここで守るのは、規則と、JS の仕掛けが消えないこと。
+#[test]
+fn print_layout_rules_for_the_summary_blocks_stay_declared() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(&e, "# t\n");
+    // 段の連鎖の図: 枠の横スクロールを外し、紙の幅に縮める。印刷の規則は、画面の規則より後ろにある(pandoc は、
+    // 埋め込んだ CSS を字下げするので、行の中身だけを比べる)。
+    for (selector, wants) in [
+        (".plan-chain .plan-figure {", ["overflow: visible;"]),
+        (".plan-chain .plan-figure > img {", ["max-width: 100%;"]),
+    ] {
+        let at = html.rfind(selector).expect(selector);
+        let body: Vec<&str> = html[at..].lines().skip(1).take(3).map(str::trim).collect();
+        for want in wants {
+            assert!(
+                body.contains(&want),
+                "{selector} の最後の規則に {want}: {body:?}"
+            );
+        }
+    }
+    for needle in [
+        // 枠線と開閉の記号を外す(`[open]` の記号の規則は、詳細度が高いので別に打ち消す)。
+        ":is(.plan-matrix, .plan-decisions, .plan-diff, .plan-chain)[open] > summary::before",
+        "content: none;",
+        // 閉じた `details` を、刷る前に開いて、刷ったあとに戻す。
+        "addEventListener(\"beforeprint\"",
+        "addEventListener(\"afterprint\"",
+        "classList.add(\"plan-stage\")",
     ] {
         assert!(html.contains(needle), "{needle}");
     }

@@ -1144,8 +1144,67 @@ caption {
     break-after: avoid;
   }
 
-  h2[id^="段"] {
+  /* `段` + 数字の見出しだけ、新しいページから始める。クラスは、ページ内の JS が付ける(`段の構成` のような、段でない
+   * `段` 始まりの見出しに、前方一致の属性セレクタは当たってしまう。2026-11-30、実 Chrome の PDF で実測)。 */
+  h2.plan-stage {
     break-before: page;
+  }
+
+  /* 要約の枠(要求と段の対応・設計判断の一覧・差分・段の連鎖)。紙では、枠線と開閉の記号を外し、ページの下で
+   * 枠ごと割れて大きな空白を残さないよう、中身を流す。閉じた `details` の中身は、JS が刷る前に開く(`beforeprint`)。 */
+  .plan-matrix,
+  .plan-decisions,
+  .plan-diff,
+  .plan-chain {
+    padding: 0;
+    border: 0;
+    break-inside: auto;
+  }
+
+  :is(.plan-matrix, .plan-decisions, .plan-diff, .plan-chain) > summary {
+    min-height: 0;
+    margin: 1em 0 0.4em;
+    break-after: avoid;
+  }
+
+  /* 要求と段の対応の表は、行の単位で割る(`table` 全体の `break-inside: avoid` では、表ごと次のページへ飛び、見出しだけが
+   * ページの下に残って空白ができた)。「その他」の列の語(`Blocked-Upstream` など)は、文字の途中で折らない。 */
+  .plan-matrix table {
+    break-inside: auto;
+  }
+
+  .plan-matrix tr {
+    break-inside: avoid;
+  }
+
+  .plan-matrix td:last-child {
+    min-width: 7em;
+    overflow-wrap: normal;
+  }
+
+  :is(.plan-matrix, .plan-decisions, .plan-diff, .plan-chain) > summary::before,
+  :is(.plan-matrix, .plan-decisions, .plan-diff, .plan-chain)[open] > summary::before {
+    content: none;
+  }
+
+  .plan-matrix-scroll {
+    overflow: visible;
+  }
+
+  /* 段の連鎖の図は、紙の幅に縮める(画面では、枠の中で横にスクロールさせている。紙では、スクロールバーが刷られ、右が切れた)。 */
+  .plan-chain .plan-figure {
+    overflow: visible;
+  }
+
+  .plan-chain .plan-figure > img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* 差分の行(`+`・`-`)は、ページをまたいで流す(`pre` の `break-inside: avoid` では、長い差分が次のページへ飛んで空白を残す)。 */
+  .plan-diff-lines {
+    break-inside: auto;
+    overflow: visible;
   }
 
   /* リンクは、紙では辿れない。行き先を括弧で添える。 */
