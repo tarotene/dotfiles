@@ -46,10 +46,14 @@ hook: `crates/daily-desk-reminder`(SessionStart、1 日 1 回の注入)
 2. 机の正本の場所は、個人と会社で同じ `state/reviews/daily/desk.md`(ハブの中の固定のパス)。
    個人と会社は、Slack の有無と GitHub アカウントの共用を除いて、対称な対にする(同じレイアウトの
    person-state リポジトリを、側ごとに持つ)ので、場所を上書きする仕組みは持たない。正本がなければ失敗する。
-3. `desk-hub` の目印がなく、`performance-hub` があれば、従来どおりそのハブが机を持つ(個人の機体は
-   何も変えずに動く)。
-4. どちらもなければ、明示のメッセージを出して非 0 で終わる。
-5. 使い方: `desk-hub`(引数なし)は机のハブの絶対パスを、末尾改行なしで出す。
+3. 目印がなければ、明示的なメッセージを出力して非 0 で終了する。
+4. 使い方: `desk-hub`(引数なし)は机のハブの絶対パスを、末尾改行なしで出力する。
+
+以前は、`desk-hub` の目印がない個人の機体で、`performance-hub` が机を持つ縮退動作があった(個人の機体を
+何も変えずに動かすため)。演奏本番の計画を person-state リポジトリから専用の private リポジトリへ
+切り離した後は、`performance-hub` はそのリポジトリを指し、机の正本を持たないため、この縮退動作は外した。
+個人の機体にも `desk-hub` を置き、`desk-hub` は会場探し(`venue-search`)の `state/places.toml` の置き場も兼ねる
+(どちらも、この機体の person-state リポジトリを指すため)。
 
 会社の機体は、`performance-hub` を置かず、`desk-hub` だけで会社側の person-state リポジトリを指す。
 会社の机の中身(どの段をどの部品で行うか)は、会社側のリポジトリの ADR が決める。目印はどの機体でも
@@ -92,9 +96,9 @@ hook: `crates/daily-desk-reminder`(SessionStart、1 日 1 回の注入)
 
 - イベントは SessionStart の `startup` だけ。`resume` と `compact` では出さない(印がない限り、新しい
   セッションごとに 1 回出る)。
-- 机の目印(`desk-hub`、なければ `performance-hub`)が未設定の機体では何も出さない。会社の機体は
-  `desk-hub` を置くと、会社側の正本を読んで注入が出る。ハブはあるが机の正本が読めないときは、
-  stderr に 1 行だけ出す。
+- 机の目印(`desk-hub`)が未設定の機体では何も出力しない。会社の機体は
+  `desk-hub` を置くと、会社側の正本を読み込んで注入を出力する。ハブはあるが机の正本が読めないときは、
+  stderr に 1 行だけ出力する。
 - 日付は JST で、`TZ` や `date(1)` に依存せず unix 秒から求める(`crates/daily-desk-reminder`)。
 - 注入文は、本人が望むときにだけ `my-desk` を実行するよう促す。自動では走らせない。
 

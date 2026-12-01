@@ -1,6 +1,6 @@
 //! desk-hub(机のハブの解決、`hub_resolve::resolve_desk`)の統合テスト。実バイナリを、
-//! 隔離した HOME と環境変数つきで起動する。会社の機体を想定した「`desk-hub` だけがあり、
-//! `performance-hub` はない」場合と、従来の「`performance-hub` だけがある」場合を分けて確かめる。
+//! 隔離した HOME と環境変数つきで起動する。机は `desk-hub` だけが決める。演奏本番の計画の
+//! リポジトリ(`performance-hub`)は person-state リポジトリではないので、机を持たない。
 //! 机の正本の場所は、個人と会社で同じ(`state/reviews/daily/desk.md`)。
 
 use std::fs;
@@ -37,13 +37,13 @@ fn hub_with_canon(root: &Path, name: &str) -> PathBuf {
     hub
 }
 
-/// 従来のハブ(`performance-hub` が指す。存在確認は state/performances/README.md)。
-fn performance_hub(root: &Path) -> PathBuf {
-    let hub = hub_with_canon(root, "perf-hub");
-    let readme = hub.join("state/performances/README.md");
+/// 演奏本番の計画のリポジトリ(`performance-hub` が指す。存在確認は performances/README.md)。机の正本は無い。
+fn performance_repo(root: &Path) -> PathBuf {
+    let repo = root.join("perf-repo");
+    let readme = repo.join("performances/README.md");
     fs::create_dir_all(readme.parent().unwrap()).unwrap();
     fs::write(readme, "# readme\n").unwrap();
-    hub
+    repo
 }
 
 fn marker(home: &Path, name: &str) -> PathBuf {
@@ -68,7 +68,6 @@ fn unset_machine_fails_with_both_ways_to_set_it() {
     assert!(err.contains("机の正本のハブが未設定"), "{err}");
     assert!(err.contains("export DESK_HUB="), "{err}");
     assert!(err.contains(&marker(&home, "desk-hub").display().to_string()));
-    assert!(err.contains("performance-hub"), "{err}");
     assert_eq!(stdout(&o), "");
 }
 
@@ -96,19 +95,24 @@ fn desk_hub_env_overrides_the_marker() {
 }
 
 #[test]
-fn without_desk_hub_the_performance_hub_still_holds_the_desk() {
-    // 従来の個人の機体: `performance-hub` だけ。
+fn the_performance_repository_alone_does_not_hold_the_desk() {
+    // 演奏本番の計画のリポジトリだけを指す機体は、机が無い(Unset)。以前の縮退は無い。
     let (dir, home) = setup();
-    let hub = performance_hub(dir.path());
-    let o = run(&home, &[], &[("PERFORMANCE_HUB", hub.as_path())]);
-    assert_eq!(o.status.code(), Some(0), "{}", stderr(&o));
-    assert_eq!(stdout(&o), hub.display().to_string());
+    let repo = performance_repo(dir.path());
+    let o = run(&home, &[], &[("PERFORMANCE_HUB", repo.as_path())]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(
+        stderr(&o).contains("机の正本のハブが未設定"),
+        "{}",
+        stderr(&o)
+    );
+    assert_eq!(stdout(&o), "");
 }
 
 #[test]
-fn desk_hub_wins_over_performance_hub() {
+fn desk_hub_is_used_even_when_performance_hub_is_set() {
     let (dir, home) = setup();
-    let perf = performance_hub(dir.path());
+    let perf = performance_repo(dir.path());
     let desk = hub_with_canon(dir.path(), "company-hub");
     fs::write(marker(&home, "desk-hub"), format!("{}\n", desk.display())).unwrap();
 
@@ -125,18 +129,6 @@ fn a_desk_hub_without_the_canon_file_fails_loudly() {
     fs::write(marker(&home, "desk-hub"), format!("{}\n", hub.display())).unwrap();
 
     let o = run(&home, &[], &[]);
-    assert_eq!(o.status.code(), Some(1));
-    let err = stderr(&o);
-    assert!(err.contains(CANON) && err.contains("読めません"), "{err}");
-}
-
-#[test]
-fn a_performance_hub_without_the_canon_file_fails_loudly() {
-    let (dir, home) = setup();
-    let hub = performance_hub(dir.path());
-    fs::remove_file(hub.join(CANON)).unwrap();
-
-    let o = run(&home, &[], &[("PERFORMANCE_HUB", hub.as_path())]);
     assert_eq!(o.status.code(), Some(1));
     let err = stderr(&o);
     assert!(err.contains(CANON) && err.contains("読めません"), "{err}");

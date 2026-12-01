@@ -10,7 +10,7 @@ fn main() {
     // 標準入力は使わないが、読み切って hook の作法に合わせる。
     let _ = agent_session::input::read_stdin();
 
-    // 机の正本を持つリポジトリ(この機体の `desk-hub`、なければ従来の `performance-hub`)が
+    // 机の正本を持つリポジトリ(この機体の `desk-hub`)が
     // 未設定の機体では、何もしない。
     let getenv = |k: &str| std::env::var(k).ok();
     match hub_resolve::resolve_desk(&getenv) {

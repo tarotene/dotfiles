@@ -48,22 +48,25 @@ pub const WRITING_STYLE_HUB: Hub = Hub {
     repo_placeholder: "/path/to/style-hub-repo",
 };
 
+/// 演奏本番の計画を持つ、専用の private リポジトリ(person-state リポジトリから切り離した先)。
+/// 計画は `performances/` に置かれ、存在確認はその README で行う。会場・衣類・コマ定義は
+/// person-state リポジトリ(`desk-hub`)が持ち、このリポジトリは持たない。
 pub const PERFORMANCE_HUB: Hub = Hub {
     name: "performance-hub",
     env_var: "PERFORMANCE_HUB",
     marker_name: "performance-hub",
-    readme_rel: "state/performances/README.md",
-    unset_msg: "演奏本番データのハブが未設定です。次のいずれかで設定してください:",
-    repo_placeholder: "/path/to/person-state-repo",
+    readme_rel: "performances/README.md",
+    unset_msg: "演奏本番の計画のリポジトリが未設定です。次のいずれかで設定してください:",
+    repo_placeholder: "/path/to/performance-repo",
 };
 
 /// 机の正本の、ハブの中での場所。個人と会社の person-state リポジトリで同じ(対称な対)。
 pub const DESK_CANON: &str = "state/reviews/daily/desk.md";
 
-/// 机(`my-desk`)の正本を持つハブ。機体ごとに、どの person-state リポジトリを机の正本の置き場に
-/// するかを指す(会社の機体は会社側の person-state リポジトリ)。個人データ用の `performance-hub` を
-/// 会社の機体に置かずに、その機体の机の入口を解決するための、別のマーカー。レイアウトの検査は、
-/// 机の正本のファイルそのものに対して行う。
+/// この機体の person-state リポジトリ(机 `my-desk` の正本を持つ。会社の機体は会社側の
+/// person-state リポジトリ)。机のほか、個人の機体では会場の登録(`state/places.toml`、`venue-search`)
+/// と、演奏の計画のスクリプトが読むハブのデータ(会場・衣類・コマ定義)の置き場でもある。
+/// レイアウトの検査は、机の正本のファイルそのものに対して行う。
 pub const DESK_HUB: Hub = Hub {
     name: "desk-hub",
     env_var: "DESK_HUB",
@@ -169,32 +172,19 @@ pub enum DeskError {
 /// この機体の机のハブ(person-state リポジトリ)の絶対パスを解決する。机の正本は、ハブの
 /// `DESK_CANON` にある(個人と会社で同じ場所)。
 ///
-/// 1. 目印 `desk-hub`(環境変数 `DESK_HUB`、なければマーカーの 1 行目)があれば、それが机のハブ。
-/// 2. 目印 `desk-hub` がなく、`performance-hub` があれば、従来どおりそのハブが机を持つ。
-/// 3. どちらもなければ `DeskError::Unset`。
+/// 目印 `desk-hub`(環境変数 `DESK_HUB`、なければマーカーの 1 行目)が机のハブ。無ければ
+/// `DeskError::Unset`(この機体には机がない)。
 ///
-/// 会社の機体は、個人データ用の `performance-hub` を置かず、`desk-hub` だけで会社側の
-/// person-state リポジトリを指す。
+/// 以前は、`desk-hub` の無い機体で `performance-hub` が机を持つ縮退があった。演奏本番の計画を
+/// 専用のリポジトリへ切り離した後は、`performance-hub` は person-state リポジトリを指さないので、
+/// その縮退は無い(個人の機体も `desk-hub` を置く)。
 pub fn resolve_desk(getenv: Getenv) -> Result<String, DeskError> {
     if !raw(&DESK_HUB, getenv).is_empty() {
         // `readme_rel` が `DESK_CANON` なので、机の正本がなければここで失敗する。
         return resolve(&DESK_HUB, getenv).map_err(DeskError::Broken);
     }
-    if !raw(&PERFORMANCE_HUB, getenv).is_empty() {
-        let hub = resolve(&PERFORMANCE_HUB, getenv).map_err(DeskError::Broken)?;
-        let canon = Path::new(&hub).join(DESK_CANON);
-        if !canon.is_file() {
-            return Err(DeskError::Broken(format!(
-                "{n}: 机の正本が読めません: {path}\n",
-                n = DESK_HUB.name,
-                path = canon.display(),
-            )));
-        }
-        return Ok(hub);
-    }
     Err(DeskError::Unset(format!(
-        "{n}: {msg}\n  echo {ph} > '{marker}'\n  export {env}={ph}\n  \
-         (従来の `performance-hub` が設定されている機体は、そのハブが机を持ちます)\n",
+        "{n}: {msg}\n  echo {ph} > '{marker}'\n  export {env}={ph}\n",
         n = DESK_HUB.name,
         msg = DESK_HUB.unset_msg,
         ph = DESK_HUB.repo_placeholder,

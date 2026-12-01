@@ -4,10 +4,9 @@ use serde_json::Value;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+/// person-state リポジトリ(`desk-hub` が指す)。`with_desk` が偽なら机の正本を置かない。
 fn fake_hub(root: &Path, with_desk: bool) {
-    let perf = root.join("state/performances");
-    std::fs::create_dir_all(&perf).unwrap();
-    std::fs::write(perf.join("README.md"), "x").unwrap();
+    std::fs::create_dir_all(root).unwrap();
     if with_desk {
         let daily = root.join("state/reviews/daily");
         std::fs::create_dir_all(&daily).unwrap();
@@ -22,7 +21,7 @@ fn run(hub: Option<&Path>, state: &Path) -> (String, String) {
         .env("HOME", state)
         .stdin(Stdio::null());
     if let Some(h) = hub {
-        cmd.env("PERFORMANCE_HUB", h);
+        cmd.env("DESK_HUB", h);
     }
     let out = cmd.output().unwrap();
     assert!(out.status.success());
@@ -64,7 +63,7 @@ fn injects_until_the_mark_exists() {
     assert_eq!(out, "");
 }
 
-/// 会社の機体を想定: `desk-hub` だけがあり、`performance-hub` はない。机の正本の場所は
+/// 会社の機体を想定: `desk-hub` だけがある(会社の person-state リポジトリ)。机の正本の場所は
 /// 個人と同じ(`state/reviews/daily/desk.md`)。
 #[test]
 fn injects_on_a_machine_that_only_has_desk_hub() {

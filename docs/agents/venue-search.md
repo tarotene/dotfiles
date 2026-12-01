@@ -32,12 +32,7 @@
 
 ## ハブは新設しない
 
-`state/places.toml` は演奏企画のデータ(`state/performances/`)と同じ
-person-state リポジトリに置く裁定になっている。このスキル専用のハブ
-マーカーを新設せず、`music-performance-planning` の `performance-hub`(`crates/hub-resolve`)
-をそのまま流用する — 同じリポジトリを指すマーカー方式を2つ持つ理由が
-ない(還元性、`docs/agents/writing-style.md` のマーカー方式と同じ設計
-判断の型)。
+`state/places.toml` は person-state リポジトリに置く裁定になっている(演奏企画のデータは、そこから専用の private リポジトリへ切り離した)。このスキル専用のハブマーカーを新設せず、この機体の person-state リポジトリを指す `desk-hub`(`crates/hub-resolve`。以前は演奏企画の `performance-hub`)をそのまま流用する — 同じリポジトリを指すマーカー方式を 2 つ持つ理由がない(還元性、`docs/agents/writing-style.md` のマーカー方式と同じ設計判断の型)。
 
 ## ログイン要否で経路を分けた理由
 
@@ -65,16 +60,16 @@ Claude Code(Playwright/WebFetch)はログインが必要なページの先を見
 (ノア側の表示可能範囲の上限)ことも分かった。この事実は「空きがない」
 と混同すると誤報告になるため、SKILL.md の手順6に明文化した。
 
-## 提示規則は person-state リポジトリ側に一元化した(ADR-0017)
+## 提示規則は演奏の計画のリポジトリ側に一元化した(ADR-0017)
 
-「合わせが確定していて会場未定のとき、何を・どう相手に提示するか」という
+「合わせが確定していて会場未定のとき、何を・どう相手に提示するか」 という
 規則(例: 既定会場をコマによってそのまま提示するか、前後の予定を確認して
-から提示するか)は、`state/performances/scripts/obligations.sh` が
+から提示するか)は、演奏の計画のリポジトリの `performances/scripts/obligations.sh` が
 `venue-booking` の閉じた導出フィールド `stage`(`book`/`propose`/
-`confirm-first`/`agree-area`)として既に計算済みで返す。このスキルは
-`stage` の値で分岐するだけで、規則そのものをここで再導出しない —
+`confirm-first`/`agree-area`)として計算済みの値を返す。このスキルは
+`stage` の値で分岐するだけで、規則そのものを再導出しない —
 規則の正本を 2 箇所に持たない設計(`slot-availability` の判定コアを
-person-state 側に置かない、という既存の分担の裏返し)。
+person-state 側に置かない、という既存の役割分担の裏返し)。
 
 ## 参照
 

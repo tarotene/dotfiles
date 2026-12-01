@@ -292,17 +292,19 @@
     # writing-style skill. docs/agents/writing-style.md has the design.
     # Rust 実装(crates/hub-resolve、#414)の bin を指す。
     "writing-style-hub"
-    # performance-hub: resolves another private person-state repository's
-    # absolute path (same marker-file/env-var indirection as writing-style-hub
-    # above) for the music-performance-planning skill.
+    # performance-hub: resolves the private repository that holds the performance
+    # plans (split out of the person-state repository) for the
+    # music-performance-planning skill (same marker-file/env-var indirection as
+    # writing-style-hub above).
     # docs/agents/music-performance-planning.md has the design (that repository's
     # own ADR-0009).
     "performance-hub"
     # desk-hub: resolves the person-state repository holding THIS machine's
     # morning-desk procedure for the my-desk skill and the daily-desk-reminder
-    # hook — the work machine points it at its own person-state repository and
-    # carries no performance-hub. Same marker-file/env-var indirection as the two
-    # above. docs/agents/my-desk.md has the design.
+    # hook, and for the venue-search skill (state/places.toml) — every machine with
+    # a desk sets it; the work machine points it at its own person-state repository.
+    # Same marker-file/env-var indirection as the two above. docs/agents/my-desk.md
+    # has the design.
     "desk-hub"
     # desk-github-gate: the my-desk step-3a gate (ADR-523, #1575) — succeeds, printing
     # the notification tool's scope report, only when this machine's identity and the

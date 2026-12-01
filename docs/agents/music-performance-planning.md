@@ -9,16 +9,22 @@
 演奏本番(アマオケ・室内楽・ソロ)の練習計画提案・合わせ調整の統合・
 会場確保の委譲・タイムスケジュール資料の取り込み・付随作業の確認・
 当日タイムテーブル/遠征の Calendar dispatch を行うスキル。データの正本
-(`state/performances/*.toml`、演目・共演者・合わせ/当日の確定時刻・
-付随作業の事実を含む)は、この dotfiles とは別の private な person-state
-リポジトリに置く裁定になっている(slot-availability の個人設定と同じ
-理由)。dotfiles 側はそのデータを読み書きする手順だけを持つ。
+(`performances/*.toml`、演目・共演者・合わせ/当日の確定時刻・
+付随作業の事実を含む)は、この dotfiles とは別の private リポジトリに置く
+決定になっている(slot-availability の個人設定と同じ理由)。dotfiles 側は
+そのデータを読み書きする手順だけを持つ。
+
+当初、演奏の計画は person-state リポジトリの `state/performances/` にあった。その後、
+person-state リポジトリから専用の private リポジトリへ、ディレクトリごと切り離した。
+person-state リポジトリは、演奏の計画のリポジトリが導く 「演奏フィード」(JSON)だけを読んで
+予定を射影し、会場・衣類・コマ定義・共通の関数の正本を持ち続ける。演奏のスクリプトは、
+person-state リポジトリのチェックアウトを環境変数 `HUB_ROOT` から読む。
 
 ## ハブの解決
 
 `writing-style-hub`(docs/agents/writing-style.md)と同型のマーカー方式。
-`performance-hub` が `state/performances/` を含む person-state
-リポジトリのチェックアウトパスを解決する。
+`performance-hub` が、`performances/` を含む演奏の計画のリポジトリのチェックアウトパスを
+解決する。person-state リポジトリは `desk-hub`(docs/agents/my-desk.md)が解決する。
 
 - `$PERFORMANCE_HUB`(環境変数)
 - `${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/performance-hub` の中身
@@ -32,7 +38,7 @@
 実測(2026-09-27、yq v4.50.1): `yq -i '...' -p toml -o toml file.toml` は
 配列・テーブルを含む非スカラー値の TOML 出力を試みると
 `only scalars ... are supported for TOML output at the moment` で失敗する。
-つまり `state/performances/*.toml` が持つ `[[appearances]]`・`[[rehearsals]]`
+つまり `performances/*.toml` が持つ `[[appearances]]`・`[[rehearsals]]`
 のようなテーブル配列を、yq で TOML として書き戻すことはできない。
 
 このため、このスキルの設計は「TOML の**読み取り**(yq -p toml -o json)は
@@ -47,23 +53,23 @@
 
 ### 1. 練習計画提案
 
-person-state リポジトリ側の `state/performances/scripts/capacity-check.sh`
+演奏の計画のリポジトリ側の `performances/scripts/capacity-check.sh`
 (需要 vs 供給)と `scripts/milestone-check.sh`(マイルストーン目標日の
 到来)の出力をそのまま読み、今週の練習配分案を組み立てる。決定的
-スクリプトは person-state リポジトリ側に既にあるため、このスキル側に
-新規スクリプトはない — 月次レビュー(person-state リポジトリで毎月起きる
+スクリプトは演奏の計画のリポジトリ側に既にあるため、このスキル側に
+新規スクリプトはない — 月次レビュー(person-state リポジトリで毎月発生する
 Issue「月次レビュー YYYY-MM」の Cadence 割当節)から呼ばれる想定で、割当そのものはソルバ化しない
 (person-state リポジトリ側の既存決定を継承)。
 
 ### 2. 合わせ調整の統合
 
 slot-availability(`config/agents/skills/slot-availability/`)の
-`judge`/`finalize` をそのまま呼ぶ。追加するのは「確定後、person-state
+`judge`/`finalize` をそのまま呼ぶ。追加するのは「確定後、演奏の計画の
 リポジトリ側の `[[rehearsals]]` のどの要素を更新すべきか」を決定的に
 示す jq クエリのみ(TOML 書き込み自体は上記の制約により Claude が Edit
 で行う)。ADR-0014 により `rehearsal.status` が保存されなくなったため、
 「交渉中」の判定は `status == "negotiating"` ではなく `start` キーの
-不在で行う(person-state リポジトリ側で `status` フィールド自体が
+不在で行う(演奏の計画のデータで `status` フィールド自体が
 スキーマから削除された)。
 
 ### 3. 会場確保(venue-search への委譲)
@@ -86,17 +92,17 @@ slot-availability(`config/agents/skills/slot-availability/`)の
 ### 4. タイムスケジュール資料の取り込み
 
 主催者から払い出されるタイムスケジュールのシートは形式が主催者ごとに
-バラバラで、実例もまだ乏しいため、専用パーサは持たない。資料の項目と
-person-state リポジトリ側のフィールドの対応表を SKILL.md に持ち、資料の
+異なり、実例もまだ乏しいため、専用パーサは持たない。資料の項目と
+演奏の計画のリポジトリ側のフィールドの対応表を SKILL.md に持ち、資料の
 有無によらず同じ項目を埋める手順にした(データモデルが資料の存在を
 前提にしないようにする — 依頼にあった「それの存在を前提にはしない」を
 反映)。
 
 ### 5. 付随作業の確認
 
-会場確保・ドレスコード確認・スーツ準備/クリーニング・宿泊要否判断/予約は
-person-state リポジトリ側の `state/performances/scripts/obligations.sh`
-が演奏データから導出するビュー(ADR-0015)。このスキル側に対応する新規
+会場確保・ドレスコード確認・スーツ準備/クリーニング・宿泊要否判断/予約は、
+演奏の計画のリポジトリ側の `performances/scripts/obligations.sh`
+が演奏データから導出するビューである(ADR-0015)。このスキル側に対応する新規
 スクリプトはなく、出力をそのまま読んで対応する手順のみを持つ
 (「1. 練習計画提案」が capacity-check.sh/milestone-check.sh の出力を
 そのまま読むのと同じ設計)。
@@ -119,20 +125,20 @@ person-state リポジトリ側の `state/performances/scripts/obligations.sh`
 
 ## 書き込み先
 
-確定した当日・遠征の予定の書き込み先は、演奏ファイル(person-state リポジトリ側)
-へ出す PR で、主カレンダーへは直書きしない。主カレンダーは本人の手入力の
-受付箱で、直書きしてよいのは候補一覧型の仮押さえの `[hold] ` だけ
+確定した当日・遠征の予定の書き込み先は演奏ファイル(演奏計画のリポジトリ側)
+へ出す PR であり、主カレンダーへは直接書き込まない。マージ後、person-state リポジトリが演奏フィードを
+再取得して射影する。主カレンダーは本人の手入力を受け付ける場所であり、直接書き込んでよいのは候補一覧型の仮押さえである `[hold] ` だけである
 (`human-task-scheduling` の手順 4、`slot-availability` の仮押さえと同じ規則)。
-かつては承認後に主カレンダーへ `create_event` で書く手順だったが、それは
-置き換え済みの古い規則だった。「Claude プロジェクト管理」カレンダーも
-新規予定の送付先として使わない。
+かつては承認後に主カレンダーへ `create_event` で書き込む手順だったが、これは
+置き換え済みの古い規則である。「Claude プロジェクト管理」 カレンダーも
+新規予定の送付先としては使わない。
 
 ## CI selftest
 
-`crates/hub-resolve/tests/hub.rs`(`cargo test --workspace`、CI の rust ジョブ)は
-縮退経路すべてと、環境変数がマーカーより優先されることを、実機の
+`crates/hub-resolve/tests/hub.rs`(`cargo test --workspace`、CI の rust ジョブ)は、
+縮退経路のすべてと、環境変数がマーカーより優先されることを、実機の
 `$HOME`/`$XDG_CONFIG_HOME` から隔離した一時ディレクトリで検査する。
-ネットワーク・実際の person-state リポジトリへのアクセスは不要。
+ネットワークや、実際の private リポジトリへのアクセスは不要である。
 
 ## 参照
 
@@ -143,7 +149,7 @@ person-state リポジトリ側の `state/performances/scripts/obligations.sh`
   `docs/adr/0017-rehearsal-venue-proposal-policy.md`(合わせ会場の提示
   方針)。出典はいずれも private リポジトリ側のため、ここでは決定の
   存在だけを参照する。
-- person-state リポジトリ側の `state/performances/README.md`(スキーマ・
+- 演奏計画のリポジトリ側の `performances/README.md`(スキーマ・
   検証スクリプトのポインタ)
 - `docs/agents/writing-style.md`(マーカー方式の先行例)
 - `docs/agents/slot-availability.md`(判定コアの分離・bash+yq+jq 移植の

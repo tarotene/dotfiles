@@ -384,9 +384,10 @@
 #    マイルストーン到来の確認)・合わせ調整の統合(slot-availability の
 #    judge/finalize に委譲し、確定後を person-state リポジトリ側の TOML へ
 #    反映)・当日タイムテーブル/遠征の Calendar dispatch を行う。データの
-#    正本(`state/performances/`、ADR-0009)は別の private な person-state
-#    リポジトリに置き、`performance-hub`(crates/hub-resolve、writing-style-hub と
-#    同型のマーカーファイル/環境変数間接参照)でパスを解決する。yq の
+#    正本は、person-state リポジトリから切り離した別の private リポジトリの
+#    `performances/` に置き、`performance-hub`(crates/hub-resolve、writing-style-hub と
+#    同型のマーカーファイル/環境変数間接参照)でパスを解決する。会場・衣類・コマ定義は
+#    person-state リポジトリ(`desk-hub`)が持つ。yq の
 #    TOML エンコーダが配列・テーブルの書き込みをサポートしないため、TOML
 #    への実際の書き込みは Claude が Edit ツールで行う分担にしている。
 #    詳細は docs/agents/music-performance-planning.md。
@@ -539,8 +540,8 @@
 #    docs/agents/my-desk.md):
 #    その日にさばく作業(返信が必要なメール、日程回答、人手タスク、未消費 PR の裁定、
 #    受信箱)の起点が、発火装置の違うものに散っていた問題への対処。手順の正本は
-#    private なハブ側の desk.md で、スキルはハブ(`desk-hub`。なければ従来の
-#    performance-hub)を解決して従うだけの薄いポインタ。hook は「今日の机は未実施」を
+#    private なハブ側の desk.md で、スキルはハブ(`desk-hub`)を解決して従うだけの
+#    薄いポインタ。hook は「今日の机は未実施」を
 #    注入し、実施済みの印(~/.local/state/claude/desk/<JST の日付>)があれば無音。
 #    ハブ未設定の機体でも無音。
 #

@@ -186,12 +186,7 @@ Calendar 側 1 箇所を正本にし、確定した時点で書き換える。
 (`lib.jq`)・オーケストレーション層(`slot-hit.sh`、TOML→JSON 変換・
 events-dir 読み込み・引数パースのみ)に分割した。移行に伴う既知の落とし穴:
 
-- **TOML の裸日付リテラルは非対応。** `yq -p toml` は `2027-01-23` のような
-  引用符なし日付を `unsupported type LocalDate` として拒否する。日付は
-  必ず引用符付き文字列で書く(config.toml 自体には元々日付フィールドが
-  なかったため実害はないが、この判定コアを読む側〔別の private な
-  person-state リポジトリ側の `state/performances/`〕のデータは全て
-  文字列日付で統一している)。
+- **TOML の裸日付リテラルは非対応。** `yq -p toml` は `2027-01-23` のような引用符なし日付を `unsupported type LocalDate` として拒否する。日付は必ず引用符付き文字列で書く(config.toml 自体には元々日付フィールドがなかったため実害はないが、この判定コアを呼び出す側〔別の private な演奏計画リポジトリの `performances/`〕のデータはすべて文字列日付で統一している)。
 - **jq の `any(generator; cond)` の `cond` 内の `.` は generator の要素を
   指さない。** `$title | startswith(.)` のように書くと `.` は
   パイプ左辺(`$title` 自身)を指してしまい、常に prefix 一致が真になる
