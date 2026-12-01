@@ -72,3 +72,26 @@ D1 と D2 の「対抗馬」と「外した候補」を参照。ほかには検�
   への `unpinned-uses` 2 件だけを返した。`repo-governance` が播く `zizmor.yml` の `tarotene/*: ref-pin` が、この型を許可する
   (既存の `pr-title@main` と同じ。雛形に `zizmor.yml` を当てた実行はしていない)。
 - 未実施: action 自体の実行。最初の利用者のサイトの CI で確かめる。
+
+## Amendment (2026-12-01): Cloudflare の資格情報を、action が WIF で Secret Manager から読む
+
+Consequences の「token と `Cloudflare Access` の宣言は、この action の外にある」のうち、token の渡し方が変わる。
+サイトのリポジトリの Actions secret に Cloudflare の token を書く方式(インフラのリポジトリの ADR-16 D5)をやめ、権限の組み合わせごとの共有 token を Secret Manager に置き、サイトの deploy job が GitHub OIDC と WIF で読み取る(インフラのリポジトリの ADR-16 Amendment 2026-12-01、Google Cloud を宣言するリポジトリの ADR-0007)。読み取りはサイトごとに重複しがちな処理のため、この action が担う(D1 と同じ理由)。
+
+- 呼び出し側の job は、`permissions:` に `id-token: write` を足すだけで、`api-token`・`account-id` を渡さない。`d1-database` を渡す
+  サイトは D1 用の token とサービスアカウント(main への push のみ)を、渡さないサイトは静的サイト用を読み取る。
+- WIF の provider、サービスアカウント、アカウント ID は、認証情報ではなく、action の 1 か所に書く(各サイトの変数に複製しない)。
+- `api-token` の入力は、サイトの移行が完了するまでの間だけ残す(渡されれば、それを使う)。全サイトの移行完了後の変更で、入力ごと削除する。
+  `id-token` が付与されず `api-token` もない呼び出し(fork の PR を含む)は、従来どおり警告を出して成功終了する。
+
+先行例: インフラのリポジトリの `.github/workflows/plan.yml` 38〜48 行(`google-github-actions/auth` と `get-secretmanager-secrets` の呼び出し、SHA 固定) (取得 2026-12-01)
+差分: 異なる — 読み取りを行う job が、インフラのリポジトリの CI ではなくサイトのリポジトリの job であり、認証を共通の action 内に持つ。
+軸: 表現不可能 — 単一正本 > 複写+同期: provider とサービスアカウントの名前をサイトごとの変数へ複写せず、action の 1 か所に置く。
+
+### 執行点
+
+- `.github/actions/deploy-worker/action.yml` — 認証と取得の step、token の取得元の判定(`api-token` → WIF → 警告)。
+
+未確認: WIF による取得がサイトリポジトリの job で実際に動作すること(Google Cloud 側とインフラ側の `bootstrap/` を手動で適用した後、
+最初に移行するサイトの PR のプレビューで確認する)。`ACTIONS_ID_TOKEN_REQUEST_URL` が composite action の `run` の環境に存在することは、
+GitHub のドキュメントでは未確認のため、同じ canary で確認する。

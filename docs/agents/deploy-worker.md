@@ -17,12 +17,12 @@
 | private で画面から入力して保存する(本人のみ) | `Cloudflare Workers` + `D1`([`personal-web-app.md`](personal-web-app.md)) | 入力を受け付ける口と保存先が必要。閲覧の制限はこの文書と同じ `Cloudflare Access` |
 | private で誰でも見られてよい | どちらでもよい | 公開にするなら Workers ではアクセス制限を外す宣言が 1 つ必要になるため、`GitHub Pages` が手軽 |
 
-Workers に置いたサイトの閲覧は、`Cloudflare Access` が GitHub のログインで絞る。既定は「アカウントの全 Worker を本人だけに閉じる」であり、新しい Worker は配信した瞬間から非公開になる。アクセス制限・ログイン・共同開発者の許可・deploy 用の token と secret は、アカウントの `Cloudflare` を宣言するインフラのリポジトリ(`OpenTofu`、非公開)が持つ。サイトのリポジトリは `wrangler.jsonc` と workflow だけを持つ。
+Workers に置いたサイトの閲覧は、`Cloudflare Access` が GitHub のログインによって制限する。既定は「アカウントの全 Worker を本人だけに閉じる」であり、新しい Worker は配信した瞬間から非公開になる。アクセス制限・ログイン・共同開発者の許可・deploy 用の共有 token は、アカウントの `Cloudflare` を宣言するインフラのリポジトリ(`OpenTofu`、非公開)が管理する。token は Secret Manager に置かれ、サイトの deploy job は、この action を通して GitHub OIDC と Workload Identity Federation(WIF。鍵を置かずに GitHub の実行元を Google に証明する仕組み)経由でそれを読み出す。サイトのリポジトリは `wrangler.jsonc` と workflow だけを持ち、Cloudflare の secret も変数も持たない(インフラのリポジトリの ADR-16 Amendment 2026-12-01、Google Cloud を宣言するリポジトリの ADR-0007)。
 
 ## 新しい private サイトの手順
 
-1. インフラのリポジトリでサイト一覧(`bootstrap/sites.tf` の `site_repos`)に「Worker 名 = リポジトリ名」を 1 行追加し、人が `bootstrap/` を適用する。サイトのリポジトリに deploy 用の token とアカウント ID の secret が入る。D1 を持つアプリは `d1 = true`(D1 とその書き込み権限の宣言)、JWT をサイトで検証するアプリは `app = true`(Access の値が Actions 変数として入る)の印を付ける([`personal-web-app.md`](personal-web-app.md))。静的サイトはどちらも `false` にする。
-2. サイトのリポジトリに下の `wrangler.jsonc` と workflow を配置する。`name` は 1 で書いた Worker 名と同じにする(アクセス制限の宣言がこの名前で Worker を参照する)。
+1. Google Cloud を宣言するリポジトリの `bootstrap/cloudflare.tf` にある `local.site_repository_ids` に、サイトのリポジトリの数値 ID(`gh api repos/OWNER/REPO --jq .id`)を 1 行追加し(静的サイトは `static`、D1 を持つアプリは `d1`)、手動で `bootstrap/` を適用する。これで、サイトの deploy job が共有 token を読み出せるようになる。サイトのリポジトリに Cloudflare の secret も WIF の変数も置かない。D1 を持つアプリ、または JWT をサイトで検証するアプリは、さらにインフラのリポジトリのサイト一覧(`bootstrap/sites.tf` の `site_repos`)に「Worker 名 = リポジトリ名」を 1 行追加し、手動で `bootstrap/` を適用する(D1 の宣言と、Access の値を Actions 変数へ設定するため)。`d1 = true` は D1 の宣言、`app = true` は Access の値が Actions 変数に入る印である([`personal-web-app.md`](personal-web-app.md))。
+2. サイトのリポジトリに下の `wrangler.jsonc` と workflow を配置する。`name` には、配信する Worker の名前を書く(アクセス制限の宣言がこの名前で Worker を参照する)。
 3. `main` へ入れる。最初の配信で Worker が作成される。それまで Worker は存在しないため、最初の PR の `Preview` は必ず失敗する(下の「失敗したとき」)。`Preview` は参考用(`continue-on-error`)のため、`CI passed` は通る。
 4. 閲覧の確認: ログインなしで `https://<Worker 名>.<アカウントの workers.dev のサブドメイン>.workers.dev/` を開くとログイン画面へ転送される。GitHub でログインして本文が表示されることを確認する。
 5. 共同開発者に見せるときは、インフラのリポジトリでその Worker の許可にメールか Org のチームを追加する(PR 1 本)。
@@ -80,6 +80,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write   # WIF で Secret Manager の共有 token を読む(action が使う)
     concurrency:
       group: deploy-production
       cancel-in-progress: false
@@ -96,8 +97,6 @@ jobs:
       - uses: tarotene/dotfiles/.github/actions/deploy-worker@main
         with:
           mode: deploy
-          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wrangler: npx --no-install wrangler
 
   preview:
@@ -108,6 +107,7 @@ jobs:
     continue-on-error: true
     permissions:
       contents: read
+      id-token: write   # WIF で Secret Manager の共有 token を読む(action が使う)
       pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -121,8 +121,6 @@ jobs:
       - uses: tarotene/dotfiles/.github/actions/deploy-worker@main
         with:
           mode: preview
-          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wrangler: npx --no-install wrangler
 ```
 
@@ -130,8 +128,9 @@ jobs:
 
 | 症状 | 確認箇所 |
 |---|---|
-| deploy が警告だけで成功し、配信されない | `api-token` が空。インフラのリポジトリの `bootstrap/sites.tf` に、このサイトが載っていて適用済みかを確認する |
-| `wrangler` が認証で失敗する | token の期限切れ。インフラのリポジトリで `bootstrap/` を適用し直す(token と secret が更新される) |
+| deploy が警告だけで成功し、配信されない | job に `id-token: write` がなく、古い呼び方の `api-token` も空。deploy と preview の job の `permissions:` に `id-token: write` を足す(fork からの PR も、`id-token` が付かないため同じ警告になる) |
+| `Authenticate to Google Cloud through Workload Identity Federation` の step が失敗する | サイトのリポジトリの数値 ID が、Google Cloud を宣言するリポジトリの `local.site_repository_ids` に載っていないか、載せたあとの `bootstrap/` の適用がまだ。D1 付きのサイトは `d1` の側に載せ、main の push からだけ読める(PR のプレビューは読めない) |
+| `wrangler` が認証で失敗する | token の期限切れ。インフラのリポジトリで `bootstrap/` を適用し直す(Secret Manager に新しい版が書かれ、サイトは最新の版を読む。サイトの secret の書き直しは要らない) |
 | 配信できたが、ログインなしで本文が見える | アクセス制限の宣言が外れている。インフラのリポジトリで全 Worker を守る宣言と、その Worker の公開設定の有無を見る |
 | プレビューの URL が PR に載らない | `preview` の job に `pull-requests: write` があるか確認する。`dependabot` の PR は secret がないためスキップされる |
 | 新しいサイトの最初の PR で `Preview` が「You cannot upload a new version of a Worker that does not yet exist」で失敗する | 想定どおり。Worker がまだないため `wrangler` は version を上げられない。`main` への最初の配信で Worker が作成されれば、以後の PR では動く(実測: 2026-11-12、認証は通っていた) |
