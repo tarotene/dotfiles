@@ -122,6 +122,7 @@ build(secret なし)と deploy(secret あり)を分ける。deploy は共通の 
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write   # WIF で Secret Manager の共有 token(D1 用)を読む。action が使う
     concurrency:
       group: deploy-production
       cancel-in-progress: false
@@ -142,8 +143,6 @@ build(secret なし)と deploy(secret あり)を分ける。deploy は共通の 
       - uses: <deploy-worker.md の雛形の uses>
         with:
           mode: deploy
-          api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wrangler: npx --no-install wrangler
           d1-database: <wrangler.jsonc の database_name>
           access-login-check: 'true'   # 配信のあと、ログインなしで 302 のログイン転送になることを確かめる
@@ -154,7 +153,7 @@ build(secret なし)と deploy(secret あり)を分ける。deploy は共通の 
 ```
 
 - プレビューの job は置かない(`mode: preview` と `d1-database`・`vars`・`access-login-check` の併用は action が拒否する)。プレビューの version が本番の D1 を指すかは未確認で、指す見込みで扱う。
-- トークン・D1・変数: サイトの deploy トークン、D1、Actions 変数は、インフラのリポジトリの `bootstrap/sites.tf` がサイト一覧のフラグ(`d1`・`app`)に基づいて宣言する。`d1` のサイトのトークンには `D1 Write` が付与される。`bootstrap/` の適用は手動で行う(インフラのリポジトリの ADR-16 Amendment 2026-11-20 および 2026-11-21)。`wrangler d1 create` を手動で実行して `wrangler.jsonc` に UUID を記述する手順は不要となった。
+- トークン・D1・変数: deploy のトークンは、サイトのリポジトリに置かない。D1 付きのサイトは、action が共有の D1 用 token(`Workers Scripts Write` と `D1 Write`)を WIF で Secret Manager から読み出す(読み出せるのは、Google Cloud を宣言するリポジトリの `local.site_repository_ids` の `d1` に数値のリポジトリ ID が記載され、main への push から動作する job のみ。インフラのリポジトリの ADR-16 Amendment 2026-12-01)。D1 と Actions 変数は、インフラのリポジトリの `bootstrap/sites.tf` がサイト一覧のフラグ(`d1`・`app`)に基づいて宣言する。`bootstrap/` の適用は手動で行う(インフラのリポジトリの ADR-16 Amendment 2026-11-20 および 2026-11-21)。`wrangler d1 create` を手動で実行して `wrangler.jsonc` に UUID を記述する手順は不要となった。
 - 初回配信の `10007`: 新しい Worker の初回配信が、アップロードとマイグレーションの成功後に `10007`(Worker does not exist)で失敗することがある(cloudflare/workers-sdk#17069)。action は、`10007` のときだけ `wrangler triggers deploy` を間隔を空けて最大 6 回(合計約 10 分)再試行する。それでも失敗が続く場合、action は失敗する。手動で `wrangler triggers deploy` を実行する前に、Worker が作成されているか(ダッシュボードの Workers 一覧)を確認する。
 
 ## 配信の最後: About の Website 欄
