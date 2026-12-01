@@ -263,7 +263,7 @@ fn the_page_is_served_with_a_strict_csp_and_the_routes_are_guarded() {
     assert!(bad_host.starts_with("HTTP/1.1 400"), "{bad_host}");
 
     // /decide: まだ承認できない(checking)・Origin が違う・Content-Type が JSON でない・本文が読めない。
-    let ok_body = json!({"action": "approve", "version": 1}).to_string();
+    let ok_body = json!({"action": "approve", "mode": "default", "version": 1}).to_string();
     let (c, v) = srv.decide(&ok_body, None, "application/json");
     assert_eq!(c, 409, "{v}");
     assert_eq!(v["phase"], "checking");
@@ -330,20 +330,26 @@ fn rejecting_in_the_browser_sends_the_message_back_as_a_deny() {
     srv.wait_exit();
 }
 
-/// モードを選ばない承認(ページの「Plan に入る前のモードに戻す」)は、`setMode` を返さない。
+/// モードのない承認は、決定にならない(ページは「Plan に入る前のモード」の選択肢を出さない。ADR-1794 Amendment 3)。
+/// 開始のモード次第で結果が変わる承認を、待受けの側でも作れないようにする。
 #[test]
-fn approving_without_a_mode_returns_no_set_mode() {
-    let mut srv = start_server();
-    let hook = srv.spawn_decide();
+fn approving_without_a_mode_is_refused_and_decides_nothing() {
+    let srv = start_server();
+    let mut hook = srv.spawn_decide();
     srv.wait_phase("awaiting", 5);
-    srv.browser(json!({"action": "approve", "mode": ""}));
-    let (_, out) = stdout_of(hook);
-    let v: Value = serde_json::from_str(out.trim()).unwrap();
-    assert_eq!(v["hookSpecificOutput"]["decision"]["behavior"], "allow");
-    assert!(v["hookSpecificOutput"]["decision"]
-        .get("updatedPermissions")
-        .is_none());
-    srv.wait_exit();
+    for body in [
+        json!({"action": "approve"}),
+        json!({"action": "approve", "mode": ""}),
+        json!({"action": "approve", "mode": null}),
+    ] {
+        let (c, v) = srv.browser(body.clone());
+        assert_eq!(c, 400, "{body}: {v}");
+        assert!(v["error"].as_str().unwrap().contains("モード"), "{v}");
+        assert_eq!(srv.phase(), "awaiting", "{body}");
+    }
+    // 待っている hook は、片づける(ゾンビを残さない)。
+    hook.kill().unwrap();
+    let _ = hook.wait();
 }
 
 /// 3 つのモードは、どれも `setMode`(`destination: session`)になる。`default` も省かない(開始が auto の session で、省くと auto に戻る)。
@@ -391,14 +397,89 @@ fn when_the_hook_goes_away_the_page_learns_it_was_decided_in_the_terminal() {
     let mut hook = srv.spawn_decide();
     srv.wait_phase("awaiting", 5);
     // 端末で先に決めると、hook は止められる(S0 の実測)。
+    let killed = Instant::now();
     hook.kill().unwrap();
     let _ = hook.wait();
     srv.wait_phase("terminal", 6);
+    // hook の pid が消えたことで知る: `/wait` の途切れ(テストでは 1.5 秒)を待たない。
+    assert!(
+        killed.elapsed() < Duration::from_millis(1200),
+        "hook が止められたら、途切れを待たずに terminal になる: {:?}",
+        killed.elapsed()
+    );
     // もう決定を受ける相手がいないので、ボタンは通さない。
-    let (c, v) = srv.browser(json!({"action": "approve"}));
+    let (c, v) = srv.browser(json!({"action": "approve", "mode": "default"}));
     assert_eq!(c, 409);
     assert_eq!(v["phase"], "terminal");
     srv.wait_exit();
+}
+
+fn state_of(srv: &Server) -> Value {
+    let (_, body) = srv.get("state").unwrap();
+    serde_json::from_str(&body).unwrap()
+}
+
+/// 「押された」と「hook に渡った」は別。hook が決定を受け取ると、`/state` は `delivered: true` を返す(ページは、そう分かってから窓を閉じる)。
+#[test]
+fn a_decision_is_delivered_once_the_hook_has_received_it() {
+    let mut srv = start_server();
+    let hook = srv.spawn_decide();
+    srv.wait_phase("awaiting", 5);
+    let (c, _) = srv.browser(json!({"action": "approve", "mode": "auto"}));
+    assert_eq!(c, 200);
+    let (_, out) = stdout_of(hook);
+    assert!(out.contains("\"allow\""), "{out}");
+    let st = state_of(&srv);
+    assert_eq!(st["phase"], "decided", "{st}");
+    assert_eq!(st["delivered"], true, "{st}");
+    srv.wait_exit();
+}
+
+/// 受け取る hook がいないのに押された決定は、「決まった」のままにしない: 渡らないまま猶予(テストでは 1.5 秒)を過ぎたら、
+/// `terminal` に直す(ページは、窓を閉じずに「端末で決めてください」と出す)。
+#[test]
+fn a_decision_nobody_received_falls_back_to_terminal() {
+    let mut srv = start_server();
+    // hook の代わりに、承認を待ち始めた、と伝えるだけで、`/wait` を呼ばない(決定を受け取る相手がいない)。
+    let (c, _) = http(
+        srv.port,
+        "POST",
+        &format!("/{}/awaiting", srv.token),
+        &[],
+        None,
+        Duration::from_secs(2),
+    )
+    .unwrap();
+    assert_eq!(c, 200);
+    let (c, _) = srv.browser(json!({"action": "approve", "mode": "default"}));
+    assert_eq!(c, 200);
+    let st = state_of(&srv);
+    assert_eq!(st["phase"], "decided", "{st}");
+    assert_eq!(st["delivered"], false, "{st}");
+    srv.wait_phase("terminal", 6);
+    let st = state_of(&srv);
+    assert!(st.get("action").is_none(), "渡らなかった決定は捨てる: {st}");
+    assert!(st.get("delivered").is_none(), "{st}");
+    // もう一度は、押せない。
+    let (c, v) = srv.browser(json!({"action": "approve", "mode": "default"}));
+    assert_eq!(c, 409, "{v}");
+    srv.wait_exit();
+}
+
+/// 新しい版(`replace`)は、前の版の「渡った」を引き継がない。
+#[test]
+fn replacing_forgets_that_the_previous_decision_was_delivered() {
+    let srv = start_server();
+    let hook = srv.spawn_decide();
+    srv.wait_phase("awaiting", 5);
+    srv.browser(json!({"action": "reject", "message": "D1 は NG"}));
+    let _ = stdout_of(hook);
+    assert_eq!(state_of(&srv)["delivered"], true);
+    srv.get("state").unwrap();
+    assert_eq!(srv.replace_with("p2.html", "V2").0, 200);
+    let st = state_of(&srv);
+    assert_eq!(st["phase"], "checking", "{st}");
+    assert!(st.get("delivered").is_none(), "{st}");
 }
 
 /// `supersede` は、この待受けを終わらせる(テストの片づけ・手での停止)。待っている hook は、何も出さずに手を引く。
@@ -457,7 +538,7 @@ fn replacing_swaps_the_page_and_the_version_and_the_old_hook_withdraws_silently(
     // 新しい版の hook は、新しい版を待って、決定を受け取れる。
     let hook2 = srv.spawn_decide();
     srv.wait_phase("awaiting", 5);
-    let (c, _) = srv.browser(json!({"action": "approve"}));
+    let (c, _) = srv.browser(json!({"action": "approve", "mode": "default"}));
     assert_eq!(c, 200);
     let (_, out) = stdout_of(hook2);
     assert!(out.contains("\"allow\""), "{out}");
@@ -519,20 +600,20 @@ fn a_decision_from_an_older_page_never_approves_a_newer_version() {
     assert_eq!(srv.replace_with("page2.html", "PAGE-V2").0, 200);
     let hook = srv.spawn_decide();
     srv.wait_phase("awaiting", 5);
-    let (c, v) = srv.browser(json!({"action": "approve", "version": 1}));
+    let (c, v) = srv.browser(json!({"action": "approve", "mode": "default", "version": 1}));
     assert_eq!(c, 409, "{v}");
     assert_eq!(v["version"], 2);
     assert_eq!(srv.phase(), "awaiting", "旧版の要求で、決まらない");
     // 版のない本文も、受けない。
     let (c, _) = srv.decide(
-        &json!({"action": "approve"}).to_string(),
+        &json!({"action": "approve", "mode": "default"}).to_string(),
         None,
         "application/json",
     );
     assert_eq!(c, 409);
     assert_eq!(srv.phase(), "awaiting");
     // いまの版のページからなら、通る。
-    let (c, _) = srv.browser(json!({"action": "approve", "version": 2}));
+    let (c, _) = srv.browser(json!({"action": "approve", "mode": "default", "version": 2}));
     assert_eq!(c, 200);
     let (_, out) = stdout_of(hook);
     assert!(out.contains("\"allow\""), "{out}");
@@ -551,7 +632,7 @@ fn a_decision_from_an_older_page_never_approves_a_newer_version() {
     let state: Value = serde_json::from_str(&state).unwrap();
     assert_eq!(state["phase"], "checking", "新版は、前の決定を引き継がない");
     assert!(state.get("action").is_none(), "{state}");
-    let (c, _) = srv.browser(json!({"action": "approve", "version": 1}));
+    let (c, _) = srv.browser(json!({"action": "approve", "mode": "default", "version": 1}));
     assert_eq!(c, 409, "旧版のページの再送は、通らない");
     assert_eq!(srv.phase(), "checking");
 }

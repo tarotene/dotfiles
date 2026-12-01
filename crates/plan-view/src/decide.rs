@@ -74,12 +74,14 @@ pub fn run_decide_with(cfg: &Config, stdin: &str, give_up: Duration, out: &mut d
     let slice = serve::wait_slice();
     let io_timeout = slice + Duration::from_secs(3);
     // 待ち始めた、と待受けに伝える。ここで、ページの承認のボタンが有効になる。
+    // 自分のプロセス ID を伝える: 端末で先に決められて止められたとき、待受けが `/wait` の途切れを待たずに気づく。
+    let pid_body = json!({ "pid": std::process::id() }).to_string();
     let Some((200, awaiting)) = serve::http(
         port,
         "POST",
         &format!("/{token}/awaiting"),
         &[],
-        None,
+        Some(&pid_body),
         Duration::from_secs(2),
     ) else {
         return;
@@ -129,8 +131,13 @@ mod tests {
 
     #[test]
     fn approve_echoes_the_whole_input_and_sets_no_mode_when_none_is_chosen() {
-        // モードを選ばない = `setMode` を返さない(Plan に入る前のモードに戻る)。
-        let d = Decision::parse(br#"{"action":"approve"}"#).unwrap();
+        // `Decision::parse` は、モードのない承認を作らない(ページは出さない)。出力の側は、`None` なら `setMode` を返さない
+        // (`agent_session::Reply` の契約。Plan に入る前のモードに戻る)ことを、直接つくった値で確かめておく。
+        let d = Decision {
+            action: Action::Approve,
+            mode: None,
+            message: None,
+        };
         assert_eq!(
             out(&d),
             json!({"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {

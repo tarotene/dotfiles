@@ -498,16 +498,17 @@ pub fn toolbar_html(has_checklist: bool) -> String {
 <span class=\"plan-hint\">j / k で次・前の節へ</span>\n\
 <div class=\"plan-approval\" hidden>\n\
 <p class=\"plan-approval-state\" role=\"status\"></p>\n\
+<div class=\"plan-approval-actions\" hidden>\n\
 <div class=\"plan-approval-mode\" role=\"radiogroup\" aria-labelledby=\"approval-mode-label\">\n\
 <span id=\"approval-mode-label\">承認したあと</span>\n\
-<label><input type=\"radio\" name=\"approval-mode\" value=\"\" checked> Plan に入る前のモードで進める</label>\n\
-<label><input type=\"radio\" name=\"approval-mode\" value=\"default\"> 確認しながら進める</label>\n\
+<label><input type=\"radio\" name=\"approval-mode\" value=\"default\" checked> 確認しながら進める</label>\n\
 <label><input type=\"radio\" name=\"approval-mode\" value=\"acceptEdits\"> 編集を自動で許可する</label>\n\
 <label><input type=\"radio\" name=\"approval-mode\" value=\"auto\"> 自動モード(auto)で進める</label>\n\
 <span class=\"plan-approval-note\">自動モードは、auto に対応するモデルで選んでください(対応しないモデルでも、選ぶと auto になります)。</span>\n\
 </div>\n\
-<button type=\"button\" class=\"btn btn-main\" data-act=\"approve\" disabled>承認する</button>\n\
-<button type=\"button\" class=\"btn btn-sub\" data-act=\"reject\" disabled title=\"フィードバックの枠で組み立てた文を、Claude に返す\">差し戻す</button>\n\
+<button type=\"button\" class=\"btn btn-main\" data-act=\"approve\">承認する</button>\n\
+<button type=\"button\" class=\"btn btn-sub\" data-act=\"reject\" title=\"フィードバックの枠で組み立てた文を、Claude に返す\">差し戻す</button>\n\
+</div>\n\
 </div>\n\
 </div>",
     );

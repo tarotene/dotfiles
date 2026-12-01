@@ -399,10 +399,15 @@
 
   // ── 承認・差し戻し(段6。手元の待受けから配られたページだけで働く) ─────────────────
 
+  // 承認・差し戻しの操作(モードの選択とボタン)は、`awaiting`(gate を全部通って、hook が待っている)のときだけ出る。
+  // それ以外は、状態の 1 行だけを出す。`checking` は、検査中のこともあれば、gate に差し戻されて Claude が直している最中のこともある
+  // (この画面からは見分けられない)ので、どちらでも本当のことだけを言う(deny のあとは、端末にも承認の確認は出ていない)。
   var APPROVAL_TEXT = {
-    checking: "gate の検査の結果を待っています(端末でも決められます)。",
-    awaiting: "検査を通りました。ここで承認・差し戻しできます(端末でも決められます)。",
+    checking: "検査中です。通ると、ここで承認・差し戻しできます。差し戻された場合は、直した版でこの画面が更新されます。",
+    awaiting: "検査を通りました。画面の下の操作で、承認・差し戻しできます(端末でも決められます)。",
+    delivering: "決定を Claude Code に渡しています…",
     terminal: "端末で決まりました(または、時間切れです)。次の版が出ると、この窓が更新されます(閉じて構いません)。",
+    undelivered: "決定が Claude Code に渡りませんでした(端末で先に決まったか、時間切れです)。端末で決めてください。",
     superseded: "この待受けは終わりました。新しい版は、新しい窓で開きます。",
   };
 
@@ -416,10 +421,18 @@
     if (!box || window.location.protocol !== "http:") return;
     var base = window.location.pathname.replace(/[^/]*$/, "");
     var stateEl = box.querySelector(".plan-approval-state");
+    var actions = box.querySelector(".plan-approval-actions");
     var approve = box.querySelector('[data-act="approve"]');
     var reject = box.querySelector('[data-act="reject"]');
     var failures = 0;
     var current = "";
+    var timer = null;
+    // この窓から決定を送ったか(`terminal` になったとき、「渡らなかった」と「端末で決まった」を言い分ける)。
+    var sent = false;
+    // 渡ったと分かって、窓を閉じる手順に入ったか(二重に閉じない)。
+    var closing = false;
+    // 版の更新による再読み込み(`pagehide` で `bye` を送らない。窓が閉じたのではない)。
+    var reloading = false;
     // このページが表示している版。待受けが、配るときに `<meta name="plan-view-version">` として差し込む。
     var meta = document.querySelector('meta[name="plan-view-version"]');
     var myVersion = meta ? Number(meta.getAttribute("content")) : 0;
@@ -428,18 +441,54 @@
     function isFinal(p) {
       return p === "decided" || p === "terminal" || p === "superseded";
     }
+    // 操作(モードの選択とボタン)は、承認できる(`awaiting`)ときだけ出す。押せない操作を、無効にして並べない。
     function show(phase, text) {
       current = phase;
       box.setAttribute("data-phase", phase);
       stateEl.textContent = text || APPROVAL_TEXT[phase] || "";
       var on = phase === "awaiting";
+      actions.hidden = !on;
       approve.disabled = !on;
       reject.disabled = !on;
+      // 画面の下の帯が、本文の末尾に重ならないよう、余白を足す(CSS が、この属性を見る)。
+      document.documentElement.setAttribute("data-approval-actions", on ? "on" : "off");
     }
-    function decidedText(action) {
-      return action === "reject"
-        ? "差し戻しを送りました。Claude が直した版は、この窓が更新されて出ます。"
-        : "承認を送りました。端末に戻ってください。";
+    function pollSoon() {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(poll, 0);
+    }
+    // 決定が hook に渡ったあと、窓を閉じる。閉じられない環境(スクリプトが開いた窓でない、など)では、案内に替える。
+    function closeAfterDelivery(action) {
+      if (closing) return;
+      closing = true;
+      show(
+        "decided",
+        action === "reject"
+          ? "差し戻しました。この窓を閉じます。新しい版は、新しい窓で開きます。"
+          : "承認しました。この窓を閉じます。端末に戻ってください。"
+      );
+      setTimeout(function () {
+        // 閉じる前に、`bye` を待受けに届ける(閉じる窓がブラウザの最後の窓だと、ブラウザが終わって、`pagehide` の合図が
+        // 失われることがある。実測。届かないと、待受けは、閉じた窓を最大 75 秒「開いている」とみなし、直した版の窓が開かない)。
+        // 閉じられなかったときは、次の読み取りで、また「開いている」に戻る。
+        var closeNow = function () {
+          try {
+            window.close();
+          } catch (_) {
+            /* 閉じられなければ、下の案内に進む */
+          }
+          // 閉じられていれば、このタイマーは動かない(ページが消える)。動いたなら、窓は残っている。
+          setTimeout(function () {
+            stateEl.textContent =
+              "この窓は自動で閉じられませんでした。Ctrl+W で閉じてください(閉じない場合は、新しい版でこの窓が更新されます)。";
+          }, 500);
+        };
+        try {
+          fetch(base + "bye", { method: "POST", keepalive: true }).then(closeNow, closeNow);
+        } catch (_) {
+          closeNow();
+        }
+      }, 700);
     }
     function poll() {
       fetch(base + "state", { cache: "no-store" })
@@ -451,19 +500,27 @@
           // 新しい版が出た(同じ窓で、新しい版を見せる)。前の版への裁定・メモは、新しい版に引き継がない。
           if (myVersion && typeof v.version === "number" && v.version !== myVersion) {
             if (review) review.forget();
+            reloading = true;
             window.location.reload();
             return;
           }
-          if (v.phase !== current) show(v.phase, v.phase === "decided" ? decidedText(v.action) : null);
-          // 決まったあとも、読み続ける(新しい版が出たら、この窓を更新するため)。間隔は、決まる前より長い。
-          setTimeout(poll, isFinal(v.phase) ? 3000 : 1000);
+          if (v.phase === "decided") {
+            // 押された(`decided`)だけでは、Claude Code に渡ったとは限らない。渡った(`delivered`)と分かってから閉じる。
+            if (v.delivered) closeAfterDelivery(v.action);
+            else if (current !== "decided") show("decided", APPROVAL_TEXT.delivering);
+          } else if (v.phase !== current) {
+            show(v.phase, v.phase === "terminal" && sent ? APPROVAL_TEXT.undelivered : null);
+          }
+          // 渡るのを待つ間は、短い間隔で読む。決まったあとも、読み続ける(新しい版が出たら、この窓を更新するため)。
+          var wait = v.phase === "decided" && !v.delivered ? 300 : isFinal(v.phase) ? 3000 : 1000;
+          timer = setTimeout(poll, wait);
         })
         .catch(function () {
           // 決まったあとに待受けがいなくなった(窓を開いたまま、時間が過ぎた)ときは、最後の表示のまま、静かに止める。
           if (isFinal(current)) return;
           failures += 1;
           if (failures >= 3) show("gone", "待受けとの接続が切れました。端末で決めてください。");
-          else setTimeout(poll, 1000);
+          else timer = setTimeout(poll, 1000);
         });
     }
     function send(body) {
@@ -481,8 +538,12 @@
           });
         })
         .then(function (res) {
-          if (res.ok) show("decided", decidedText(body.action));
-          else {
+          if (res.ok) {
+            // 待受けが受けた。hook に渡るのを待って(すぐ読む)、渡ったら窓を閉じる。
+            sent = true;
+            show("decided", APPROVAL_TEXT.delivering);
+            pollSoon();
+          } else {
             stateEl.textContent = (res.v && res.v.error) || "送れませんでした。";
             if (current === "awaiting") {
               approve.disabled = false;
@@ -497,9 +558,13 @@
 
     approve.addEventListener("click", function () {
       var m = box.querySelector("input[name=approval-mode]:checked");
-      // 値が空のラジオは「Plan に入る前のモード」(`setMode` を返さない)。ラジオが読めないときも、これに倒す
-      // (`default` に倒すと、開始が auto の session のモードを、黙って変えてしまう)。
-      send({ action: "approve", mode: m ? m.value : "" });
+      // 承認は、必ずモードを持つ(待受けも、モードのない承認を受けない)。選びが読めないときは、黙って別のモードに
+      // 倒さず、送らない。
+      if (!m || !m.value) {
+        stateEl.textContent = "承認したあとのモードを選んでください。";
+        return;
+      }
+      send({ action: "approve", mode: m.value });
     });
     reject.addEventListener("click", function () {
       var text = review ? review.feedback() : "";
@@ -513,6 +578,8 @@
     });
     // 窓(ページ)が閉じられるとき、待受けに知らせる。待受けは、窓が閉じたと分かって、次の版を新しい窓で開く。
     window.addEventListener("pagehide", function () {
+      // 版の更新の再読み込みは、窓が閉じたのではない(`bye` を送ると、その隙間に来た出し直しが、窓をもう 1 つ開く)。
+      if (reloading) return;
       try {
         navigator.sendBeacon(base + "bye", "");
       } catch (_) {
