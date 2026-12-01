@@ -128,7 +128,7 @@ jobs:
 
 | 症状 | 確認箇所 |
 |---|---|
-| deploy が警告だけで成功し、配信されない | job に `id-token: write` がなく、古い呼び方の `api-token` も空。deploy と preview の job の `permissions:` に `id-token: write` を足す(fork からの PR も、`id-token` が付かないため同じ警告になる) |
+| deploy が警告だけで成功し、配信されない | job に `id-token: write` がない。deploy と preview の job の `permissions:` に `id-token: write` を足す(fork からの PR も、`id-token` が付かないため同じ警告になる) |
 | `Authenticate to Google Cloud through Workload Identity Federation` の step が失敗する | サイトのリポジトリの数値 ID が、Google Cloud を宣言するリポジトリの `local.site_repository_ids` に載っていないか、載せたあとの `bootstrap/` の適用がまだ。D1 付きのサイトは `d1` の側に載せ、main の push からだけ読める(PR のプレビューは読めない) |
 | `wrangler` が認証で失敗する | token の期限切れ。インフラのリポジトリで `bootstrap/` を適用し直す(Secret Manager に新しい版が書かれ、サイトは最新の版を読む。サイトの secret の書き直しは要らない) |
 | 配信できたが、ログインなしで本文が見える | アクセス制限の宣言が外れている。インフラのリポジトリで全 Worker を守る宣言と、その Worker の公開設定の有無を見る |
