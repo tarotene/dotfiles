@@ -11,25 +11,21 @@ description: 合わせ・個人練習の会場(レンタルスタジオ・公民
 
 ## 前提: ハブの解決
 
-`state/places.toml` は演奏企画のデータ(`state/performances/`)と同じ
-private な person-state リポジトリに置く。ハブの解決は
-`music-performance-planning` スキルが使う `performance-hub` をそのまま流用する
-— このスキル専用のマーカーは新設しない(同じリポジトリを指すハブ方式を
-2つ持つ理由がない)。
+`state/places.toml` は private な person-state リポジトリに置く(演奏本番の計画は、そこから
+専用のリポジトリへ切り離した)。ハブの解決には、この機体の person-state リポジトリを指す
+`desk-hub` をそのまま使う — このスキル専用のマーカーは新設しない(同じリポジトリを指す
+目印を 2 つ持つ理由がないため)。
 
 ```
-HUB="$(performance-hub)" || exit 1
+HUB="$(desk-hub)" || exit 1
 ```
 
-`performance-hub` がない/未設定の場合の縮退はそちら側の挙動に従う
-(`docs/agents/music-performance-planning.md` 参照)。
+`desk-hub` がない、または未設定の場合は、読めなかったことと対処方法を伝えて処理を停止する(`docs/agents/my-desk.md` 参照)。会社の機体の `desk-hub` は会社側の person-state リポジトリを指し、`state/places.toml` を持たないため、このスキルは使えない。
 
 ## 1. 要件を集める
 
 - 日時(合わせ・練習の候補日、または探したい期間)
-- 希望エリア。対象 rehearsal の `venue-booking` 付随作業の `stage`
-  (`music-performance-planning` スキルの手順で `obligations.sh --json` から
-  読む、person-state リポジトリ側の決定 — 存在だけ参照する)で分岐する:
+- 希望エリア。対象 rehearsal の `venue-booking` 付随作業である `stage`(`music-performance-planning` スキルの手順で `obligations.sh --json` から読む、演奏の計画のリポジトリ側の決定。存在のみ参照する)で分岐する:
   - `book`(`area` 合意済み): rehearsal の `area` を起点にする。
   - `propose`/`confirm-first`(既定会場のポリシーあり): `proposal.venue`
     (`state/places.toml` の `preferred_venues[].id`)が指す店舗そのもの

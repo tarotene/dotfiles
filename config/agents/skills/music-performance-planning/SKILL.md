@@ -1,6 +1,6 @@
 ---
 name: music-performance-planning
-description: 演奏本番(アマオケ・室内楽・ソロ)の練習計画提案・合わせ調整の統合・会場確保の委譲・タイムスケジュール資料の取り込み・付随作業(会場確保・ドレスコード・宿泊)の確認・当日タイムテーブルと遠征の Calendar dispatch を行う判断知識。演奏本番・練習計画・合わせ確定・会場が決まった・当日スケジュール・遠征ロジ・キャパ確認・マイルストーン確認・タイムスケジュール表・付随作業の確認、といった文脈で使う。practice plan, rehearsal confirmation, venue confirmed, day-of timetable, travel logistics for a concert, incoming time-schedule sheet、といった英語の文脈でも使う。データの正本(演目・共演者・キャパ宣言値・合わせ/当日の確定時刻・付随作業の事実)は別の private な person-state リポジトリの `state/performances/` にあり、このスキルはそこへの読み書き手順を持つ。候補日程一覧 × カレンダーの当たり判定は slot-availability に、会場探しそのものは venue-search に委譲する(本スキルはその上位で「本番」単位のデータと結びつける)。
+description: 演奏本番(アマオケ・室内楽・ソロ)の練習計画提案・合わせ調整の統合・会場確保の委譲・タイムスケジュール資料の取り込み・付随作業(会場確保・ドレスコード・宿泊)の確認・当日タイムテーブルと遠征の Calendar dispatch を行う判断知識。演奏本番・練習計画・合わせ確定・会場が決まった・当日スケジュール・遠征ロジ・キャパ確認・マイルストーン確認・タイムスケジュール表・付随作業の確認、といった文脈で使う。practice plan, rehearsal confirmation, venue confirmed, day-of timetable, travel logistics for a concert, incoming time-schedule sheet、といった英語の文脈でも使う。データの正本(演目・共演者・キャパ宣言値・合わせ/当日の確定時刻・付随作業の事実)は別の private な演奏の計画のリポジトリの `performances/` にあり(会場・衣類・コマ定義は person-state リポジトリ)、このスキルはそこへの読み書き手順を持つ。候補日程一覧 × カレンダーの当たり判定は slot-availability に、会場探しそのものは venue-search に委譲する(本スキルはその上位で「本番」単位のデータと結びつける)。
 ---
 
 演奏本番の練習・合わせ・当日ロジを本番のたびに場当たり的に組まないための
@@ -12,33 +12,35 @@ private リポジトリ側のため、ここでは決定の存在だけを参照
 
 ## 前提: ハブの解決
 
-`performance-hub`(home-manager でデプロイ、PATH 上で呼べる)で person-state
-リポジトリのチェックアウトパスを解決する。未設定ならユーザーに設定してもらう
-(`docs/agents/music-performance-planning.md` 参照)。以降、このパスを `$HUB` と
-書く。venue-search スキルも同じハブを使う。
+演奏計画は、person-state リポジトリから切り離した専用の private リポジトリにある。
+`performance-hub`(home-manager でデプロイし、PATH 上から呼べる)でそのチェックアウトパスを、
+`desk-hub` で person-state リポジトリ(会場・衣類・コマ定義・共通関数の正本)のチェックアウトパスを解決する。未設定の場合はユーザーに設定してもらう(`docs/agents/music-performance-planning.md`
+参照)。以降、前者を `$HUB`、後者を `$PERSON` と書く。演奏スクリプトは、person-state
+リポジトリを環境変数 `HUB_ROOT` から読む。venue-search スキルは `desk-hub` だけを使う。
 
 ```
 HUB="$(performance-hub)" || exit 1
+PERSON="$(desk-hub)" || exit 1
 ```
 
 ## 前提: TOML の読み書きの分担
 
-`$HUB/state/performances/*.toml` の**読み取り**は `yq -p toml -o json` で
-JSON 化してから jq で処理する。**書き込み**は yq の TOML エンコーダが
+`$HUB/performances/*.toml` の**読み取り**は `yq -p toml -o json` で
+JSON 化してから jq で処理する。**書き込み**は yq の TOML エンコーダーが
 配列・テーブルをサポートしないため(`docs/agents/music-performance-planning.md`
 の「TOML への書き込みは yq でサポートされない」参照)、Edit ツールで直接
-行う — 決定的スクリプトは「どこを・何に書き換えるべきか」を示すところ
+行う。決定的スクリプトは「どこを・何に書き換えるべきか」を示すところ
 までを担う。
 
 ## 1. 練習計画提案
 
 1. 対象本番の需要 vs 供給を確認する:
    ```
-   bash "$HUB/state/performances/scripts/capacity-check.sh"
+   HUB_ROOT="$PERSON" bash "$HUB/performances/scripts/capacity-check.sh"
    ```
 2. マイルストーン目標日の到来を確認する:
    ```
-   bash "$HUB/state/performances/scripts/milestone-check.sh"
+   HUB_ROOT="$PERSON" bash "$HUB/performances/scripts/milestone-check.sh"
    ```
 3. 両方の出力(供給不足の警告・見積もり未記入の出番・到来済みの
    マイルストーン)を踏まえ、今週の練習配分案を組み立てて提示する。
@@ -71,7 +73,7 @@ slot-availability の SKILL.md「発行側の打診」に従う。予約型サ�
    `start` キーを持たない(= まだ交渉中の)rehearsal 要素の `key` を
    特定する:
    ```
-   yq -p toml -o json "$HUB/state/performances/<id>.toml" \
+   yq -p toml -o json "$HUB/performances/<id>.toml" \
      | jq --arg url "<候補日程一覧の URL>" \
        '.rehearsals | map(select(.coordination_url == $url and (has("start") | not)))'
    ```
@@ -140,11 +142,11 @@ slot-availability の SKILL.md「発行側の打診」に従う。予約型サ�
 ## 5. 当日タイムテーブル・遠征の Calendar dispatch
 
 確定した当日・遠征の予定は、主カレンダーへ `create_event` で直書きしない。
-person-state リポジトリ側の演奏ファイルへ書く PR を出し、CI がそれを一方向に
-専用の射影カレンダーへ反映する。主カレンダーは本人の手入力の受付箱で、直書きして
-よいのは候補一覧型の仮押さえの `[hold] ` だけ(規則は `human-task-scheduling` の
-「何をするか」手順 4 と同じ。`slot-availability` の仮押さえとも矛盾しない — あちらは
-複数の候補を出して相手の裁定を待つ間の仮押さえで、当日・遠征の確定予定はこれに当たらない)。
+演奏計画リポジトリの演奏ファイルへ書く PR を出し、マージ後に person-state リポジトリの
+CI がそれを演奏フィードとして再取得して、一方向で専用の射影カレンダーへ反映する。主カレンダーは本人の手入力を受け付ける場所であり、直書きして
+よいのは候補一覧型の仮押さえの `[hold] ` だけである(規則は `human-task-scheduling` の
+「何をするか」手順 4 と同じ。`slot-availability` の仮押さえとも矛盾しない。あちらは
+複数の候補を出して相手の裁定を待つ間の仮押さえであり、当日・遠征の確定予定はこれに当たらない)。
 
 演奏ファイルに書く形(射影は `start` が `dateTime` で確定してから行う):
 
@@ -185,7 +187,7 @@ person-state リポジトリ側の演奏ファイルへ書く PR を出し、CI 
 保存レコードではなく、演奏データから毎回導出するビュー(ADR-0015)。
 
 ```
-bash "$HUB/state/performances/scripts/obligations.sh"
+HUB_ROOT="$PERSON" bash "$HUB/performances/scripts/obligations.sh"
 ```
 
 出力の OPEN(未完了)/OVERDUE(期限超過)な項目ごとに対応する:

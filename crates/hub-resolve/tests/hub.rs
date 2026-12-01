@@ -31,7 +31,7 @@ const PH: Case = Case {
     exe: env!("CARGO_BIN_EXE_performance-hub"),
     env_var: "PERFORMANCE_HUB",
     marker: "performance-hub",
-    readme: "state/performances/README.md",
+    readme: "performances/README.md",
 };
 
 impl Case {
