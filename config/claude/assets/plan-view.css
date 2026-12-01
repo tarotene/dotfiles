@@ -492,6 +492,32 @@ body {
   outline: 1px solid var(--text);
 }
 
+/* 操作(モードの選択とボタン)。承認できるとき(`awaiting`)だけ、JS が `hidden` を外す(`[hidden]` は、共通基準の components.css が
+ * `display: none !important` で効かせる)。画面の下に固定の帯として出す: 上の固定の操作の行に入れると、承認できる間じゅう、本文の上に
+ * 約 260px(幅 390px ではもっと)を取り続けた(2026-12-01 に実 Chrome で測った)。上の行には、状態の 1 行だけが残る。 */
+.plan-approval-actions {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-3);
+  max-height: 45vh;
+  padding: var(--space-2) var(--space-4);
+  overflow-y: auto;
+  border-top: 1px solid var(--text);
+  background-color: var(--surface);
+}
+
+/* 帯が本文の末尾に重ならないよう、承認できる間だけ、ページの下に帯の分の余白を足す(JS が `data-approval-actions` を付ける)。 */
+html[data-approval-actions="on"] body {
+  padding-bottom: 9rem;
+}
+
 .plan-approval-mode {
   display: flex;
   flex-wrap: wrap;
@@ -1095,6 +1121,7 @@ caption {
   }
 
   .plan-tools,
+  .plan-approval-actions,
   .section-tools,
   .copy-code,
   .plan-toc,

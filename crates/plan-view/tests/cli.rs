@@ -1256,27 +1256,54 @@ fn print_rules_are_declared() {
     );
 }
 
-/// 承認後のモードのラジオ。初めの選択は「Plan に入る前のモード」(値が空 = `setMode` を返さない)で、実測した 3 つのモードが並ぶ。
+/// 承認後のモードのラジオ。実測した 3 つのモードだけが並び、初めの選択は最も許可の少ない「確認しながら進める」(`default`)。
+/// 「Plan に入る前のモード」(値が空 = `setMode` を返さない)は、開始のモード次第で結果が変わるので、出さない(ADR-1794 Amendment 3)。
 /// 値は `serve::MODES` と同じ集合(ページの JS が閉語彙の外を送れないようにする)。
 #[test]
-fn approval_radios_offer_the_measured_modes_and_start_on_the_original_mode() {
+fn approval_radios_offer_the_measured_modes_and_start_on_default() {
     if !have_pandoc() {
         return;
     }
     let e = Env::new();
     let html = render_cli(&e, "# t\n");
     assert!(
-        html.contains("name=\"approval-mode\" value=\"\" checked"),
-        "初めの選択は、Plan に入る前のモード(値が空)"
+        html.contains("name=\"approval-mode\" value=\"default\" checked"),
+        "初めの選択は、確認しながら進める(default)"
     );
     for mode in plan_view::serve::MODES {
         assert!(
-            html.contains(&format!("name=\"approval-mode\" value=\"{mode}\">")),
+            html.contains(&format!("name=\"approval-mode\" value=\"{mode}\"")),
             "{mode}"
         );
     }
-    // 閉語彙の外(`plan`・`bypassPermissions` など)のラジオは、出さない。
-    assert_eq!(html.matches("name=\"approval-mode\"").count(), 4);
+    // 閉語彙の外(`plan`・`bypassPermissions` など)と、モードなし(値が空)のラジオは、出さない。
+    assert_eq!(html.matches("name=\"approval-mode\"").count(), 3);
+    assert!(!html.contains("value=\"\" checked") && !html.contains("Plan に入る前のモード"));
+}
+
+/// 承認・差し戻しの操作(モードの選択とボタン)は、承認できるときだけ JS が出す。初めは隠れていて、無効にしたボタンを並べない。
+#[test]
+fn approval_actions_start_hidden_and_buttons_are_not_pre_disabled() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(&e, "# t\n");
+    assert!(
+        html.contains("<div class=\"plan-approval-actions\" hidden>"),
+        "操作は、承認できるまで隠れている"
+    );
+    // ボタンの開きタグそのもの(ページ内の JS にも `data-act="approve"` の文字があるので、タグの形で探す)。
+    assert!(
+        html.contains(
+            "<button type=\"button\" class=\"btn btn-main\" data-act=\"approve\">承認する</button>"
+        ),
+        "承認のボタンに、disabled を付けない(隠すことで押せなくする)"
+    );
+    assert!(
+        html.contains("<button type=\"button\" class=\"btn btn-sub\" data-act=\"reject\" title="),
+        "差し戻しのボタンに、disabled を付けない"
+    );
 }
 
 /// 要約の枠の印刷の規則(2026-11-30 に、実 Chrome の PDF で崩れを確かめた 4 点)。紙の体裁そのものは、

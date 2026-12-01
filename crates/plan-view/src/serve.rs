@@ -47,8 +47,8 @@ const MAX_PAGE: u64 = 64 * 1024 * 1024;
 /// 承認後のモードとして受ける値(`updatedPermissions` の `setMode`)。実測で効くことを確かめたものだけを入れる
 /// (ADR-1794 D4。`default`・`acceptEdits` は最初の S0、`auto` は 2026-11-30 の S0 の追加)。
 ///
-/// 値を省く(または空)は、`setMode` を返さない = **Plan に入る前のモードに戻る**(開始が auto の session では auto に戻る。
-/// 2026-11-30 に実測)。`default` を返すと、開始のモードに関わらず、確認しながら進める(同じ実測)。
+/// 承認は、必ずこのどれかを持つ(`Decision::parse` が、省略・空を受けない。ADR-1794 Amendment 3)。参考: `setMode` を返さないと
+/// **Plan に入る前のモードに戻る**(開始が auto の session では auto に戻る。2026-11-30 の実測)が、ページはその選択肢を出さない。
 pub const MODES: [&str; 3] = ["default", "acceptEdits", "auto"];
 
 /// 環境変数のミリ秒(テストで時間を縮めるため)。
@@ -120,8 +120,8 @@ pub enum Action {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Decision {
     pub action: Action,
-    /// 承認後のモード(`MODES` のどれか)。承認のときだけ。`None` は、`setMode` を返さない(= Plan に入る前のモードに戻る)。
-    /// `default` は、`None` と**同じではない**(開始が auto の session で、`None` は auto に戻り、`default` は default になる)。
+    /// 承認後のモード(`MODES` のどれか)。承認のときは必ず `Some`(`parse` が保証する)。差し戻しは `None`。
+    /// `Option` なのは、`agent_session::Reply` の署名(`None` = `setMode` を返さない)に合わせるため。
     pub mode: Option<String>,
     /// 差し戻しの文。差し戻しのときだけ(空でない)。
     pub message: Option<String>,
@@ -142,14 +142,18 @@ impl Decision {
             serde_json::from_slice(body).map_err(|_| "本文が JSON ではありません".to_string())?;
         match v.get("action").and_then(Value::as_str) {
             Some("approve") => {
+                // 承認は、必ず承認後のモードを持つ。省略・空を受けない(ページが「どのモードで進めるか」を言わない承認は、
+                // 開始のモード次第で結果が変わる。ADR-1794 Amendment 3)。
                 let mode = match v.get("mode").and_then(Value::as_str) {
-                    None | Some("") => None,
-                    Some(m) if MODES.contains(&m) => Some(m.to_string()),
+                    Some(m) if MODES.contains(&m) => m.to_string(),
+                    Some("") | None => {
+                        return Err("承認後のモードを選んでください".to_string());
+                    }
                     Some(m) => return Err(format!("承認後のモードが読めません: {m}")),
                 };
                 Ok(Decision {
                     action: Action::Approve,
-                    mode,
+                    mode: Some(mode),
                     message: None,
                 })
             }
@@ -187,6 +191,11 @@ struct Inner {
     decision: Option<Decision>,
     /// 配っているページの版(1 から。`replace` のたびに増える)。決定は、ページが表示している版と同じときだけ受ける。
     version: u64,
+    /// ブラウザで決めた決定を、hook が `/wait` で受け取ったか。受け取る前は、決定は「押された」だけで、Claude Code に渡っていない。
+    delivered: bool,
+    /// 承認を待っている hook のプロセス ID(`/awaiting` の本文で受ける)。端末で先に決められて hook が止められたことを、
+    /// `/wait` の途切れ(`wait_grace`)を待たずに知るため。分からないとき(古い呼び出し)は、`None`。
+    hook_pid: Option<u32>,
     /// hook が最後に `/wait` を呼んだ(または閉じた)時刻。
     last_wait: Instant,
     /// 何かが最後に操作した時刻(無操作の見張り)。
@@ -233,6 +242,8 @@ impl Shared {
         let mut v = json!({ "phase": g.phase.name(), "version": g.version });
         if let (Phase::Decided, Some(d)) = (g.phase, &g.decision) {
             v["action"] = d.to_json()["action"].clone();
+            // 「押された」と「hook に渡った」は別。ページは、渡ったと分かってから、窓を閉じる。
+            v["delivered"] = json!(g.delivered);
         }
         v
     }
@@ -412,10 +423,20 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
         }
         // hook(`--decide`)から: 承認を待ち始めた。
         ("POST", "awaiting") => {
+            // 本文 `{"pid": N}`(hook 自身のプロセス ID)は、あれば受ける(なくても動く)。0・1 や i32 に収まらない値は、
+            // `kill(pid, 0)` が別のプロセス(グループ)を指しうるので、受けない。
+            let pid = serde_json::from_slice::<Value>(&req.body)
+                .ok()
+                .and_then(|v| v.get("pid").and_then(Value::as_u64))
+                .and_then(|p| u32::try_from(p).ok())
+                .filter(|p| *p > 1 && i32::try_from(*p).is_ok());
             let mut g = sh.lock();
             let now = Instant::now();
             g.last_wait = now;
             g.last_seen = now;
+            if pid.is_some() {
+                g.hook_pid = pid;
+            }
             if g.phase == Phase::Checking {
                 g.phase = Phase::Awaiting;
                 sh.cv.notify_all();
@@ -451,8 +472,10 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
             let v = if wanted.is_some_and(|w| w != g.version) {
                 json!({"phase": "superseded", "version": g.version})
             } else {
-                match (g.phase, &g.decision) {
+                match (g.phase, g.decision.clone()) {
                     (Phase::Decided, Some(d)) => {
+                        // hook が決定を受け取った。ここから先は、ページが窓を閉じてよい(渡っていない決定では閉じない)。
+                        g.delivered = true;
                         let mut v = d.to_json();
                         v["phase"] = json!("decided");
                         v["version"] = json!(g.version);
@@ -501,6 +524,8 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
             g.version += 1;
             g.phase = Phase::Checking;
             g.decision = None;
+            g.delivered = false;
+            g.hook_pid = None;
             g.final_at = None;
             g.last_wait = now;
             g.last_seen = now;
@@ -660,11 +685,34 @@ fn page_with_version(page: &[u8], version: u64) -> Vec<u8> {
 /// 待受けの寿命の上限。窓を開けたままでも、状態ファイルの掃除(1 日)より前に終わる。
 const MAX_LIFETIME: Duration = Duration::from_secs(20 * 3600);
 
+/// そのプロセスが、まだ存在するか(`kill(pid, 0)`。シグナルは送らない)。権限がなくて届かない(`EPERM`)ときも、存在はしている。
+/// `/wait` の途切れ(`wait_grace`)を待たずに、端末で先に決められて止められた hook を知るために使う。
+fn pid_alive(pid: u32) -> bool {
+    let Ok(p) = i32::try_from(pid) else {
+        return true; // 見方が分からないものは、いることにする(`wait_grace` の見張りに任せる)。
+    };
+    // SAFETY: シグナル 0 は、存在と権限の確認だけで、何も送らない。
+    let r = unsafe { libc::kill(p, 0) };
+    r == 0 || std::io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH)
+}
+
 /// 見張り: 1 回分。終わるべきなら `true`。
 fn tick(sh: &Shared, grace: Duration) -> bool {
     let mut g = sh.lock();
-    if g.phase == Phase::Awaiting && g.last_wait.elapsed() > grace {
+    let hook_gone = g.hook_pid.is_some_and(|p| !pid_alive(p));
+    if g.phase == Phase::Awaiting && (hook_gone || g.last_wait.elapsed() > grace) {
         sh.finish(&mut g, Phase::Terminal);
+    }
+    // ブラウザで決めたのに、hook が受け取らないまま(= 端末で先に決められて、hook が止められた)。決定は Claude Code に渡って
+    // いないので、「決まった」のままにしない。ページは、閉じずに「端末で決めてください」と出す。
+    if g.phase == Phase::Decided
+        && !g.delivered
+        && (hook_gone || g.final_at.is_some_and(|at| at.elapsed() > grace))
+    {
+        g.phase = Phase::Terminal;
+        g.decision = None;
+        g.final_at = Some(Instant::now());
+        sh.cv.notify_all();
     }
     if sh.started.elapsed() > MAX_LIFETIME {
         return true;
@@ -707,6 +755,8 @@ pub fn run_server(html: &Path, state_path: &Path) -> i32 {
             phase: Phase::Checking,
             decision: None,
             version: 1,
+            delivered: false,
+            hook_pid: None,
             last_wait: now,
             last_seen: now,
             last_page: None,
@@ -910,17 +960,6 @@ mod tests {
         assert_eq!(a.action, Action::Approve);
         assert_eq!(a.mode.as_deref(), Some("acceptEdits"));
         assert_eq!(a.message, None);
-        // モードの省略・空は、`setMode` を返さない(Plan に入る前のモードに戻る)。`default` とは別。
-        assert_eq!(
-            Decision::parse(br#"{"action":"approve"}"#).unwrap().mode,
-            None
-        );
-        assert_eq!(
-            Decision::parse(br#"{"action":"approve","mode":""}"#)
-                .unwrap()
-                .mode,
-            None
-        );
         assert_eq!(
             Decision::parse(br#"{"action":"approve","mode":"default"}"#)
                 .unwrap()
@@ -949,6 +988,10 @@ mod tests {
             &b"not json"[..],
             br#"{}"#,
             br#"{"action":"nope"}"#,
+            // 承認は、モードを必ず持つ(省略・空は、開始のモード次第で結果が変わるので受けない。ADR-1794 Amendment 3)。
+            br#"{"action":"approve"}"#,
+            br#"{"action":"approve","mode":""}"#,
+            br#"{"action":"approve","mode":null}"#,
             // 実測していないモードは、送れない(閉語彙。ADR-1794 D4)。
             br#"{"action":"approve","mode":"bypassPermissions"}"#,
             br#"{"action":"approve","mode":"plan"}"#,
@@ -1008,6 +1051,16 @@ mod tests {
         assert!(p.exists());
         remove_own_state(&p, &t);
         assert!(!p.exists());
+    }
+
+    #[test]
+    fn pid_alive_sees_a_running_process_and_a_reaped_one() {
+        assert!(pid_alive(std::process::id()));
+        // 終わって回収したプロセスは、いない(端末で先に決められて止められた hook と同じ)。
+        let mut child = Command::new("true").spawn().unwrap();
+        let pid = child.id();
+        child.wait().unwrap();
+        assert!(!pid_alive(pid));
     }
 
     #[test]
