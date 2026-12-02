@@ -139,16 +139,17 @@ SessionEnd で何かを起票させる案は、ドキュメント上の制約で
   `~` 更新日時が変わった、気づきは再発の回数の変化。open な PR は `PR #N` つきで、増減と、更新日時か変えるファイルの変化)。
   `--touches` は、計画が触るファイルかディレクトリ(`docs/agents/` のように、その下のすべてに当たる。繰り返せる)で、それを変える
   open な PR を `! PR #N …が、計画の触るファイルを変える: <ファイル>` の行で出す。別のセッションが、計画の根拠にした文書を書き換える
-  PR を出していても、Issue の更新日時にも default branch の先頭にも現れない(まだ入っていない)ので、その見落としを防ぐ。差分がなければ
-  `no changes`(終了コード 0)、あれば差分の行(1)、取得の失敗・`--touches` の値がないのは 2。保存した結果は書き換えない
+  PR を出していても、Issue の更新日時にも default branch の先頭にも現れない(まだ入っていない)ため、その見落としを防ぐ。差分がなければ
+  `no changes`(終了コード 0)、あれば差分の行(1)、取得の失敗や `--touches` の値がない場合は 2。保存した結果は書き換えない
   (`prs.json` がない保存では、PR の増減は出さず、重なりだけを見る)。`--adjudication-items <dir> [--classify <file>] [--rec <file>] [--label L]` は、保存した 2 つの JSON から、
-  裁定ページの入力(`<dir>/items.json`。`reference/verdict-page/` の `build.sh --data` に渡す)を作る。推奨・根拠は、
+  裁定ページの入力(`<dir>/items.json`。`verdict-view <dir>/items.json` を背景で単体起動して、手元の専用ウィンドウに出す。
+  Artifact に出す回は、`reference/verdict-page/` の `build.sh --data` に渡す。ADR-1818)を作る。推奨・根拠は、
   `--classify`(在庫の分類。項目の id → `{disposition, automatable?, bundle?, why?, when?}`)か、`--rec`(項目の id →
   `{rec_option, rec, why, when}` を直接)で渡す。`--classify` の処分は閉じた語彙で、`implement`(`automatable: true` は
   `do-agent`、`false` は `do-me`)・`drop`・`later`・`other` が、裁定ページの `task` の選択肢(`options.json`)の id に
   写る(`crates/issue-inbox/src/collect.rs` の `recs_from_classification`)。語彙の外の処分と、`automatable` のない
-  `implement` は、`other` に黙って落とさず誤りにする(終了コード 1、`items.json` は書かない)。両方を渡すと、同じ id では
-  `--rec` が勝つ(分類から作った推奨を、項目ごとに手で直せる)。
+  `implement` は、`other` に黙って落とさずエラーにする(終了コード 1、`items.json` は書かない)。両方を渡すと、同じ id では
+  `--rec` が勝つ(分類から作った推奨を、項目ごとに手動で直せる)。
 - `--list-lapsed [--repo R] [--json]` — 状態が `lapsed`(`open` の放置が失効した)の気づきを、`--list-open` と同じ形・同じ並びで
   出す。`/my-cleanup` は `--list-open` だけを集めるので、失効したものは、ここで見て、`--set-status` で `fixed`・`dropped` に進める
   (再発すれば `--add` が `open` に戻す)。`lapsed` は vault にだけある状態で、jsonl の機体では何も出ない。

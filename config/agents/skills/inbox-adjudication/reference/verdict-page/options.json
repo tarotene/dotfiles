@@ -558,6 +558,49 @@
           "agent": "次の机で指示を読み、そのとおりに動く。分からなければ聞く"
         }
       ]
+    },
+    "choice": {
+      "pane": "選ぶ",
+      "answer": true,
+      "gtd_required": [
+        "answer",
+        "defer"
+      ],
+      "options": [
+        {
+          "id": "adopt",
+          "verdict": "decide",
+          "owner": "me",
+          "gtd": "answer",
+          "label": "採用する",
+          "you": "なし(選ぶだけ)",
+          "agent": "次の机で選びを読み、そのとおりに進める"
+        },
+        {
+          "id": "skip",
+          "verdict": "pass",
+          "gtd": "answer",
+          "label": "採用しない",
+          "you": "なし(選ぶだけ)",
+          "agent": "次の机で選びを読み、そのとおりに進める"
+        },
+        {
+          "id": "later",
+          "verdict": "later",
+          "gtd": "defer",
+          "label": "あとで",
+          "you": "なし",
+          "agent": "何も記録しない。答えが必要なあいだ、次の机でもう一度出す"
+        },
+        {
+          "id": "other",
+          "verdict": "other",
+          "gtd": "delegate",
+          "label": "その他",
+          "you": "下の欄に、答えと理由を書く",
+          "agent": "次の机で記入欄を読み、そのとおりに記録・進める。分からなければ聞く"
+        }
+      ]
     }
   }
 }

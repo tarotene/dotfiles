@@ -387,10 +387,11 @@ description・topics・settings フィールド・ファイルツリー・open I
 
 ## 4. 一括レビュー表と GO 確認(1 回だけ)
 
-drifted な組全体を、chat 本文の表ではなく **`Artifact` ツールで HTML
-として** 提示する(`artifact-design` スキルに従う)。ファイル名は
-`github-audit-triage-review.html` のようにスキル名をプレフィックスにし、
-セッション内で最初に一度だけ publish する。表の列は:
+drifted な組全体を、chat 本文の表ではなく、**裁定ページ(`inbox-adjudication` の `kind: choice`)として**
+提示する。リポジトリ×ドメインの組を 1 項目にし(`items.json`。`key` は `none:<リポジトリ>-<ドメイン>/<連番>` の形に符号化、`title` は
+「<repo> の <domain>」、`why` に提案内容の要約、`choices` は GO・修正・除外・exempt の 4 つ。GO と修正は `decide`、除外と exempt は `pass`)、
+`verdict-view <items.json>` をバックグラウンドで単体起動して、本人に 1 件ずつ選んでもらう(PC。ADR-1818)。確定終了の通知で再開する。
+iPhone で見る回だけ、同じページを `Artifact` に出す。表の列に当たる内容は以下のとおり:
 
 | repo | domain | 提案内容の要約 | 処分案 |
 |---|---|---|---|
@@ -405,10 +406,10 @@ charters ドメインは「起草した purpose 文 / Scope 要約 / judging que
 exempt** を返す。確認はこの 1 回だけで、GO 後は項目ごとに止まらない
 (`my-cleanup` と同じ「一括 triage → GO 1 回 → 一括処理」の型)。
 
-review artifact は **GO 待ちの間も GO 後も編集しない** — 承認時点の
-スナップショットとして凍結する。GO 後に判明した訂正・実際の適用結果は
-§6 の作業記録 artifact(別ファイル・別 URL)に書く。同一ファイルを
-上書きすると、GO を出した時点で何を承認したかという決定記録が消える。
+review の裁定ページ(`verdict-view` の回の置き場の `items.json`・`verdicts/`。Artifact に出した回は、その Artifact)は
+**GO 待ちの間も GO 後も編集しない** — 承認時点のスナップショットとして凍結する。GO 後に判明した訂正や実際の適用結果は
+§6 の作業記録 artifact(別ファイル・別 URL)に書く。同じ回を開き直して上書きすると、GO を出した時点で何を承認したかという
+決定記録が消える(開き直すときは、新しい `--run` の鍵にする)。
 
 ## 5. Issue 棚卸し(charters ドメインで GO が出たリポジトリのみ)
 

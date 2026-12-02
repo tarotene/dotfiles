@@ -133,6 +133,20 @@ Gmail の外の媒体(LinkedIn・LAPRAS・Findy)の返信は、下書きをこ�
 - 形式を 7 から 8 に上げた(`items.schema.json` の `const`、`fixtures/` の入力、`crates/issue-inbox/src/collect.rs` の `FORMAT_VERSION`。公開する Artifact の `label` は、
   次の公開で `形式 v8` にする)。
 
+### 選択肢を項目が持つ判断(`choice`。形式 9)
+
+監査の一括レビュー(GO・修正・除外・exempt)、代行送信の確認(送る・直す)、その場の候補の採否では、毎回その場で HTML を書いていた(型の要件の検査を受けない)。
+同じ入力表(`items.json`)の項目とし、**項目が選択肢を持つ**型を、閉じた kind `choice` として追加した。保存先の形式(`verdicts.schema.json`)は変更しない(`fact`・`report`・`sender` と同じ型)。
+
+- 項目の `choices`(2〜5 個。省略時は、既定の `adopt`=採用する・`skip`=採用しない)が、内容の選択肢になる。各選択肢は `id`・`label`・`verdict`(`decide` か `pass`)・
+  `you`・`agent`(押した後の分担)を持つ。`decide` は本人が選んだ答え(`owner` は `me`)、`pass` は見送る答え。
+- 「あとで」(`later`)と 「その他」(`other`)は、どの項目にも自動で付く(`choices` には書けない。`later`・`other` の id も使えない)。
+- 選択した選択肢は、保存先の `option` の id になる。`choice` の `decide`・`pass` は、やる・やらないではなく答え(`options.json` の `answer: true`)。読む側は、`option` の id を
+  項目の `choices` と突き合わせて読む(`verdict` だけで裁定済みと判断しない)。
+- `rec_option` は、`choices` の id(または既定の `adopt`・`skip`)・`later`・`other` のいずれか。`build.sh` が検査する。
+- 鍵の媒体には `none` を使う。全文や宛先は、`why`(改行はそのまま表示される)と `from` に書く。
+- 形式を 8 から 9 に上げた(`items.schema.json` の `const`、`fixtures/` の入力、`crates/issue-inbox/src/collect.rs` の `FORMAT_VERSION`)。
+
 ## キー入力の仕様(挙動の正本。2026-11-23。縦 1 枚に合わせて 2026-12-02 に改めた)
 
 読まないと操作できない仕様にはしない。キー入力を受け付けないときは、その理由を画面上部の決定状態の行(`#statusbar`)に表示する。受け付けているときは、現在押せるキーが各ボタンに表示されているため、

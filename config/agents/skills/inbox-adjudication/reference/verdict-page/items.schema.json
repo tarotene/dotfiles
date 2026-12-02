@@ -12,7 +12,7 @@
   "properties": {
     "format_version": {
       "description": "ページ形式の版。テンプレートと verdicts.schema.json が実装している版と一致していること。",
-      "const": 8
+      "const": 9
     },
     "run_label": {
       "description": "その回の呼び名。ページの冒頭に「<run_label>の一括処理」と出る。",
@@ -108,7 +108,7 @@
           "$ref": "#/$defs/key"
         },
         "kind": {
-          "description": "項目の種類。reply=返信を出す、notice=通知を確かめる(サインイン・漏えいの案内など)、task=期限のある作業、fact=事実の確認(本人しか知らない事実を、はい・いいえで答える。title は「はい」が答えとして読める問いの形に書く)、report=本人の手作業が済んだかの報告(済んだ・やめた・まだ)。fact・report は、メールの項目でなくてもよく、鍵の媒体は none を使う。同じ種類の項目は 1 つの枠(pane)にまとまり、押せる選択肢(ボタンの語、verdict、owner、押した後の分担)は options.json の、この種類の表から決まる。 sender=差出人の扱い(規則のない差出人を、受信箱に残す・読み物にする・既読で保管・捨てる、のどれにするか。選択肢の答えは option の id で表し、保存先の形は変わらない。鍵の媒体は none を使う)。",
+          "description": "項目の種類。reply=返信を出す、notice=通知を確かめる(サインイン・漏えいの案内など)、task=期限のある作業、fact=事実の確認(本人しか知らない事実を、はい・いいえで答える。title は「はい」が答えとして読める問いの形に書く)、report=本人の手作業が済んだかの報告(済んだ・やめた・まだ)。fact・report は、メールの項目でなくてもよく、鍵の媒体は none を使う。同じ種類の項目は 1 つの枠(pane)にまとまり、押せる選択肢(ボタンの語、verdict、owner、押した後の分担)は options.json の、この種類の表から決まる。 sender=差出人の扱い(規則のない差出人を、受信箱に残す・読み物にする・既読で保管・捨てる、のどれにするか。選択肢の答えは option の id で表し、保存先の形は変わらない。鍵の媒体は none を使う)。 choice=選択肢を項目が持つ判断(監査の一括レビューの GO・修正・除外、代行送信の確認の承認・差し戻し、その場の候補の採否など、毎回その場で HTML を書いていた裁定。選ぶのは「答え」で、decide・pass は、やる・やらないではなく選んだ答えを表す。選択肢は、項目の choices で与える(省くと、採用する・採用しないの 2 つ)。保存先の形は変わらず、選んだ選択肢は option の id で表す。鍵の媒体は none を使う)。",
           "enum": [
             "reply",
             "notice",
@@ -120,7 +120,8 @@
             "gh-notice",
             "shelf",
             "exam",
-            "property"
+            "property",
+            "choice"
           ]
         },
         "rev": {
@@ -141,6 +142,53 @@
             "ref": { "type": "string", "minLength": 1 },
             "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
             "text": { "type": "string" }
+          }
+        },
+        "choices": {
+          "description": "kind が choice の項目だけが持つ、内容の選択肢(2〜5 個)。省くと、既定の 2 つ(adopt=採用する・skip=採用しない)。「あとで」(later)と「その他」(other)は、どの項目にも自動で付く(ここに書かない)。decide は、本人が選んだ答え(owner は me)、pass は、見送る答え。選んだ選択肢は、保存先の option の id になる(読む側が、答えとして読む)。",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "label",
+              "verdict",
+              "you",
+              "agent"
+            ],
+            "properties": {
+              "id": {
+                "description": "選択肢の id(項目の中で一意。later・other は使えない)。保存先の option になる。",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]*$"
+              },
+              "label": {
+                "description": "ボタンの語。",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "verdict": {
+                "description": "decide=選んだ(答えとして読む)、pass=見送る。",
+                "enum": [
+                  "decide",
+                  "pass"
+                ]
+              },
+              "you": {
+                "description": "押した後の「あなた」の分担。",
+                "type": "string",
+                "minLength": 1
+              },
+              "agent": {
+                "description": "押した後の「私」の分担。",
+                "type": "string",
+                "minLength": 1
+              }
+            }
           }
         },
         "rec_option": {

@@ -1533,7 +1533,13 @@ function hhmm(iso) { try { const d = new Date(iso); return d.toLocaleString("ja-
 /* @pure:begin — 画面に触れない関数(状態 → 表示・挙動の決め方)。build.sh --selftest が、この区間だけを取り出して、
    「表示するキー」と「実際に効くキー」が一致することを検査する(FORMAT.md「キー入力の仕様」)。DOM・window を参照しない。 */
 const ORDER = ITEMS.map(it => it.id);   // 紙と同じ順の項目 id。画面の順も、キー入力の順も、この 1 つ
-function optsOf(it) { return OPTIONS.kinds[it.kind].options; }
+/* その項目の選択肢。kind が choice で choices を持つ項目は、choices(decide は、本人が選んだ答えなので owner は me)に、自動で付く「あとで」「その他」を足す。 */
+function optsOf(it) {
+  const base = OPTIONS.kinds[it.kind].options;
+  if (it.kind !== "choice" || !it.choices) return base;
+  const mine = it.choices.map(c => ({ id: c.id, verdict: c.verdict, owner: c.verdict === "decide" ? "me" : undefined, label: c.label, you: c.you, agent: c.agent }));
+  return mine.concat(base.filter(o => o.verdict === "later" || o.verdict === "other"));
+}
 /* キー入力の符号。later 以外の選択肢に、options.json の並びの順で a から振る。later は Space(" ")。紙と同じ表から導く(FORMAT.md)。 */
 function codesOf(opts) { const m = {}; let n = 0; for (const o of opts) { m[o.id] = o.verdict === "later" ? " " : String.fromCharCode(97 + n++); } return m; }
 function optionForKey(opts, k) { const m = codesOf(opts); const key = k === " " ? " " : String(k).toLowerCase(); return opts.find(o => m[o.id] === key) || null; }
