@@ -1,0 +1,443 @@
+/* judgment.css — 判断を受ける面(plan-view のプランのページ・裁定ページ)が共有する、画面の枠と部品。
+ *
+ * 設計と根拠: docs/adr/ の「判断を受ける面の共有部品」(ADR-1710 D2 の保留「2 つ目の面が出たら裁定する」を、ここで裁定した)、
+ * docs/agents/plan-view.md、docs/agents/verdict-view.md。
+ *
+ * ============================================================================
+ * 何を持つか
+ * ============================================================================
+ *
+ * 紙の 1 枚(地の上の `--surface`)・上の固定の操作の行(`.judge-tools`)・決定の状態の 1 行(`.judge-decision`)・画面の下の固定の帯
+ * (`.judge-actions`)・要約の格子(`.judge-summary`)・本人の番の枠(`.judge-turn`)・カード(`.judge-card`)・目次(`.judge-toc`)・見出し・
+ * 印刷の土台。持たないもの: プランの本文の要素(表・コード・引用・ハイライト)・設計判断の入力欄・差分・図。それは plan-view.css が持つ。
+ *
+ * ============================================================================
+ * 色と寸法は、共通基準(config/web)の役割を使う
+ * ============================================================================
+ *
+ * このファイルは、config/web/variables.css(原色と役割)と config/web/components.css(ボタン・状態の表示)の後ろ、面ごとの CSS の前に並べる。
+ * 役割(--bg・--surface・--text・--text-muted・--border-subtle・--marker など)だけを参照し、16 進の原色は書かない。例外は印刷
+ * (`@page` と `@media print`。紙は明色に固定する)だけで、`repo-structure-check` の `web_judgment` が検査する。
+ * 明暗は OS の設定に追従するだけで、切り替えの UI は持たない。
+ *
+ * **このファイルに HTML の style 要素の終了タグを書いてはいけない。** ブラウザは style 要素の中では CSS のコメント構文を解釈せず、
+ * その並びを見た時点で要素を閉じる(plan-view.css と同じ。テストが検査する)。
+ */
+
+:root {
+  /* 本文の幅。段落だけは共通基準の --measure(和文で約 40 字)に絞る。表とコードは、この幅まで使う。 */
+  --judge-measure: 52rem;
+}
+
+/* ---------------------------------------------------------------------------
+ * 土台 — 地(--bg)の上に、紙の 1 枚(--surface)として置く
+ * ------------------------------------------------------------------------ */
+
+html {
+  color: var(--text);
+  background-color: var(--bg);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  max-width: var(--judge-measure);
+  margin: var(--space-6) auto;
+  padding: var(--space-6) var(--space-6) var(--space-6);
+  background-color: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-l);
+  /* 組み込みの hyphens/overflow-wrap は英語前提。日本語では不要。 */
+  hyphens: manual;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 600px) {
+  body {
+    margin: 0;
+    padding: var(--space-5) var(--space-4);
+    border-radius: 0;
+    border-width: 0;
+    font-size: 0.9375rem;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 操作(印刷・コピー) — 本文の上に 1 行。紙には刷らない
+ * ------------------------------------------------------------------------ */
+
+.judge-tools {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--surface);
+}
+
+.judge-tools .btn {
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--fs-small);
+}
+
+.judge-tools .status {
+  margin-left: var(--space-2);
+}
+
+/* ---------------------------------------------------------------------------
+ * 構造化した要約(段2) — 冒頭の 1 画面。生成元は crates/plan-view/src/summary.rs
+ * ------------------------------------------------------------------------ */
+
+.judge-hint {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+/* 小さな見出し代わりのラベル。ページの見出し(h1〜h6)は、ページ内の JS が数えるので、生成物には使わない。 */
+.judge-block-title {
+  max-width: none;
+  margin: 0 0 var(--space-2);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-label);
+  letter-spacing: var(--ls-label);
+}
+
+.judge-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+
+.judge-summary dl > div {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+  background-color: var(--bg);
+}
+
+.judge-summary dt {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-label);
+  letter-spacing: var(--ls-label);
+}
+
+.judge-summary dd {
+  margin: 0;
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-tight);
+}
+
+/* 本人の番。検査札のように、太い枠で囲む。 */
+.judge-turn {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border: 2px solid var(--text);
+  border-radius: var(--radius-m);
+}
+
+.judge-turn p,
+.judge-turn li {
+  max-width: none;
+}
+
+.judge-turn p:first-child {
+  margin: var(--space-2) 0;
+  font-weight: var(--fw-label);
+  letter-spacing: var(--ls-label);
+}
+
+.judge-turn ul {
+  margin: var(--space-2) 0;
+}
+
+/* 設計判断のカード。 */
+.judge-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.judge-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+  background-color: var(--surface);
+}
+
+/* pandoc の組み込み CSS は header に `margin-bottom: 4em; text-align: center` を付ける(題名ブロック用)。 */
+.judge-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  text-align: left;
+}
+
+.judge-card-id {
+  font-family: var(--font-mono);
+  font-weight: var(--fw-label);
+  letter-spacing: var(--ls-label);
+}
+
+.judge-badge {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  font-size: var(--fs-small);
+}
+
+/* 色だけでなく、枠と文言(「戻せない: …」)でも伝える。 */
+.judge-badge-warn {
+  border-color: var(--warn);
+  background-color: var(--warn-bg);
+  color: var(--warn);
+  font-weight: var(--fw-strong);
+}
+
+.judge-card-summary {
+  max-width: none;
+  margin: 0;
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-tight);
+}
+
+.judge-card-summary {
+  overflow-wrap: anywhere;
+}
+
+/* 決定の状態の 1 行。固定の操作の行(.judge-tools)の中の、2 行目。ページが手元の待受けにつながっているときだけ、JS が `hidden` を外す
+ * (`[hidden]` は、共通基準の components.css が `display: none !important` で効かせる)。 */
+.judge-decision {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.judge-decision-state {
+  flex: 1 1 100%;
+  max-width: none;
+  margin: 0;
+  padding-left: var(--space-2);
+  border-left: var(--frame) solid var(--border-subtle);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-strong);
+}
+
+/* 決められる(待っている相手がいる)ときは、「いま」の黄色の印と、墨の輪郭(共通基準の「印には輪郭を対にする」)。 */
+.judge-decision[data-phase="awaiting"] .judge-decision-state {
+  border-left-color: var(--marker);
+  outline: 1px solid var(--text);
+}
+
+/* 操作(ボタンと、面ごとの選択)。決められるときだけ、JS が `hidden` を外す。画面の下に固定の帯として出す: 上の固定の操作の行に入れると、
+ * 決められる間じゅう、本文の上に約 260px(幅 390px ではもっと)を取り続けた(2026-12-01 に実 Chrome で測った)。上の行には、状態の 1 行だけが残る。 */
+.judge-actions {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-3);
+  max-height: 45vh;
+  padding: var(--space-2) var(--space-4);
+  overflow-y: auto;
+  border-top: 1px solid var(--text);
+  background-color: var(--surface);
+}
+
+/* 帯が本文の末尾に重ならないよう、帯が出ている間だけ、ページの下に帯の分の余白を足す(JS が `data-judge-actions` を付ける)。 */
+html[data-judge-actions="on"] body {
+  padding-bottom: 9rem;
+}
+
+/* 目次。広い画面(本文の左に余白ができる幅)だけ、左に固定で出す。いまの節に、黄色の印(「いま」の印)を付ける。 */
+.judge-toc {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .judge-toc {
+    display: block;
+    position: fixed;
+    top: var(--space-6);
+    left: var(--space-4);
+    width: 12.5rem;
+    max-height: calc(100vh - 4rem);
+    overflow-y: auto;
+    font-size: var(--fs-small);
+  }
+
+  .judge-toc ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .judge-toc li {
+    max-width: none;
+    margin: 0;
+  }
+
+  .judge-toc a,
+  .judge-toc a:visited {
+    display: block;
+    padding: var(--space-1) var(--space-2);
+    border-left: var(--frame) solid transparent;
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+
+  .judge-toc a[aria-current="location"] {
+    border-left-color: var(--marker);
+    outline: 1px solid var(--text);
+    color: var(--text);
+    font-weight: var(--fw-strong);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 見出し — h1 は太い罫、h2 は細い罫。h3 以下はウェイトとサイズだけで階層を出す
+ * ------------------------------------------------------------------------ */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--text);
+  line-height: var(--lh-tight);
+  font-weight: var(--fw-strong);
+  /* 見出しの直前は広く、直後は狭く。段落との結合を視覚的に示す。 */
+  margin: 2.4em 0 0.8em;
+}
+
+h1 {
+  font-size: var(--fs-h1);
+  margin-top: 0;
+  padding-bottom: 0.4em;
+  border-bottom: 3px solid var(--text);
+}
+
+/* 狭い画面では、題名が 2rem だと 5 行に割れる。h1 の規則より後ろに置く(同じ詳細度では後ろが勝つ)。 */
+@media (max-width: 600px) {
+  h1 {
+    font-size: var(--fs-h2);
+  }
+}
+
+h2 {
+  font-size: var(--fs-h2);
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+h3 {
+  font-size: var(--fs-h3);
+}
+
+h4,
+h5,
+h6 {
+  font-size: var(--fs-body);
+}
+
+/* ---------------------------------------------------------------------------
+ * 印刷 — 紙は明色に固定する(ダークの設定の機体でも、白い紙に黒い字)
+ * ------------------------------------------------------------------------ */
+
+@page {
+  size: A4;
+  margin: 14mm;
+
+  @bottom-center {
+    content: counter(page) " / " counter(pages);
+    font-size: 8pt;
+    color: #555555;
+  }
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  html,
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+
+  body {
+    /* 紙の幅いっぱいで刷る。右の書き込みの余白(本文を 135mm に絞って約 45mm を空ける設計)は、2026-12-02 にやめた
+     * (docs/agents/plan-view.md「印刷」)。 */
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    font-size: 10pt;
+    line-height: 1.65;
+  }
+
+  /* 紙には出さない: 操作の行・固定の帯・目次。 */
+  .judge-tools,
+  .judge-actions,
+  .judge-toc {
+    display: none;
+  }
+
+  /* 項目のない「本人の番」の枠。要約の枠の「本人の番: なし」が同じことを言うので、紙では刷らない。項目のある枠は刷る。 */
+  .judge-turn-empty {
+    display: none;
+  }
+
+  .judge-turn,
+  .judge-summary dl > div {
+    break-inside: avoid;
+    border-color: #999999;
+    background: #ffffff;
+  }
+
+  .judge-turn {
+    border-color: #000000;
+  }
+
+  h1 {
+    font-size: 17pt;
+    border-bottom-color: #000000;
+  }
+
+  h2 {
+    font-size: 13pt;
+    break-after: avoid;
+  }
+
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+}

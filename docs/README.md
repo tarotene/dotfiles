@@ -135,6 +135,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1778](adr/1778-app-surfaces-use-a-component-library.md) — app の面は、既製の部品ライブラリ(Mantine)を npm で入れて使い、選び方の表に `package` の行を足す
 - [ADR-1794](adr/1794-plan-view-browser-approval.md) — プランの承認・差し戻しを、PermissionRequest の hook と手元の待受けで、ブラウザのページから返す
 - [ADR-1818](adr/1818-verdict-view-local-server.md) — 裁定ページの確定は、手元の待受けを持つ背景コマンドの終了で、起動したセッションに戻す
+- [ADR-1819](adr/1819-judgment-surfaces-shared-component.md) — 判断を受ける面の画面の枠と部品は、共有の `config/web/judgment.css` に置く
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)

@@ -243,9 +243,9 @@ fn hook_inline_plan() {
     let label = e.dir.path().file_name().unwrap().to_string_lossy();
     assert!(html.contains(&format!("{label} · ")), "ラベル: {label}");
     // 自前 CSS が skylighting より後ろに入る(順序依存の回帰テスト)。目印は、自前 CSS だけが
-    // 定義する `--plan-measure:`(共通基準の `--measure:` は別物で、順序の目印にならない)。
+    // 定義する `--judge-measure:`(共通基準の `--measure:` は別物で、順序の目印にならない)。
     let hl = line_of(&html, "/* Keyword */").expect("skylighting");
-    let own = line_of(&html, "--plan-measure:").expect("own css");
+    let own = line_of(&html, "--judge-measure:").expect("own css");
     assert!(own > hl, "hl={hl} own={own}");
     // 共通基準(原色と役割・部品)が、skylighting の後ろ、自前 CSS の前に入る(自前 CSS が役割を参照できる)。
     let tokens = line_of(&html, "--ref-white:").expect("web tokens");
@@ -617,7 +617,7 @@ fn cli_script_dir_adjacent_css() {
     assert!(out.status.success(), "{out:?}");
     assert!(fs::read_to_string(&out_html)
         .unwrap()
-        .contains("--plan-measure:"));
+        .contains("--judge-measure:"));
 }
 
 // --- 印刷・コピー(段1) -------------------------------------------------
@@ -718,15 +718,15 @@ fn structured_summary_is_rendered_without_swallowing_the_body() {
     let e = Env::new();
     let html = render_cli(&e, STRUCTURED_PLAN);
     // 要約・本人の番(中身は Markdown として描かれる)・対応表・カード。
-    assert!(html.contains("class=\"plan-summary\""), "要約");
+    assert!(html.contains("class=\"judge-summary\""), "要約");
     assert!(html.contains("<dt>要求</dt><dd>2 件"), "要求の内訳");
     assert!(
-        html.contains("<aside class=\"plan-turn\"")
+        html.contains("<aside class=\"judge-turn\"")
             && html.contains("<code>claude</code> を 1 回抜ける"),
         "本人の番(Markdown の `code` が描かれる)"
     );
     assert!(html.contains("class=\"plan-matrix\""), "対応表");
-    assert!(html.contains("class=\"plan-card\""), "カード");
+    assert!(html.contains("class=\"judge-card\""), "カード");
     assert!(html.contains("軸: 表現不可能"), "軸のバッジ");
     // h1 の直後に空行がなくても、本文の見出しが HTML ブロックに飲み込まれない。
     assert!(html.contains("<h2 id=\"context\">Context</h2>"), "{html}");
@@ -968,8 +968,8 @@ fn stage_chain_is_drawn_in_the_summary() {
     let e = Env::new();
     let html = render_cli(&e, STRUCTURED_PLAN);
     let chain = html.find("class=\"plan-chain\"").expect("段の連鎖");
-    let grid = html.find("class=\"plan-summary\"").unwrap();
-    let turn = html.find("class=\"plan-turn\"").unwrap();
+    let grid = html.find("class=\"judge-summary\"").unwrap();
+    let turn = html.find("class=\"judge-turn\"").unwrap();
     assert!(grid < chain && chain < turn, "要約の枠の次、本人の番の前");
     assert!(html.contains("alt=\"段の連鎖: 段1 → 段2\""));
     // 段が 1 つしかないプランには、連鎖図を出さない。
@@ -1102,7 +1102,7 @@ fn hook_serves_the_page_and_opens_its_url_and_a_newer_version_supersedes_it() {
     )
     .unwrap();
     assert_eq!(c, 200);
-    assert!(body.contains("class=\"plan-approval\""), "承認の枠");
+    assert!(body.contains("class=\"judge-decision\""), "承認の枠");
     assert!(body.contains("data-act=\"approve\"") && body.contains("data-act=\"reject\""));
     assert!(body.contains("古い行"));
     // 状態ファイルは、0600 で、`serve/<session>.json` にある。
@@ -1207,9 +1207,9 @@ fn plain_plan_has_no_summary() {
     let e = Env::new();
     let html = render_cli(&e, "# ただのメモ\n\n本文だけ。\n");
     for needle in [
-        "class=\"plan-summary\"",
-        "class=\"plan-turn\"",
-        "class=\"plan-card\"",
+        "class=\"judge-summary\"",
+        "class=\"judge-turn\"",
+        "class=\"judge-card\"",
         "class=\"plan-matrix\"",
     ] {
         assert!(!html.contains(needle), "{needle}");
@@ -1288,7 +1288,7 @@ fn approval_actions_start_hidden_and_buttons_are_not_pre_disabled() {
     let e = Env::new();
     let html = render_cli(&e, "# t\n");
     assert!(
-        html.contains("<div class=\"plan-approval-actions\" hidden>"),
+        html.contains("<div class=\"judge-actions\" hidden>"),
         "操作は、承認できるまで隠れている"
     );
     // ボタンの開きタグそのもの(ページ内の JS にも `data-act="approve"` の文字があるので、タグの形で探す)。
@@ -1305,27 +1305,38 @@ fn approval_actions_start_hidden_and_buttons_are_not_pre_disabled() {
 }
 
 /// `@media print { … }` の中の規則を、(セレクタ, 宣言)の組にする(コメントを落とし、空白をそろえる。pandoc は、埋め込んだ
-/// CSS を字下げするので、文字列のまま比べると壊れる)。印刷の節は CSS の最後にあり、中に入れ子の規則はない
-/// (`@page` は、その前にある)。
+/// CSS を字下げするので、文字列のまま比べると壊れる)。印刷の節は 2 つある: 共有の `judgment.css`(紙の土台)と、`plan-view.css`
+/// (プランの本文の要素)。どちらも、中に入れ子の規則はない(`@page` は、その前にある)ので、各節を、対応する `}` まで読む。
 fn print_rules(html: &str) -> Vec<(String, String)> {
     const OPEN: &str = "@media print {";
-    let start = html.rfind(OPEN).expect("印刷の規則") + OPEN.len();
-    let end = start + html[start..].find("</style>").expect("style の終わり");
-    let mut css = html[start..end].to_string();
-    while let Some(a) = css.find("/*") {
-        let b = a + css[a..].find("*/").expect("コメントが閉じている") + 2;
-        css.replace_range(a..b, "");
-    }
     let squash = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
     let mut rules = Vec::new();
-    let mut rest = css.as_str();
-    while let Some(open) = rest.find('{') {
-        let Some(close) = rest[open..].find('}') else {
-            break;
-        };
-        rules.push((squash(&rest[..open]), squash(&rest[open + 1..open + close])));
-        rest = &rest[open + close + 1..];
+    let mut from = 0;
+    let mut sections = 0;
+    while let Some(i) = html[from..].find(OPEN) {
+        let start = from + i + OPEN.len();
+        let end = start + html[start..].find("</style>").expect("style の終わり");
+        let mut css = html[start..end].to_string();
+        while let Some(a) = css.find("/*") {
+            let b = a + css[a..].find("*/").expect("コメントが閉じている") + 2;
+            css.replace_range(a..b, "");
+        }
+        let mut rest = css.as_str();
+        while let (Some(open), Some(close)) = (rest.find('{'), rest.find('}')) {
+            if close < open {
+                break; // 印刷の節の終わり。
+            }
+            let close = open + rest[open..].find('}').expect("規則が閉じている");
+            rules.push((squash(&rest[..open]), squash(&rest[open + 1..close])));
+            rest = &rest[close + 1..];
+        }
+        sections += 1;
+        from = start;
     }
+    assert!(
+        sections >= 2,
+        "印刷の節が 2 つ(共有と plan-view)ある: {sections}"
+    );
     rules
 }
 
@@ -1358,7 +1369,7 @@ fn print_layout_rules_for_the_summary_blocks_stay_declared() {
         assert!(in_list(class, "display: none;"), "{class} は紙に出さない");
     }
     // 項目のない「本人の番」の枠も、紙に出さない(要約の枠の「本人の番: なし」が同じことを言う)。
-    assert!(in_list(".plan-turn-empty", "display: none;"));
+    assert!(in_list(".judge-turn-empty", "display: none;"));
     // 紙の幅いっぱいで刷る。右の書き込みの余白(135mm に絞る)は、やめた。段落と箇条書きの幅の上限も外す。
     assert!(body_of("body").contains("max-width: none;"), "{rules:?}");
     assert!(body_of("p, li").contains("max-width: none;"), "{rules:?}");
