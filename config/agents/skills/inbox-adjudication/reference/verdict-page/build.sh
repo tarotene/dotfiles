@@ -278,8 +278,8 @@ const letters = 'abcdefghijklmnopqrstuvwxyz'.split('').concat([' ']);
 for (const it of ITEMS) {
   const cur = ORDER.indexOf(it.id);
   const shownKeys = hintsOf(it).map(h => h.key === 'Space' ? ' ' : h.key);
-  /* 状態 = 画面(step・confirm・done) × 入力先(無し・メモ欄・入力欄)。選択になるのは、1 件の画面で、キーが受付中のときだけ。 */
-  for (const view of ['step', 'confirm', 'done']) for (const target of [null, 'memo', 'field']) {
+  /* 状態 = 画面(step・done) × 入力先(無し・メモ欄・入力欄)。選択になるのは、step(縦 1 枚)で、キーが受付中のときだけ。 */
+  for (const view of ['step', 'done']) for (const target of [null, 'memo', 'field']) {
     const ks = keyState({ focused: true, typing: target, view });
     for (const k of letters) {
       const d = decideKey({ order: ORDER, cur, view }, { key: k, ctrl: false, meta: false, alt: false, target });
@@ -293,26 +293,25 @@ for (const it of ITEMS) {
     }
   }
 }
-/* 画面ごとの、符号以外のキー。確認画面は Backspace だけが最後の件へ戻る。完了画面は、すべて無視する。 */
+/* 画面ごとの、符号以外のキー。完了画面は、すべて無視する。 */
 const E = (key, extra) => Object.assign({ key, ctrl: false, meta: false, alt: false, target: null }, extra || {});
 const dk = (view, e) => decideKey({ order: ORDER, cur: 0, view }, e).act;
-if (dk('confirm', E('Backspace')) !== 'back-to-steps') bad.push('確認画面の Backspace が最後の件へ戻らない');
-if (dk('confirm', E('ArrowRight')) !== 'ignore') bad.push('確認画面の → が効く');
 if (dk('done', E('Backspace')) !== 'ignore') bad.push('完了画面の Backspace が効く');
 if (dk('step', E('Enter', { ctrl: true })) !== 'confirm') bad.push('Ctrl+Enter が確認・確定に行かない');
 if (dk('step', E('Backspace')) !== 'prev' || dk('step', E('ArrowLeft')) !== 'prev') bad.push('Backspace・← が前へでない');
-if (dk('step', E('ArrowRight')) !== 'next') bad.push('→ が次へでない');
+if (dk('step', E('ArrowRight')) !== 'next' || dk('step', E('j')) !== 'next') bad.push('→・j が次へでない');
+if (dk('step', E('k')) !== 'prev') bad.push('k が前へでない');
+if (dk('done', E('Enter', { ctrl: true })) !== 'confirm') bad.push('完了画面でも Ctrl+Enter は confirm を返す(画面の側が、done では何もしない)');
 if (dk('step', E('a', { ctrl: true })) !== 'ignore') bad.push('Ctrl+a が効く');
 if (dk('step', E('Escape', { target: 'memo' })) !== 'esc-memo') bad.push('メモ欄の Esc が次へ進まない');
 if (dk('step', E('a', { target: 'memo' })) !== 'ignore') bad.push('メモ欄の中の a が選択になる');
 if (keyState({ focused: false, typing: null, view: 'step' }).on) bad.push('フォーカスがないのに、キーが受付中と表示される');
 if (keyState({ focused: true, typing: null, view: 'done' }).on) bad.push('完了画面で、キーが受付中と表示される');
-/* 選んだあとの行き先: 途中は次の件、最後の件と、確認画面から直しに来たあとは、確認画面。 */
+/* 選んだあとの行き先: 途中は次の件。最後の件は、そのまま(確定の帯が、いつも画面の下に出ている)。 */
 for (let c = 0; c < ORDER.length; c++) {
-  const a = advance({ cur: c, n: ORDER.length, fromConfirm: false }), b = advance({ cur: c, n: ORDER.length, fromConfirm: true });
-  if (c < ORDER.length - 1 && !(a.view === 'step' && a.cur === c + 1)) bad.push('行き先: ' + c + ' の次が、次の件でない');
-  if (c === ORDER.length - 1 && a.view !== 'confirm') bad.push('行き先: 最後の件の次が、確認画面でない');
-  if (b.view !== 'confirm') bad.push('行き先: 直したあとが、確認画面でない');
+  const a = advance({ cur: c, n: ORDER.length });
+  if (c < ORDER.length - 1 && !(a.view === 'step' && a.cur === c + 1 && !a.last)) bad.push('行き先: ' + c + ' の次が、次の件でない');
+  if (c === ORDER.length - 1 && !(a.view === 'step' && a.cur === c && a.last)) bad.push('行き先: 最後の件が、そのままでない');
 }
 for (let n = 0; n < 60; n++) {
   for (const it of ITEMS) {
@@ -337,7 +336,9 @@ EOF
   confirm_body=$(sed -n '/^function confirmAll()/,/^}/p' "$TEMPLATE")
   if grep -qF 'window.pageBehavior.confirmer(' "$TEMPLATE" && grep -qF 'confirmUi().c.check();' "$TEMPLATE" && grep -qF 'confirmUi().c.send();' <<<"$confirm_body" && ! grep -qF 'await' <<<"$confirm_body"; then ok "テンプレート: 確定の合図は、共有の confirmer で、確認画面で可否を出し、確定の操作と同じ tick で送る"; else ng "テンプレート: 確定の合図が confirmer を通っていない、確認画面で可否を出していない、または confirmAll の中に await がある"; fi
   # 画面の構造の宣言(ステップ型)。語彙と軸の整合は repo-structure-check の web_structures が、描画との一致は visual_diff.py audit の F10 が見る(ここでは、宣言が在ることだけを見る)。
-  if grep -qF '<meta name="page-structure" content="step">' "$TEMPLATE" && grep -qF '<meta name="page-axes" content="' "$TEMPLATE"; then ok "テンプレート: 画面の構造(step)と、課題の性質の軸が宣言されている"; else ng "テンプレート: 画面の構造の宣言(page-structure・page-axes)がない"; fi
+  if grep -qF '<meta name="page-structure" content="single-column">' "$TEMPLATE" && grep -qF '<meta name="page-structure-deviation" content="' "$TEMPLATE" && grep -qF '<meta name="page-axes" content="' "$TEMPLATE"; then ok "テンプレート: 画面の構造(single-column)と、step から外れる理由と、課題の性質の軸が宣言されている"; else ng "テンプレート: 画面の構造の宣言(page-structure・page-structure-deviation・page-axes)がない"; fi
+  # 判断を受ける面の共有部品(judgment.css)を、固定の区間で取り込み、2 つの経路(手元の待受けと Artifact)の保存と確定の先を持つ(FORMAT.md「2 つの経路」)。
+  if grep -qF '/* design-pin:begin judgment.css */' "$TEMPLATE" && grep -qF 'class="judge-tools"' "$TEMPLATE" && grep -qF 'class="judge-actions"' "$TEMPLATE" && grep -qF 'name="verdict-transport"' "$TEMPLATE" && grep -qF 'post("save"' "$TEMPLATE" && grep -qF 'post("confirm"' "$TEMPLATE"; then ok "テンプレート: 共有の judgment.css の上の縦 1 枚で、手元の経路(/save・/confirm)を持つ"; else ng "テンプレート: judgment.css の固定の区間・judge- の部品・手元の経路のどれかがない"; fi
   if grep -qF 'gEdited' "$TEMPLATE"; then ok "テンプレート: 古いフィードバックを回答に含めない"; else ng "テンプレート: 古いフィードバックを回答に含める"; fi
 
   # 5. 選択肢の正本(options.json)が、画面・保存先の形・項目の kind と食い違わないこと
