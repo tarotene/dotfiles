@@ -116,3 +116,25 @@
 - `uv run --script config/agents/skills/pr-description/scripts/visual_diff.py audit --spec config/agents/skills/inbox-adjudication/reference/verdict-page/visual/visual.toml`: 違反 0 件、通った検査 11 件(C1・C12・C16・C17・C2・C3・C4・C9・F1・F2・F4)。状態は、初期・選択して保存が成功・失敗・確認画面・完了画面。
 - 11 種の項目を同じ幅で並べた実測(2026-11-25、Chromium): D2 のとおり。
 - `bash .github/actions/design-pin/check.sh`(`design-pin.toml` の 3 つの区間が、正本の sha256 と一致する)。
+
+## Amendment 1(2026-12-02): D1・D2 を覆し、画面の構造を縦 1 枚に戻す。共有の見た目(judgment.css)の上に置く
+
+依頼「いわゆる裁定ページ、全部 Plan モードのあのページと同じ機能・デザインにしたい」を受けた。本人は、画面構成も縦 1 枚に揃えると回答した(2026-12-02)。
+
+- **D1 を覆す**: ステップ型(1 件 1 画面)から縦 1 枚(`single-column`)に戻す。全件のカードを 1 列に並べ、画面上部に固定の操作行、下部に固定の確定バーを配置する(`plan-view` と同じ構成)。D1 が縦 1 枚を退けた理由は、幅 390px で固定バーが画面の約 3 分の 1 を占め、1 件に表示できる情報量が削られるためであった。縦 1 枚ではページ全体が縦スクロールするため、1 件の情報量は削らない(根拠は折りたたまず全文を表示する)。固定バーは 1 行(幅 390px では 2 行)とし、カードの表示位置を動かさない。実機(iPhone の Safari)での確認は未了のため、確認台帳(#1709)に起票する。
+- **D2 の保留を裁定する**: 画面の枠・固定の帯・状態の 1 行の規則は、使う面が 2 つ(`plan-view` と裁定ページ)になったため、共有の `config/web/judgment.css` に置く(ADR-1819)。D2 の「選択肢の固定の格子」はこの面に固有なので雛形に残す(2 列、40rem 以上で 3 列)。「あとで」「その他」を下の同じ 2 マスに置く規則も残す。
+- **D2 の状態行は、決定状態の 1 行(`.judge-decision`)に写す**: 普段は直前の結果のみを表示する。キーが停止したときだけ理由を表示する。受付中は、共有の「いま」の黄色い印を付ける。
+- **D3(「戻る」「次へ」配置の例外)は廃止する**: 縦 1 枚の固定バーに「前の件」「次の件」「確定」を配置する。
+- **キー操作**: 記号キー(a・b…)で選択して次のカードへ進む(最後のカードはそのまま留まる)。j・k(および ←・→・Backspace)で件を移動する。Ctrl+Enter で確定する。確認画面は廃止する(全件が画面内にあり、固定バーに件数が表示されるため)。
+- **2 つの保存経路**: 保存および確定の宛先を 2 系統とする。ローカルの待受側(`<meta name="verdict-transport" content="local">` がある場合。`/save`・`/docs`・`/confirm`。ADR-1818)と、Artifact 側(現行の `db`・`confirmer`。ADR-1763)。保存する文書の形式は同一とする。
+- **維持する決定事項**: D4(「その他」の記号は固定しない)、D5(ショートカットは共通の `keyguard` を使用し、保存表示は `saver` を取り込まない)、D6(正本区間の pin。`judgment.css` の区間を追加し、`variables.css`・`components.css`・`behavior.js` を現行の正本に引き上げた)、D7(縦 1 枚の機能は維持する。確認画面の一覧は全カードの表示に戻した)。
+- **ADR-1723 D4 の「他の面は、取り込むまで見た目が変わらない」**: 正本を現行に上げたため、この面の見た目が「機体のマーキング」に変わる。主色の teal は、4 つの上書きに残す。
+
+軸: 検出のみ — 構造の選択は、本人が見て選んだ記録に委ねる(`page-structure-deviation` に理由を宣言)。
+
+### 執行点
+
+- `config/agents/skills/inbox-adjudication/reference/verdict-page/template.html`
+- `config/agents/skills/inbox-adjudication/reference/verdict-page/build.sh`
+- `design-pin.toml`
+- `crates/repo-structure-check/src/web_judgment.rs`

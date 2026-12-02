@@ -9,7 +9,8 @@
 //! - `--marker` は `--text` の輪郭と対にする(安全黄は単独で 3:1 に届かない。`web_components` と同じ規則)。
 //! - 必須の部品(`.judge-tools`・`.judge-decision`・`.judge-actions`・`.judge-summary`・`.judge-turn`・`.judge-card`・`.judge-toc`)がある。
 //! - `@media (prefers-color-scheme)` を書かない(明暗は変数の側が持つ)。
-//! - 取り込む面は、これを読み込む: plan-view は `include_str!` で埋め込む(`crates/plan-view/src/lib.rs`)。
+//! - 取り込む面は、これを読み込む: plan-view は `include_str!` で埋め込み(`crates/plan-view/src/lib.rs`)、裁定ページの雛形は固定の区間で複写する
+//!   (`design-pin:begin judgment.css`。複写の一致は CI の `design-pin` が見る)。
 
 use std::collections::BTreeSet;
 use std::fs;

@@ -92,3 +92,18 @@
 
 - `uv run --script config/web/behavior_selftest.py`(Chromium が要る): 46 件が成功する(うち `confirmer` は、使えるかの確定前の表示、操作直後の `anchorFor`、使えないときは送らない、失敗と再送、4 KiB 超、イベント)。実行したブラウザは Playwright の固定の版と別の版(1234。固定は 1243)なので、固定の版では未確認。
 - `cargo test -p repo-structure-check`: 公開する名前が 4 つで、見本が 4 つとも呼ぶ。
+
+## Amendment 1(2026-12-02): 手元の経路を足す。F11 は、2 つの経路のどちらでも満たす
+
+裁定ページは、保存と確定の先を 2 つ持つ(ADR-1710 Amendment 1)。D1(確定の合図を Artifact のコメントで送る)は、Artifact 経路の規則として残る。ローカル経路では、`verdict-view`(バックグラウンドコマンド)が確定を受けて終了し、その終了が起動元セッションへの合図になる(ADR-1818)。
+
+- **D4 の F11 の読み方**: 「確定は、待っているセッションを起こす合図を送る」は、Artifact 経路では `pageBehavior.confirmer`、ローカル経路では `/confirm` が満たす。「送信可否を確定前に表示する(固定バナーの注記)」「送信できないときは理由と代替手順を示す」「失敗時には再送操作を表示する」は、Artifact 経路にのみ該当する。ローカル経路では、`/confirm` が失敗したときに「確定できませんでした(理由)。もう一度押してください」を決定状態の行に表示する。
+- **D3 は変わらない**: 確定処理は、保存先に何も書き込まない。ローカル経路でも、保存先(`~/.local/state/claude/verdict-view/<鍵>/`)の形式は `verdicts.schema.json` と同じである。
+- **「ページからローカルの受信口へ送る」案を見送った記述(Alternatives)は、定性的な判断に基づいていた**。ローカル経路では、その案を実測して採用した(ADR-1818 の Verification)。
+
+軸: 表現不可能 — 確定の通知先が、ローカル経路では待機プロセス自身になる。
+
+### 執行点
+
+- `config/agents/skills/inbox-adjudication/reference/verdict-page/template.html`
+- `crates/verdict-view/src/lib.rs`

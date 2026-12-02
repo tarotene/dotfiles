@@ -16,33 +16,29 @@ clock = "2026-01-01T09:00:00+09:00"
 [[page.state]]
 name = "initial"
 
-# 1 件目の選択肢を押すと、2 件目へ進む。Backspace(前へ)で 1 件目へ戻ると、保存の表示が見える。
+# 1 件目の選択肢を押すと、2 件目へ進む(縦 1 枚で、現在のカードが次へ動く)。Backspace(前へ)で 1 件目へ戻ると、保存の表示が見える。
 [[page.state]]
 name = "chosen-saved"
-steps = [ { click = "[id^='b-a1-']" }, { wait = 300 }, { press = "Backspace" }, { wait = 100 } ]
+steps = [ { click = "[id^='b-a1-']" }, { wait = 300 }, { press = "Backspace" }, { wait = 200 } ]
 
 [[page.state]]
 name = "chosen-failed"
 globals = { mode = "fail" }
-steps = [ { click = "[id^='b-a1-']" }, { wait = 300 }, { press = "Backspace" }, { wait = 100 } ]
+steps = [ { click = "[id^='b-a1-']" }, { wait = 300 }, { press = "Backspace" }, { wait = 200 } ]
 
-# Ctrl+Enter で確認画面、もう 1 回で完了画面(確定)。
-[[page.state]]
-name = "confirm"
-steps = [ { press = "Control+Enter" }, { wait = 200 } ]
-
-[[page.state]]
-name = "done"
-steps = [ { press = "Control+Enter" }, { wait = 200 }, { press = "Control+Enter" }, { wait = 200 } ]
-
-# 確定の合図(F11): 待っているセッションが無いとき、確認画面で理由と代わりの手順を出す。
+# 確定の合図(F11): 待っているセッションが無いとき、画面の下の帯に、理由と代わりの手順を、確定の前から出す。
 [[page.state]]
 name = "confirm-unavailable"
 globals = { comments = "no_session" }
-steps = [ { press = "Control+Enter" }, { wait = 200 } ]
+steps = [ { wait = 300 } ]
 
-# 送れると言って、送ると失敗するとき、完了画面に失敗の文と再送の操作を出す。
+# Ctrl+Enter で確定(完了)。上に結果の文が出て、操作は止まる。
+[[page.state]]
+name = "done"
+steps = [ { press = "Control+Enter" }, { wait = 300 } ]
+
+# 送れると言って、送ると失敗するとき、帯の表示に失敗の文と再送の操作を出す。
 [[page.state]]
 name = "done-send-failed"
 globals = { comments = "fail" }
-steps = [ { press = "Control+Enter" }, { wait = 200 }, { press = "Control+Enter" }, { wait = 200 } ]
+steps = [ { press = "Control+Enter" }, { wait = 300 } ]
