@@ -134,6 +134,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1763](adr/1763-confirm-resume-trigger.md) — 裁定ページの確定を、待っているセッションの再開の合図にする(共有部品 `confirmer`)
 - [ADR-1778](adr/1778-app-surfaces-use-a-component-library.md) — app の面は、既製の部品ライブラリ(Mantine)を npm で入れて使い、選び方の表に `package` の行を足す
 - [ADR-1794](adr/1794-plan-view-browser-approval.md) — プランの承認・差し戻しを、PermissionRequest の hook と手元の待受けで、ブラウザのページから返す
+- [ADR-0000](adr/0000-verdict-view-local-server.md) — 裁定ページの確定は、手元の待受けを持つ背景コマンドの終了で、起動したセッションに戻す
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)
@@ -273,6 +274,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [`agents/tracking-issue.md`](agents/tracking-issue.md) — tracking-issue スキル
 - [`agents/venue-search.md`](agents/venue-search.md) — venue-search — 会場探しの判断知識と URL 生成
 - [`agents/verdict-escalate.md`](agents/verdict-escalate.md) — verdict-escalate — 判定レッジャーの deny/ask を集約し、人間の GO 後に開発元へフィードバックする
+- [`agents/verdict-view.md`](agents/verdict-view.md) — verdict-view — 裁定ページを手元の待受けで配り、確定を待つ
 - [`agents/visual-diff.md`](agents/visual-diff.md) — visual-diff — 見た目の Before | After | Diff を、固定の撮り方で撮り、本人に見せる
 - [`agents/worklog.md`](agents/worklog.md) — worklog — 粒度の小さい作業ログを、vault の当日ノートに 1 行ずつ書く
 - [`agents/worktree-base-sync.md`](agents/worktree-base-sync.md) — pristine worktree の自動 fast-forward — herdr Workspace Fork の鮮度問題
