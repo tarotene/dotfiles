@@ -1,6 +1,6 @@
 # resume-prompt-gate — 最終報告に再開用プロンプトがあるかを、Stop で検査する
 
-決定の記録: `docs/adr/1761-resume-prompt-at-session-end.md`(仮番号。PR 作成後に改番)
+決定の記録: `docs/adr/1761-resume-prompt-at-session-end.md`
 実装: `crates/resume-prompt-gate`(lib)。`session-wrapup stop`(`crates/session-wrapup/src/lib.rs`)が、振り返りの判定の後に呼ぶ。
 
 最終報告で「あなたの番」が「ありません」のとき、報告の末尾に、仕切り直したセッションに貼る再開用プロンプトが
