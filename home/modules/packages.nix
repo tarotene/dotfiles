@@ -306,6 +306,13 @@
     # Same marker-file/env-var indirection as the two above. docs/agents/my-desk.md
     # has the design.
     "desk-hub"
+    # cloudflare-hub / gcp-hub: resolve the two infrastructure repositories (the one that
+    # declares the Cloudflare account and the one that declares the Google Cloud projects)
+    # for the personal-site-launch skill. Same marker-file/env-var indirection as the hubs
+    # above; the repositories' names are never written here (ADR-0034).
+    # docs/agents/personal-site-launch.md has the design.
+    "cloudflare-hub"
+    "gcp-hub"
     # desk-github-gate: the my-desk step-3a gate (ADR-523, #1575) — succeeds, printing
     # the notification tool's scope report, only when this machine's identity and the
     # tool's [github] side agree and its cache is current. The tool's name is never

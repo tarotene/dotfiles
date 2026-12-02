@@ -60,6 +60,29 @@ pub const PERFORMANCE_HUB: Hub = Hub {
     repo_placeholder: "/path/to/performance-repo",
 };
 
+/// Cloudflare のアカウントを OpenTofu で宣言する private リポジトリ(`personal-site-launch` skill が、
+/// サイトの一覧への 1 行の追加と、`bootstrap/` の適用を案内する先)。リポジトリの名前は公開ソースに
+/// 書かない(ADR-0034)ので、機体ごとの目印で指す。存在確認は、リポジトリ直下の README。
+pub const CLOUDFLARE_HUB: Hub = Hub {
+    name: "cloudflare-hub",
+    env_var: "CLOUDFLARE_HUB",
+    marker_name: "cloudflare-hub",
+    readme_rel: "README.md",
+    unset_msg: "Cloudflare を宣言するリポジトリが未設定です。次のいずれかで設定してください:",
+    repo_placeholder: "/path/to/cloudflare-infra-repo",
+};
+
+/// Google Cloud のプロジェクトを OpenTofu で宣言する private リポジトリ(サイトのリポジトリの数値 ID を
+/// 許可リストに 1 行足す先。`personal-site-launch` skill)。名前は公開ソースに書かない(ADR-0034)。
+pub const GCP_HUB: Hub = Hub {
+    name: "gcp-hub",
+    env_var: "GCP_HUB",
+    marker_name: "gcp-hub",
+    readme_rel: "README.md",
+    unset_msg: "Google Cloud を宣言するリポジトリが未設定です。次のいずれかで設定してください:",
+    repo_placeholder: "/path/to/gcp-infra-repo",
+};
+
 /// 机の正本の、ハブの中での場所。個人と会社の person-state リポジトリで同じ(対称な対)。
 pub const DESK_CANON: &str = "state/reviews/daily/desk.md";
 
