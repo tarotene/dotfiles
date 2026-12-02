@@ -99,9 +99,17 @@ fn grid(reqs: &[Requirement], decs: &[Decision], stages: &[Stage], turn: &[Strin
 }
 
 /// 本人の番。中身は Markdown として描かせる(空行で挟む)。
+///
+/// 項目がないとき(「なし」と書く枠)は、class `plan-turn-empty` を足す。画面では、節がないことを言う枠として残すが、
+/// 紙では、要約の枠の「本人の番: なし」が同じことを言うので、CSS が刷らない(2026-12-02、実 Chrome の PDF で、
+/// 太い枠が 1 ページ目に刷られるのを確認した)。
 fn turn_block(turn: &[String]) -> String {
-    let mut s =
-        String::from("<aside class=\"plan-turn\" aria-label=\"本人の番\">\n\n**本人の番**\n\n");
+    let class = if turn.is_empty() {
+        "plan-turn plan-turn-empty"
+    } else {
+        "plan-turn"
+    };
+    let mut s = format!("<aside class=\"{class}\" aria-label=\"本人の番\">\n\n**本人の番**\n\n");
     if turn.is_empty() {
         s.push_str("なし(`## 本人の番` の節がありません)\n");
     } else {
@@ -314,6 +322,12 @@ mod tests {
             none.contains("なし(`## 本人の番` の節がありません)"),
             "{none}"
         );
+        // 空の枠にだけ、紙で隠す印が付く。項目のある枠には付かない(紙に刷る)。
+        assert!(
+            none.contains("<aside class=\"plan-turn plan-turn-empty\" aria-label=\"本人の番\">"),
+            "{none}"
+        );
+        assert!(!b.contains("plan-turn-empty"), "{b}");
         assert!(none.contains("<dt>本人の番</dt><dd>なし</dd>"), "{none}");
     }
 
