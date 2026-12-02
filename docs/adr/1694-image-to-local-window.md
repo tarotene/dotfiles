@@ -109,4 +109,5 @@ D4 は、入力を受ける面(裁定ページ)を Web ページに残すと決�
 ### 執行点
 
 - `crates/verdict-view/src/lib.rs`
-- `config/agents/AGENTS.md`
+- `config/agents/skills/inbox-adjudication/reference/verdict-page/items.schema.json`
+- `config/agents/skills/inbox-adjudication/reference/verdict-page/build.sh`
