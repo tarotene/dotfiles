@@ -1,0 +1,16 @@
+[package]
+name = "verdict-view"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "裁定ページを手元(127.0.0.1)の待受けで配り、確定を受けたら、裁定の JSON を標準出力へ出して終わる(背景で起動して、終了の通知でセッションを起こす)"
+
+[dependencies]
+app-window = { version = "0.1.0", path = "../app-window" }
+loopback-page = { version = "0.1.0", path = "../loopback-page" }
+process-env = { version = "0.1.0", path = "../process-env" }
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

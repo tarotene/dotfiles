@@ -358,6 +358,10 @@
     # PATH に置く。sandbox の除外と許可は home/modules/claude.nix。SVG を PNG にする rsvg-convert
     # は上の librsvg。
     "show-image"
+    # verdict-view: 裁定ページを手元の待受けで配り、確定を待つ入口(crates/verdict-view、
+    # docs/agents/verdict-view.md)。エージェントが背景で単体で呼ぶので PATH に置く。sandbox の除外と許可は
+    # home/modules/claude.nix。
+    "verdict-view"
   ];
 
   # Shadow the system `open`/`xdg-open` (both resolve to xdg-utils 1.1.3,
