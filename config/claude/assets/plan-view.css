@@ -1082,8 +1082,8 @@ caption {
 /* ---------------------------------------------------------------------------
  * 印刷 — 紙で読んで書き込む / 検証のチェックリストだけを刷る
  *
- * 紙は明色に固定する(ダークの設定の機体でも、白い紙に黒い字)。本文の幅を A4 の左 3/4 ほどに絞り、
- * 右に手書きの余白を残す。`段` で始まる見出しは、新しいページから始める(pandoc は見出しの id を
+ * 紙は明色に固定する(ダークの設定の機体でも、白い紙に黒い字)。本文は紙の幅いっぱいで刷る(右の書き込みの
+ * 余白は、2026-12-02 にやめた)。`段` で始まる見出しは、新しいページから始める(pandoc は見出しの id を
  * 本文の語から作るので、`段1: …` は `id="段1-…"` になる)。
  * ------------------------------------------------------------------------ */
 
@@ -1110,8 +1110,9 @@ caption {
   }
 
   body {
-    /* 右に残る約 45mm が、書き込みの余白。 */
-    max-width: 135mm;
+    /* 紙の幅いっぱいで刷る。右の書き込みの余白(本文を 135mm に絞って約 45mm を空ける設計)は、2026-12-02 にやめた
+     * (docs/agents/plan-view.md「印刷」)。 */
+    max-width: none;
     margin: 0;
     padding: 0;
     border: 0;
@@ -1120,6 +1121,15 @@ caption {
     line-height: 1.65;
   }
 
+  /* 段落と箇条書きの幅の上限(`--measure` = 40em)は、画面で行を読みやすくするためのもの。紙では、本文の幅が決めるので外す
+   * (外さないと、段落だけが約 141mm で止まり、紙の幅いっぱいの表とそろわない)。 */
+  p,
+  li {
+    max-width: none;
+  }
+
+  /* 紙には出さない。設計判断のカードは、同じ内容の全文が「先行例との対比」の節にある。段の連鎖図は、順序のほかに伝えるものがなく
+   * (順序は、段の見出しと「要求と段の対応」の列が持つ)、8 段を紙の幅に縮めると文字が読めない(2026-12-02、実 Chrome の PDF で確認)。 */
   .plan-tools,
   .plan-approval-actions,
   .section-tools,
@@ -1127,7 +1137,8 @@ caption {
   .plan-toc,
   .plan-diff-pick,
   .plan-review,
-  .plan-card-review {
+  .plan-decisions,
+  .plan-chain {
     display: none;
   }
 
@@ -1145,7 +1156,6 @@ caption {
     display: none;
   }
 
-  .plan-card,
   .plan-turn,
   .plan-summary dl > div {
     break-inside: avoid;
@@ -1155,10 +1165,6 @@ caption {
 
   .plan-turn {
     border-color: #000000;
-  }
-
-  .plan-cards {
-    grid-template-columns: 1fr 1fr;
   }
 
   h1 {
@@ -1182,55 +1188,54 @@ caption {
     break-before: page;
   }
 
-  /* 要約の枠(要求と段の対応・設計判断の一覧・差分・段の連鎖)。紙では、枠線と開閉の記号を外し、ページの下で
-   * 枠ごと割れて大きな空白を残さないよう、中身を流す。閉じた `details` の中身は、JS が刷る前に開く(`beforeprint`)。 */
+  /* 要約の枠(要求と段の対応・差分)。紙では、枠線と開閉の記号を外し、ページの下で枠ごと割れて大きな空白を残さないよう、
+   * 中身を流す。閉じた `details` の中身は、JS が刷る前に開く(`beforeprint`)。 */
   .plan-matrix,
-  .plan-decisions,
-  .plan-diff,
-  .plan-chain {
+  .plan-diff {
     padding: 0;
     border: 0;
     break-inside: auto;
   }
 
-  :is(.plan-matrix, .plan-decisions, .plan-diff, .plan-chain) > summary {
+  :is(.plan-matrix, .plan-diff) > summary {
     min-height: 0;
     margin: 1em 0 0.4em;
     break-after: avoid;
   }
 
-  /* 要求と段の対応の表は、行の単位で割る(`table` 全体の `break-inside: avoid` では、表ごと次のページへ飛び、見出しだけが
-   * ページの下に残って空白ができた)。「その他」の列の語(`Blocked-Upstream` など)は、文字の途中で折らない。 */
+  /* 要求と段の対応の表は、紙では小さい字・狭い列で刷る。画面の幅(行ラベルが 13rem、段の列が 2.5rem)のままだと、行ラベルが
+   * 4 行に折れて、要求の文が `…` で切れる表が、1 ページ半を占めた(2026-12-02、15 ページになるプランで確認)。「その他」の列の
+   * 語(`Blocked-Upstream` など)は、文字の途中で折らない(列の幅は、その語に合わせて広がる)。 */
   .plan-matrix table {
-    break-inside: auto;
+    font-size: 8pt;
   }
 
-  .plan-matrix tr {
-    break-inside: avoid;
+  .plan-matrix th[scope="row"] {
+    min-width: 0;
+  }
+
+  .plan-matrix th,
+  .plan-matrix td {
+    padding: 0.3em;
+  }
+
+  .plan-matrix td {
+    width: 1.7em;
+    min-width: 0;
   }
 
   .plan-matrix td:last-child {
-    min-width: 7em;
+    width: 4em;
     overflow-wrap: normal;
   }
 
-  :is(.plan-matrix, .plan-decisions, .plan-diff, .plan-chain) > summary::before,
-  :is(.plan-matrix, .plan-decisions, .plan-diff, .plan-chain)[open] > summary::before {
+  :is(.plan-matrix, .plan-diff) > summary::before,
+  :is(.plan-matrix, .plan-diff)[open] > summary::before {
     content: none;
   }
 
   .plan-matrix-scroll {
     overflow: visible;
-  }
-
-  /* 段の連鎖の図は、紙の幅に縮める(画面では、枠の中で横にスクロールさせている。紙では、スクロールバーが刷られ、右が切れた)。 */
-  .plan-chain .plan-figure {
-    overflow: visible;
-  }
-
-  .plan-chain .plan-figure > img {
-    max-width: 100%;
-    height: auto;
   }
 
   /* 差分の行(`+`・`-`)は、ページをまたいで流す(`pre` の `break-inside: avoid` では、長い差分が次のページへ飛んで空白を残す)。 */
@@ -1247,8 +1252,18 @@ caption {
   }
 
   pre,
-  table,
   blockquote {
+    break-inside: avoid;
+  }
+
+  /* 表は、行の単位で割る。`table` 全体に `break-inside: avoid` を掛けると、1 ページ近い表が丸ごと次のページへ送られ、
+   * 直前のページに見出しと 1 文だけが残って、ほぼ白紙のページができた(2026-12-02、15 ページになるプランの 5 ページ目)。
+   * 見出し行(`thead`)は、割れた各ページの上に、ブラウザの既定で繰り返される。 */
+  table {
+    break-inside: auto;
+  }
+
+  tr {
     break-inside: avoid;
   }
 
