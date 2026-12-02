@@ -56,6 +56,13 @@ let
     # environment variable changes it) and opens only an existing file with an image extension, so
     # it is allowed without a question. It shows, it does not write.
     "Bash(show-image *)"
+    # verdict-view (crates/verdict-view, docs/agents/verdict-view.md): serves an adjudication page on
+    # 127.0.0.1 and opens it in a Chrome window of its own, then waits for the owner to confirm and
+    # prints the verdicts. It takes an items file, an optional run key and --no-open; the build script,
+    # the browser and the state directory are fixed (no environment variable changes them). What the
+    # owner picks is written under ~/.local/state/claude/verdict-view, nothing else, so it is allowed
+    # without a question (the owner approved this and the exclusion below on 2026-12-03).
+    "Bash(verdict-view *)"
     "Bash(lpstat *)"
     "Bash(gh issue view *)"
     "Bash(gh issue list *)"
@@ -378,6 +385,15 @@ in
         # browser with fixed flags (crates/show-image/src/main.rs), whereas an excluded
         # `google-chrome` would run with any flags outside the sandbox. Call it alone.
         "show-image *"
+        # `verdict-view` opens the same kind of visible Chrome window as `show-image`, and listens on
+        # 127.0.0.1 for the page's saves and the confirm. Inside the sandbox each command has a network
+        # namespace of its own (measured 2026-12-02: a server started by one command refused a
+        # connection from another, `/proc/net/tcp` held no entry), so the page in the owner's Chrome
+        # could never reach a server that stayed inside. Only this CLI is excluded: it takes an items
+        # file path, an optional run key and `--no-open`, and starts a fixed browser and a fixed
+        # build script (crates/verdict-view/src/lib.rs). Run it in the background and alone: the
+        # end of the command is the notice that the owner confirmed (ADR-1818).
+        "verdict-view *"
         # An away run (an attendance sync the owner approves once and then leaves running): none
         # of these may stop for a permission decision nobody is there to answer. `ts-browser` starts a visible Chromium, which creates Unix
         # domain sockets and so cannot run in the sandbox (measured inside it 2026-10-30:
