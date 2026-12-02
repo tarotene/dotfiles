@@ -1,6 +1,6 @@
 # verdict-view — 裁定ページを手元の待受けで配り、確定を待つ
 
-`crates/verdict-view`(Rust、ADR-0024)の設計根拠と使い方。決定は `docs/adr/0000-verdict-view-local-server.md`。
+`crates/verdict-view`(Rust、ADR-0024)の設計根拠と使い方。決定は `docs/adr/1818-verdict-view-local-server.md`。
 HTTP の基盤は `crates/loopback-page`(`plan-view` と共有)、ウィンドウの起動は `crates/app-window`。ページの形式と生成は
 `config/agents/skills/inbox-adjudication/reference/verdict-page/`(`FORMAT.md`・`build.sh`)。
 
