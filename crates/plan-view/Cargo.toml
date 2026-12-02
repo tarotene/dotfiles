@@ -9,6 +9,7 @@ publish.workspace = true
 agent-session = { version = "0.1.0", path = "../agent-session" }
 app-window = { version = "0.1.0", path = "../app-window" }
 process-control = { version = "0.1.0", path = "../process-control" }
+loopback-page = { version = "0.1.0", path = "../loopback-page" }
 libc.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

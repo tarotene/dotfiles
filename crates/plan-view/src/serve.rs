@@ -22,24 +22,24 @@
 //! - 決定(`/decide`)は、ページが表示している版が、いまの版と同じときだけ受ける(旧版のページから送られた承認が、新版の承認にならない)。
 //! - 決まったあとも、窓が開いている間は残る(次の版を受ける)。窓が閉じて猶予が過ぎるか、30 分の無操作、20 時間の寿命の上限で、自分で終わる。
 
+use loopback_page::{
+    bind, insert_in_head, pid_alive, post_from_page, query_param, random_token, remove_own_state,
+    respond, respond_json, route, serve_loop, write_state,
+};
+// 状態ファイルを読む・手元の待受けへ 1 回リクエストするクライアントは、hook(`--decide`)とテストが `serve::` から使う。
+pub use loopback_page::{http, read_state};
 use serde_json::{json, Value};
 use std::fs;
-use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::net::TcpStream;
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-/// リクエスト全体(ヘッダ + 本文)の上限。
-const MAX_REQUEST: usize = 192 * 1024;
 /// 差し戻しの文の上限(文字数)。
 pub const MAX_MESSAGE_CHARS: usize = 20_000;
-/// 同時に受ける接続の数。
-const MAX_CONNS: usize = 16;
 /// 操作が何もないまま、待ち続ける上限。
 const IDLE_LIMIT: Duration = Duration::from_secs(30 * 60);
 /// 差し替える(`replace`)ページの大きさの上限。
@@ -249,149 +249,14 @@ impl Shared {
     }
 }
 
-// ── HTTP(最小) ───────────────────────────────────────────────────────────────
-
-struct Request {
-    method: String,
-    path: String,
-    headers: Vec<(String, String)>,
-    body: Vec<u8>,
-}
-
-impl Request {
-    fn header(&self, name: &str) -> Option<&str> {
-        self.headers
-            .iter()
-            .find(|(k, _)| k == name)
-            .map(|(_, v)| v.as_str())
-    }
-}
-
-fn find_header_end(buf: &[u8]) -> Option<usize> {
-    buf.windows(4).position(|w| w == b"\r\n\r\n").map(|i| i + 4)
-}
-
-fn read_request(stream: &mut TcpStream) -> Option<Request> {
-    let mut buf: Vec<u8> = Vec::with_capacity(4096);
-    let mut chunk = [0u8; 4096];
-    let head_end = loop {
-        if let Some(e) = find_header_end(&buf) {
-            break e;
-        }
-        if buf.len() > MAX_REQUEST {
-            return None;
-        }
-        let n = stream.read(&mut chunk).ok()?;
-        if n == 0 {
-            return None;
-        }
-        buf.extend_from_slice(&chunk[..n]);
-    };
-    let head = String::from_utf8_lossy(&buf[..head_end]).into_owned();
-    let mut lines = head.split("\r\n");
-    let mut first = lines.next()?.split(' ');
-    let method = first.next()?.to_string();
-    let path = first.next()?.to_string();
-    let headers: Vec<(String, String)> = lines
-        .filter_map(|l| l.split_once(':'))
-        .map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string()))
-        .collect();
-    let len: usize = headers
-        .iter()
-        .find(|(k, _)| k == "content-length")
-        .and_then(|(_, v)| v.parse().ok())
-        .unwrap_or(0);
-    if head_end + len > MAX_REQUEST {
-        return None;
-    }
-    let mut body = buf[head_end..].to_vec();
-    while body.len() < len {
-        let n = stream.read(&mut chunk).ok()?;
-        if n == 0 {
-            return None;
-        }
-        body.extend_from_slice(&chunk[..n]);
-    }
-    body.truncate(len);
-    Some(Request {
-        method,
-        path,
-        headers,
-        body,
-    })
-}
-
-fn status_text(code: u16) -> &'static str {
-    match code {
-        200 => "OK",
-        400 => "Bad Request",
-        403 => "Forbidden",
-        404 => "Not Found",
-        409 => "Conflict",
-        415 => "Unsupported Media Type",
-        _ => "Error",
-    }
-}
-
-fn respond(stream: &mut TcpStream, code: u16, ctype: &str, body: &[u8], page: bool) {
-    let mut head = format!(
-        "HTTP/1.1 {code} {}\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n",
-        status_text(code),
-        body.len()
-    );
-    if page {
-        // ページの外への通信を、全部止める(プランの中身を、どこにも送らない)。iframe(モック)は、自分の CSP と
-        // `sandbox` を持つ。`connect-src 'self'` は、この待受けへの fetch だけ。
-        head.push_str("Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-src about: data:; connect-src 'self'; base-uri 'none'; form-action 'none'\r\n");
-    }
-    head.push_str("\r\n");
-    let _ = stream.write_all(head.as_bytes());
-    let _ = stream.write_all(body);
-    let _ = stream.flush();
-}
-
-fn respond_json(stream: &mut TcpStream, code: u16, v: &Value) {
-    respond(
-        stream,
-        code,
-        "application/json; charset=utf-8",
-        v.to_string().as_bytes(),
-        false,
-    );
-}
-
 // ── ルート ────────────────────────────────────────────────────────────────────
 
 fn handle(mut stream: TcpStream, sh: &Shared) {
-    let _ = stream.set_nonblocking(false);
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
-    let Some(req) = read_request(&mut stream) else {
-        respond_json(
-            &mut stream,
-            400,
-            &json!({"error": "リクエストを読めません"}),
-        );
+    // Host・合言葉の検査は、下回り(`loopback_page::route`)が持つ。通らなければ、理由を応えて、ここで終わる。
+    let Some(routed) = route(&mut stream, sh.port, &sh.token) else {
         return;
     };
-    // DNS の書き換え(別の名前が 127.0.0.1 を指す)を通さない。
-    let want_host = format!("127.0.0.1:{}", sh.port);
-    if req.header("host") != Some(want_host.as_str()) {
-        respond_json(&mut stream, 400, &json!({"error": "Host が違います"}));
-        return;
-    }
-    let (path, query) = {
-        let p = req.path.split('#').next().unwrap_or("");
-        p.split_once('?').unwrap_or((p, ""))
-    };
-    let Some((token, tail)) = path.strip_prefix('/').and_then(|p| p.split_once('/')) else {
-        respond_json(&mut stream, 404, &json!({"error": "ありません"}));
-        return;
-    };
-    if token != sh.token {
-        respond_json(&mut stream, 404, &json!({"error": "ありません"}));
-        return;
-    }
+    let (req, tail, query) = (routed.req, routed.tail.as_str(), routed.query.as_str());
     match (req.method.as_str(), tail) {
         ("GET", "") => {
             let version = {
@@ -545,20 +410,7 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
         }
         // ブラウザから: 承認・差し戻し。
         ("POST", "decide") => {
-            let want_origin = format!("http://127.0.0.1:{}", sh.port);
-            if req.header("origin") != Some(want_origin.as_str()) {
-                respond_json(&mut stream, 403, &json!({"error": "Origin が違います"}));
-                return;
-            }
-            if !req
-                .header("content-type")
-                .is_some_and(|c| c.to_ascii_lowercase().starts_with("application/json"))
-            {
-                respond_json(
-                    &mut stream,
-                    415,
-                    &json!({"error": "Content-Type は application/json です"}),
-                );
+            if !post_from_page(&mut stream, &req, sh.port) {
                 return;
             }
             let decision = match Decision::parse(&req.body) {
@@ -609,92 +461,17 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
 
 // ── サーバーの本体 ────────────────────────────────────────────────────────────
 
-/// 128 ビットの合言葉(`/dev/urandom` から)。
-fn random_token() -> Option<String> {
-    let mut b = [0u8; 16];
-    fs::File::open("/dev/urandom")
-        .ok()?
-        .read_exact(&mut b)
-        .ok()?;
-    Some(b.iter().map(|x| format!("{x:02x}")).collect())
-}
-
-/// 状態ファイル(`{port, token, pid}`)を、書きかけを読まれないよう、置き換えで書く(0600)。
-fn write_state(path: &Path, port: u16, token: &str) -> std::io::Result<()> {
-    let tmp = path.with_extension("json.tmp");
-    let body = json!({"port": port, "token": token, "pid": std::process::id()}).to_string();
-    {
-        let mut f = fs::OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(&tmp)?;
-        f.write_all(body.as_bytes())?;
-    }
-    fs::rename(&tmp, path)
-}
-
-/// 状態ファイルを読む(`(port, token)`)。
-pub fn read_state(path: &Path) -> Option<(u16, String)> {
-    let v: Value = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
-    let port = u16::try_from(v.get("port")?.as_u64()?).ok()?;
-    let token = v.get("token")?.as_str()?.to_string();
-    (token.len() == 32 && token.bytes().all(|b| b.is_ascii_hexdigit())).then_some((port, token))
-}
-
-struct ConnGuard(Arc<AtomicUsize>);
-
-impl Drop for ConnGuard {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::SeqCst);
-    }
-}
-
-/// 自分の状態ファイルを消す(別の版が書き換えていれば、触らない)。
-fn remove_own_state(path: &Path, token: &str) {
-    if read_state(path).is_some_and(|(_, t)| t == token) {
-        let _ = fs::remove_file(path);
-    }
-}
-
-/// クエリ文字列(`a=1&v=2`)から、キーの値を取る。
-fn query_param(query: &str, key: &str) -> Option<String> {
-    query.split('&').find_map(|kv| {
-        let (k, v) = kv.split_once('=')?;
-        (k == key).then(|| v.to_string())
-    })
-}
-
 /// 配るページに、いまの版を差し込む(`<meta name="plan-view-version">`。ページ内の JS が、自分の版として読む)。
 /// ページが表示している版そのもの(`/state` の最初の値では、差し替えと前後すると取り違える)。`<head>` がなければ、そのまま返す。
 fn page_with_version(page: &[u8], version: u64) -> Vec<u8> {
-    let tag = b"<head>";
-    let Some(i) = page.windows(tag.len()).position(|w| w == tag) else {
-        return page.to_vec();
-    };
-    let at = i + tag.len();
-    let meta = format!("<meta name=\"plan-view-version\" content=\"{version}\">");
-    let mut out = Vec::with_capacity(page.len() + meta.len());
-    out.extend_from_slice(&page[..at]);
-    out.extend_from_slice(meta.as_bytes());
-    out.extend_from_slice(&page[at..]);
-    out
+    insert_in_head(
+        page,
+        &format!("<meta name=\"plan-view-version\" content=\"{version}\">"),
+    )
 }
 
 /// 待受けの寿命の上限。窓を開けたままでも、状態ファイルの掃除(1 日)より前に終わる。
 const MAX_LIFETIME: Duration = Duration::from_secs(20 * 3600);
-
-/// そのプロセスが、まだ存在するか(`kill(pid, 0)`。シグナルは送らない)。権限がなくて届かない(`EPERM`)ときも、存在はしている。
-/// `/wait` の途切れ(`wait_grace`)を待たずに、端末で先に決められて止められた hook を知るために使う。
-fn pid_alive(pid: u32) -> bool {
-    let Ok(p) = i32::try_from(pid) else {
-        return true; // 見方が分からないものは、いることにする(`wait_grace` の見張りに任せる)。
-    };
-    // SAFETY: シグナル 0 は、存在と権限の確認だけで、何も送らない。
-    let r = unsafe { libc::kill(p, 0) };
-    r == 0 || std::io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH)
-}
 
 /// 見張り: 1 回分。終わるべきなら `true`。
 fn tick(sh: &Shared, grace: Duration) -> bool {
@@ -737,18 +514,12 @@ pub fn run_server(html: &Path, state_path: &Path) -> i32 {
     else {
         return 1;
     };
-    let Ok(listener) = TcpListener::bind("127.0.0.1:0") else {
-        return 1;
-    };
-    let Ok(addr) = listener.local_addr() else {
+    let Some((listener, port)) = bind() else {
         return 1;
     };
     let Some(token) = random_token() else {
         return 1;
     };
-    if listener.set_nonblocking(true).is_err() {
-        return 1;
-    }
     let now = Instant::now();
     let sh = Arc::new(Shared {
         inner: Mutex::new(Inner {
@@ -764,76 +535,25 @@ pub fn run_server(html: &Path, state_path: &Path) -> i32 {
         }),
         cv: Condvar::new(),
         token: token.clone(),
-        port: addr.port(),
+        port,
         page: Mutex::new(page),
         html_dir,
         started: now,
     });
-    if write_state(state_path, addr.port(), &token).is_err() {
+    if write_state(state_path, port, &token).is_err() {
         return 1;
     }
     let grace = wait_grace();
-    let conns = Arc::new(AtomicUsize::new(0));
-    loop {
-        match listener.accept() {
-            Ok((stream, _)) => {
-                if conns.load(Ordering::SeqCst) >= MAX_CONNS {
-                    drop(stream);
-                } else {
-                    conns.fetch_add(1, Ordering::SeqCst);
-                    let guard = ConnGuard(conns.clone());
-                    let sh = sh.clone();
-                    std::thread::spawn(move || {
-                        let _guard = guard;
-                        handle(stream, &sh);
-                    });
-                }
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            Err(_) => std::thread::sleep(Duration::from_millis(100)),
-        }
-        if tick(&sh, grace) {
-            break;
-        }
-    }
+    let handler = {
+        let sh = sh.clone();
+        Arc::new(move |stream: TcpStream| handle(stream, &sh))
+    };
+    serve_loop(&listener, handler, || tick(&sh, grace));
     remove_own_state(state_path, &token);
     0
 }
 
 // ── クライアント(hook・親の plan-view・テストが使う) ──────────────────────────
-
-/// 手元の待受けに、1 回リクエストする。`(状態コード, 本文)`。失敗(接続できない・時間切れ)は `None`。
-pub fn http(
-    port: u16,
-    method: &str,
-    path: &str,
-    headers: &[(&str, &str)],
-    body: Option<&str>,
-    timeout: Duration,
-) -> Option<(u16, String)> {
-    let mut s =
-        TcpStream::connect_timeout(&format!("127.0.0.1:{port}").parse().ok()?, timeout).ok()?;
-    s.set_read_timeout(Some(timeout)).ok()?;
-    s.set_write_timeout(Some(timeout)).ok()?;
-    let mut req =
-        format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n");
-    for (k, v) in headers {
-        req.push_str(&format!("{k}: {v}\r\n"));
-    }
-    match body {
-        Some(b) => req.push_str(&format!("Content-Length: {}\r\n\r\n{b}", b.len())),
-        None => req.push_str("\r\n"),
-    }
-    s.write_all(req.as_bytes()).ok()?;
-    let mut out = Vec::new();
-    s.read_to_end(&mut out).ok()?;
-    let text = String::from_utf8_lossy(&out).into_owned();
-    let (head, body) = text.split_once("\r\n\r\n")?;
-    let code: u16 = head.split(' ').nth(1)?.parse().ok()?;
-    Some((code, body.to_string()))
-}
 
 /// 状態ファイルの置き場(`<view_dir>/serve/<key>.json`)。
 pub fn state_path(view_dir: &Path, key: &str) -> PathBuf {
@@ -1024,43 +744,6 @@ mod tests {
         assert!(
             Phase::Decided.is_final() && Phase::Terminal.is_final() && Phase::Superseded.is_final()
         );
-    }
-
-    #[test]
-    fn token_is_128_bit_hex_and_state_round_trips() {
-        let t = random_token().unwrap();
-        assert_eq!(t.len(), 32);
-        assert!(t.bytes().all(|b| b.is_ascii_hexdigit()));
-        assert_ne!(t, random_token().unwrap());
-        let d = tempfile::tempdir().unwrap();
-        let p = d.path().join("s.json");
-        write_state(&p, 4321, &t).unwrap();
-        assert_eq!(read_state(&p), Some((4321, t.clone())));
-        assert_eq!(
-            fs::metadata(&p).unwrap().permissions().mode() & 0o777,
-            0o600
-        );
-        // 壊れた・合言葉の形でない状態ファイルは、読まない。
-        fs::write(&p, r#"{"port":1,"token":"short"}"#).unwrap();
-        assert_eq!(read_state(&p), None);
-        fs::write(&p, "{").unwrap();
-        assert_eq!(read_state(&p), None);
-        // 別の版が書き換えた状態ファイルは、消さない。
-        write_state(&p, 1, &t).unwrap();
-        remove_own_state(&p, &random_token().unwrap());
-        assert!(p.exists());
-        remove_own_state(&p, &t);
-        assert!(!p.exists());
-    }
-
-    #[test]
-    fn pid_alive_sees_a_running_process_and_a_reaped_one() {
-        assert!(pid_alive(std::process::id()));
-        // 終わって回収したプロセスは、いない(端末で先に決められて止められた hook と同じ)。
-        let mut child = Command::new("true").spawn().unwrap();
-        let pid = child.id();
-        child.wait().unwrap();
-        assert!(!pid_alive(pid));
     }
 
     #[test]
