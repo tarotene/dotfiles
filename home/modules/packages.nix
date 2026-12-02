@@ -164,6 +164,11 @@
       whois
       ffmpeg
       git-lfs
+
+      # gRPC サーバを手元から呼んで確かめる CLI(curl の gRPC 版)。公開の道具で、
+      # 機体の側に依らず要るので、全機体共通のこの層に置く。nixpkgs の安定版
+      # (1.9.x)を pin で固定する。
+      grpcurl
     ]
     # X11 clipboard CLI — meaningless on darwin (pbcopy/pbpaste are the OS
     # equivalent and already on PATH). Not referenced by anything under
