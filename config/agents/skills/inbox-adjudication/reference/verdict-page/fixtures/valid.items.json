@@ -1,5 +1,5 @@
 {
-  "format_version": 8,
+  "format_version": 9,
   "run_label": "テスト回",
   "run_no": "20260101-1",
   "alert": {
@@ -137,6 +137,58 @@
       "from": "形式モデル",
       "rec": "反例が見つからず、到達性も確かめた",
       "why": "架空の根拠。"
+    },
+    {
+      "id": "l12",
+      "key": "none:choice0012/20260104T0900",
+      "kind": "choice",
+      "rec_option": "adopt",
+      "when": "期限なし",
+      "title": "架空の候補 A を採用するか",
+      "from": "架空の候補 A",
+      "rec": "条件が合うので採用してよい",
+      "why": "既定の 2 択(採用する・採用しない)の見本。"
+    },
+    {
+      "id": "m13",
+      "key": "none:choice0013/20260104T1000",
+      "kind": "choice",
+      "rec_option": "go",
+      "choices": [
+        {
+          "id": "go",
+          "label": "GO",
+          "verdict": "decide",
+          "you": "なし(選ぶだけ)",
+          "agent": "PR にする"
+        },
+        {
+          "id": "fix",
+          "label": "修正",
+          "verdict": "decide",
+          "you": "下の欄に、直す点を書く",
+          "agent": "直してから PR にする"
+        },
+        {
+          "id": "exclude",
+          "label": "除外",
+          "verdict": "pass",
+          "you": "なし(選ぶだけ)",
+          "agent": "この指摘は PR にしない"
+        },
+        {
+          "id": "exempt",
+          "label": "exempt",
+          "verdict": "pass",
+          "you": "なし(選ぶだけ)",
+          "agent": "この指摘は、理由つきで検査の対象から外す"
+        }
+      ],
+      "when": "期限なし",
+      "title": "架空の監査の指摘: 設定のずれ",
+      "from": "架空のリポジトリ X",
+      "rec": "GO(そのまま PR にする)",
+      "why": "項目が選択肢を持つ型の見本(監査の一括レビュー)。"
     }
   ],
   "drafts": [

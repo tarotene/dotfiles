@@ -87,8 +87,14 @@ build() {
       return 1
     fi
   done
-  # rec_option は、その項目の kind の選択肢にある id でなければならない(JSON Schema では書けない)。
-  dup=$(jq -r --slurpfile o "$OPTIONS_FILE" '.items[] | . as $it | select($it.rec_option != null) | select(([$o[0].kinds[$it.kind].options[].id] | index($it.rec_option)) == null) | "\($it.id): \($it.kind) に \($it.rec_option) の選択肢がありません"' "$data")
+  # choices は、kind が choice の項目だけが持つ。項目の中で id が一意で、later・other(自動で付く選択肢)を使わない(JSON Schema では書けない)。
+  dup=$(jq -r '.items[] | select(.choices != null) | select(.kind != "choice" or ([.choices[].id] | (length != (unique | length))) or ([.choices[].id] | any(. == "later" or . == "other"))) | "\(.id): choices は kind が choice の項目だけが持ち、id は項目の中で一意で、later・other は使えません"' "$data")
+  if [ -n "$dup" ]; then
+    echo "error: items[].choices が不正です: $dup" >&2
+    return 1
+  fi
+  # rec_option は、その項目の kind の選択肢にある id でなければならない(JSON Schema では書けない)。choices を持つ項目は、choices と later・other が選択肢。
+  dup=$(jq -r --slurpfile o "$OPTIONS_FILE" '.items[] | . as $it | select($it.rec_option != null) | select(((if $it.choices != null then ([$it.choices[].id] + ["later", "other"]) else [$o[0].kinds[$it.kind].options[].id] end) | index($it.rec_option)) == null) | "\($it.id): \($it.kind) に \($it.rec_option) の選択肢がありません"' "$data")
   if [ -n "$dup" ]; then
     echo "error: items[].rec_option が選択肢にありません: $dup" >&2
     return 1
@@ -201,6 +207,13 @@ selftest() {
   mutate '.items[0].rev = "XYZ"' bad-rev
   mutate '.items[0].source = {ref: "x"}' source-without-sha
   mutate '(.items[] | select(.kind == "pr") | .rec_option) = "send-me"' pr-rec-option-of-other-kind
+  mutate '(.items[] | select(.kind == "task")) += {choices: [{id: "a", label: "A", verdict: "decide", you: "x", agent: "y"}, {id: "b", label: "B", verdict: "pass", you: "x", agent: "y"}]}' choices-on-other-kind
+  mutate '(.items[] | select(.id == "m13") | .choices[1].id) = "go"' dup-choice-id
+  mutate '(.items[] | select(.id == "m13") | .choices[1].id) = "other"' reserved-choice-id
+  mutate '(.items[] | select(.id == "m13") | .rec_option) = "adopt"' rec-option-not-in-choices
+  mutate '(.items[] | select(.id == "m13") | .choices[0].verdict) = "later"' bad-choice-verdict
+  mutate '(.items[] | select(.id == "m13") | .choices) = [.choices[0]]' too-few-choices
+  mutate '(.items[] | select(.id == "m13") | .choices[0].extra) = 1' extra-choice-field
   mutate '.drafts[0].text = "NOT-CHECKED " + .drafts[0].text' unchecked-draft
   mutate 'del(.drafts[0].thread)' draft-without-thread
   mutate 'del(.drafts[0].asks)' draft-without-asks
@@ -213,6 +226,9 @@ selftest() {
   expect_fail "入力: reply-coverage がないと、drafts[] のあるページは作らない" env REPLY_COVERAGE_BIN="$tmp/none" bash "$0" --data "$valid"
   jq 'del(.drafts)' "$valid" > "$tmp/no-drafts.json"
   expect_ok "入力: drafts[] がなければ reply-coverage は不要" env REPLY_COVERAGE_BIN="$tmp/none" bash "$0" --data "$tmp/no-drafts.json"
+  for f in choices-on-other-kind dup-choice-id reserved-choice-id rec-option-not-in-choices bad-choice-verdict too-few-choices extra-choice-field; do
+    expect_fail "入力: $f は失敗する" build "$tmp/$f.json"
+  done
   for f in bad-key bad-key-dot dup-id dup-key missing-required missing-run-label extra-top extra-item wrong-version bad-when-class bad-id bad-draft-key missing-kind bad-kind bad-rec-option rec-option-of-other-kind old-version fact-rec-option-of-other-kind report-rec-option-of-fact bad-gh-key-dot bad-run-no bad-rev source-without-sha pr-rec-option-of-other-kind; do
     expect_fail "入力: $f は失敗する" build "$tmp/$f.json"
   done

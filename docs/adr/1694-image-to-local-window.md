@@ -95,3 +95,19 @@ SVG を文書として直接開くと、スクリプトが走りうる。MDN は
 | sandbox の中で `herdr pane current` | `Operation not permitted`(外では通る) |
 
 未測: 窓がフォーカスを奪うか、arcturus と altair、Ghostty 1.4.0 以降。窓が出たかは、画面を読み戻せないので、本人が見て確かめた。
+
+## Amendment 1(2026-12-02): D4 の「入力を受ける面」のうち、裁定ページの既定の出し先を、手元の専用ウィンドウにする
+
+D4 は、入力を受ける面(裁定ページ)を Web ページに残すと決めた。手元の専用ウィンドウ(`verdict-view`)が、入力を受けて確定を戻せるようになった(ADR-1818)ため、PC の既定の出力先を、手元の専用ウィンドウにする。
+
+- **改める点**: 裁定ページは、PC では手元の専用ウィンドウ(`verdict-view`。`show-image` と同じ `app-window` と、同じ型の sandbox の除外)に出す。iPhone で裁定する回だけ、Artifact に出す。D4 の「入力を受ける面は Web ページ」は、「iPhone で使う回の裁定ページ」に狭まる。
+- **変わらない点**: 他人と共有する面、GitHub 上で読む面、操作のある面(model-equivalence のスライダー)は、Web ページ。図・画像をその場で見せる入口は `show-image`。
+- 理由と実測: ADR-1818(確定が戻る相手が、待機するプロセス自身になる。sandbox の中では、コマンドごとにネットワークの名前空間が分かれており、sandbox の外で動かす必要がある)。
+
+軸: 表現不可能 — 確定が戻る相手を持たない状態を、PC の既定の経路では作れなくする。
+
+### 執行点
+
+- `crates/verdict-view/src/lib.rs`
+- `config/agents/skills/inbox-adjudication/reference/verdict-page/items.schema.json`
+- `config/agents/skills/inbox-adjudication/reference/verdict-page/build.sh`

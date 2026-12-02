@@ -15,7 +15,7 @@
 use serde_json::{json, Value};
 
 /// 裁定ページの入力の版(`items.schema.json` の `format_version` の `const`)。テストが、読み戻して一致を見る。
-pub const FORMAT_VERSION: u64 = 8;
+pub const FORMAT_VERSION: u64 = 9;
 
 /// 収集から除外するラベル(外部の事情で止まっている Issue。`/my-cleanup` §1)。
 pub const EXCLUDED_LABEL: &str = "blocked-by-upstream";
