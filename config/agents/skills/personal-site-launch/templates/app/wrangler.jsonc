@@ -1,0 +1,37 @@
+// 入力と保存を持つ private な Web アプリ(Cloudflare Workers + D1)。標準は tarotene/dotfiles の docs/agents/personal-web-app.md。
+// すべての要求が先に Worker を通り(run_worker_first)、Worker が Access の JWT を検証する。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // workers.dev の URL(<name>.<アカウントのサブドメイン>.workers.dev)に出る名前。
+  // インフラのリポジトリのサイト一覧のキー(Worker 名)と同じにする(既定はリポジトリ名)。
+  "name": "__WORKER__",
+  "main": "app/src/index.ts",
+  // 実行環境の挙動の版。UTC の日付で、未来の日付は wrangler が拒否する(JST の日付を書かない)。
+  "compatibility_date": "__COMPAT_DATE__",
+  "workers_dev": true,
+  // プレビューの URL は使わない(公開される URL を増やさない。プレビューが本番の D1 を指すかは未確認)。
+  "preview_urls": false,
+  "assets": {
+    // npm run build の出力。認証を通った要求にだけ返す。
+    "directory": "./dist/assets",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      // D1 は、インフラのリポジトリが、このサイトの行(d1 = true)から `<Worker 名>-db` の名前で宣言して作る。
+      // database_id は書かない: wrangler は `database_name` から名前で引く(`d1 migrations apply --remote` も、deploy も)。
+      "database_name": "__WORKER__-db",
+      "migrations_dir": "app/migrations"
+    }
+  ],
+  // vars は書かない。TEAM_DOMAIN・POLICY_AUD・OWNER_EMAIL(JWT の検証に要る値)は、インフラのリポジトリが、
+  // このリポジトリの Actions 変数として宣言し(app = true)、配信の job が `wrangler deploy --var` で渡す
+  // (.github/workflows/ci.yml)。手元で `wrangler dev` するときは、`.dev.vars`(gitignore 済み)に書く。
+  // 値が欠けた Worker は、誰も通さない。
+  // 呼び出しのログには、リクエストの URL が入る。無効にする。
+  "observability": {
+    "enabled": false
+  }
+}

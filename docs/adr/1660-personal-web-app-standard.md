@@ -154,3 +154,49 @@ Verified on 2026-11-21: `zizmor` 1.32.0(`--offline`、`uvx` で PyPI から取�
 出力に URL が無ければ警告だけ。`if:` の条件は、手で再現した(Actions の評価器では動かしていない)。`actionlint` は、`action.yml`
 (workflow でない)には当てていない。未実施: Cloudflare に対する実行。再試行で通る間隔は、次に新しい Worker を足すときに確かめる
 (2026-11-20 に本人が手で `wrangler triggers deploy` を実行して通ったのは、数分後だった)。
+
+## Amendment (2026-12-02): 2 つ目の app が出たので、雛形は skill の `templates/` に正本を置き、新設の手順は skill が持つ
+
+D6 は「共有の部品にはしない。使う app が 1 つのあいだは、複写で足りる。2 つ目の app が出たら裁定する」と書いた。2 つ目の
+D1 付きの app が現れ(`ci.yml` の `deploy` job は、2 つの app で `needs` と `d1-database` の名前以外が一致する)、裁定の時期を迎えた。
+同時に、サイト追加の手順は、共有の配信トークンが Secret Manager に移った(インフラリポジトリの ADR-16 Amendments 2026-12-01 と
+2026-12-02)ため、数値のリポジトリ ID 1 行と、`bootstrap/` の適用のみとなった。インフラリポジトリの Issue #32 の D が、その手順を
+1 つの skill にまとめる。
+
+### D11: 雛形は skill `personal-site-launch` の `templates/` に正本を置き、新規サイトにだけ複写する。既存サイトへの同期はしない
+
+- 雛形は、`static`(静的サイト)と `app`(Worker + D1)の 2 種類で、`wrangler.jsonc`・`ci.yml`・`package.json`・`.gitignore` と、
+  README・AGENTS.md の節を持つ。2 種類に共通なのは `mise.toml` である。`renovate.json` と `.github/zizmor.yml` は持たない
+  (`repo-governance` の種まきが正本で、複写すると 2 か所になる)。アプリの Worker 本体(JWT の検証、経路表、migrations)は雛形に含めない。
+- 置換の印は `__X__`(`repo-governance` の `astro-site` の雛形と同じ型)とし、置換の漏れは、skill の手順にある `grep` が空になることで確認する。
+  複写スクリプトは作成しない(散文の手順で始め、同じ手順が逐語的に繰り返されたらスクリプトへ昇格する。ADR-543)。
+- deploy の中身は共通の action(ADR-1553)が持ち、雛形が持つのは、checkout・setup-node・`npm ci --ignore-scripts`・download-artifact の
+  貼り合わせのみである。
+- 2 つのインフラリポジトリ(Cloudflare を宣言するもの、Google Cloud を宣言するもの)の名前は、公開リポジトリの skill に書けない
+  (ADR-0034)ため、`crates/hub-resolve` の `cloudflare-hub`・`gcp-hub`(マーカーまたは環境変数)で場所を引く。
+
+本命: なし — 本人の裁定(2026-12-02)で、複写型に決定した。
+対抗馬: dotfiles に再利用できる workflow(`workflow_call`)を置き、サイトは数行で呼び出す。deploy job の正本が 1 か所になる。
+外した候補: 再利用できる workflow — 分析により除外(呼び出された workflow 内で GitHub OIDC と WIF が通るかが未実測であり、実サイトの初回配信まで確認できない。実測できたら載せ替える余地は残す)。複写のスクリプト — 感触により除外(置換の印が 5〜6 個であり、散文と `grep` で足りると見ている。分析ではない)。
+既存手段: config/agents/skills/personal-site-launch/templates/static/wrangler.jsonc — 拡張: `repo-governance` の `astro-site` の `templates/` と `__X__` の置換の型、`docs/agents/deploy-worker.md` と本文書の雛形(散文のコードブロック)を実体ファイルに起こす。
+先行例: tarotene/dotfiles `config/agents/skills/repo-governance/astro-site/`(取得 2026-12-02)と、本文書 D6、実在する 2 つの app と 2 つの静的サイトの `ci.yml`(GitHub 上の `main`、取得 2026-12-02)。
+差分: 異なる — 先行例は `copy-files.sh` で置換するが、ここでは手順の安定性が確認されていないため、散文で始める。
+戻せない: 人手 — 複写後のサイトリポジトリは、サイトごとに人が保守する(同期の仕組みを置かない)。
+軸: 還元 — deploy の中身は共通の action が持つため、複写するのは貼り合わせのみである。
+
+D9 の補足: Website 欄は、skill が `gh repo edit OWNER/REPO --homepage URL` の 1 行を出力し、人が `!` 付きで実行する。GitHub App は作成しない
+(権限の範囲が、ブランチ保護やリポジトリの削除にも及ぶため。D9 の訂正と同じ根拠)。
+
+### 執行点
+
+- `config/agents/skills/personal-site-launch/templates/static/.github/workflows/ci.yml` — D11(静的サイトの build・deploy・preview)。
+- `config/agents/skills/personal-site-launch/templates/app/.github/workflows/ci.yml` — D11(app の build・deploy)。
+- `config/agents/skills/personal-site-launch/templates/static/wrangler.jsonc` — D11。
+- `config/agents/skills/personal-site-launch/templates/app/wrangler.jsonc` — D11(`database_id` と `vars` を書かない形)。
+- `crates/hub-resolve/src/lib.rs` — D11(`CLOUDFLARE_HUB`・`GCP_HUB`)。
+
+Verified on 2026-12-02: 雛形を空のディレクトリに複写して置換し、`grep` で `__X__` の取りこぼしが 0 件であること、`ci.yml` が `yq` で構文として通ること、
+`wrangler.jsonc` が(コメントを除いて)`jq` で通ることを確かめた(結果は PR 本文)。置換した 2 つの `ci.yml`(`static`・`app`)に対し、
+`actionlint`(nixpkgs。この機体に入っていないため `nix run` で実行)は指摘 0 件(終了コード 0)、`zizmor` v1.32.0(`--offline`、`tarotene/*` だけを ref-pin まで緩める設定)は
+指摘 0 件だった(`2 suppressed` と表示。`--persona auditor` で読むと、`static` の `pull-requests: write` と `app` の `id-token: write` に説明のコメントがない各 1 件(`undocumented-permissions`、重要度 low)だけで、雛形にコメントを足した。コメントを足したあとの再実行はしていない)。未実施: skill の初回実走(次に新しいサイトを追加するとき)、
+新しい Worker での D1 の束縛(`database_id` なし)、初回配信の `10007` の再試行が通る間隔。

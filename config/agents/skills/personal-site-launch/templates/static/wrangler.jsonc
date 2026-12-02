@@ -1,0 +1,19 @@
+// 静的アセットだけの private サイト(Cloudflare Workers)。標準は tarotene/dotfiles の docs/agents/deploy-worker.md。
+// Worker のスクリプトはない。閲覧は Cloudflare Access が本人だけに絞る(インフラのリポジトリが宣言する)。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // workers.dev の URL(<name>.<アカウントのサブドメイン>.workers.dev)に出る名前。
+  // インフラのリポジトリの Access の宣言が、この名前で Worker を引く(既定はリポジトリ名)。
+  "name": "__WORKER__",
+  // 実行環境の挙動の版。UTC の日付で、未来の日付は wrangler が拒否する(JST の日付を書かない)。
+  "compatibility_date": "__COMPAT_DATE__",
+  "workers_dev": true,
+  // PR のプレビュー(Worker の version の URL)を使う。新しい Worker の最初の PR は、Worker がまだ無いので失敗する。
+  "preview_urls": true,
+  "assets": {
+    // build の出力。ci.yml の build job が dist/ に出す。
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

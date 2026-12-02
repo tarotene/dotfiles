@@ -1,0 +1,4 @@
+# Node の版の正本。mise はこのディレクトリに入ると読み、CI の actions/setup-node は
+# node-version-file でこのファイルを読む。package.json の engines(>=22.18)を満たす版にする。
+[tools]
+node = "__NODE_MAJOR__"

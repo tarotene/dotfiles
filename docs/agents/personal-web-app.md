@@ -3,6 +3,7 @@
 実装: `.github/actions/deploy-worker/action.yml`(`d1-database`・`vars`・`access-login-check` の入力、初回配信の `10007` の再試行、Website 欄の読み戻し)
 決定: `docs/adr/1660-personal-web-app-standard.md`
 隣の標準: [`deploy-worker.md`](deploy-worker.md)(閲覧専用の静的サイト)
+新設の手順と雛形: skill `personal-site-launch`([`personal-site-launch.md`](personal-site-launch.md)。インフラのリポジトリへの 1 行ずつの追加、`bootstrap/` の適用、サイトの雛形、配信の確認を、1 回の起動で進める。雛形の持ち方の裁定は `docs/adr/1660-personal-web-app-standard.md` の D11)
 先行例: 団体向けのリポジトリ(団員が Discord でログインする Worker + D1。`docs/adr/28`〜`30`・`86`、`wrangler.jsonc`、`app/`)
 
 この文書は、本人だけが使い、画面から値を入れて保存する Web アプリの標準である。認証は団体向けの先行例の Discord でなく、Cloudflare Access(インフラのリポジトリの ADR-16。アカウントの全 Worker を本人だけに閉じる)に任せる。
