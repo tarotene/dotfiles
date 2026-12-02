@@ -21,6 +21,8 @@ Workers に置いたサイトの閲覧は、`Cloudflare Access` が GitHub の�
 
 ## 新しい private サイトの手順
 
+この手順(と、サイトのリポジトリに置く雛形)を 1 回の起動で進める skill が `personal-site-launch` である([`personal-site-launch.md`](personal-site-launch.md))。以下は、その手順の根拠と、手動で行うときの形である。
+
 1. Google Cloud を宣言するリポジトリの `bootstrap/cloudflare.tf` にある `local.site_repository_ids` に、サイトのリポジトリの数値 ID(`gh api repos/OWNER/REPO --jq .id`)を 1 行追加し(静的サイトは `static`、D1 を持つアプリは `d1`)、手動で `bootstrap/` を適用する。これで、サイトの deploy job が共有 token を読み出せるようになる。サイトのリポジトリに Cloudflare の secret も WIF の変数も置かない。D1 を持つアプリ、または JWT をサイトで検証するアプリは、さらにインフラのリポジトリのサイト一覧(`bootstrap/sites.tf` の `site_repos`)に「Worker 名 = リポジトリ名」を 1 行追加し、手動で `bootstrap/` を適用する(D1 の宣言と、Access の値を Actions 変数へ設定するため)。`d1 = true` は D1 の宣言、`app = true` は Access の値が Actions 変数に入る印である([`personal-web-app.md`](personal-web-app.md))。
 2. サイトのリポジトリに下の `wrangler.jsonc` と workflow を配置する。`name` には、配信する Worker の名前を書く(アクセス制限の宣言がこの名前で Worker を参照する)。
 3. `main` へ入れる。最初の配信で Worker が作成される。それまで Worker は存在しないため、最初の PR の `Preview` は必ず失敗する(下の「失敗したとき」)。`Preview` は参考用(`continue-on-error`)のため、`CI passed` は通る。

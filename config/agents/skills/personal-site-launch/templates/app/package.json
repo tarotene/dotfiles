@@ -1,0 +1,15 @@
+{
+  "name": "__WORKER__",
+  "private": true,
+  "description": "__DESCRIPTION__(Cloudflare Workers + D1 + Access)の道具を、完全に pin するための manifest。標準は tarotene/dotfiles の docs/agents/personal-web-app.md",
+  "type": "module",
+  "scripts": {
+    "build": "__BUILD_COMMAND__",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test --test-reporter=spec \"{app,scripts}/**/*.test.ts\"",
+    "dev": "wrangler dev"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

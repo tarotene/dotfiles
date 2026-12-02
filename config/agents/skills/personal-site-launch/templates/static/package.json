@@ -1,0 +1,9 @@
+{
+  "name": "__WORKER__",
+  "private": true,
+  "description": "__DESCRIPTION__。配信に使う wrangler を、完全に pin するための manifest",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  }
+}
