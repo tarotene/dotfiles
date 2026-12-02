@@ -1,4 +1,4 @@
-# ADR-1794 — プランの承認・差し戻しを、PermissionRequest の hook と手元の待受けで、ブラウザのページから返す
+# ADR-1794 — プランの承認・差し戻しを、PermissionRequest の hook と手元の待ち受けで、ブラウザのページから返す
 
 - Status: Accepted
 - Date: 2026-11-30

@@ -122,7 +122,7 @@ JS ゼロで出力される。軽量な `cmark-gfm` はトークン単位のハ�
 
 ### 見た目の正本は `config/web`(単一正本)
 
-色と寸法は、共通基準(ADR-1677・ADR-1685)の役割(`--bg`・`--surface`・`--text`・`--text-muted`・
+色と寸法は共通基準(ADR-1677・ADR-1685)の役割(`--bg`・`--surface`・`--text`・`--text-muted`・
 `--border-subtle`・`--accent-text` など)を参照し、`plan-view.css` は独自の配色を持たない。
 `variables.css`(原色と役割。明暗は `light-dark()`)と `components.css`(ボタン・状態の表示)は、
 バイナリが `include_str!` で埋め込み、style 要素の中で `plan-view.css` の前に並べる。`judgment.css`(紙の枠・上部の固定操作行・
