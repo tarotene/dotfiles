@@ -1306,7 +1306,32 @@ fn approval_actions_start_hidden_and_buttons_are_not_pre_disabled() {
     );
 }
 
-/// 要約の枠の印刷の規則(2026-11-30 に、実 Chrome の PDF で崩れを確かめた 4 点)。紙の体裁そのものは、
+/// `@media print { … }` の中の規則を、(セレクタ, 宣言)の組にする(コメントを落とし、空白をそろえる。pandoc は、埋め込んだ
+/// CSS を字下げするので、文字列のまま比べると壊れる)。印刷の節は CSS の最後にあり、中に入れ子の規則はない
+/// (`@page` は、その前にある)。
+fn print_rules(html: &str) -> Vec<(String, String)> {
+    const OPEN: &str = "@media print {";
+    let start = html.rfind(OPEN).expect("印刷の規則") + OPEN.len();
+    let end = start + html[start..].find("</style>").expect("style の終わり");
+    let mut css = html[start..end].to_string();
+    while let Some(a) = css.find("/*") {
+        let b = a + css[a..].find("*/").expect("コメントが閉じている") + 2;
+        css.replace_range(a..b, "");
+    }
+    let squash = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let mut rules = Vec::new();
+    let mut rest = css.as_str();
+    while let Some(open) = rest.find('{') {
+        let Some(close) = rest[open..].find('}') else {
+            break;
+        };
+        rules.push((squash(&rest[..open]), squash(&rest[open + 1..open + close])));
+        rest = &rest[open + close + 1..];
+    }
+    rules
+}
+
+/// 印刷の規則(2026-11-30 に、実 Chrome の PDF で崩れを確かめた 4 点と、2026-12-02 に確かめた 4 点)。紙の体裁そのものは、
 /// この試験では守れない(実 Chrome の PDF を読む手順が `docs/agents/plan-view.md` の「検証」にある)。
 /// ここで守るのは、規則と、JS の仕掛けが消えないこと。
 #[test]
@@ -1316,24 +1341,44 @@ fn print_layout_rules_for_the_summary_blocks_stay_declared() {
     }
     let e = Env::new();
     let html = render_cli(&e, "# t\n");
-    // 段の連鎖の図: 枠の横スクロールを外し、紙の幅に縮める。印刷の規則は、画面の規則より後ろにある(pandoc は、
-    // 埋め込んだ CSS を字下げするので、行の中身だけを比べる)。
-    for (selector, wants) in [
-        (".plan-chain .plan-figure {", ["overflow: visible;"]),
-        (".plan-chain .plan-figure > img {", ["max-width: 100%;"]),
-    ] {
-        let at = html.rfind(selector).expect(selector);
-        let body: Vec<&str> = html[at..].lines().skip(1).take(3).map(str::trim).collect();
-        for want in wants {
-            assert!(
-                body.contains(&want),
-                "{selector} の最後の規則に {want}: {body:?}"
-            );
-        }
+    let rules = print_rules(&html);
+    let body_of = |selector: &str| {
+        rules
+            .iter()
+            .filter(|(s, _)| s == selector)
+            .map(|(_, b)| b.as_str())
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let in_list = |class: &str, wants: &str| {
+        rules
+            .iter()
+            .any(|(s, b)| s.split(", ").any(|t| t == class) && b.contains(wants))
+    };
+    // 紙に出さない: 設計判断のカード(全文は後ろの節にある)と、段の連鎖図(8 段を紙の幅に縮めると読めない)。
+    for class in [".plan-decisions", ".plan-chain"] {
+        assert!(in_list(class, "display: none;"), "{class} は紙に出さない");
     }
+    // 紙の幅いっぱいで刷る。右の書き込みの余白(135mm に絞る)は、やめた。段落と箇条書きの幅の上限も外す。
+    assert!(body_of("body").contains("max-width: none;"), "{rules:?}");
+    assert!(body_of("p, li").contains("max-width: none;"), "{rules:?}");
+    assert!(
+        !rules.iter().any(|(_, b)| b.contains("135mm")),
+        "本文を 135mm に絞らない"
+    );
+    // 表は、行の単位で割る(表ごと次のページへ送ると、直前のページがほぼ白紙になる)。
+    assert!(body_of("table").contains("break-inside: auto;"));
+    assert!(body_of("tr").contains("break-inside: avoid;"));
+    assert!(
+        !in_list("table", "break-inside: avoid;"),
+        "表全体に break-inside: avoid を掛けない"
+    );
+    // 要求と段の対応の表は、小さい字・狭い列で刷る。
+    assert!(body_of(".plan-matrix table").contains("font-size: 8pt;"));
+    assert!(body_of(".plan-matrix th[scope=\"row\"]").contains("min-width: 0;"));
     for needle in [
         // 枠線と開閉の記号を外す(`[open]` の記号の規則は、詳細度が高いので別に打ち消す)。
-        ":is(.plan-matrix, .plan-decisions, .plan-diff, .plan-chain)[open] > summary::before",
+        ":is(.plan-matrix, .plan-diff)[open] > summary::before",
         "content: none;",
         // 閉じた `details` を、刷る前に開いて、刷ったあとに戻す。
         "addEventListener(\"beforeprint\"",
