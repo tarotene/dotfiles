@@ -36,25 +36,13 @@ description: >-
   サービスアカウントに入り、Secret Manager の共有 token を読む(`d1-database` を渡すと D1 用の
   token と、main だけで使えるサービスアカウント、渡さなければ静的サイト用)。WIF の provider、
   サービスアカウント、アカウント ID は資格情報でなく、この action の 1 か所にだけ書く。
-  `api-token` を渡す古い呼び方は、サイトが移るまでの間だけ残す(`api-token` があればそちらを使う)。
+  呼び出し側の job に `id-token: write` がなければ(fork の PR を含む)、配信せず警告を出して成功で終わる。
+  token を渡す古い呼び方(`api-token`・`account-id` の入力)は、全サイトが移ったので削除した。
 
 inputs:
   mode:
     description: '`deploy`(本番へ配信)または `preview`(PR のプレビュー)'
     required: true
-  api-token:
-    description: >-
-      移行の間だけ残す入力。Cloudflare の API token(Workers Scripts の編集権限)。
-      渡すと WIF を使わずこれを使う。空で、かつ呼び出し側の job に `id-token: write` が
-      なければ、配信せず警告を出して成功で終わる。
-    required: false
-    default: ''
-  account-id:
-    description: >-
-      移行の間だけ残す入力。Cloudflare のアカウント ID。空なら、この action が持つ
-      アカウント ID(資格情報ではない)を使う。
-    required: false
-    default: ''
   wrangler:
     description: >-
       呼び出し側の lockfile で固定した wrangler を呼ぶコマンド
@@ -101,8 +89,6 @@ runs:
       shell: bash
       env:
         MODE: ${{ inputs.mode }}
-        API_TOKEN: ${{ inputs.api-token }}
-        ACCOUNT_ID: ${{ inputs.account-id }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         D1_DATABASE: ${{ inputs.d1-database }}
         VARS: ${{ inputs.vars }}
@@ -160,10 +146,10 @@ runs:
             fi
           done <<< "$VARS"
         fi
-        # token の出どころ(Google Cloud を宣言するリポジトリの ADR-0007)。`api-token` の入力があれば、それを使う(移行の間だけ)。
-        # なければ、呼び出し側の job が `id-token: write` を持つとき(ACTIONS_ID_TOKEN_REQUEST_URL が env にある)、
-        # WIF で Secret Manager の共有 token を読む。どちらもなければ、警告して成功で終わる(token を渡す前に main を
-        # 赤くしない)。`d1-database` を渡すサイトは D1 用の token とサービスアカウント、渡さないサイトは静的サイト用。
+        # token の出どころ(Google Cloud を宣言するリポジトリの ADR-0007)。呼び出し側の job が `id-token: write` を
+        # 持つとき(ACTIONS_ID_TOKEN_REQUEST_URL が env にある)、WIF で Secret Manager の共有 token を読む。
+        # 持たなければ、警告して成功で終わる(fork の PR を赤くしない)。`d1-database` を渡すサイトは D1 用の token と
+        # サービスアカウント、渡さないサイトは静的サイト用。
         # provider・サービスアカウント・アカウント ID は資格情報ではなく、ここが 1 か所の正本である。
         gcp_project="gcp-config-tarotene"
         if [ -n "$D1_DATABASE" ]; then
@@ -175,16 +161,13 @@ runs:
           echo "wif_provider=projects/1080058999764/locations/global/workloadIdentityPools/github-actions/providers/tofu-ci"
           echo "service_account=cf-deploy-${kind}@${gcp_project}.iam.gserviceaccount.com"
           echo "secret=cf_token:${gcp_project}/cloudflare-deploy-token-${kind}"
-          echo "account_id=${ACCOUNT_ID:-a8d58ab6475d47b63c4a22fc32f8ea5e}"
+          echo "account_id=a8d58ab6475d47b63c4a22fc32f8ea5e"
         } >> "$GITHUB_OUTPUT"
-        if [ -n "$API_TOKEN" ]; then
-          echo "source=input" >> "$GITHUB_OUTPUT"
-          echo "registered=true" >> "$GITHUB_OUTPUT"
-        elif [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+        if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
           echo "source=wif" >> "$GITHUB_OUTPUT"
           echo "registered=true" >> "$GITHUB_OUTPUT"
         else
-          echo "::warning::api-token is not set and the job has no id-token permission; skipped the ${MODE}."
+          echo "::warning::the job has no id-token permission (id-token: write); skipped the ${MODE}."
           echo "source=none" >> "$GITHUB_OUTPUT"
           echo "registered=false" >> "$GITHUB_OUTPUT"
         fi
@@ -214,7 +197,7 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
-        CLOUDFLARE_API_TOKEN: ${{ steps.cf-secret.outputs.cf_token || inputs.api-token }}
+        CLOUDFLARE_API_TOKEN: ${{ steps.cf-secret.outputs.cf_token }}
         CLOUDFLARE_ACCOUNT_ID: ${{ steps.ready.outputs.account_id }}
         WRANGLER: ${{ inputs.wrangler }}
         D1_DATABASE: ${{ inputs.d1-database }}
@@ -228,7 +211,7 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
-        CLOUDFLARE_API_TOKEN: ${{ steps.cf-secret.outputs.cf_token || inputs.api-token }}
+        CLOUDFLARE_API_TOKEN: ${{ steps.cf-secret.outputs.cf_token }}
         CLOUDFLARE_ACCOUNT_ID: ${{ steps.ready.outputs.account_id }}
         WRANGLER: ${{ inputs.wrangler }}
         VARS: ${{ inputs.vars }}
@@ -342,7 +325,7 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
-        CLOUDFLARE_API_TOKEN: ${{ steps.cf-secret.outputs.cf_token || inputs.api-token }}
+        CLOUDFLARE_API_TOKEN: ${{ steps.cf-secret.outputs.cf_token }}
         CLOUDFLARE_ACCOUNT_ID: ${{ steps.ready.outputs.account_id }}
         WRANGLER: ${{ inputs.wrangler }}
         GH_TOKEN: ${{ github.token }}
@@ -378,4 +361,4 @@ runs:
 #                           許可リスト(Google Cloud を宣言するリポジトリ)に載るサイトだけが読める)
 #   pull-requests: write  — mode: preview だけ(PR にコメントを載せる)
 # token は、呼び出し側の job の env や secret に置かない。この action が Secret Manager から
-# 読み、wrangler の step の env にだけ渡す(古い呼び方の `api-token` の入力も、同じ step の env にだけ渡る)。
+# 読み、wrangler の step の env にだけ渡す。

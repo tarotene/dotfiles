@@ -95,3 +95,13 @@ Consequences の「token と `Cloudflare Access` の宣言は、この action �
 未確認: WIF による取得がサイトリポジトリの job で実際に動作すること(Google Cloud 側とインフラ側の `bootstrap/` を手動で適用した後、
 最初に移行するサイトの PR のプレビューで確認する)。`ACTIONS_ID_TOKEN_REQUEST_URL` が composite action の `run` の環境に存在することは、
 GitHub のドキュメントでは未確認のため、同じ canary で確認する。
+
+## Amendment (2026-12-02): `api-token`・`account-id` の入力を削除する
+
+2026-12-01 に、6 サイトの本番配信がこの action の WIF 経由で成功した(各サイトの main の Deploy job のログで、サービスアカウントへのサインイン、Secret Manager の読み取り、`Uploaded`、`Deployed … triggers` を確認した。D1 を使う 2 サイトは、D1 のマイグレーションと Access のログイン転送の確認も通った)。前の Amendment で「サイトが移るまでの間だけ残す」とした入力 `api-token`・`account-id` は、呼び出しが 0 件になったため削除した。`ACTIONS_ID_TOKEN_REQUEST_URL` が composite action の `run` 環境にあることも、同じログで確認できた(判定が WIF 経由になっていた)。`id-token` が付かない呼び出し(fork の PR を含む)は、警告を出して正常終了する。
+
+軸: 還元 — 呼び出しのない入力と、`api-token` を優先する分岐は、より単純な形(WIF のみ)で足りる役割しか果たしていない。
+
+### 執行点
+
+- `.github/actions/deploy-worker/action.yml` — 2 つの入力と、`api-token` を優先する分岐の削除。token の取得元の判定は、WIF か警告のみになった。
