@@ -48,7 +48,7 @@ sandbox 内ではコマンドごとにネットワークの名前空間が分か
 ## Consequences
 
 - 確定の合図がバックグラウンドコマンドの終了通知に変わる(ローカルの経路)。アイドル中のセッションが完了通知で実際に復帰するかは、この ADR の時点で未確認(`run_in_background` の仕様に記述はあるが未実測)。確認用の台帳(#1718)に切り出す。
-- sandbox の除外と自動許可(`home/modules/claude.nix` の `verdict-view *`)は、この ADR の PR では含めていない(設定の書き換えが自動モードの判定で拒否された)。本人の裁定を待つ。反映されるまでは、エージェントが `verdict-view` を呼び出すには承認を得て sandbox 外で実行する。
+- sandbox の除外と自動許可(`home/modules/claude.nix` の `verdict-view *`)は、この ADR の最初の PR(#1818)には含めなかった(設定の書き換えが自動モードの判定で拒否されたため)。本人が 2026-12-03 に許可したため、別の PR で追加した(下の執行点)。
 - 読み取り側(別の private リポジトリの手順)は、ローカルの保存先を読み出す対応が別途必要である。
 - 裁定ページの雛形(`template.html`)は、まだローカルの待ち受けとつながっていない(後続のステップで `verdict-transport` の meta を参照し、保存と確定を 2 系統の経路に分ける)。このステップの `verdict-view` は現在の雛形を配信するのみで、確定操作は動作しない。
 
@@ -58,6 +58,7 @@ sandbox 内ではコマンドごとにネットワークの名前空間が分か
 - `crates/verdict-view/tests/serve.rs`
 - `home/modules/packages.nix`
 - `crates/repo-structure-check/src/deps.rs`
+- `home/modules/claude.nix`
 
 ## Verification
 
