@@ -1,4 +1,4 @@
-# ADR-0000 — 判断を受ける面の画面の枠と部品は、共有の `config/web/judgment.css` に置く
+# ADR-1819 — 判断を受ける面の画面の枠と部品は、共有の `config/web/judgment.css` に置く
 
 - Status: Accepted
 - Date: 2026-12-02
