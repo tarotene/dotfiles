@@ -43,6 +43,9 @@ use std::time::{Duration, SystemTime};
 const TOKENS_CSS: &str = include_str!("../../../config/web/variables.css");
 /// 共通基準の部品(`config/web/components.css`。ボタン・状態の表示)。
 const COMPONENTS_CSS: &str = include_str!("../../../config/web/components.css");
+/// 判断を受ける面の共有の部品(`config/web/judgment.css`。紙の枠・操作の行・決定の状態・固定の帯・カード・目次・見出し・印刷の土台。
+/// 裁定ページと共有する)。
+const JUDGMENT_CSS: &str = include_str!("../../../config/web/judgment.css");
 /// 共通基準の振る舞い(`config/web/behavior.js`。ショートカットのキーは `pageBehavior.keyguard` を使う)。
 const BEHAVIOR_JS: &str = include_str!("../../../config/web/behavior.js");
 /// ページ内の振る舞い(印刷・コピー・目次・キー)。外部の URL を持たない。
@@ -206,7 +209,7 @@ impl Config {
         // --css= で <link> にすると単一ファイルにならない。<style> に包んで
         // --include-in-header で渡すと、pandoc の組み込み CSS と skylighting の
         // 色より後ろに入り、かつ 1 ファイルで完結する。並びは、共通基準(原色と役割・
-        // 部品)→ plan-view の CSS → ページ内の JS。共通基準は常に入る(plan-view.css が
+        // 部品)→ 判断を受ける面の共有の部品 → plan-view の CSS → ページ内の JS。共通基準は常に入る(plan-view.css が
         // 役割だけを参照するため)。
         let Some((hdr, mut f)) = mktemp(&self.view_dir, ".hdr.", ".html") else {
             return false;
@@ -215,6 +218,8 @@ impl Config {
         let _ = f.write_all(TOKENS_CSS.as_bytes());
         let _ = f.write_all(b"\n");
         let _ = f.write_all(COMPONENTS_CSS.as_bytes());
+        let _ = f.write_all(b"\n");
+        let _ = f.write_all(JUDGMENT_CSS.as_bytes());
         let _ = f.write_all(b"\n");
         if let Some(css) = self.find_css() {
             let _ = f.write_all(&fs::read(&css).unwrap_or_default());
@@ -482,7 +487,7 @@ pub fn print_checklist_block(src: &str, title: &str, stamp: &str) -> Option<Stri
 /// 本文の上に置く操作(印刷・コピー)。チェックリストがないときは、その印刷のボタンを出さない。
 pub fn toolbar_html(has_checklist: bool) -> String {
     let mut s = String::from(
-        "<div class=\"plan-tools\" role=\"toolbar\" aria-label=\"プランの操作\">\n\
+        "<div class=\"judge-tools\" role=\"toolbar\" aria-label=\"プランの操作\">\n\
 <button type=\"button\" class=\"btn btn-sub\" data-act=\"print\">印刷</button>\n",
     );
     if has_checklist {
@@ -495,10 +500,10 @@ pub fn toolbar_html(has_checklist: bool) -> String {
 <button type=\"button\" class=\"btn btn-sub\" data-act=\"note\" disabled>選んだ文にメモ</button>\n\
 <button type=\"button\" class=\"btn btn-sub\" data-act=\"review\">フィードバックの文</button>\n\
 <span class=\"status\" role=\"status\" data-state=\"saved\" hidden></span>\n\
-<span class=\"plan-hint\">j / k で次・前の節へ</span>\n\
-<div class=\"plan-approval\" hidden>\n\
-<p class=\"plan-approval-state\" role=\"status\"></p>\n\
-<div class=\"plan-approval-actions\" hidden>\n\
+<span class=\"judge-hint\">j / k で次・前の節へ</span>\n\
+<div class=\"judge-decision\" hidden>\n\
+<p class=\"judge-decision-state\" role=\"status\"></p>\n\
+<div class=\"judge-actions\" hidden>\n\
 <div class=\"plan-approval-mode\" role=\"radiogroup\" aria-labelledby=\"approval-mode-label\">\n\
 <span id=\"approval-mode-label\">承認したあと</span>\n\
 <label><input type=\"radio\" name=\"approval-mode\" value=\"default\" checked> 確認しながら進める</label>\n\
@@ -1125,7 +1130,11 @@ mod tests {
     #[test]
     fn embedded_assets_cannot_break_out_of_their_elements() {
         // style 要素の中では CSS のコメントも解釈されず、終了タグの並びで要素が閉じる。
-        for (name, css) in [("variables", TOKENS_CSS), ("components", COMPONENTS_CSS)] {
+        for (name, css) in [
+            ("variables", TOKENS_CSS),
+            ("components", COMPONENTS_CSS),
+            ("judgment", JUDGMENT_CSS),
+        ] {
             assert!(!css.to_lowercase().contains("</style"), "{name}.css");
         }
         assert!(!PAGE_JS.to_lowercase().contains("</script"));
@@ -1192,8 +1201,9 @@ mod tests {
         ))
         .unwrap();
         // 本文は、元の行がそのまま並ぶ(メタ行と操作は h1 の直後に入る)。
-        assert!(doc
-            .starts_with("# 題\n\n<p class=\"plan-view-meta\">m</p>\n\n<div class=\"plan-tools\""));
+        assert!(doc.starts_with(
+            "# 題\n\n<p class=\"plan-view-meta\">m</p>\n\n<div class=\"judge-tools\""
+        ));
         assert!(doc.contains("\n```sh\nls\n```\n\n<section class=\"print-checklist\">"));
         assert!(doc.trim_end().ends_with("</script>"));
     }

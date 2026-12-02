@@ -182,19 +182,19 @@ fn render_block(from: &Version, current: u32, d: &PlanDiff, hidden: bool) -> Str
     );
     for t in &d.added {
         s.push_str(&format!(
-            "<p class=\"plan-diff-note\"><span class=\"plan-badge\">追加</span> {}</p>\n",
+            "<p class=\"plan-diff-note\"><span class=\"judge-badge\">追加</span> {}</p>\n",
             html_escape(t)
         ));
     }
     for t in &d.removed {
         s.push_str(&format!(
-            "<p class=\"plan-diff-note\"><span class=\"plan-badge plan-badge-warn\">削除</span> {}</p>\n",
+            "<p class=\"plan-diff-note\"><span class=\"judge-badge judge-badge-warn\">削除</span> {}</p>\n",
             html_escape(t)
         ));
     }
     for c in &d.changed {
         s.push_str(&format!(
-            "<div class=\"plan-diff-section\">\n<p class=\"plan-diff-title\"><span class=\"plan-badge\">変更</span> {} <span class=\"plan-diff-count\">+{} −{}</span></p>\n{}\n</div>\n",
+            "<div class=\"plan-diff-section\">\n<p class=\"plan-diff-title\"><span class=\"judge-badge\">変更</span> {} <span class=\"plan-diff-count\">+{} −{}</span></p>\n{}\n</div>\n",
             html_escape(&c.title),
             c.added,
             c.removed,

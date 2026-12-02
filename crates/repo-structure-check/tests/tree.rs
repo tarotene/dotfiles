@@ -14,6 +14,7 @@ use repo_structure_check::side_symmetry;
 use repo_structure_check::web_assets;
 use repo_structure_check::web_behavior;
 use repo_structure_check::web_components;
+use repo_structure_check::web_judgment;
 use repo_structure_check::web_principles;
 use repo_structure_check::web_selection;
 use repo_structure_check::web_specimen;
@@ -308,6 +309,33 @@ fn the_components_check_reads_what_it_is_about() {
     let css = std::fs::read_to_string(repo_root().join(web_components::COMPONENTS_PATH))
         .expect("read the components");
     for needle in [".btn-main", ".actions", "var(--target)", "var(--accent)"] {
+        assert!(css.contains(needle), "{needle} が読まれていない");
+    }
+}
+
+/// 判断を受ける面の共有部品は、正本の役割と尺度だけを参照し(印刷の節を除く)、取り込む面が読み込んでいる(ADR「判断を受ける面の共有部品」)。
+#[test]
+fn the_judgment_css_uses_only_the_design_variables_and_its_consumers_embed_it() {
+    let violations = web_judgment::check_tree(&repo_root()).expect("read the judgment css");
+    let report: Vec<String> = violations.iter().map(ToString::to_string).collect();
+    assert!(
+        violations.is_empty(),
+        "判断を受ける面の共有部品が不変条件を満たさない:\n{}",
+        report.join("\n")
+    );
+}
+
+/// 共有部品を読めずに「違反なし」で通ってしまわないための番兵。
+#[test]
+fn the_judgment_check_reads_what_it_is_about() {
+    let css = std::fs::read_to_string(repo_root().join(web_judgment::JUDGMENT_PATH))
+        .expect("read the judgment css");
+    for needle in [
+        ".judge-tools",
+        ".judge-actions",
+        "var(--surface)",
+        "@media print",
+    ] {
         assert!(css.contains(needle), "{needle} が読まれていない");
     }
 }
