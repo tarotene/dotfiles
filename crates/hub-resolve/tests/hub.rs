@@ -34,6 +34,24 @@ const PH: Case = Case {
     readme: "performances/README.md",
 };
 
+const CFH: Case = Case {
+    bin: "cloudflare-hub",
+    under_test_env: "CLOUDFLARE_HUB_UNDER_TEST",
+    exe: env!("CARGO_BIN_EXE_cloudflare-hub"),
+    env_var: "CLOUDFLARE_HUB",
+    marker: "cloudflare-hub",
+    readme: "README.md",
+};
+
+const GCH: Case = Case {
+    bin: "gcp-hub",
+    under_test_env: "GCP_HUB_UNDER_TEST",
+    exe: env!("CARGO_BIN_EXE_gcp-hub"),
+    env_var: "GCP_HUB",
+    marker: "gcp-hub",
+    readme: "README.md",
+};
+
 impl Case {
     fn run(&self, home: &Path, env: &[(&str, &Path)]) -> Output {
         let exe = std::env::var_os(self.under_test_env)
@@ -43,6 +61,8 @@ impl Case {
         cmd.env("HOME", home)
             .env_remove("WRITING_STYLE_HUB")
             .env_remove("PERFORMANCE_HUB")
+            .env_remove("CLOUDFLARE_HUB")
+            .env_remove("GCP_HUB")
             .env_remove("XDG_CONFIG_HOME");
         for (k, v) in env {
             cmd.env(k, v);
@@ -126,10 +146,38 @@ fn performance_hub() {
     check_all(&PH);
 }
 
+#[test]
+fn cloudflare_hub() {
+    check_all(&CFH);
+}
+
+#[test]
+fn gcp_hub() {
+    check_all(&GCH);
+}
+
+/// 2 つのインフラのハブは、環境変数もマーカーも別々で、片方の設定がもう片方に漏れない。
+#[test]
+fn infra_hubs_do_not_share_a_marker_or_env_var() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    fs::create_dir_all(&home).unwrap();
+    let hub_ok = CFH.good_hub(dir.path());
+    fs::write(CFH.marker_file(&home), format!("{}\n", hub_ok.display())).unwrap();
+    let o = CFH.run(&home, &[]);
+    assert_eq!(o.status.code(), Some(0));
+    // cloudflare-hub のマーカーだけがある機体で、gcp-hub は未設定のまま。
+    let o = GCH.run(&home, &[]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(stderr(&o).contains("未設定"));
+    let o = GCH.run(&home, &[("CLOUDFLARE_HUB", hub_ok.as_path())]);
+    assert_eq!(o.status.code(), Some(1));
+}
+
 /// XDG_CONFIG_HOME が優先され、空文字は未設定扱い(`${VAR:-default}`)。
 #[test]
 fn xdg_config_home_is_honoured_and_empty_means_unset() {
-    for c in [&WSH, &PH] {
+    for c in [&WSH, &PH, &CFH, &GCH] {
         let dir = tempfile::tempdir().unwrap();
         let hub_ok = c.good_hub(dir.path());
         let xdg = dir.path().join("xdg");

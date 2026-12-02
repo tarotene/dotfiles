@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "writing-style-hub / performance-hub(scripts/ 配下の bash 版の Rust 移植、ADR-0024)と desk-hub(机の正本の解決)"
+description = "writing-style-hub / performance-hub(scripts/ 配下の bash 版の Rust 移植、ADR-0024)と desk-hub(机の正本の解決)、cloudflare-hub / gcp-hub(インフラのリポジトリの解決)"
 
 # writing-style-hub と performance-hub は同じ「マーカーファイル + 環境変数で private ハブの
 # 絶対パスを解決する」薄いポインタで、差分は環境変数名・マーカー名・存在確認する README・
@@ -21,6 +21,16 @@ path = "src/bin/performance-hub.rs"
 [[bin]]
 name = "desk-hub"
 path = "src/bin/desk-hub.rs"
+
+# cloudflare-hub と gcp-hub も同じ型で、personal-site-launch skill が触る 2 つのインフラのリポジトリ
+# (Cloudflare を宣言するリポジトリと、Google Cloud を宣言するリポジトリ)を指す。名前は公開ソースに書かない。
+[[bin]]
+name = "cloudflare-hub"
+path = "src/bin/cloudflare-hub.rs"
+
+[[bin]]
+name = "gcp-hub"
+path = "src/bin/gcp-hub.rs"
 
 [dev-dependencies]
 tempfile.workspace = true
