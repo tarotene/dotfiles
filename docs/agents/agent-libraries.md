@@ -14,6 +14,7 @@
 | process-env | 環境変数の非空判定(`${VAR:-}`)・`HOME`・XDG 基準ディレクトリの解決(`Xdg`)。依存ゼロ | (新設) |
 | herdr-client | herdr との通信 | herdr |
 | app-window | ファイルを Chrome の専用ウィンドウ(`--app=file://…`)で切り離して(待たずに)開く。表示可否(画面・ブラウザ・darwin の `.app`)の判定も持つ。`plan-view` と `show-image` が共有する(`docs/agents/plan-view.md`・`docs/agents/show-image.md`) | (新設。旧 `plan-view` の `open_window`・`has_display`・`browser_available`) |
+| loopback-page | 手元(`127.0.0.1`)でページを配る小さな HTTP サーバーの下回り。HTTP の読み書き・128 ビットの合言葉・Host と Origin の検査・ページの CSP・状態ファイル(0600)・受け付けのループ・手元の待受けへのクライアント(`http`)。何を配り、どんな決定を受けるかは持たない。`plan-view`(承認の待受け)と `verdict-view`(裁定ページの待受け)が共有する(`docs/agents/plan-view.md`) | (新設。旧 `plan-view` の `serve.rs` の下回り) |
 | vault-note | Obsidian vault のノート解決・一時ファイル + rename での書き換え・追記・排他・frontmatter・ノート名規則(wrap-up の気づき・retro・裁定待ちの写し) | (新設) |
 
 ## hook の入口と返答は agent-session が持つ

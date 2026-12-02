@@ -28,6 +28,8 @@ pub const LIBRARIES: &[&str] = &[
     "github-command",
     "herdr-client",
     "jq-json-compat",
+    // 手元(127.0.0.1)でページを配る小さな HTTP サーバーの下回り。`plan-view` と `verdict-view` が共有する。
+    "loopback-page",
     "process-control",
     "process-env",
     "vault-note",

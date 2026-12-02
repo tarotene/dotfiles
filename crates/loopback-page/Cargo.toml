@@ -1,0 +1,14 @@
+[package]
+name = "loopback-page"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "手元(127.0.0.1)でページを配る小さな HTTP サーバーの下回り: 読み書き・合言葉・Host/Origin の検査・状態ファイル(plan-view と verdict-view が共有する)"
+
+[dependencies]
+libc.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
