@@ -1242,18 +1242,16 @@ fn print_rules_are_declared() {
     for needle in [
         "@media print",
         "@page",
-        "h2.plan-stage",
-        "break-before: page",
         "html[data-print=\"checklist\"]",
         "prefers-color-scheme: light), print",
     ] {
         assert!(html.contains(needle), "{needle}");
     }
-    // 段でない `段` 始まりの見出し(`段の構成`)に当たる、前方一致の属性セレクタは使わない。
-    assert!(
-        !html.contains("h2[id^="),
-        "改ページの対象は、JS が付けるクラスで決める"
-    );
+    // 段ごとの改ページは、2026-12-02 に畳んだ(規則が h2 にしか掛からず、段の見出しの大半が h3 で、効いていなかった)。
+    // 規則(`h2.plan-stage`)・JS の付与・前方一致の属性セレクタ(`段の構成` のような段でない見出しに当たる)のどれも戻さない。
+    for needle in ["h2.plan-stage", "classList.add(\"plan-stage\")", "h2[id^="] {
+        assert!(!html.contains(needle), "{needle} は畳んだ");
+    }
 }
 
 /// 承認後のモードのラジオ。実測した 3 つのモードだけが並び、初めの選択は最も許可の少ない「確認しながら進める」(`default`)。
@@ -1359,6 +1357,8 @@ fn print_layout_rules_for_the_summary_blocks_stay_declared() {
     for class in [".plan-decisions", ".plan-chain"] {
         assert!(in_list(class, "display: none;"), "{class} は紙に出さない");
     }
+    // 項目のない「本人の番」の枠も、紙に出さない(要約の枠の「本人の番: なし」が同じことを言う)。
+    assert!(in_list(".plan-turn-empty", "display: none;"));
     // 紙の幅いっぱいで刷る。右の書き込みの余白(135mm に絞る)は、やめた。段落と箇条書きの幅の上限も外す。
     assert!(body_of("body").contains("max-width: none;"), "{rules:?}");
     assert!(body_of("p, li").contains("max-width: none;"), "{rules:?}");
@@ -1383,7 +1383,6 @@ fn print_layout_rules_for_the_summary_blocks_stay_declared() {
         // 閉じた `details` を、刷る前に開いて、刷ったあとに戻す。
         "addEventListener(\"beforeprint\"",
         "addEventListener(\"afterprint\"",
-        "classList.add(\"plan-stage\")",
     ] {
         assert!(html.contains(needle), "{needle}");
     }

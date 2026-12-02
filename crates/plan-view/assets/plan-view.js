@@ -698,14 +698,12 @@
   }
 
   /**
-   * 印刷の準備。(1) `段` + 数字で始まる見出しに `plan-stage` を付ける(CSS が、その見出しの前で改ページする。
-   * `段の構成` のような、段でない見出しには付けない)。(2) 閉じた `details`(要求と段の対応など)は、刷ると中身が
-   * 紙に出ない。刷る前(`beforeprint`。ボタンでも Ctrl+P でも発火する)に開き、刷ったあと(`afterprint`)に戻す。
+   * 印刷の準備。閉じた `details`(要求と段の対応など)は、刷ると中身が紙に出ない。刷る前(`beforeprint`。ボタンでも
+   * Ctrl+P でも発火する)に開き、刷ったあと(`afterprint`)に戻す。
+   * (以前は、`段` + 数字で始まる `h2` に `plan-stage` を付けて、その前で改ページしていた。段の見出しの大半が h3 で、規則が効いて
+   * いなかったので、2026-12-02 に畳んだ。docs/agents/plan-view.md「印刷」。)
    */
-  function addPrintSupport(heads) {
-    heads.forEach(function (h) {
-      if (/^段[0-9]/.test(h.textContent.trim())) h.classList.add("plan-stage");
-    });
+  function addPrintSupport() {
     var reopened = [];
     window.addEventListener("beforeprint", function () {
       reopened = [];
@@ -776,7 +774,7 @@
     var heads = headings();
     // 目次は、見出しに印が付く前の文字で作る(印の文字が目次に入らない)。
     addToc(heads);
-    addPrintSupport(heads);
+    addPrintSupport();
     addDiff(heads);
     addKeys(heads);
     addApproval(addReview());
