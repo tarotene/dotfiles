@@ -359,6 +359,77 @@ fn archived_pipeline() {
     assert!(n.verdict == Verdict::Ok && study, "bash#173: {n:?}");
 }
 
+/// `--all-owners`: 持ち主の表の、機体と同じ側の持ち主を順に判定し、`ADMIN` のリポジトリだけを
+/// 数える。台帳の鍵は所有者 + リポジトリで、overrides は `owner/repo` と `repo`(全所有者)の両方を受ける。
+/// スタブの `gh` はどの所有者にも同じ一覧を返すので、同じ名前のリポジトリが所有者ごとに現れる。
+#[test]
+fn all_owners_pipeline() {
+    let fx = Fx::new();
+    fx.overlay("owners");
+    fx.write(
+        "xdg/dotfiles/github-owners.toml",
+        "[owners]\nAlice = \"personal\"\nAcme-Org = \"personal\"\nWork = \"company\"\n",
+    );
+    // `acme-org/shared` だけを naming から免除する。`mine` は全所有者の分を免除する。
+    fx.write(
+        "config/overrides.tsv",
+        "acme-org/shared\tnaming\texempt\nmine\tnaming\texempt\n",
+    );
+    let xdg = fx.p("xdg");
+    let xdg = xdg.to_string_lossy().into_owned();
+    // 機体の契約の側は、環境の `DOTFILES_IDENTITY` が決める。検証が通らなければ個人として扱う。
+    let env = [
+        ("GITHUB_AUDIT_OWNER", ""),
+        ("XDG_CONFIG_HOME", xdg.as_str()),
+        ("DOTFILES_IDENTITY", "unset"),
+    ];
+    let out = fx.rust(&["--json", "--all-owners", "naming"], &env);
+    let fs = parse(&out);
+
+    let owners: std::collections::BTreeSet<&str> = fs.iter().map(|r| r.owner.as_str()).collect();
+    assert_eq!(
+        owners.into_iter().collect::<Vec<_>>(),
+        vec!["acme-org", "alice"],
+        "個人側の持ち主だけ。会社側(work)は入らない: {out:?}",
+        out = out.stderr
+    );
+    let find = |owner: &str, repo: &str| {
+        fs.iter()
+            .find(|r| r.owner == owner && r.repo == repo)
+            .unwrap_or_else(|| panic!("{owner}/{repo} がない"))
+            .domain(Domain::Naming)
+            .unwrap()
+    };
+    // ADMIN でない `someone-elses` は、どの所有者でも数えない。
+    assert!(!fs.iter().any(|r| r.repo == "someone-elses"));
+    // 名前の同じ `shared` が 2 つの所有者に現れ、免除は `acme-org` のほうだけ。
+    assert_eq!(find("acme-org", "shared").verdict, Verdict::Exempt);
+    assert_eq!(find("alice", "shared").verdict, Verdict::Drifted);
+    // 所有者なしの鍵は、全所有者のその名前に効く。
+    assert_eq!(find("acme-org", "mine").verdict, Verdict::Exempt);
+    assert_eq!(find("alice", "mine").verdict, Verdict::Exempt);
+
+    // 所有者を 1 つに決める環境変数とは両立しない。
+    let out = fx.rust(
+        &["--json", "--all-owners", "naming"],
+        &[("XDG_CONFIG_HOME", xdg.as_str())],
+    );
+    assert_eq!(out.code, 2, "{}", out.stderr);
+    assert!(out.stderr.contains("GITHUB_AUDIT_OWNER"), "{}", out.stderr);
+
+    // 持ち主の表がない機体は、使えない。
+    let none = fx.p("no-table");
+    let none = none.to_string_lossy().into_owned();
+    let out = fx.rust(
+        &["--json", "--all-owners", "naming"],
+        &[
+            ("GITHUB_AUDIT_OWNER", ""),
+            ("XDG_CONFIG_HOME", none.as_str()),
+        ],
+    );
+    assert_eq!(out.code, 2, "{}", out.stderr);
+}
+
 /// bash 版の gh-viewer-stub。ログの書き先は埋め込む(ライブラリ直呼びで
 /// 環境変数を渡せないため)。
 fn viewer_stub(log: &str) -> String {

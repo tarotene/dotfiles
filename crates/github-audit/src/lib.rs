@@ -10,6 +10,7 @@
 //! - [`config`] — 環境変数(`GITHUB_AUDIT_*`)からの設定
 //! - [`gh`] — `gh` 経由の取得(リポジトリ一覧・REST・GraphQL バッチ)
 //! - [`vocab`] — overrides.tsv と閉語彙 .tsv
+//! - [`owners`] — `--all-owners` の所有者(持ち主の表の、機体と同じ側)
 //! - [`domains`] — ドメインごとの judge_*(bash 本体の節の並び)
 //! - [`mod@audit`] — 全体の組み立て・ledger・human report
 //! - [`model`] — 入出力の型(出力 JSON は bash 版とバイト単位で一致)
@@ -20,6 +21,7 @@ pub mod domains;
 pub mod gh;
 pub mod jq;
 pub mod model;
+pub mod owners;
 pub mod vocab;
 
 /// `--help` の末尾に追加する、明示指定でだけ走るドメインの説明(Rust 版のみ)。
@@ -79,7 +81,7 @@ pub fn version_line(rev: Option<&str>) -> String {
     )
 }
 
-pub use audit::{any_drift, audit, parse_domains, render_report, write_ledger};
+pub use audit::{any_drift, audit, audit_owners, parse_domains, render_report, write_ledger};
 pub use config::Config;
 pub use gh::{build_graphql_query, FetchError, Gh};
 pub use model::{

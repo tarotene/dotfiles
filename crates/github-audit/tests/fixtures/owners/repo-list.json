@@ -1,0 +1,76 @@
+[
+  {
+    "name": "shared",
+    "primaryLanguage": {
+      "name": "Rust"
+    },
+    "visibility": "PRIVATE",
+    "description": "a tool",
+    "repositoryTopics": [],
+    "defaultBranchRef": {
+      "name": "main"
+    },
+    "squashMergeAllowed": true,
+    "mergeCommitAllowed": false,
+    "rebaseMergeAllowed": false,
+    "deleteBranchOnMerge": true,
+    "hasWikiEnabled": false,
+    "hasProjectsEnabled": false,
+    "createdAt": "2020-01-01T00:00:00Z",
+    "pushedAt": "2020-01-01T00:00:00Z",
+    "isArchived": false,
+    "viewerPermission": "ADMIN"
+  },
+  {
+    "name": "someone-elses",
+    "primaryLanguage": {
+      "name": "Rust"
+    },
+    "visibility": "PRIVATE",
+    "description": "a tool",
+    "repositoryTopics": [
+      {
+        "name": "naming-descriptive"
+      }
+    ],
+    "defaultBranchRef": {
+      "name": "main"
+    },
+    "squashMergeAllowed": true,
+    "mergeCommitAllowed": false,
+    "rebaseMergeAllowed": false,
+    "deleteBranchOnMerge": true,
+    "hasWikiEnabled": false,
+    "hasProjectsEnabled": false,
+    "createdAt": "2020-01-01T00:00:00Z",
+    "pushedAt": "2020-01-01T00:00:00Z",
+    "isArchived": false,
+    "viewerPermission": "WRITE"
+  },
+  {
+    "name": "mine",
+    "primaryLanguage": {
+      "name": "Rust"
+    },
+    "visibility": "PRIVATE",
+    "description": "a tool",
+    "repositoryTopics": [
+      {
+        "name": "naming-descriptive"
+      }
+    ],
+    "defaultBranchRef": {
+      "name": "main"
+    },
+    "squashMergeAllowed": true,
+    "mergeCommitAllowed": false,
+    "rebaseMergeAllowed": false,
+    "deleteBranchOnMerge": true,
+    "hasWikiEnabled": false,
+    "hasProjectsEnabled": false,
+    "createdAt": "2020-01-01T00:00:00Z",
+    "pushedAt": "2020-01-01T00:00:00Z",
+    "isArchived": false,
+    "viewerPermission": "ADMIN"
+  }
+]

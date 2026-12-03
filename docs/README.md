@@ -31,7 +31,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-0012](adr/0012-precedent-grounding-over-prompted-adversarial-review.md) — プロンプトでの「敵対的レビュー」要求を、先行例接地 + 監査に機構化する
 - [ADR-0013](adr/0013-repo-charter-schema.md) — 全自作リポジトリに README charter スキーマを強制する (後続: 置換 ADR-0016, ADR-0017)
 - [ADR-0014](adr/0014-repository-naming-classes.md) — リポジトリ命名クラス体系を定め、GitHub topics を正本にする (後続: 置換 ADR-0026; 改訂 ADR-833)
-- [ADR-0015](adr/0015-unified-github-audit-and-triage-loop.md) — 診断を統合 CLI に再編し、決定論ノード+LLM ノードの判断ループにする (後続: 改訂 ADR-0021)
+- [ADR-0015](adr/0015-unified-github-audit-and-triage-loop.md) — 診断を統合 CLI に再編し、決定論ノード+LLM ノードの判断ループにする (後続: 改訂 ADR-0021, ADR-1830)
 - [ADR-0016](adr/0016-repository-document-canon.md) — リポジトリ文書正典: README 正形・litmus 移設・ルート閉集合・人間/AI 文書分離 (後続: 置換 ADR-0017, ADR-0028; 改訂 ADR-0033, ADR-805)
 - [ADR-0017](adr/0017-contributing-schema.md) — CONTRIBUTING.md の固定スキーマと「Issue litmus」語彙の廃止 (後続: 改訂 ADR-805)
 - [ADR-0018](adr/0018-darwin-host-and-homebrew-layer.md) — darwin ホストと macOS システム層の Homebrew 薄層写像 (後続: 改訂 ADR-1228)
@@ -138,6 +138,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1819](adr/1819-judgment-surfaces-shared-component.md) — 判断を受ける面の画面枠と部品は、共有の `config/web/judgment.css` に置く
 - [ADR-1826](adr/1826-visual-samples-in-plan.md) — 見た目に触れる計画は、見本を計画のうちに固めて出し、見本ごとに本人が返す
 - [ADR-1829](adr/1829-archived-readme-and-naming.md) — アーカイブ済みのリポジトリにも、トップの README と名称を要求する
+- [ADR-1830](adr/1830-github-audit-all-owners.md) — github-audit は、持ち主の表の「機体と同じ側」の持ち主をすべて監査する
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)

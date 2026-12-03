@@ -31,11 +31,16 @@ merge・merge 後のメタデータ反映まで自動で行っていたが、そ
 `verdict` が `drifted` または `ungoverned` のリポジトリ×ドメインの組が
 作業リストになる。
 
-対象 owner が個人アカウント以外(org)のときは、実行の前に
+個人側の持ち主(個人アカウントと個人側の org)は、`github-audit --all-owners --json` で
+まとめて確認する(持ち主の表の、機体と同じ側から引く。`docs/github-audit.md`「Every personal owner at once」)。
+`owner` が各リポジトリに付き、overrides は `owner/repo` と `repo`(全所有者)の両方を受けるため、
+org ごとの overrides の指定は不要である。
+
+それ以外の持ち主(会社側の org など、表の同じ側にないもの)を 1 つだけ確認するときは、実行の前に
 `~/.config/github-audit/<org>/overrides.tsv` の有無を確かめる。あれば
 `GITHUB_AUDIT_OWNER` / `GITHUB_AUDIT_VIEWER_PERMISSION` とあわせて
 `GITHUB_AUDIT_OVERRIDES_FILE=<そのパス>` で渡す。渡さないと、過去に exempt
-裁定済みの組が drifted として再び出る(#708)。
+裁定済みの組が drifted として再び検出される(#708)。
 
 **起草に入る前に、`drifted` の種類(domain と token)ごとに 1〜2 件を、API の一次情報で
 読み戻して偽陽性でないことを確かめる。** 監査の出力を信じて起草に進むと、偽陽性や

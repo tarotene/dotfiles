@@ -301,6 +301,9 @@ impl Finding {
 /// 1 リポジトリ分の判定(`--json` 出力配列の 1 要素)。
 #[derive(Debug, Clone, PartialEq)]
 pub struct RepoFindings {
+    /// 所有者(`GITHUB_AUDIT_OWNER` か、`--all-owners` の持ち主)。同じ名前のリポジトリ
+    /// (`.github` など)が複数の所有者にあるので、台帳の鍵は `owner` + `repo`。
+    pub owner: String,
     pub repo: String,
     pub language: String,
     pub visibility: String,
@@ -315,6 +318,7 @@ impl RepoFindings {
 
     pub fn to_j(&self) -> J {
         J::obj(vec![
+            ("owner", J::str(self.owner.as_str())),
             ("repo", J::str(self.repo.as_str())),
             ("language", J::str(self.language.as_str())),
             ("visibility", J::str(self.visibility.as_str())),
@@ -339,6 +343,7 @@ impl RepoFindings {
             }
         }
         Some(RepoFindings {
+            owner: s("owner"),
             repo: s("repo"),
             language: s("language"),
             visibility: s("visibility"),

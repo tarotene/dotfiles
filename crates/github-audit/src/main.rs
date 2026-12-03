@@ -1,12 +1,12 @@
 //! `github-audit [--json] [domain...]`(#414、ADR-0015)。判定は lib 側。
 
 use github_audit::{
-    any_drift, audit, generation_rev, parse_domains, render_report, version_line, write_ledger,
-    Config, OPT_IN_USAGE,
+    any_drift, audit, audit_owners, generation_rev, owners, parse_domains, render_report,
+    version_line, write_ledger, Config, OPT_IN_USAGE,
 };
 use std::process::ExitCode;
 
-const USAGE: &str = r#"usage: github-audit [--json] [domain...]
+const USAGE: &str = r#"usage: github-audit [--json] [--all-owners] [domain...]
 
 Read-only cross-repository audit (ADR-0015). For every non-fork
 repository owned by $GITHUB_AUDIT_OWNER (default: tarotene), judges the
@@ -95,6 +95,17 @@ ADR-833 Amendment); every other domain reports it not-applicable:
              ci-passed.needs is judged by the workflows domain, not here.
              not-applicable for stacks absent from the table
 
+--all-owners audits every owner on the same side as this machine's contract in
+the owners table (~/.config/dotfiles/github-owners.toml, the single source the
+repo-scope guard also reads) instead of one $GITHUB_AUDIT_OWNER: the personal
+account and the personal organizations. Only repositories the account administers
+(viewerPermission ADMIN, unless GITHUB_AUDIT_VIEWER_PERMISSION says otherwise) are
+judged, so another person's repository is never counted. It cannot be combined with
+GITHUB_AUDIT_OWNER, and it needs the table (a machine without one does not carry the
+side rule). The report writes repo=<owner>/<repo>; --json and the ledger carry an
+`owner` field either way. An overrides line may be `<owner>/<repo>` (that repository
+only) or a bare `<repo>` (every owner's repository of that name).
+
 Without options, prints a human-readable report and exits 1 if any
 non-exempt repository is drifted/ungoverned in any judged domain
 (lifecycle's dormancy-candidate verdict is exempt from this — see above).
@@ -144,10 +155,12 @@ GITHUB_AUDIT_ROUTINES_AUDITOR_SOURCES_LOCAL_FILE.
 
 fn main() -> ExitCode {
     let mut json = false;
+    let mut all_owners = false;
     let mut domain_args: Vec<String> = Vec::new();
     for arg in std::env::args().skip(1) {
         match arg.as_str() {
             "--json" => json = true,
+            "--all-owners" => all_owners = true,
             "-h" | "--help" => {
                 print!("{USAGE}{OPT_IN_USAGE}");
                 return ExitCode::SUCCESS;
@@ -173,7 +186,23 @@ fn main() -> ExitCode {
     };
 
     let cfg = Config::from_env();
-    let Ok(findings) = audit(&cfg, &domains) else {
+    let result = if all_owners {
+        // 所有者を 1 つに決める GITHUB_AUDIT_OWNER と、表から引く所有者は両立しない。
+        if std::env::var_os("GITHUB_AUDIT_OWNER").is_some_and(|v| !v.is_empty()) {
+            eprintln!("github-audit: --all-owners cannot be combined with GITHUB_AUDIT_OWNER");
+            return ExitCode::from(2);
+        }
+        match owners::same_side_owners() {
+            Ok(list) => audit_owners(&cfg, &list, &domains),
+            Err(e) => {
+                eprintln!("github-audit: {e}");
+                return ExitCode::from(2);
+            }
+        }
+    } else {
+        audit(&cfg, &domains)
+    };
+    let Ok(findings) = result else {
         eprintln!("github-audit: aborting — audit() failed, not writing ledger or findings");
         return ExitCode::from(1);
     };
