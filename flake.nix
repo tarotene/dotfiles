@@ -501,7 +501,12 @@
     in
     {
       systemConfigs = {
-        vega = system-manager.lib.makeSystemConfig { modules = [ ./system/linux.nix ]; };
+        vega = system-manager.lib.makeSystemConfig {
+          modules = [
+            ./system/linux.nix
+            ./system/vega.nix
+          ];
+        };
         arcturus = system-manager.lib.makeSystemConfig { modules = [ ./system/linux.nix ]; };
       };
       darwinConfigurations.altair = nix-darwin.lib.darwinSystem {
