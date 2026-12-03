@@ -1,4 +1,4 @@
-# ADR-0000 — github-audit は、持ち主の表の「機体と同じ側」の持ち主をすべて監査する
+# ADR-1830 — github-audit は、持ち主の表の「機体と同じ側」の持ち主をすべて監査する
 
 - Status: Accepted
 - Date: 2026-12-03

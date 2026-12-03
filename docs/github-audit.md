@@ -1164,7 +1164,7 @@ hold repositories too, and a single-owner run never looked at them (a first audi
 `github-audit --all-owners` audits every owner of the **same side as this machine's
 contract** in the owners table (`~/.config/dotfiles/github-owners.toml`; the table and
 its reader `repo-scope` are the single source, so no owner list is copied into this
-tool's configuration, ADR-0000). On a personal machine a company-side owner never
+tool's configuration, ADR-1830). On a personal machine a company-side owner never
 enters, so the rule that a personal contract does not read company-side private
 repositories (`docs/agents/repo-scope-guard.md`) stays intact.
 
