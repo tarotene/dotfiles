@@ -8,9 +8,11 @@ use std::process::ExitCode;
 
 const USAGE: &str = r#"usage: github-audit [--json] [domain...]
 
-Read-only cross-repository audit (ADR-0015). For every non-archived,
-non-fork repository owned by $GITHUB_AUDIT_OWNER (default: tarotene),
-judges the requested domains (default: all of them):
+Read-only cross-repository audit (ADR-0015). For every non-fork
+repository owned by $GITHUB_AUDIT_OWNER (default: tarotene), judges the
+requested domains (default: all of them). An archived repository is judged
+only by naming and charters (README side: purpose, schema, banner, topics —
+ADR-833 Amendment); every other domain reports it not-applicable:
 
   rulesets   default-branch GitHub ruleset rule-type coverage (#130).
              required_status_checks is derived from CI presence

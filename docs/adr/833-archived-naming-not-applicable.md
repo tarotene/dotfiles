@@ -4,6 +4,7 @@
 - Date: 2026-10-18
 - Issue: No-Issue(`/github-audit-triage` の実行中に発見・裁定。アーカイブ済み 29 リポジトリが `class-undeclared` で drift していた。ユーザーの裁定は「監査側を直す」)
 - Amends: ADR-0014(`class-undeclared`)、ADR-0026(アーカイブ済みを naming だけ判定する)
+- Amended-By: ADR-1829(D1 の免除を撤回した。D2 は維持)
 
 ## Context
 

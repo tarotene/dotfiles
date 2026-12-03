@@ -78,7 +78,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-795](adr/795-esa-index-session-start-hook.md) — 社内 wiki のミラーの所在を SessionStart hook で注入する(esa-index)
 - [ADR-805](adr/805-lang-ja-declaration.md) — 日本語が正本のリポジトリは、トピック `lang-ja` の宣言で、README/CONTRIBUTING の CJK 検査だけを外す
 - [ADR-829](adr/829-actionable-light-human-tasks.md) — 軽い人手タスクは、着手可能になった日のうちに予定化する (後続: 改訂 ADR-1000)
-- [ADR-833](adr/833-archived-naming-not-applicable.md) — アーカイブ済みのリポジトリには、naming の宣言の欠落(`class-undeclared`)を要求しない
+- [ADR-833](adr/833-archived-naming-not-applicable.md) — アーカイブ済みのリポジトリには、naming の宣言の欠落(`class-undeclared`)を要求しない (後続: 改訂 ADR-1829)
 - [ADR-872](adr/872-pipeline-map.md) — 自動発火する機構の地図を単一正本にし、登録箇所のポインタで網羅性を検査する
 - [ADR-961](adr/961-annotations-domain.md) — GitHub Actions の warning を横断で拾う annotations ドメインを github-audit に足す
 - [ADR-998](adr/998-worklog-vault-daily-note.md) — 粒度の小さい作業ログを、Obsidian vault の当日ノートへ worklog で追記し、SessionStart で渡す (後続: 改訂 ADR-1256, ADR-1291)
@@ -137,6 +137,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1818](adr/1818-verdict-view-local-server.md) — 裁定ページの確定は、手元の待ち受けを持つ背景コマンドの終了で、起動したセッションに戻す
 - [ADR-1819](adr/1819-judgment-surfaces-shared-component.md) — 判断を受ける面の画面枠と部品は、共有の `config/web/judgment.css` に置く
 - [ADR-1826](adr/1826-visual-samples-in-plan.md) — 見た目に触れる計画は、見本を計画のうちに固めて出し、見本ごとに本人が返す
+- [ADR-1829](adr/1829-archived-readme-and-naming.md) — アーカイブ済みのリポジトリにも、トップの README と名称を要求する
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)
