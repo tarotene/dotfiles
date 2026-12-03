@@ -74,6 +74,17 @@ impl fmt::Display for Layer {
 struct RawDeclaration {
     #[serde(default)]
     path: Vec<RawEntry>,
+    /// 実測の変化の速さ(日次のずれ検出)から外すパス。機械が書く生成物・固定点で、変化の速さが記録の種類を表さない。
+    #[serde(default)]
+    drift_exempt: Vec<RawExempt>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawExempt {
+    glob: String,
+    /// なぜ速さを測らないか(必須。空は読み込みの誤り)。
+    reason: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -127,6 +138,8 @@ impl Entry {
 #[derive(Debug, Clone)]
 pub struct Declaration {
     entries: Vec<Entry>,
+    /// 実測の速さから外すパス(glob、理由、コンパイル済みの matcher)。
+    exempt: Vec<(String, String, GlobMatcher)>,
 }
 
 /// パスの層の引き結果。
@@ -152,7 +165,40 @@ impl Declaration {
         for e in raw.path {
             entries.push(compile(e)?);
         }
-        Ok(Declaration { entries })
+        let mut exempt = Vec::with_capacity(raw.drift_exempt.len());
+        for e in raw.drift_exempt {
+            if e.reason.trim().is_empty() {
+                return Err(DeclarationError::BadGlob {
+                    glob: e.glob,
+                    reason: "drift_exempt には、速さを測らない理由が要る".to_string(),
+                });
+            }
+            let matcher = build_matcher(&e.glob)?;
+            exempt.push((e.glob, e.reason, matcher));
+        }
+        Ok(Declaration { entries, exempt })
+    }
+
+    /// 実測の速さから外すパスの glob(宣言の順)。消えたパスの宣言が残っていないかの検査が使う。
+    pub fn drift_exempt_globs(&self) -> Vec<&str> {
+        self.exempt.iter().map(|(g, _, _)| g.as_str()).collect()
+    }
+
+    /// `drift_exempt` の glob `glob` が、`rel` に当たるか(消えたパスの宣言の検査用)。
+    pub fn drift_exempt_hits(&self, glob: &str, rel: &str) -> bool {
+        self.exempt
+            .iter()
+            .any(|(g, _, m)| g == glob && m.is_match(rel))
+    }
+
+    /// 実測の速さから外すパスか。外すなら、その理由。機械が書く生成物・固定点(`docs/README.md` の索引、`Cargo.lock`)は、
+    /// 変化の速さが「記録の種類」を表さないので、日次のずれ検出が毎回当たらないようにする(F4)。層の宣言(1 パス 1 層)とは
+    /// 別の表で、検査(`undeclared`・重なり)には関わらない。
+    pub fn drift_exempt(&self, rel: &str) -> Option<&str> {
+        self.exempt
+            .iter()
+            .find(|(_, _, m)| m.is_match(rel))
+            .map(|(_, reason, _)| reason.as_str())
     }
 
     pub fn entries(&self) -> &[Entry] {
@@ -175,31 +221,36 @@ impl Declaration {
 }
 
 fn compile(e: RawEntry) -> Result<Entry, DeclarationError> {
+    Ok(Entry {
+        matcher: build_matcher(&e.glob)?,
+        glob: e.glob,
+        layer: e.layer,
+    })
+}
+
+/// glob を検査して matcher にする(`[[path]]` と `[[drift_exempt]]` が共有する)。
+fn build_matcher(pattern: &str) -> Result<GlobMatcher, DeclarationError> {
     let bad = |reason: &str| DeclarationError::BadGlob {
-        glob: e.glob.clone(),
+        glob: pattern.to_string(),
         reason: reason.to_string(),
     };
-    if e.glob.is_empty() {
+    if pattern.is_empty() {
         return Err(bad("空です"));
     }
-    if e.glob.starts_with('/') || e.glob.starts_with("./") {
+    if pattern.starts_with('/') || pattern.starts_with("./") {
         return Err(bad(
             "リポジトリのルートからの相対パスで書く(`/` や `./` で始めない)",
         ));
     }
-    if e.glob.split('/').any(|c| c == "..") {
+    if pattern.split('/').any(|c| c == "..") {
         return Err(bad("`..` を含められない"));
     }
     // `*` は `/` を越えない。ディレクトリの下は `dir/**` と明示する。
-    let glob: Glob = GlobBuilder::new(&e.glob)
+    let glob: Glob = GlobBuilder::new(pattern)
         .literal_separator(true)
         .build()
         .map_err(|err| bad(&err.to_string()))?;
-    Ok(Entry {
-        matcher: glob.compile_matcher(),
-        glob: e.glob,
-        layer: e.layer,
-    })
+    Ok(glob.compile_matcher())
 }
 
 /// 宣言の欠陥 1 件(追跡されているファイルに対して引いた結果)。

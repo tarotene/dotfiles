@@ -254,6 +254,13 @@ pub fn section(number: u64, host: &str, parsed: &Parsed, status: &[Readiness]) -
              本人に 1 つずつ頼む(共有 AGENTS.md「人に依頼する手順は…」)。",
         );
     }
+    // 台帳の本文の書き換え(確かめた行を `- [x]` にする・新しい確認の行を足す)の入口。着手できる項目がないときも、
+    // 行を足すために本文を書き換える(F41・F130。python や手組みの jq で、本文を丸ごと取り出して書き戻していた)。
+    s.push_str(
+        "\n台帳の本文の書き換え(`- [x]` にする・新しい行を足す)は、`~/.claude/hooks/issue-index ledger <機体> \
+         [--mark <語> --result <結果>] [--add <行> --section <節>] --out <ファイル>` で作り、`gh issue edit <番号> --body-file` で反映する\
+         (`docs/agents/issue-index.md`「本文の書き換え」)。",
+    );
     Some(s)
 }
 
@@ -663,7 +670,8 @@ mod tests {
         assert!(s.contains("着手できる(PR がマージ済みで、この機体に適用済み):\n- after:#1404 machine — pkill -f"), "{s}");
         assert!(s.contains("PR が未マージ 1 項目(#1469)"), "{s}");
         assert!(s.contains("形式外の行 3 件"), "{s}");
-        assert!(s.contains("`- [x]` にする"), "{s}");
+        assert!(s.contains("着手できる `machine` の項目は"), "{s}");
+        assert!(s.contains("issue-index ledger <機体>"), "{s}");
     }
 
     #[test]
@@ -674,7 +682,12 @@ mod tests {
             s.contains("この機体に未適用 1 項目(#1。`hms` で当てると着手できる)"),
             "{s}"
         );
-        assert!(!s.contains("`- [x]` にする"), "{s}");
+        assert!(!s.contains("着手できる `machine` の項目は"), "{s}");
+        // 台帳に行を足すための入口は、着手できる項目がないときも出す(F41・F130)。
+        assert!(
+            s.contains("issue-index ledger <機体>") && s.contains("--add <行> --section <節>"),
+            "{s}"
+        );
     }
 
     #[test]

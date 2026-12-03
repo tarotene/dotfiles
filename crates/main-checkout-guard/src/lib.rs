@@ -379,7 +379,24 @@ pub fn main_checkout_of(path: &Path) -> Option<PathBuf> {
     )?;
     let mut lines = out.lines();
     let (git_dir, common, top) = (lines.next()?, lines.next()?, lines.next()?);
-    same_path(git_dir, common).then(|| PathBuf::from(top))
+    let top = PathBuf::from(top);
+    (same_path(git_dir, common) && !is_throwaway_location(&top)).then_some(top)
+}
+
+/// 使い捨てのコピーを置く場所か。そこで `git init` した作業ツリーは、herdr の土台になる親 checkout ではないので、
+/// 守らない(F103: scratchpad の中で `git init` した検証用のコピーへの Edit が拒否され、`node -e` で迂回した)。
+///
+/// Claude Code の scratchpad(`claude-…/…/scratchpad/` の下)だけ。`$TMPDIR` の下すべてを外す案は採らない:
+/// 一時ディレクトリに clone した作業用の checkout まで守らなくなり、検査自身も `$TMPDIR` に本物の checkout を作る。
+pub fn is_throwaway_location(top: &Path) -> bool {
+    let comps: Vec<String> = top
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    comps
+        .iter()
+        .position(|c| c == "scratchpad")
+        .is_some_and(|i| comps[..i].iter().any(|c| c.starts_with("claude-")))
 }
 
 /// checkout の状態の写し。
@@ -709,6 +726,26 @@ mod tests {
 
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn throwaway_location_is_only_the_claude_scratchpad() {
+        // F103: scratchpad の中で `git init` した使い捨てのコピーは、守らない。
+        assert!(is_throwaway_location(Path::new(
+            "/tmp/claude-1000/-home-u-proj/abc/scratchpad/copy"
+        )));
+        assert!(is_throwaway_location(Path::new(
+            "/tmp/claude-1000/-home-u-proj/abc/scratchpad"
+        )));
+        // `claude-…` の下でない `scratchpad` という名前、一時ディレクトリそのもの、ふつうの checkout は守る。
+        for p in [
+            "/home/u/notes/scratchpad/copy",
+            "/tmp/clone",
+            "/tmp/claude-1000/x",
+            "/home/u/.ghr/github.com/o/r",
+        ] {
+            assert!(!is_throwaway_location(Path::new(p)), "{p}");
+        }
     }
 
     #[test]

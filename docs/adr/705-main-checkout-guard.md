@@ -116,3 +116,18 @@ D4 の Stop は、触れた時点でクリーンな default branch にいた che
 - `crates/main-checkout-guard/src/lib.rs`
 - `crates/main-checkout-guard/src/main.rs`
 - `crates/main-checkout-guard/tests/cli.rs`
+
+## Amendment (2026-12-04 — Claude Code の scratchpad の中のコピーは守らない, F103)
+
+scratchpad(`claude-…/…/scratchpad/` 配下)で `git init` した検証用の使い捨てコピーは、内部に `.git` があるため 「本物の checkout」 と判定され、Edit が deny された(D4 の deny)。使い捨てコピーは herdr が worktree の土台にする親 checkout ではないため、保護する理由がない。deny を避けるために、`node -e` でファイルを書き込む往復が生じた(書き換えではなく、新しい内容の書き込み)。
+
+- `main_checkout_of` は、`is_throwaway_location`(パスに `claude-…` 配下の `scratchpad` を含む)の作業ツリーを本物の checkout として返さない。台帳への記録(baseline)も行わない。
+- **`$TMPDIR` 配下すべてを除外する案は採用しない**: 一時ディレクトリに clone した作業用の checkout まで保護されなくなる。sandbox 内の `TMPDIR` は `/tmp/claude-<uid>` であり、テスト自体も `$TMPDIR` に本物の checkout を作成する(除外するとテストが機能しない)。
+- `scratchpad` という名前単体では除外しない(`claude-…` 配下に限定する)。`/tmp/claude-<uid>` 自体や、通常の checkout は従来どおり保護する。
+- 先行例: 同じ ADR の #845(`origin/HEAD` のない使い捨ての clone には助言を出さない。deny は変更しない)(取得 2026-12-04)。差分: 異なる — 助言だけでなく deny も除外する。scratchpad は Claude Code が作成する領域であり、パスから使い捨てと判断できる(`origin/HEAD` の有無などの推測を用いない)。
+- 軸: 表現不可能 — 使い捨てコピーが deny の対象に含まれる状況を、配置の規則によって防ぐ。
+
+### 執行点
+
+- `crates/main-checkout-guard/src/lib.rs` — `is_throwaway_location`・`main_checkout_of`
+- `crates/main-checkout-guard/tests/cli.rs` — scratchpad のコピーへの Edit は deny されず、本物の checkout は deny される

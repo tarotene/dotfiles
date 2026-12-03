@@ -102,6 +102,41 @@ fn is_deny(out: &str) -> bool {
 }
 
 #[test]
+fn a_git_copy_made_in_the_scratchpad_is_not_guarded() {
+    // F103: scratchpad の中で `git init` した使い捨てのコピーへの Edit は、拒否しない(迂回の `node -e` が要らない)。
+    let f = fixture();
+    let scratch = f
+        .main
+        .parent()
+        .unwrap()
+        .join("claude-1000/-home-u-proj/sess/scratchpad/copy");
+    std::fs::create_dir_all(&scratch).unwrap();
+    git(&scratch, &["init", "-q", "-b", "main"]);
+    std::fs::write(scratch.join("x.txt"), "x\n").unwrap();
+    let out = run(
+        &f,
+        "pre",
+        &tool(
+            "Edit",
+            json!({"file_path": scratch.join("x.txt")}),
+            &f.linked,
+        ),
+    );
+    assert!(!is_deny(&out), "{out}");
+    // 同じ形でも、scratchpad の外の本物の checkout は、これまでどおり拒否する。
+    let out = run(
+        &f,
+        "pre",
+        &tool(
+            "Edit",
+            json!({"file_path": f.main.join("a.txt")}),
+            &f.linked,
+        ),
+    );
+    assert!(is_deny(&out), "{out}");
+}
+
+#[test]
 fn edit_in_main_checkout_is_denied_but_linked_worktree_is_not() {
     let f = fixture();
     let out = run(

@@ -84,13 +84,37 @@ pub fn is_valid_kizon_line(line: &str) -> Result<(), &'static str> {
     if body.is_empty() || record_path(line).is_none() {
         return Err("パスが空です");
     }
-    if !(body.contains("採用:") || body.contains("拡張:") || body.contains("自前")) {
+    // 選んだ手段は、パスの後ろの区切りダッシュの直後の語(`— 採用:`・`— 拡張:`・`— 自前`)。説明文に「自前」が出てくるだけ
+    // (`— 採用: jq。自前の実装は却下した`)で、自前を選んだことにしない(F14)。ダッシュがない形は、従来どおり全体から探す。
+    let choice = after_path_dash(line).unwrap_or(body).trim_start();
+    let picks = |t: &str| {
+        if after_path_dash(line).is_some() {
+            choice.starts_with(t)
+        } else {
+            body.contains(t)
+        }
+    };
+    if !(picks("採用:") || picks("拡張:") || picks("自前")) {
         return Err("採用:/拡張:/自前 のいずれでもありません");
     }
-    if body.contains("自前") && !(body.contains("却下:") || body.contains("探索:")) {
+    if picks("自前") && !(choice.contains("却下:") || choice.contains("探索:")) {
         return Err("自前 を選ぶ場合は 却下:/探索: の理由が必要です");
     }
     Ok(())
+}
+
+/// `既存手段:` 行の、パスと区切りダッシュ(-/—/–)の後ろの部分。ダッシュがなければ `None`。
+fn after_path_dash(record: &str) -> Option<&str> {
+    let body = record.trim().strip_prefix("既存手段:")?;
+    let mut best: Option<(usize, usize)> = None;
+    for dash in [" - ", " — ", " – "] {
+        if let Some(idx) = body.find(dash) {
+            if best.is_none_or(|(i, _)| idx < i) {
+                best = Some((idx, dash.len()));
+            }
+        }
+    }
+    best.map(|(i, n)| &body[i + n..])
 }
 
 /// 承認された計画の `## 先行例との対比` の節にある、書式が正しい `既存手段:` 行(前後の空白と
@@ -262,6 +286,12 @@ mod tests {
         assert!(is_valid_kizon_line("既存手段: p — 拡張: crates/x").is_ok());
         assert!(is_valid_kizon_line("既存手段: p — 自前 — 却下: jq (理由)").is_ok());
         assert!(is_valid_kizon_line("既存手段: p — 自前").is_err());
+        // F14: 採用・拡張の説明文に「自前」が出てくるだけでは、自前を選んだことにしない。
+        assert!(is_valid_kizon_line("既存手段: p — 採用: jq。自前の実装は却下した").is_ok());
+        assert!(is_valid_kizon_line("既存手段: p — 拡張: crates/x(自前で足さない)").is_ok());
+        // 自前を選んだときは、理由が要る(説明に他の語があっても、先頭の語で決まる)。
+        assert!(is_valid_kizon_line("既存手段: p — 自前 — 探索: crates を grep").is_ok());
+        assert!(is_valid_kizon_line("既存手段: p — 自前 — 理由なし 採用: jq").is_err());
         assert!(is_valid_kizon_line("既存手段: — 採用: jq").is_err());
         assert!(is_valid_kizon_line("採用: jq").is_err());
     }

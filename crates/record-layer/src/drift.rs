@@ -54,11 +54,15 @@ pub fn parse_touch_log(text: &str) -> BTreeMap<String, usize> {
 }
 
 /// 宣言した層と実測のずれ(パスの昇順)。1 つの glob にだけ当たるパスだけを見る
-/// (重なり・漏れは宣言の欠陥で、別に報告する)。
+/// (重なり・漏れは宣言の欠陥で、別に報告する)。`drift_exempt` のパス(生成物・固定点)は測らない。
 pub fn detect_layer_drift(decl: &Declaration, touch_days: &BTreeMap<String, usize>) -> Vec<Drift> {
     touch_days
         .iter()
         .filter_map(|(path, &days)| {
+            // 機械が書く生成物・固定点は、速さが記録の種類を表さないので測らない(F4)。
+            if decl.drift_exempt(path).is_some() {
+                return None;
+            }
             let Lookup::One(layer) = decl.lookup(path) else {
                 return None;
             };
@@ -156,5 +160,69 @@ layer = "L4"
     fn the_window_matches_the_l2_threshold() {
         assert_eq!(drift_threshold(Layer::L2), Some(WINDOW_DAYS));
         assert_eq!(drift_threshold(Layer::L3), None);
+    }
+
+    #[test]
+    fn drift_exempt_paths_are_not_measured_but_the_rest_of_the_layer_is() {
+        // F4: 機械が書く生成物・固定点は、速さが記録の種類を表さない。毎回当たらないようにする。
+        let d = Declaration::parse(
+            r#"
+[[path]]
+glob = "*"
+layer = "L1"
+[[path]]
+glob = "docs/*.md"
+layer = "L1"
+
+[[drift_exempt]]
+glob = "Cargo.lock"
+reason = "依存の更新で毎日書き換わる固定点"
+[[drift_exempt]]
+glob = "docs/README.md"
+reason = "docs-index が生成する索引"
+"#,
+        )
+        .unwrap();
+        assert_eq!(
+            d.drift_exempt("Cargo.lock"),
+            Some("依存の更新で毎日書き換わる固定点")
+        );
+        assert!(d.drift_exempt("README.md").is_none());
+        let days: BTreeMap<String, usize> = [
+            ("Cargo.lock", 7),
+            ("docs/README.md", 6),
+            ("docs/ops.md", 6),
+            ("README.md", 5),
+        ]
+        .iter()
+        .map(|(p, n)| (p.to_string(), *n))
+        .collect();
+        let got: Vec<String> = detect_layer_drift(&d, &days)
+            .into_iter()
+            .map(|x| x.path)
+            .collect();
+        assert_eq!(
+            got,
+            vec!["README.md", "docs/ops.md"],
+            "生成物・固定点だけ外れる"
+        );
+    }
+
+    #[test]
+    fn a_drift_exempt_entry_needs_a_reason_and_a_valid_glob() {
+        let base = "[[path]]\nglob = \"*\"\nlayer = \"L1\"\n";
+        let empty = format!("{base}[[drift_exempt]]\nglob = \"Cargo.lock\"\nreason = \" \"\n");
+        assert!(matches!(
+            Declaration::parse(&empty),
+            Err(crate::DeclarationError::BadGlob { .. })
+        ));
+        let abs = format!("{base}[[drift_exempt]]\nglob = \"/Cargo.lock\"\nreason = \"x\"\n");
+        assert!(Declaration::parse(&abs).is_err());
+        let unknown =
+            format!("{base}[[drift_exempt]]\nglob = \"a\"\nreason = \"x\"\nlayer = \"L1\"\n");
+        assert!(
+            Declaration::parse(&unknown).is_err(),
+            "未知のキーは読めない"
+        );
     }
 }

@@ -100,3 +100,16 @@ fn no_glob_is_dead_so_a_stale_entry_cannot_hide() {
         );
     }
 }
+
+#[test]
+fn every_drift_exempt_glob_still_names_a_tracked_file() {
+    // 速さを測らないパスの表(`[[drift_exempt]]`)も、消えたパスの宣言を残さない(F4)。
+    let decl = declaration();
+    let Some(files) = files() else { return };
+    for g in decl.drift_exempt_globs() {
+        assert!(
+            files.iter().any(|f| decl.drift_exempt_hits(g, f)),
+            "どのファイルにも当たらない drift_exempt: {g}"
+        );
+    }
+}
