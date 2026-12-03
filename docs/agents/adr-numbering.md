@@ -44,8 +44,11 @@ ADR の `Issue:` 欄は `No-Issue(...)` が最頻であり、Issue 番号方式�
    - まだなら手動: `adr-number-check --fix <PR番号>`
 4. `cargo run -p docs-index -- render` で `docs/README.md` の索引を書き直す(`docs/agents/docs-index.md`)。
    `--fix` は索引の `ADR-0000` の行の番号を書き換えるが、並び順(仮番号は最後、それ以外は番号の昇順)は
-   直さないため、実行しないと `crates/docs-index/tests/tree.rs` が失敗する。rebase で索引が衝突したときも、
-   生成ブロックは `render` で作り直せば解消できる
+   直さないため、実行しないと `crates/docs-index/tests/tree.rs` が失敗する。**hook(手順 3)は、改番のあと、これを自動で行う**
+   (`crates/adr-number` が `docs_index::expected` で索引を作り直し、変わったら `docs/README.md` を stage する。F73)。
+   手動で `--fix` したときと、rebase で索引が衝突したときは、生成ブロックを `render` で作り直せば解消できる。
+   hook はあわせて、書き換わった文書の `ja-polish` の記録を、数字だけが違う段落に引き継ぐ(`ja-polish carry`、
+   `docs/agents/ja-polish.md`「改番で数字だけが変わった段落は、記録を引き継ぐ」。F80・F90)。
 5. commit + push(この時点で CI が green になる)
 
 `--fix` は `0000-*.md` のリネームだけでなく、既に採番済みの ADR を

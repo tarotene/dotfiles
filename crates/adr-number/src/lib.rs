@@ -269,6 +269,150 @@ fn resolve(agent: Agent, stdin: &mut impl Read) -> Option<(String, String, Vec<S
     }
     let before = status_entries(&project);
     let fix_out = run_fix(&project, &checker, &fix_args)?;
-    let changed = stage_changed(&project, &before);
+    let mut changed = stage_changed(&project, &before);
+    // 改番の後始末(どちらも、できなくても改番そのものには影響させない)。
+    carry_polish_records(&project);
+    if let Some(index) = refresh_docs_index(&project) {
+        if !changed.contains(&index) {
+            changed.push(index);
+        }
+    }
     Some((pr_number, fix_out, changed))
+}
+
+/// `git diff --cached -M --name-status -z` の出力から、文書の (改番の前のパス, 改番のあとのパス) を取り出す。
+/// リネームは `R<類似度>\0旧\0新`、書き換えだけは `M\0パス`(新旧が同じ)。追加(`A`)・削除は組にならない。
+fn doc_pairs(name_status_z: &str) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    let mut it = name_status_z.split('\0');
+    while let Some(status) = it.next() {
+        let is_doc = |p: &str| {
+            Path::new(p)
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| matches!(e, "md" | "markdown" | "txt"))
+        };
+        match status.chars().next() {
+            Some('R') | Some('C') => {
+                if let (Some(old), Some(new)) = (it.next(), it.next()) {
+                    if is_doc(new) {
+                        out.push((old.to_string(), new.to_string()));
+                    }
+                }
+            }
+            Some('M') => {
+                if let Some(p) = it.next() {
+                    if is_doc(p) {
+                        out.push((p.to_string(), p.to_string()));
+                    }
+                }
+            }
+            Some(_) => {
+                it.next();
+            }
+            None => {}
+        }
+    }
+    out
+}
+
+/// 改番で書き換わった文書に、`ja-polish` の「通した」記録を引き継ぐ(ADR-1387 D24)。起草中の ADR は `ADR-0000` の
+/// 仮番号のまま `ja-polish` を通すので、PR の番号へ書き換わると、意味が同じでも段落のハッシュが変わり、Stop の関所が
+/// 通し直しを求めていた(F80・F90)。`ja-polish carry` が、数字だけが違う段落に限って記録を足す。`ja-polish` が
+/// なければ(有効にしていない機体)何もしない。
+fn carry_polish_records(project: &Path) {
+    if !command_exists("ja-polish") {
+        return;
+    }
+    let Some(status) = raw_name_status(project) else {
+        return;
+    };
+    for (old, new) in doc_pairs(&status) {
+        let _ = Command::new("ja-polish")
+            .args(["carry", "--from", &format!("HEAD:{old}"), &new])
+            .current_dir(project)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    }
+}
+
+fn raw_name_status(project: &Path) -> Option<String> {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(project)
+        .args(["diff", "--cached", "-M", "--name-status", "-z"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// 改番で ADR の題・番号が変わると、`docs/README.md` の索引の生成区間(`docs-index`)も変わる。`--fix` は索引の
+/// `ADR-0000` の行の番号だけを書き換え、並び順は直さないので、そのまま push すると `docs-index` の鮮度検査が
+/// 落ちる(F73)。生成し直して stage する。索引を持たない(または生成区間のない)リポジトリでは何もしない。
+/// 書き換えたときだけ、`docs/README.md` を返す。
+fn refresh_docs_index(project: &Path) -> Option<String> {
+    let (current, rendered) = docs_index::expected(project).ok()?;
+    if current == rendered {
+        return None;
+    }
+    std::fs::write(project.join("docs/README.md"), rendered).ok()?;
+    git_repository::ok(project, &["add", "--", "docs/README.md"])
+        .then(|| "docs/README.md".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refresh_docs_index_rewrites_and_stages_a_stale_index_only() {
+        // F73: `--fix` は索引の番号を書き換えるだけで、並びや題は直さない。索引が古ければ生成し直して stage する。
+        let dir = std::env::temp_dir().join(format!("adr-number-index-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("docs/adr")).unwrap();
+        std::fs::write(
+            dir.join("docs/README.md"),
+            "# docs\n\n<!-- BEGIN GENERATED: docs-index adr -->\n<!-- END GENERATED -->\n<!-- BEGIN GENERATED: docs-index root -->\n<!-- END GENERATED -->\n<!-- BEGIN GENERATED: docs-index agents -->\n<!-- END GENERATED -->\n<!-- BEGIN GENERATED: docs-index claude -->\n<!-- END GENERATED -->\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("docs/adr/0101-x.md"), "# ADR-0101 — 題の決定\n").unwrap();
+        assert!(git_repository::ok(&dir, &["init", "-q"]));
+        assert_eq!(
+            refresh_docs_index(&dir).as_deref(),
+            Some("docs/README.md"),
+            "古い索引は書き直す"
+        );
+        let readme = std::fs::read_to_string(dir.join("docs/README.md")).unwrap();
+        assert!(readme.contains("ADR-0101"), "{readme}");
+        let staged = git_repository::out(&dir, &["diff", "--cached", "--name-only"]).unwrap();
+        assert_eq!(staged, "docs/README.md");
+        assert!(refresh_docs_index(&dir).is_none(), "最新なら何もしない");
+        // 索引のないリポジトリでは何もしない。
+        let bare = dir.join("bare");
+        std::fs::create_dir_all(&bare).unwrap();
+        assert!(refresh_docs_index(&bare).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn doc_pairs_reads_renames_and_modifications_of_documents_only() {
+        let z = "R100\0docs/adr/0000-x.md\0docs/adr/1729-x.md\0M\0docs/README.md\0M\0src/lib.rs\0A\0docs/new.md\0D\0docs/gone.md\0";
+        assert_eq!(
+            doc_pairs(z),
+            vec![
+                (
+                    "docs/adr/0000-x.md".to_string(),
+                    "docs/adr/1729-x.md".to_string()
+                ),
+                ("docs/README.md".to_string(), "docs/README.md".to_string()),
+            ]
+        );
+        assert!(doc_pairs("").is_empty());
+    }
 }

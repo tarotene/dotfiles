@@ -59,6 +59,11 @@ pub const AGGREGATORS: &[&str] = &[
 /// 既知の例外 `(依存する crate, 依存される crate, 理由)`。解消したら消す(鮮度の検査が失敗する)。
 pub const EXCEPTIONS: &[(&str, &str, &str)] = &[
     (
+        "adr-number",
+        "docs-index",
+        "改番のあと、索引(`docs_index::expected`)を作り直して stage する(F73、ADR-1387 の D24)。索引の生成を共有のライブラリへ移せば消える",
+    ),
+    (
         "cmd-hash-log",
         "issue-inbox",
         "兆候の語彙(`codify::Vocabulary`)を読む。語彙の読みをライブラリへ移せば消える",
