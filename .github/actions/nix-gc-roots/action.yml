@@ -38,8 +38,14 @@ runs:
         HOST: ${{ inputs.host }}
       run: |
         set -euo pipefail
-        nix path-info --json --all \
-          | jq -r 'to_entries[] | select(.value.ultimate == true) | .key' \
+        # `--json` だけでは、警告 `'--json' without '--json-format' is deprecated … will become an error` が毎回出る(#1784)。
+        # 形式を 1(パスをキーにした object。各値に `ultimate`・`ca`)に固定する。形式 2 は、キーと `ca` の形が変わり、
+        # 下の `select` が 1 件も当たらず、GC root が静かに 0 件になる。形が想定と違ったら、0 件にせず落とす。
+        nix path-info --json --json-format 1 --all > /tmp/path-info.json
+        jq -e 'type == "object" and length > 0 and (to_entries | all(.value | has("ultimate")))' \
+          /tmp/path-info.json > /dev/null \
+          || { echo "::error::nix path-info --json の出力が、形式 1(パスをキーにした object、各値に ultimate)でない"; exit 1; }
+        jq -r 'to_entries[] | select(.value.ultimate == true) | .key' /tmp/path-info.json \
           | sort > /tmp/ultimate.txt
         nix-store -qR \
           "$(nix eval --raw ".#homeConfigurations.${HOST}.activationPackage.outPath")" \
@@ -76,8 +82,11 @@ runs:
         set -euo pipefail
         drv="$(nix eval --raw ".#homeConfigurations.${HOST}.activationPackage.drvPath")"
         nix-store -qR --include-outputs "$drv" | sort > /tmp/buildtime.txt
-        nix path-info --json --all \
-          | jq -r 'to_entries[] | select(.value.ultimate == true and ((.value.ca // "") | startswith("fixed:"))) | .key' \
+        nix path-info --json --json-format 1 --all > /tmp/path-info.json
+        jq -e 'type == "object" and length > 0 and (to_entries | all(.value | has("ultimate")))' \
+          /tmp/path-info.json > /dev/null \
+          || { echo "::error::nix path-info --json の出力が、形式 1(パスをキーにした object、各値に ultimate)でない"; exit 1; }
+        jq -r 'to_entries[] | select(.value.ultimate == true and ((.value.ca // "") | startswith("fixed:"))) | .key' /tmp/path-info.json \
           | sort > /tmp/fixed.txt
         mkdir -p /tmp/nix-gcroots
         max_closure_bytes=$((500 * 1024 * 1024))
