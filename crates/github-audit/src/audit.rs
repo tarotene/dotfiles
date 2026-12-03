@@ -217,11 +217,14 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
         for &d in domains {
             let entry = if vocab::is_exempt(repo, d, &overrides) {
                 Finding::exempt()
-            } else if is_archived && d != Domain::Naming {
-                // #278: archived は読み取り専用で、governance drift は直される
-                // ことがない。naming だけは isArchived 自体が lifecycle 候補の
-                // 入力(ADR-0026)なので判定する。lifecycle(#275)は例外に
-                // しない — archived は既に triage 済みで、休眠候補として
+            } else if is_archived && !matches!(d, Domain::Naming | Domain::Charters) {
+                // #278: archived は動かないので、CI・ruleset・Renovate・settings・docs の
+                // governance drift は直しても意味がない。naming は isArchived 自体が
+                // lifecycle 候補の入力(ADR-0026)なので判定する。charters は、いざという
+                // とき中に入ってサルベージできるよう、トップの README と名称を整える
+                // ために判定する(ADR-833 の Amendment。要求する token は
+                // `judge_charters_archived` の許可リストで絞る)。lifecycle(#275)は
+                // 例外にしない — archived は既に triage 済みで、休眠候補として
                 // 再び数えるのは雑音でしかない。
                 Finding::not_applicable()
             } else {
@@ -241,6 +244,9 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
                             &jobs,
                             plan_free_private,
                         )
+                    }
+                    Domain::Charters if is_archived => {
+                        charters::judge_charters_archived(&description, &topics, gql)
                     }
                     Domain::Charters => charters::judge_charters(&description, &topics, gql),
                     Domain::Naming => naming::judge_naming(

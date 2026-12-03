@@ -374,12 +374,12 @@ classes as of ADR-0026 (it split the original four-class ADR-0014 system's
 `naming-codename` in two; see below) — and the repository name should
 match that class's pattern.
 
-- `class-undeclared` — zero `naming-*` topics. Not reported for an archived
-  repository (ADR-833): its topics are read-only, so the only way to satisfy
-  it is an unarchive / re-archive round trip. The finding is `not-applicable`
-  and its lifecycle candidates are still computed. A live repository, and an
-  archived one with two classes (`class-ambiguous`) or one class that fails
-  its pattern, are judged as before.
+- `class-undeclared` — zero `naming-*` topics. Reported for an archived
+  repository too (ADR-833 Amendment, which withdrew ADR-833 D1's waiver): an
+  archived repository's topics are read-only, so satisfying it takes an
+  unarchive / re-archive round trip, which the owner accepted so that the
+  repository can be entered and salvaged later with a name that says what it
+  is. Its lifecycle candidates are computed as before.
 - `class-ambiguous` — two or more `naming-*` topics.
 - `pattern-mismatch:<class>` — exactly one class declared, but the name
   doesn't match its pattern (e.g. `naming-pj` requires a `pj-` prefix).
@@ -464,13 +464,23 @@ which meant `naming`'s `isArchived`-dependent lifecycle candidates above
 could never fire for exactly the repositories ADR-0026's own motivating
 example was about (completed, already-archived research repos). Archived
 repositories are now fetched like any other, but every domain except
-`naming` reports `not-applicable` for one instead of judging it —
-`rulesets`/`charters`/`settings`/`renovate`/`titles` because governance
-drift on a read-only repository will never be fixed, and `lifecycle`
-(#275) because an already-archived repository has already been triaged:
-scoring it as a fresh "dormancy candidate" would just be redundant noise,
-not new signal. `naming` is the sole domain that consults `isArchived`, for
-the lifecycle candidates above and, since ADR-833, to waive `class-undeclared`.
+`naming` and `charters` reports `not-applicable` for one instead of judging it —
+`rulesets`/`settings`/`renovate`/`titles`/`docs`/`workflows` because CI, rulesets
+and settings added to a repository that no longer runs buy nothing, and
+`lifecycle` (#275) because an already-archived repository has already been
+triaged: scoring it as a fresh "dormancy candidate" would just be redundant
+noise, not new signal.
+
+`naming` and `charters` are judged so that an archived repository can be entered
+and salvaged later (ADR-833 Amendment): `naming` judges the class declaration like a
+live repository (and still reads `isArchived` for the lifecycle candidates
+above), and `charters` runs the same `judge_charters` and keeps only the tokens
+of a closed allowlist (`ARCHIVED_CHARTERS_TOKENS` in
+`crates/github-audit/src/domains/charters.rs`): the top README's purpose,
+schema, banner and nav-doc tokens, `purpose-mismatch` and `no-topics`.
+`contributing-*`, `root-doc-not-allowlisted`, `claude-md-*` and `skills-not-routed`
+are not required. Fixing a finding takes an unarchive → PR → merge → re-archive
+round trip (`docs/agents/github-audit-triage.md`).
 
 ### settings
 
@@ -1231,7 +1241,7 @@ caller that used to overwrite `OWNER` builds its own `Gh::new(bin, owner)`.
 | `judge_rulesets` | `domains::rulesets::judge_rulesets(&Gh, repo, has_workflows, &RepoGql, &job_names)`; pure core `judge_rulesets_with(&rulesets, …)`; `required_contexts(&rulesets)` |
 | `extract_purpose` / `first_sentence` / `normalize_text` / `strip_for_lang` / `count_cjk` / `is_cjk_present` / `doc_headings` | same names in `domains::charters` |
 | `nav_doc_path_tokens` / `nav_doc_scan` | same names in `domains::navdoc` |
-| `judge_charters` | `domains::charters::judge_charters(description, topic_count, &RepoGql)` |
+| `judge_charters` | `domains::charters::judge_charters(description, topics, &RepoGql)`; archived: `judge_charters_archived(description, topics, &RepoGql)` (the same result narrowed to `ARCHIVED_CHARTERS_TOKENS`) |
 | `judge_naming` | `domains::naming::judge_naming(repo, &topics, created_at, &NamingVocab, description, is_archived)` |
 | `judge_settings` | `domains::settings::judge_settings(&RepoMeta, &RepoRest)` |
 | `judge_renovate` | `domains::renovate::judge_renovate(&RepoGql, primary_language, preset)` |

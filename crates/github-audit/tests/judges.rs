@@ -4,7 +4,7 @@
 mod common;
 
 use common::Fx;
-use github_audit::domains::charters::judge_charters;
+use github_audit::domains::charters::{judge_charters, judge_charters_archived};
 use github_audit::domains::docs::judge_docs;
 use github_audit::domains::lifecycle::judge_lifecycle;
 use github_audit::domains::naming::{judge_naming, NamingVocab};
@@ -370,11 +370,10 @@ fn naming_direct() {
     );
 }
 
-/// アーカイブ済みはトピックを書き換えられないので、naming-* の宣言の欠落を
-/// 要求しない(not-applicable)。lifecycle の候補は残す。生きているリポジトリの
-/// 欠落と、アーカイブ済みでも 2 クラス宣言は従来どおり drift。
+/// アーカイブ済みにも naming-* の宣言を要求する(ADR-833 の Amendment が D1 の免除を撤回した)。
+/// lifecycle の候補は従来どおり残す。2 クラス宣言は archived でも drift。
 #[test]
-fn naming_archived_without_class_is_not_applicable() {
+fn naming_archived_without_class_is_drifted() {
     let v = NamingVocab {
         lifecycle_species: s(&["study", "research"]),
         ..Default::default()
@@ -382,8 +381,8 @@ fn naming_archived_without_class_is_not_applicable() {
     let pre = "2020-01-01T00:00:00Z";
     let f = judge_naming("old-notes", &[], pre, &v, "", true);
     assert!(
-        f.verdict == Verdict::NotApplicable && f.missing.is_empty(),
-        "archived + 宣言なし: {f:?}"
+        f.verdict == Verdict::Drifted && f.has("class-undeclared"),
+        "archived + 宣言なしも drift: {f:?}"
     );
     let f = judge_naming(
         "old-notes",
@@ -394,7 +393,8 @@ fn naming_archived_without_class_is_not_applicable() {
         true,
     );
     assert!(
-        f.verdict == Verdict::NotApplicable
+        f.verdict == Verdict::Drifted
+            && f.has("class-undeclared")
             && matches!(&f.detail, Detail::Naming { lifecycle_candidates, .. }
                 if lifecycle_candidates.iter().any(|c| c.starts_with("lifecycle-study-candidate:"))),
         "候補は残る: {f:?}"
@@ -416,6 +416,46 @@ fn naming_archived_without_class_is_not_applicable() {
         f.verdict == Verdict::Drifted && f.has("class-ambiguous"),
         "2 クラス宣言は archived でも drift: {f:?}"
     );
+}
+
+/// アーカイブ済みの charters は、トップの README(中身・目的文・topics)だけを要求する。
+/// CONTRIBUTING・ルート直下の `*.md`・CLAUDE.md の経路は要求しない(ADR-833 の Amendment)。
+#[test]
+fn charters_archived_requires_readme_only() {
+    // README なし・CONTRIBUTING なし・topics なし: README と topics だけが drift。
+    let none = RepoGql::default();
+    let f = judge_charters_archived("d", &[], &none);
+    assert!(
+        f.verdict == Verdict::Drifted
+            && f.has("readme-missing")
+            && f.has("no-topics")
+            && !f.has("contributing-missing"),
+        "{f:?}"
+    );
+
+    // README が既存基準を満たす(バナー・見出し・目的文と description の一致・topics)なら、
+    // CONTRIBUTING がなくても ok。
+    let good = gql(
+        r##"{"readme":{"text":"<img src=\"b.png\" alt=\"x\">\n\n# r\n\nAn English purpose sentence.\n\n## Install\n\ni\n\n## Usage\n\nu\n\n## Scope\n\ns\n\n## Development\n\nd\n\n## License\n\nMIT\n"}}"##,
+    );
+    let f = judge_charters_archived(
+        "An English purpose sentence.",
+        &s(&["naming-descriptive"]),
+        &good,
+    );
+    assert!(f.verdict == Verdict::Ok && f.missing.is_empty(), "{f:?}");
+
+    // 同じ入力を稼働中の基準で見ると CONTRIBUTING の欠落が出る(絞りの確認)。
+    let f = judge_charters(
+        "An English purpose sentence.",
+        &s(&["naming-descriptive"]),
+        &good,
+    );
+    assert!(f.has("contributing-missing"), "{f:?}");
+
+    // 目的文が description と違えば、アーカイブ済みでも purpose-mismatch。
+    let f = judge_charters_archived("Another description.", &s(&["naming-descriptive"]), &good);
+    assert!(f.has("purpose-mismatch"), "{f:?}");
 }
 
 fn score(f: &Finding) -> i64 {

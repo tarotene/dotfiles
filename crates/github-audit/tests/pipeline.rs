@@ -331,7 +331,7 @@ fn releaser_pipeline() {
     assert_eq!(r.verdict, Verdict::NotApplicable, "bash#169: {r:?}");
 }
 
-/// #278: archived は naming 以外 not-applicable、naming は lifecycle 候補を出す。
+/// #278: archived は naming・charters 以外 not-applicable、naming は lifecycle 候補を出す。
 #[test]
 fn archived_pipeline() {
     let fx = Fx::new();
@@ -342,10 +342,11 @@ fn archived_pipeline() {
         Verdict::NotApplicable,
         "bash#170"
     );
-    assert_eq!(
-        get(&fs, "archived-repo", Domain::Charters).verdict,
-        Verdict::NotApplicable,
-        "bash#171"
+    // ADR-833 の Amendment: charters は README 側だけ判定する(CONTRIBUTING は要求しない)。
+    let c = get(&fs, "archived-repo", Domain::Charters);
+    assert!(
+        c.verdict == Verdict::Drifted && c.has("readme-missing") && !c.has("contributing-missing"),
+        "bash#171: {c:?}"
     );
     assert_eq!(
         get(&fs, "archived-repo", Domain::Lifecycle).verdict,

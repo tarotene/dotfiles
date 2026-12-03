@@ -364,9 +364,80 @@ pub fn judge_charters(description: &str, topics: &[String], gql: &RepoGql) -> Fi
     Finding::ok_or_drifted(missing)
 }
 
+/// アーカイブ済みに要求する charters の token(ADR-833 の Amendment)。いざというとき中に
+/// 入ってサルベージできるよう、トップの README(中身・目的文・topics)だけを要求する。
+/// CONTRIBUTING・ルート直下の `*.md`・CLAUDE.md の経路・skills の経路は、動かない
+/// リポジトリに足しても意味がないので要求しない。判定は複写せず、[`judge_charters`] の結果を
+/// この閉じた許可リストで絞る(単一正本)。
+const ARCHIVED_CHARTERS_TOKENS: &[&str] = &[
+    "readme-missing",
+    "no-purpose-paragraph",
+    "purpose-mismatch",
+    "readme-banner-missing",
+    "readme-schema-incomplete-or-out-of-order",
+    "readme-stray-heading",
+    "litmus-not-migrated",
+    "readme-cjk-present",
+    "lang-ja-stale",
+    "no-topics",
+];
+
+/// `nav-doc-*` の token(`nav-doc-tree-fence:README.md` など)のうち README を指すものか。
+fn is_readme_nav_doc(token: &str) -> bool {
+    token.starts_with("nav-doc-") && token.split(':').nth(1) == Some("README.md")
+}
+
+/// token が許可リストに入るか。`readme-stray-heading:<names>` のように `:` 以降を持つ token は、
+/// `:` の前の名前で照合する。
+fn is_archived_charters_token(token: &str) -> bool {
+    let name = token.split(':').next().unwrap_or(token);
+    ARCHIVED_CHARTERS_TOKENS.contains(&name) || is_readme_nav_doc(token)
+}
+
+/// アーカイブ済みの charters。[`judge_charters`] の `missing` を、閉じた許可リスト
+/// (`ARCHIVED_CHARTERS_TOKENS`)で絞る。
+pub fn judge_charters_archived(description: &str, topics: &[String], gql: &RepoGql) -> Finding {
+    let full = judge_charters(description, topics, gql);
+    Finding::ok_or_drifted(
+        full.missing
+            .into_iter()
+            .filter(|t| is_archived_charters_token(t))
+            .collect(),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn archived_token_allowlist() {
+        // README の中身・目的文・topics は要求する。
+        for t in [
+            "readme-missing",
+            "purpose-mismatch",
+            "readme-banner-missing",
+            "readme-stray-heading:A,B",
+            "no-topics",
+            "nav-doc-tree-fence:README.md",
+            "nav-doc-path-inventory:README.md:Usage:4",
+            "nav-doc-exempt-unused:README.md:path-inventory",
+        ] {
+            assert!(is_archived_charters_token(t), "{t}");
+        }
+        // CONTRIBUTING・ルート直下の md・経路・README 以外の nav-doc は要求しない。
+        for t in [
+            "contributing-missing",
+            "contributing-cjk-present",
+            "root-doc-not-allowlisted:PROVENANCE.md",
+            "claude-md-not-routed",
+            "skills-not-routed:next",
+            "nav-doc-path-inventory:AGENTS.md:Rules:10",
+            "nav-doc-tree-fence:CONTRIBUTING.md",
+        ] {
+            assert!(!is_archived_charters_token(t), "{t}");
+        }
+    }
 
     #[test]
     fn purpose_and_sentence() {

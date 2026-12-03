@@ -66,10 +66,9 @@ pub fn judge_naming(
 
     let mut class = String::new();
     match naming_topics.len() {
-        // アーカイブ済みはトピックを書き換えられない(docs/repo-lifecycle.md)ので、
-        // 宣言の欠落を要求しない。他 5 ドメインが archived を not-applicable に
-        // するのと同じ理由(docs/github-audit.md、Issue 278)。
-        0 if is_archived => {}
+        // アーカイブ済みにも宣言を要求する(ADR-833 の Amendment が D1 の免除を撤回した)。
+        // 直すには解除・topics の追加・再アーカイブの往復が要るが、いざというときの
+        // サルベージのために名称と README は今整える、という裁定による。
         0 => missing.push("class-undeclared".into()),
         1 => {
             class = naming_topics[0].clone();
@@ -133,12 +132,10 @@ pub fn judge_naming(
     }
 
     Finding {
+        // 宣言がない(`class` が空)ときは必ず `missing` に `class-undeclared` か
+        // `class-ambiguous` が入るので、ここで `NotApplicable` になる経路はない。
         verdict: if !missing.is_empty() {
             Verdict::Drifted
-        } else if class.is_empty() {
-            // アーカイブ済みで宣言がない(上の `0 if is_archived`)。ok とも
-            // drifted とも言わず、lifecycle の候補だけ残す。
-            Verdict::NotApplicable
         } else {
             Verdict::Ok
         },
