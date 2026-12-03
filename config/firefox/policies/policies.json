@@ -1,0 +1,11 @@
+{
+  "policies": {
+    "DisableAppUpdate": true,
+    "ExtensionSettings": {
+      "jid0-RvYT2rGWfM8q5yWxIxAHYAeo5Qg@jetpack": {
+        "installation_mode": "force_installed",
+        "install_url": "https://addons.mozilla.org/firefox/downloads/latest/duplicate-tabs-closer/latest.xpi"
+      }
+    }
+  }
+}
