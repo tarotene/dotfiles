@@ -1,0 +1,9 @@
+# --check: 見た目に触れる計画が、`見本:` の行と、実在する見本(埋め込みつき)を持てば OK
+bin.name = "plan-precedent-gate"
+args = ["--check", "plan.md"]
+status.code = 0
+stdout = """
+pass
+"""
+stderr = ""
+fs.sandbox = true
