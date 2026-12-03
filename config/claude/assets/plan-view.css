@@ -314,7 +314,8 @@
 }
 
 /* フィードバックの文の組み立て(段5。コピーするだけで、送信はしない)。入力欄の文字は 16px 以上(共通基準 C17)。 */
-.plan-card-review {
+.plan-card-review,
+.plan-sample-review {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -327,7 +328,8 @@
 }
 
 /* legend は、スクリーンリーダーにだけ読ませる(見た目は、ラジオの文言で足りる)。 */
-.plan-card-review > legend {
+.plan-card-review > legend,
+.plan-sample-review > legend {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -336,7 +338,8 @@
   white-space: nowrap;
 }
 
-.plan-card-review label {
+.plan-card-review label,
+.plan-sample-review label {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -344,9 +347,29 @@
   font-weight: var(--fw-strong);
 }
 
-.plan-card-review input[type="radio"] {
+.plan-card-review input[type="radio"],
+.plan-sample-review input[type="radio"] {
+  flex: none;
   width: 1.25rem;
   height: 1.25rem;
+}
+
+/* 見本の入力欄の、組の見出し(「採用する候補」「裁定」)。ラジオの文言と並べる小さな見出し。 */
+.plan-sample-label {
+  flex: 1 1 100%;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+/* 承認の枠の、「まだ決まっていない見本がある」の注意。承認は止めない(確認のダイアログも使わない)が、常に見える位置に出す。 */
+.judge-decision-samples {
+  flex: 1 1 100%;
+  max-width: none;
+  margin: 0;
+  padding-left: var(--space-2);
+  border-left: var(--frame) solid var(--warn);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
 }
 
 .plan-card-memo,

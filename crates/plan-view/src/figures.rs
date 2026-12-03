@@ -300,14 +300,22 @@ pub fn stage_chain_block(stages: &[Stage], env: &Env) -> Option<String> {
 
 // ── モック ────────────────────────────────────────────────────────────────────
 
-/// モックの `iframe`。スクリプトなし(`sandbox`)・外への通信なし(CSP)。共通基準の CSS を当てる。
-fn mock_html(source: &str, env: &Env) -> String {
+/// モックの `iframe`。スクリプトなし(`sandbox`)・外への通信なし(CSP)。
+///
+/// `plain` でなければ、共通基準の CSS を当てる(画面のモック)。`plain`(```` ```html mock plain ````)は、当てない。
+/// 印刷物・資料・端末の表示のような、画面でない見た目に、`.btn` などの既定が混ざらないようにする。
+fn mock_html(source: &str, env: &Env, plain: bool) -> String {
+    let css = if plain { "" } else { env.mock_css.as_str() };
+    let (class, title) = if plain {
+        ("plan-figure plan-mock plan-mock-plain", "見た目のモック")
+    } else {
+        ("plan-figure plan-mock", "画面のモック")
+    };
     let doc = format!(
-        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\"><style>{}</style></head><body>{}</body></html>",
-        env.mock_css, source
+        "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\"><style>{css}</style></head><body>{source}</body></html>"
     );
     format!(
-        "<figure class=\"plan-figure plan-mock\">\n<iframe sandbox title=\"画面のモック\" srcdoc=\"{}\"></iframe>\n<details class=\"plan-figure-src\"><summary>モックの HTML</summary><pre>{}</pre></details>\n</figure>",
+        "<figure class=\"{class}\">\n<iframe sandbox title=\"{title}\" srcdoc=\"{}\"></iframe>\n<details class=\"plan-figure-src\"><summary>モックの HTML</summary><pre>{}</pre></details>\n</figure>",
         attr(&doc),
         pre_text(source)
     )
@@ -423,6 +431,8 @@ fn rewrite_images(line: &str, env: &Env) -> String {
 enum Kind {
     D2,
     Mock,
+    /// ```` ```html mock plain ````。共通基準の CSS を当てないモック。
+    MockPlain,
     Other,
 }
 
@@ -444,9 +454,10 @@ fn fence_open(line: &str) -> Option<(u8, usize, Kind)> {
         return None;
     }
     let mut words = info.split_whitespace();
-    let kind = match (words.next(), words.next()) {
-        (Some("d2"), _) => Kind::D2,
-        (Some("html"), Some("mock")) => Kind::Mock,
+    let kind = match (words.next(), words.next(), words.next()) {
+        (Some("d2"), _, _) => Kind::D2,
+        (Some("html"), Some("mock"), Some("plain")) => Kind::MockPlain,
+        (Some("html"), Some("mock"), _) => Kind::Mock,
         _ => Kind::Other,
     };
     Some((c, run, kind))
@@ -464,7 +475,8 @@ fn render_fence(kind: Kind, body: &str, env: &Env) -> Result<String, String> {
     match kind {
         Kind::D2 => run_d2(&env.d2, body, env.remaining())
             .map(|svg| figure_html(&svg, "d2 の図(ソースは下の「d2 のソース」)", body)),
-        Kind::Mock => Ok(mock_html(body, env)),
+        Kind::Mock => Ok(mock_html(body, env, false)),
+        Kind::MockPlain => Ok(mock_html(body, env, true)),
         Kind::Other => Err("置き換えない種類".into()),
     }
 }
@@ -688,6 +700,29 @@ mod tests {
         assert!(!out.contains("\n\n</figure>\n\n\n"));
         let fig = &out[out.find("<figure").unwrap()..out.find("</figure>").unwrap()];
         assert!(!fig.contains("\n\n"), "モックのブロックの中に空行: {fig:?}");
+    }
+
+    #[test]
+    fn html_mock_plain_does_not_get_the_shared_css() {
+        let e = env("/nonexistent/d2", vec![]);
+        let out = transform("```html mock plain\n<p>印刷物</p>\n```\n", &e);
+        assert!(
+            out.contains("<iframe sandbox title=\"見た目のモック\" srcdoc=\""),
+            "{out}"
+        );
+        assert!(out.contains("plan-mock-plain"), "{out}");
+        // 共通基準の CSS(ここでは、偽の CSS)は入らず、外への通信を止める CSP は同じ。
+        assert!(!out.contains("body{margin:0}"), "{out}");
+        assert!(out.contains("default-src 'none'"), "{out}");
+        // `plain` のない mock は、これまでどおり共通基準の CSS が入る。3 つ目の語が別なら、画面のモック。
+        let screen = transform("```html mock\n<p>x</p>\n```\n", &e);
+        assert!(screen.contains("body{margin:0}"), "{screen}");
+        assert!(!screen.contains("plan-mock-plain"), "{screen}");
+        let other = transform("```html mock S1-A\n<p>x</p>\n```\n", &e);
+        assert!(other.contains("画面のモック"), "{other}");
+        // フェンスの中身の空行は、ブロックを割らない(ソースは属性と `pre` に入る)。
+        let fig = &out[out.find("<figure").unwrap()..out.find("</figure>").unwrap()];
+        assert!(!fig.contains("\n\n"), "{fig:?}");
     }
 
     #[test]
