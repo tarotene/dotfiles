@@ -190,9 +190,43 @@
     return Number(a.slice(1)) - Number(b.slice(1));
   }
 
+  /** 本文の見本(`### S1: …`)の見出しへ移る。ID は `S` と数字だけを受ける(正規表現に入れるため)。 */
+  function gotoSample(id) {
+    if (!/^S\d+$/.test(id)) return;
+    var re = new RegExp("^" + id + "(?![0-9A-Za-z])");
+    var hs = document.querySelectorAll("h3, h4");
+    for (var i = 0; i < hs.length; i++) {
+      if (re.test((hs[i].textContent || "").trim())) {
+        hs[i].scrollIntoView({ block: "start" });
+        return;
+      }
+    }
+  }
+
   /**
-   * 設計判断の裁定(OK・NG・保留)と、文へのメモ、全体のメモから、端末に貼る文を作る。何も入力がなければ ""。
-   * 状態は `{ dn: { D1: {v, memo} }, notes: [{quote, memo}], overall }`。
+   * 見本の状態の言い方。採用する候補(`採用 A`・`どれも採らない`)と、裁定(OK・NG・保留)を `・` でつなぐ。
+   * 候補を選んだうえでの OK は、`採用 A` だけにする(同じことを 2 度言わない)。何もなければ ""。
+   */
+  function sampleStatus(s) {
+    var parts = [];
+    if (s.pick === "none") parts.push("どれも採らない");
+    else if (s.pick) parts.push("採用 " + s.pick.slice(s.pick.lastIndexOf("-") + 1));
+    if (s.v && !(s.v === "OK" && parts.length)) parts.push(s.v);
+    return parts.join("・");
+  }
+
+  /**
+   * 見本が決まっているか。候補があれば、候補を選び(裁定は OK か未選択)、候補がなければ OK。
+   * NG・保留・どれも採らないは、決まっていない(直して出し直す)。
+   */
+  function sampleResolved(s) {
+    if (s.hasPick) return !!s.pick && s.pick !== "none" && (!s.v || s.v === "OK");
+    return s.v === "OK";
+  }
+
+  /**
+   * 設計判断の裁定(OK・NG・保留)と、見本の裁定、文へのメモ、全体のメモから、端末に貼る文を作る。何も入力がなければ ""。
+   * 状態は `{ dn: { D1: {v, memo} }, samples: { S1: {pick, v, memo, hasPick} }, notes: [{quote, memo}], overall }`。
    */
   function buildFeedback(st, title) {
     var oks = [];
@@ -204,6 +238,16 @@
         if (d.v === "OK" && !d.memo) oks.push(id);
         else if (d.v || d.memo) rest.push("- " + id + ": " + (d.v || "(未選択)") + (d.memo ? " — " + d.memo : ""));
       });
+    var sampleOks = [];
+    var sampleRest = [];
+    Object.keys(st.samples || {})
+      .sort(byDn)
+      .forEach(function (id) {
+        var s = st.samples[id];
+        var status = sampleStatus(s);
+        if (status === "OK" && !s.memo) sampleOks.push(id);
+        else if (status || s.memo) sampleRest.push("- " + id + ": " + (status || "(未選択)") + (s.memo ? " — " + s.memo : ""));
+      });
     var notes = st.notes.filter(function (n) {
       return n.memo;
     });
@@ -212,6 +256,12 @@
       out.push("設計判断");
       if (oks.length) out.push("- OK: " + oks.join("・"));
       out = out.concat(rest);
+    }
+    if (sampleOks.length || sampleRest.length) {
+      if (out.length) out.push("");
+      out.push("見本");
+      if (sampleOks.length) out.push("- OK: " + sampleOks.join("・"));
+      out = out.concat(sampleRest);
     }
     if (notes.length) {
       if (out.length) out.push("");
@@ -272,10 +322,22 @@
           memo: memo ? memo.value.trim() : "",
         };
       });
+      var samples = {};
+      Array.prototype.forEach.call(document.querySelectorAll(".plan-sample-review"), function (fs) {
+        var pick = fs.querySelector('input[data-role="pick"]:checked');
+        var verdict = fs.querySelector('input[data-role="verdict"]:checked');
+        var memo = fs.querySelector(".plan-card-memo");
+        samples[fs.getAttribute("data-sample")] = {
+          pick: pick ? pick.value : "",
+          v: verdict ? verdict.value : "",
+          memo: memo ? memo.value.trim() : "",
+          hasPick: !!fs.querySelector('input[data-role="pick"]'),
+        };
+      });
       var notes = Array.prototype.map.call(list.querySelectorAll(".plan-note"), function (li) {
         return { quote: li.getAttribute("data-quote") || "", memo: li.querySelector(".plan-note-memo").value.trim() };
       });
-      return { dn: dn, notes: notes, overall: overall.value.trim() };
+      return { dn: dn, samples: samples, notes: notes, overall: overall.value.trim() };
     }
 
     function save() {
@@ -304,6 +366,21 @@
         var memo = fs.querySelector(".plan-card-memo");
         if (memo && typeof d.memo === "string") memo.value = d.memo;
       });
+      Object.keys(st.samples || {}).forEach(function (id) {
+        // 保存した値は信用しない(`S` と数字だけ。セレクタに入れるため)。選択は、ラジオの値との一致で戻す(値はセレクタに入れない)。
+        if (!/^S\d+$/.test(id)) return;
+        var fs = document.querySelector('.plan-sample-review[data-sample="' + id + '"]');
+        if (!fs) return;
+        var s = st.samples[id] || {};
+        Array.prototype.forEach.call(fs.querySelectorAll('input[data-role="pick"]'), function (r) {
+          r.checked = r.value === s.pick;
+        });
+        Array.prototype.forEach.call(fs.querySelectorAll('input[data-role="verdict"]'), function (r) {
+          r.checked = r.value === s.v;
+        });
+        var memo = fs.querySelector(".plan-card-memo");
+        if (memo && typeof s.memo === "string") memo.value = s.memo;
+      });
       (Array.isArray(st.notes) ? st.notes : []).forEach(function (n) {
         if (n && typeof n.quote === "string" && n.quote) addNote(n.quote, typeof n.memo === "string" ? n.memo : "");
       });
@@ -313,6 +390,13 @@
 
     function clear() {
       Array.prototype.forEach.call(document.querySelectorAll(".plan-card-review"), function (fs) {
+        Array.prototype.forEach.call(fs.querySelectorAll("input[type=radio]"), function (r) {
+          r.checked = false;
+        });
+        var memo = fs.querySelector(".plan-card-memo");
+        if (memo) memo.value = "";
+      });
+      Array.prototype.forEach.call(document.querySelectorAll(".plan-sample-review"), function (fs) {
         Array.prototype.forEach.call(fs.querySelectorAll("input[type=radio]"), function (r) {
           r.checked = false;
         });
@@ -339,7 +423,7 @@
       if (!text) return;
       var n = sel.anchorNode;
       var el = n && (n.nodeType === 1 ? n : n.parentElement);
-      if (el && el.closest && el.closest(".plan-review, .judge-tools, .judge-toc, .plan-card-review")) return;
+      if (el && el.closest && el.closest(".plan-review, .judge-tools, .judge-toc, .plan-card-review, .plan-sample-review")) return;
       lastSel = text;
       if (noteBtn) noteBtn.disabled = false;
     });
@@ -358,13 +442,15 @@
         input.focus();
       } else if (act === "review") {
         openPanel();
+      } else if (act === "goto-sample") {
+        gotoSample(t.getAttribute("data-sample") || "");
       } else if (act === "clear-review") {
         clear();
         panelNotify("入力を消しました", "saved");
       } else if (act === "build-feedback") {
         var text = buildFeedback(collect(), document.title || "プラン");
         if (!text) {
-          panelNotify("入力がありません(設計判断・文へのメモ・全体のメモのどれかを書いてください)", "failed");
+          panelNotify("入力がありません(設計判断・見本の裁定・文へのメモ・全体のメモのどれかを書いてください)", "failed");
           return;
         }
         preview.value = text;
@@ -376,11 +462,11 @@
     // 入力のたびに保存する(閉じてしまっても、同じページを開き直せば戻る)。
     document.addEventListener("input", function (ev) {
       var t = ev.target;
-      if (t && t.closest && t.closest(".plan-card-review, .plan-review")) save();
+      if (t && t.closest && t.closest(".plan-card-review, .plan-sample-review, .plan-review")) save();
     });
     document.addEventListener("change", function (ev) {
       var t = ev.target;
-      if (t && t.closest && t.closest(".plan-card-review")) save();
+      if (t && t.closest && t.closest(".plan-card-review, .plan-sample-review")) save();
     });
 
     restore();
@@ -390,6 +476,15 @@
         return buildFeedback(collect(), document.title || "プラン");
       },
       open: openPanel,
+      /** まだ決まっていない見本の ID(数の順)。承認の枠が、「見本の選択は承認では届かない」と出すのに使う。 */
+      pendingSamples: function () {
+        var s = collect().samples;
+        return Object.keys(s)
+          .sort(byDn)
+          .filter(function (id) {
+            return !sampleResolved(s[id]);
+          });
+      },
       /** 保存していた入力を消す。新しい版のプランに、前の版への裁定を引き継がないため(同じページのパスなので、残ってしまう)。 */
       forget: function () {
         storageDel(key);
@@ -421,6 +516,7 @@
     if (!box || window.location.protocol !== "http:") return;
     var base = window.location.pathname.replace(/[^/]*$/, "");
     var stateEl = box.querySelector(".judge-decision-state");
+    var samplesNote = box.querySelector(".judge-decision-samples");
     var actions = box.querySelector(".judge-actions");
     var approve = box.querySelector('[data-act="approve"]');
     var reject = box.querySelector('[data-act="reject"]');
@@ -441,11 +537,27 @@
     function isFinal(p) {
       return p === "decided" || p === "terminal" || p === "superseded";
     }
+    // 決まっていない見本があるまま承認できる間は、「見本の選択・NG・メモは承認では届かない」と、常に出す(止めはしない。確認の
+    // ダイアログも使わない)。承認は文を運ばないので、見本への返事は、差し戻しで返す。
+    function updateSamplesNote() {
+      if (!samplesNote) return;
+      var pending = review ? review.pendingSamples() : [];
+      var on = current === "awaiting" && pending.length > 0;
+      samplesNote.hidden = !on;
+      samplesNote.textContent = on
+        ? "見本 " +
+          pending.length +
+          " 件(" +
+          pending.join("・") +
+          ")が、まだ決まっていません。選んだ候補・NG・保留・メモは、承認では届きません(このまま承認すると、見本は書かれたとおりで進みます)。直してほしいときは、差し戻して返してください。"
+        : "";
+    }
     // 操作(モードの選択とボタン)は、承認できる(`awaiting`)ときだけ出す。押せない操作を、無効にして並べない。
     function show(phase, text) {
       current = phase;
       box.setAttribute("data-phase", phase);
       stateEl.textContent = text || APPROVAL_TEXT[phase] || "";
+      updateSamplesNote();
       var on = phase === "awaiting";
       actions.hidden = !on;
       approve.disabled = !on;
@@ -570,11 +682,16 @@
       var text = review ? review.feedback() : "";
       if (!text) {
         stateEl.textContent =
-          "差し戻すには、先に「フィードバックの文」の枠に、設計判断の裁定かメモを書いてください(枠を開きました)。";
+          "差し戻すには、先に「フィードバックの文」の枠に、設計判断・見本の裁定かメモを書いてください(枠を開きました)。";
         if (review) review.open();
         return;
       }
       send({ action: "reject", message: text });
+    });
+    // 見本の選び直しで、「まだ決まっていない見本」の表示を更新する。
+    document.addEventListener("change", function (ev) {
+      var t = ev.target;
+      if (t && t.closest && t.closest(".plan-sample-review")) updateSamplesNote();
     });
     // 窓(ページ)が閉じられるとき、待受けに知らせる。待受けは、窓が閉じたと分かって、次の版を新しい窓で開く。
     window.addEventListener("pagehide", function () {

@@ -16,7 +16,7 @@
 //! 生成する HTML に `h1`〜`h6` は使わない(ページ内の JS が、本文の `h2` と原文の `## ` を数で突き合わせるため)。
 
 use crate::html_escape;
-use agent_session::outline::{self, Decision, Disposition, Requirement, Stage};
+use agent_session::outline::{self, Decision, Disposition, Requirement, Sample, Stage};
 
 /// 表・カードの 1 行の長さの上限(文字数)。長い文は、全文が本文にあるので、ここでは切る。
 const CELL_CHARS: usize = 34;
@@ -48,7 +48,13 @@ fn dt_dd(label: &str, value: &str) -> String {
     )
 }
 
-fn grid(reqs: &[Requirement], decs: &[Decision], stages: &[Stage], turn: &[String]) -> String {
+fn grid(
+    reqs: &[Requirement],
+    decs: &[Decision],
+    samples: &[Sample],
+    stages: &[Stage],
+    turn: &[String],
+) -> String {
     let mut s =
         String::from("<section class=\"judge-summary\" aria-label=\"プランの要約\">\n<dl>\n");
     if !stages.is_empty() {
@@ -87,6 +93,9 @@ fn grid(reqs: &[Requirement], decs: &[Decision], stages: &[Stage], turn: &[Strin
             format!("あり({})", irreversible.join("・"))
         };
         s.push_str(&dt_dd("戻せないもの", &v));
+    }
+    if !samples.is_empty() {
+        s.push_str(&dt_dd("見本", &format!("{} 件", samples.len())));
     }
     let v = if turn.is_empty() {
         "なし".to_string()
@@ -260,6 +269,70 @@ fn cards(decs: &[Decision]) -> String {
     s
 }
 
+/// 見本の裁定の入力欄。候補があれば、採用する候補(ラジオ。「どれも採らない」を持つ)と、OK・NG・保留とメモ。
+/// 初めは、**どれも選ばない**(未決を OK にしない。共通基準 F2)。ページ内の JS が、差し戻しの文の組み立てと、
+/// 承認の枠の「未決の見本」の表示に読む(`data-sample`・`data-role`)。
+fn sample_review_fieldset(s: &Sample) -> String {
+    let id = html_escape(&s.id);
+    let mut f = format!(
+        "<fieldset class=\"plan-sample-review\" data-sample=\"{id}\">\n<legend>{id} の裁定</legend>\n"
+    );
+    if !s.candidates.is_empty() {
+        f.push_str("<span class=\"plan-sample-label\">採用する候補</span>\n");
+        for c in &s.candidates {
+            let cid = html_escape(&c.id);
+            let letter = c.id.rsplit_once('-').map_or("", |(_, l)| l);
+            f.push_str(&format!(
+                "<label><input type=\"radio\" name=\"sample-pick-{id}\" data-role=\"pick\" value=\"{cid}\"> {}: {}</label>\n",
+                html_escape(letter),
+                html_escape(&plain(&c.title, CARD_VALUE_CHARS))
+            ));
+        }
+        f.push_str(&format!(
+            "<label><input type=\"radio\" name=\"sample-pick-{id}\" data-role=\"pick\" value=\"none\"> どれも採らない</label>\n"
+        ));
+    }
+    f.push_str("<span class=\"plan-sample-label\">裁定</span>\n");
+    for v in ["OK", "NG", "保留"] {
+        f.push_str(&format!(
+            "<label><input type=\"radio\" name=\"sample-verdict-{id}\" data-role=\"verdict\" value=\"{v}\"> {v}</label>\n"
+        ));
+    }
+    f.push_str(&format!(
+        "<input type=\"text\" class=\"plan-card-memo\" aria-label=\"{id} のメモ\" placeholder=\"メモ(理由・直す点)\" autocomplete=\"off\">\n</fieldset>\n"
+    ));
+    f
+}
+
+/// 見本のカード。決めること(見出しの文)・候補の一覧・本文の見本への移動・裁定の入力欄。
+fn sample_card(s: &Sample) -> String {
+    let id = html_escape(&s.id);
+    let mut c = format!(
+        "<article class=\"judge-card plan-sample\" data-sample=\"{id}\">\n<header><span class=\"judge-card-id\">{id}</span></header>\n<p class=\"judge-card-summary\">{}</p>\n",
+        html_escape(&plain(&s.title, CARD_SUMMARY_CHARS))
+    );
+    // 候補の名前は、下の「採用する候補」のラジオが持つ(ここに並べると、同じ文が 2 度出る)。
+    c.push_str(&format!(
+        "<p class=\"plan-card-src\"><button type=\"button\" class=\"btn-link\" data-act=\"goto-sample\" data-sample=\"{id}\">本文の {id} を見る</button></p>\n"
+    ));
+    c.push_str(&sample_review_fieldset(s));
+    c.push_str("</article>\n");
+    c
+}
+
+/// 見本のカードの一覧。設計判断のカードと同じ型の、開いた状態の `<details>`。
+fn sample_cards(samples: &[Sample]) -> String {
+    let mut s = format!(
+        "<details class=\"plan-samples\" open>\n<summary>見本の一覧({} 件。見本は本文の「見本」の節)</summary>\n<div class=\"judge-cards\">\n",
+        samples.len()
+    );
+    for sample in samples {
+        s.push_str(&sample_card(sample));
+    }
+    s.push_str("</div>\n</details>");
+    s
+}
+
 /// 冒頭に足すブロック(空行で区切った raw HTML と Markdown)。読み取れる骨格が何もなければ `None`。
 pub fn summary_blocks(plan: &str) -> Option<String> {
     summary_blocks_with(plan, None)
@@ -274,10 +347,16 @@ pub fn summary_blocks_with(plan: &str, after_grid: Option<String>) -> Option<Str
         .filter(|s| s.number >= 1)
         .collect();
     let turn = outline::human_turn(plan);
-    if reqs.is_empty() && decs.is_empty() && stages.is_empty() && turn.is_empty() {
+    let samples = outline::samples(plan);
+    if reqs.is_empty()
+        && decs.is_empty()
+        && samples.is_empty()
+        && stages.is_empty()
+        && turn.is_empty()
+    {
         return None;
     }
-    let mut blocks = vec![grid(&reqs, &decs, &stages, &turn)];
+    let mut blocks = vec![grid(&reqs, &decs, &samples, &stages, &turn)];
     blocks.extend(after_grid);
     blocks.push(turn_block(&turn));
     if let Some(m) = matrix(&reqs, &stages) {
@@ -285,6 +364,9 @@ pub fn summary_blocks_with(plan: &str, after_grid: Option<String>) -> Option<Str
     }
     if !decs.is_empty() {
         blocks.push(cards(&decs));
+    }
+    if !samples.is_empty() {
+        blocks.push(sample_cards(&samples));
     }
     Some(blocks.join("\n\n"))
 }
@@ -418,6 +500,66 @@ mod tests {
         // 初めは、どれも選ばない(未決を OK にしない)。
         assert!(!b.contains("checked"), "{b}");
         assert!(b.contains("aria-label=\"D1 のメモ\""), "{b}");
+    }
+
+    const SAMPLE_PLAN: &str = "# 題\n\n## 見本\n\n### S1: 状態の表示位置\n\n#### S1-A: ヘッダに常時表示\n\n```html mock\n<p>a</p>\n```\n\n#### S1-B: 項目の横に <b>出す</b>\n\n### S2: 配色\n\n```html mock plain\n<p>b</p>\n```\n";
+
+    #[test]
+    fn each_sample_has_an_undecided_review_fieldset() {
+        let b = summary_blocks(SAMPLE_PLAN).unwrap();
+        for id in ["S1", "S2"] {
+            assert!(
+                b.contains(&format!(
+                    "<fieldset class=\"plan-sample-review\" data-sample=\"{id}\">"
+                )),
+                "{id}"
+            );
+            for v in ["OK", "NG", "保留"] {
+                assert!(
+                    b.contains(&format!(
+                        "<input type=\"radio\" name=\"sample-verdict-{id}\" data-role=\"verdict\" value=\"{v}\">"
+                    )),
+                    "{id} {v}"
+                );
+            }
+            assert!(b.contains(&format!("aria-label=\"{id} のメモ\"")), "{id}");
+        }
+        // 候補のある見本は、候補と「どれも採らない」を選べる。候補のない見本は、選ぶ欄を持たない。
+        for v in ["S1-A", "S1-B", "none"] {
+            assert!(
+                b.contains(&format!(
+                    "<input type=\"radio\" name=\"sample-pick-S1\" data-role=\"pick\" value=\"{v}\">"
+                )),
+                "{v}"
+            );
+        }
+        assert!(!b.contains("sample-pick-S2"), "{b}");
+        // 初めは、どれも選ばない(未決を OK にしない)。
+        assert!(!b.contains("checked"), "{b}");
+        // 要約の枠に、見本の件数が出る。見出しの文のタグは、逃がす。
+        assert!(b.contains("<dt>見本</dt><dd>2 件</dd>"), "{b}");
+        assert!(b.contains("項目の横に &lt;b&gt;出す&lt;/b&gt;"), "{b}");
+        assert!(!b.contains("<b>出す"), "{b}");
+        // 生成する HTML に見出しを使わない。空行で割れるのは、ブロックの間だけ。
+        for tag in ["<h1", "<h2", "<h3", "<h4", "<h5", "<h6"] {
+            assert!(!b.contains(tag), "{tag}");
+        }
+        for block in b.split("\n\n") {
+            let first = block.lines().next().unwrap_or("");
+            assert!(
+                first.starts_with('<') || first.starts_with("**") || first.starts_with("なし"),
+                "HTML ブロックが空行で割れた: {block}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_plan_without_samples_has_no_sample_cards() {
+        let b = summary_blocks(PLAN).unwrap();
+        assert!(!b.contains("plan-sample"), "{b}");
+        assert!(!b.contains("<dt>見本</dt>"), "{b}");
+        // 見本だけのプランでも、要約は出る(読み取れる骨格がある)。
+        assert!(summary_blocks("# t\n\n## 見本\n\n### S1: x\n").is_some());
     }
 
     #[test]

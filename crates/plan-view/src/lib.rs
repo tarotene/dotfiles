@@ -503,6 +503,7 @@ pub fn toolbar_html(has_checklist: bool) -> String {
 <span class=\"judge-hint\">j / k で次・前の節へ</span>\n\
 <div class=\"judge-decision\" hidden>\n\
 <p class=\"judge-decision-state\" role=\"status\"></p>\n\
+<p class=\"judge-decision-samples\" role=\"status\" hidden></p>\n\
 <div class=\"judge-actions\" hidden>\n\
 <div class=\"plan-approval-mode\" role=\"radiogroup\" aria-labelledby=\"approval-mode-label\">\n\
 <span id=\"approval-mode-label\">承認したあと</span>\n\

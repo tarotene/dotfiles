@@ -1006,6 +1006,46 @@ fn html_mock_is_a_sandboxed_iframe_and_plain_html_is_code() {
 }
 
 #[test]
+fn samples_get_review_cards_and_a_plain_mock_has_no_shared_css() {
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(
+        &e,
+        "# 見本\n\n## 見本\n\n### S1: 状態の表示位置\n\n#### S1-A: ヘッダに常時表示\n\n```html mock\n<button class=\"btn btn-main\">押す</button>\n```\n\n#### S1-B: 項目の横に出す\n\n```html mock\n<span>b</span>\n```\n\n### S2: 印刷物の配色\n\n```html mock plain\n<p>紙</p>\n```\n",
+    );
+    // 見本ごとの裁定のカード(初めは、どれも選ばれていない)。
+    for id in ["S1", "S2"] {
+        assert!(
+            html.contains(&format!(
+                "class=\"plan-sample-review\" data-sample=\"{id}\""
+            )),
+            "{id}: {html}"
+        );
+    }
+    assert!(html.contains("name=\"sample-pick-S1\""), "候補の選択");
+    assert!(
+        !html.contains("name=\"sample-pick-S2\""),
+        "候補のない見本は選ばない"
+    );
+    // (承認のモードの既定の `checked` は、同じページの別の場所にある。見本の一覧の中だけを見る。)
+    let list = &html[html.find("class=\"plan-samples\"").unwrap()..];
+    let list = &list[..list.find("</details>").unwrap()];
+    assert!(!list.contains("checked"), "初めは、どれも選ばない: {list}");
+    // 本文の埋め込みは、これまでどおり描かれる(画面のモック 2 つと、共通基準の CSS を当てないモック 1 つ)。
+    assert_eq!(html.matches("<iframe").count(), 3, "{html}");
+    assert!(html.contains("title=\"見た目のモック\""), "{html}");
+    // 承認の枠に、「まだ決まっていない見本」の注意の置き場がある(中身はページ内の JS が出す)。
+    assert!(html.contains("class=\"judge-decision-samples\""), "{html}");
+    // 見本のないプランには、カードも、一覧も出ない。
+    let none = render_cli(&e, "# 見本なし\n\n## 設計\n\n本文\n");
+    // (CSS と JS の中には、クラス名が出る。要素の属性の形で見る。)
+    assert!(!none.contains("class=\"plan-sample-review\""), "{none}");
+    assert!(!none.contains("class=\"plan-samples\""), "{none}");
+}
+
+#[test]
 fn local_images_are_embedded_only_from_allowed_places() {
     if !have_pandoc() {
         return;
