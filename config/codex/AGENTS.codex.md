@@ -14,7 +14,8 @@ Codex の Plan mode で応答に `<proposed_plan>` ブロックを含めると�
 1 行の免除(`先行例: 該当なし — <理由>`)でよい。書式は precedent-grounding /
 technology-selection スキル(`~/.agents/skills/`)に従う。画面(`.html`・
 `.css`・`config/web/` など)に触れる Plan は `構造:` の行も書く(precedent-grounding
-スキル §3)。
+スキル §3)。見た目(画面・図・資料・端末の表示・色や書体など)に触れる Plan は、
+`見本:` の行も書き、見本を `## 見本` 節に固める(同 §3)。
 
 複数項目を含む依頼には `## 要求インベントリ` 節を置き、逐語で `Rn` の ID を
 振って処分(実装する段、または閉じたタグ)を書く(requirements-inventory スキル)。

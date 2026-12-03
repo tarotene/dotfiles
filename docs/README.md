@@ -136,6 +136,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1794](adr/1794-plan-view-browser-approval.md) — プランの承認・差し戻しを、PermissionRequest の hook と手元の待ち受けで、ブラウザのページから返す
 - [ADR-1818](adr/1818-verdict-view-local-server.md) — 裁定ページの確定は、手元の待ち受けを持つ背景コマンドの終了で、起動したセッションに戻す
 - [ADR-1819](adr/1819-judgment-surfaces-shared-component.md) — 判断を受ける面の画面枠と部品は、共有の `config/web/judgment.css` に置く
+- [ADR-0000](adr/0000-visual-samples-in-plan.md) — 見た目に触れる計画は、見本を計画のうちに固めて出し、見本ごとに本人が返す
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)

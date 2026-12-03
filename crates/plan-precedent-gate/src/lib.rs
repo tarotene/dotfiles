@@ -31,6 +31,12 @@
 //!     計画は `構造: 該当なし — <理由>`。`## 先行例との対比` 節があればその中、なければ計画全体から探す。
 //!     **形だけを見る**(パターン id の語彙は `config/web/structures.toml` にあり、この hook は
 //!     リポジトリを読まない。内容の妥当性は copilot-plan-review の lens A に残す)。
+//!   - 計画が見た目を持つ成果物(画面に加え、画像・資料・図・スライドの拡張子や、`見た目`・`デザイン`・
+//!     `配色`・`スクリーンショット` などの語)に触れるように見えるとき、`見本:` の行を要求する。
+//!     形は `見本: S1・S2 — 固める: <何を決める見本か>`、見た目を決める必要がない計画は
+//!     `見本: 該当なし — <理由>`。挙げた `Sn` は、計画の `## 見本` 節に `### Sn:` の見出しがあり、その中に
+//!     埋め込み(```` ```html mock ````・```` ```d2 ````・画像)が 1 つ以上あること。画面の `構造:` と同じく、
+//!     **形と実在だけを見る**(内容の妥当性は copilot-plan-review の lens A に残す)。
 //!   - allow は決して返さない。問題がなければ何も決定しない(exit 0)。
 //!
 //! メッセージ文面はスキル文書(precedent-grounding / technology-selection)と
@@ -87,6 +93,29 @@ static BACKTICK_SPAN_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"`[^`\n]
 static SURFACE_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\.(?:html|css|svelte|astro|tsx|jsx)\b|config/web/|page-types\.toml").unwrap()
 });
+// 見た目に触れる計画の目印(`見本:` の行を要求する)。画面の面(上の SURFACE_RE)より広い: 画像・資料・図・スライドの拡張子と、
+// 見た目を決める語。語は、過去のプラン 168 本に当てて選んだ(2026-12-03。現行の判定は 83 本、これは約 100 本に当たる)。
+// `画面`・`ページ`・`表示`(それぞれ 24〜39 本を足し、ほとんどが偶然の語)と、`レイアウト`・`スライド`(足した本が、すべて
+// 偶然の語だった)は、入れない。誤検知は `見本: 該当なし — <理由>` の 1 行で抜ける。
+static VISUAL_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"\.(?:html|css|svelte|astro|tsx|jsx|svg|png|jpg|jpeg|gif|webp|pdf|typ|d2|mmd|puml|ico|pptx|key)\b|config/web/|page-types\.toml|見た目|デザイン|配色|スクリーンショット|フォント|書体|アイコン|図解|外観|モック|ステータスライン|Before ?/ ?After",
+    )
+    .unwrap()
+});
+static SAMPLE_LABEL_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new("見本:").unwrap());
+static SAMPLE_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"見本:\s*(S[0-9]+(?:\s*[・,、]\s*S[0-9]+)*)\s*[—–-]\s*固める:\s*\S").unwrap()
+});
+static SAMPLE_NA_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"見本:\s*該当なし\s*[—–-]\s*\S").unwrap());
+static SAMPLE_ID_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"S[0-9]+").unwrap());
+// 計画の `## 見本` 節(`##` の 2 つだけ。`###` は節の中)と、その中の見本の見出し(`### S1:`・`#### S1-A:`)。
+static SAMPLE_SECTION_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^##\s+見本").unwrap());
+static H2_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^##\s").unwrap());
+static SAMPLE_HEADING_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^#{3,4}\s+(S[0-9]+)(-[A-E])?(?:\s*[:：]|\s|$)").unwrap());
+static IMAGE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"!\[[^\]]*\]\([^)]+\)").unwrap());
 static STRUCT_LABEL_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new("構造:").unwrap());
 static STRUCT_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"構造:\s*[a-z][a-z0-9-]*\s*[—–-]\s*軸:\s*\S.*退けた:\s*\S").unwrap()
@@ -272,10 +301,107 @@ fn check_structure(plan: &str, out: &mut Vec<String>) {
     }
 }
 
+/// 計画の `## 見本` 節にある見本(`### Sn:`)と、それぞれが埋め込みを持つか。
+/// 候補(`#### Sn-X:`)の中の埋め込みは、その見本のものに数える。フェンスの中の見出しは見出しにしない。
+/// 埋め込みは、```` ```html mock ````・```` ```d2 ````・`![alt](パス)`(plan-view が描くもの)。
+fn sample_blocks(plan: &str) -> Vec<(String, bool)> {
+    let mut out: Vec<(String, bool)> = Vec::new();
+    let mut in_section = false;
+    let mut fence: Option<(char, usize)> = None;
+    for line in plan.lines() {
+        let t = line.trim_start();
+        let c = t.chars().next();
+        if let Some(ch @ ('`' | '~')) = c {
+            let run = t.chars().take_while(|x| *x == ch).count();
+            if run >= 3 {
+                match fence {
+                    None => {
+                        fence = Some((ch, run));
+                        let mut words = t[run * ch.len_utf8()..].split_whitespace();
+                        let embed = matches!(
+                            (words.next(), words.next()),
+                            (Some("d2"), _) | (Some("html"), Some("mock"))
+                        );
+                        if embed && in_section {
+                            if let Some(last) = out.last_mut() {
+                                last.1 = true;
+                            }
+                        }
+                    }
+                    Some((oc, olen)) if oc == ch && run >= olen => fence = None,
+                    Some(_) => {}
+                }
+                continue;
+            }
+        }
+        if fence.is_some() {
+            continue;
+        }
+        if H2_RE.is_match(line) {
+            in_section = SAMPLE_SECTION_RE.is_match(line);
+            continue;
+        }
+        if !in_section {
+            continue;
+        }
+        if let Some(cap) = SAMPLE_HEADING_RE.captures(line) {
+            // 候補(`-A` つき)は、直前の見本のもの。見本のない候補は、飛ばす。
+            if cap.get(2).is_none() {
+                out.push((cap[1].to_string(), false));
+            }
+            continue;
+        }
+        if IMAGE_RE.is_match(line) {
+            if let Some(last) = out.last_mut() {
+                last.1 = true;
+            }
+        }
+    }
+    out
+}
+
+/// 見た目に触れる計画は、`見本:` の行を持ち、挙げた見本が `## 見本` 節に実在して埋め込みを持つこと。形と実在だけを見る。
+fn check_samples(plan: &str, out: &mut Vec<String>) {
+    if !VISUAL_RE.is_match(plan) {
+        return;
+    }
+    let section = extract_precedent_section(plan);
+    let scope = if section.is_empty() {
+        plan.to_string()
+    } else {
+        section.join("\n")
+    };
+    if grep(&SAMPLE_NA_RE, &scope) {
+        return;
+    }
+    let listed = scope.lines().find_map(|l| SAMPLE_RE.captures(l));
+    let Some(cap) = listed else {
+        if grep(&SAMPLE_LABEL_RE, &scope) {
+            out.push("「見本:」の行の形が違います。`見本: S1・S2 — 固める: <何を決める見本か>` の 1 行で書くか、見た目を決める必要がない計画なら `見本: 該当なし — <理由>` の 1 行にしてください(precedent-grounding スキル §3)".to_string());
+        } else {
+            out.push("見た目(画面・図・資料・端末の表示・色や書体など)に触れる計画に見えますが、「見本:」の行がありません。`## 先行例との対比` の中に、`見本: S1・S2 — 固める: <何を決める見本か>`(見本は、計画の `## 見本` 節に `### S1: <決めること>` の見出しで、`html mock`・`d2`・画像の埋め込みつきで書く)を 1 行で書くか、見た目を決める必要がない計画なら `見本: 該当なし — <理由>` の 1 行を書いてください(precedent-grounding スキル §3)".to_string());
+        }
+        return;
+    };
+    let blocks = sample_blocks(plan);
+    for id in SAMPLE_ID_RE.find_iter(&cap[1]).map(|m| m.as_str()) {
+        match blocks.iter().find(|(b, _)| b == id) {
+            None => out.push(format!(
+                "「見本:」に挙げた {id} が、計画の `## 見本` 節の `### {id}: <決めること>` の見出しにありません(precedent-grounding スキル §3)"
+            )),
+            Some((_, false)) => out.push(format!(
+                "見本 {id} に、埋め込みがありません。見本は、本人が見て決められる形(`html mock`・`d2` のフェンス、または `![alt](パス)` の画像)で書いてください(precedent-grounding スキル §3)"
+            )),
+            Some(_) => {}
+        }
+    }
+}
+
 /// プラン本文を検査し、見つかった問題を 1 行 1 件で返す(なければ空)。
 pub fn judge_precedent(plan: &str) -> Vec<String> {
     let mut out = judge_sections(plan);
     check_structure(plan, &mut out);
+    check_samples(plan, &mut out);
     out
 }
 
@@ -498,7 +624,7 @@ mod tests {
 
     fn screen_plan(structure_line: &str) -> String {
         format!(
-            "## 先行例との対比\n- D1: x\n  先行例なし: 探した範囲\n  {structure_line}\n  軸: 還元 — 1句\n\n## 変更\n- `config/web/structures.toml` を追加する\n"
+            "## 先行例との対比\n- D1: x\n  先行例なし: 探した範囲\n  {structure_line}\n  見本: 該当なし — 見た目は変えない\n  軸: 還元 — 1句\n\n## 変更\n- `config/web/structures.toml` を追加する\n"
         )
     }
 
@@ -582,7 +708,7 @@ mod tests {
 
     #[test]
     fn without_a_section_the_whole_plan_is_searched_for_the_line() {
-        let plan = "先行例: 該当なし — 修正\n構造: 該当なし — 画面を変えない\n- template.html のコメントだけ直す\n";
+        let plan = "先行例: 該当なし — 修正\n構造: 該当なし — 画面を変えない\n見本: 該当なし — 見た目は変えない\n- template.html のコメントだけ直す\n";
         assert!(
             judge_precedent(plan).is_empty(),
             "{:?}",
@@ -596,6 +722,173 @@ mod tests {
                 .any(|x| x.contains("「構造:」の行がありません")),
             "{:?}",
             judge_precedent(outside)
+        );
+    }
+
+    // ── 見本(見た目に触れる計画)─────────────────────────────────────────
+
+    fn visual_plan(sample_line: &str, body: &str) -> String {
+        format!(
+            "## 先行例との対比\n- D1: x\n  先行例なし: 探した範囲\n  {sample_line}\n  軸: 還元 — 1句\n\n{body}"
+        )
+    }
+
+    /// 見本 2 つ。S1 は候補の中にだけ埋め込みがあり、S2 は画像。フェンスの中の見出しは見出しにならない。
+    const SAMPLES: &str = "## 見本\n\n### S1: 状態の表示位置\n\n#### S1-A: ヘッダ\n\n```html mock\n<p>a</p>\n### S9: フェンスの中\n```\n\n#### S1-B: 横\n\n```d2\na -> b\n```\n\n### S2: 配色\n\n![配色](palette.png)\n\n## 検証\n\n- 見る\n";
+
+    #[test]
+    fn a_visual_plan_needs_a_sample_line() {
+        let m = judge_precedent(&visual_plan("説明: 見た目の話", "## 変更\n- 配色を直す\n"));
+        assert!(
+            m.iter().any(|x| x.contains("「見本:」の行がありません")),
+            "{m:?}"
+        );
+        // 書けば通る(見本の節の実在と、埋め込みを見る)。
+        let ok = visual_plan("見本: S1・S2 — 固める: 配色と並び", SAMPLES);
+        assert!(
+            judge_precedent(&ok).is_empty(),
+            "{:?}",
+            judge_precedent(&ok)
+        );
+        // 区切りは `・`・`,`・`、` のどれでもよい。
+        for sep in ["・", ",", "、", " , "] {
+            let ok = visual_plan(&format!("見本: S1{sep}S2 — 固める: x"), SAMPLES);
+            assert!(
+                judge_precedent(&ok).is_empty(),
+                "{sep:?}: {:?}",
+                judge_precedent(&ok)
+            );
+        }
+        // 見た目を決める必要がない計画は、免除の 1 行で抜ける(ダッシュ種は 3 つとも)。
+        for dash in ["—", "–", "-"] {
+            let na = visual_plan(
+                &format!("見本: 該当なし {dash} 文字だけを直す"),
+                "## 変更\n- 配色の語を直す\n",
+            );
+            assert!(
+                judge_precedent(&na).is_empty(),
+                "{dash}: {:?}",
+                judge_precedent(&na)
+            );
+        }
+    }
+
+    #[test]
+    fn a_malformed_sample_line_is_reported_as_such() {
+        for bad in [
+            "見本: S1",
+            "見本: S1 — 固める:",
+            "見本: S1 — 理由: x",
+            "見本: s1 — 固める: x",
+            "見本: 該当なし",
+            "見本: S1・ — 固める: x",
+        ] {
+            let m = judge_precedent(&visual_plan(bad, SAMPLES));
+            assert!(
+                m.iter().any(|x| x.contains("「見本:」の行の形が違います")),
+                "{bad}: {m:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn listed_samples_must_exist_in_the_section_with_an_embed() {
+        // 挙げた S3 が、見本の節にない。
+        let m = judge_precedent(&visual_plan("見本: S1・S3 — 固める: x", SAMPLES));
+        assert!(m.iter().any(|x| x.contains("挙げた S3 が")), "{m:?}");
+        assert!(m.iter().all(|x| !x.contains("S1")), "{m:?}");
+        // 見出しはあるが、埋め込みがない(`html` だけのフェンスは、埋め込みでない)。
+        let no_embed = "## 見本\n\n### S1: 配色\n\n```html\n<p>a</p>\n```\n\n本文だけ。\n";
+        let m = judge_precedent(&visual_plan("見本: S1 — 固める: x", no_embed));
+        assert!(
+            m.iter()
+                .any(|x| x.contains("見本 S1 に、埋め込みがありません")),
+            "{m:?}"
+        );
+        // 見本の節が、そもそもない。
+        let m = judge_precedent(&visual_plan(
+            "見本: S1 — 固める: x",
+            "## 変更\n- 配色を直す\n",
+        ));
+        assert!(m.iter().any(|x| x.contains("挙げた S1 が")), "{m:?}");
+        // 見本の節の外の埋め込みは、数えない。
+        let outside = "## 見本\n\n### S1: 配色\n\n## 他\n\n```d2\na -> b\n```\n";
+        let m = judge_precedent(&visual_plan("見本: S1 — 固める: x", outside));
+        assert!(
+            m.iter()
+                .any(|x| x.contains("見本 S1 に、埋め込みがありません")),
+            "{m:?}"
+        );
+        // 見本のない候補(`#### S5-A`)は、見本に数えない。
+        let orphan = "## 見本\n\n#### S5-A: 配色の候補だけ\n\n```d2\na -> b\n```\n";
+        let m = judge_precedent(&visual_plan("見本: S5 — 固める: x", orphan));
+        assert!(m.iter().any(|x| x.contains("挙げた S5 が")), "{m:?}");
+    }
+
+    #[test]
+    fn visual_plans_are_recognised_by_extension_and_word() {
+        for hit in [
+            "a.svg",
+            "a.png",
+            "a.jpg",
+            "a.pdf",
+            "a.typ",
+            "a.d2",
+            "deck.pptx",
+            "見た目",
+            "デザイン",
+            "配色",
+            "スクリーンショット",
+            "フォント",
+            "書体",
+            "アイコン",
+            "図解",
+            "外観",
+            "モック",
+            "ステータスライン",
+            "Before / After",
+            "Before/After",
+        ] {
+            let plan = format!("先行例: 該当なし — 修正\n- {hit} を直す\n");
+            assert!(
+                judge_precedent(&plan)
+                    .iter()
+                    .any(|x| x.contains("「見本:」の行がありません")),
+                "{hit}"
+            );
+        }
+        // 偶然出やすい語(足した本の大半が見た目の計画でなかった)と、似た名前は、当たらない。
+        for miss in [
+            "画面",
+            "ページ",
+            "表示",
+            "レイアウト",
+            "スライド",
+            "README.md",
+            "crates/x/src/lib.rs",
+            "https://example.com/doc.pngx",
+            "pdfium",
+        ] {
+            let plan = format!("先行例: 該当なし — 修正\n- {miss} を直す\n");
+            assert!(
+                judge_precedent(&plan).is_empty(),
+                "{miss}: {:?}",
+                judge_precedent(&plan)
+            );
+        }
+    }
+
+    #[test]
+    fn a_sample_line_outside_the_section_does_not_count() {
+        let plan = format!(
+            "## 先行例との対比\n- D1: x\n  先行例なし: y\n  軸: 還元 — 1句\n\n## 他\n見本: 該当なし — 理由\n- 配色を直す\n\n{SAMPLES}"
+        );
+        assert!(
+            judge_precedent(&plan)
+                .iter()
+                .any(|x| x.contains("「見本:」の行がありません")),
+            "{:?}",
+            judge_precedent(&plan)
         );
     }
 
