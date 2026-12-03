@@ -436,8 +436,9 @@ SKILL.md §9 と同じ作法)。
    `git merge-base --is-ancestor origin/<default> HEAD` で確かめる
 3. commit → push → `gh pr create`(そのリポジトリの PR 本文規約に従う。
    このリポジトリ自身が対象なら `pr-description` スキルの 5 節スケルトン)
-4. **merge はしない。PR 作成までがこのスキルの完了定義**(ADR-0015 —
-   人間裁定なしの merge・メタデータ反映は正本を直接書き換えることになり、
+4. **merge はしない。PR 作成までがこのスキルの完了定義**(ただし、アーカイブ済みの往復は §6c の
+   とおり、GO に merge と再アーカイブを含める例外)(ADR-0015 —
+   人間の裁定なしの merge やメタデータ反映は正本を直接書き換えることになり、
    判断ループの設計と矛盾する)。ruleset で CI 待ちになるリポジトリも、
    単に「PR 作成済み、merge 待ち」として最終報告に列挙するだけでよい。
    rulesets の適用(`apply-rulesets.sh ...`)は rulesets-write-guard の対象外で、
@@ -496,6 +497,34 @@ SKILL.md §9 と同じ作法)。
   (attribution フッター必須)。self-verify では「Issue 起票済み・追跡中」
   として報告する(ADR-0021)。
 - {exempt} 選択: §7 の overrides.tsv に追記する。
+
+## 6c. アーカイブ済みの往復(GO 分のみ。ADR-1829)
+
+アーカイブ済みのリポジトリにも、トップの README と naming の宣言を要求する(ADR-1829)。アーカイブ済みは読み取り専用なので、
+直すには **解除 → PR → merge → metadata の反映 → 再アーカイブ** の往復が必要となる。解除したままのリポジトリを残さないため、
+この往復に限り、**裁定ページの GO に merge と再アーカイブまでを含める**(§6 の 4「merge しない」の例外。
+解除状態が裁定の待ち時間だけ延びるのを避ける)。往復の対象は、charters の README 側と naming の drift だけで、CI・ruleset・
+Renovate・settings は対象外とする(動かないリポジトリには追加しない)。
+
+1. **最初の 1 回だけ実測する。** 公開のアーカイブ済み 1 件で、アーカイブしたまま `gh repo edit --add-topic` を試し、拒否されるかを確認する。
+   拒否されなければ、topics・description だけの項目は往復なしで済む(ADR-833 の「見つからなかったもの」を閉じる)。
+2. **裁定ページの項目の型。**
+   - README 欠落: 「README を足す(既定の推奨)/ 現状維持して理由を宣言(§7 の exempt)/ Delete」の 3 択。
+   - 名称の宣言なし: **盲再導出**(ADR-0021)で命名クラスと規範名を導き、実名との一致度を見る。高一致は「宣言のみ」、
+     不一致は「改名 + 宣言」を 1 件ずつ出す。改名は、同じ側の持ち主の範囲(`gh search code --owner <同じ側の持ち主>`)で旧名の参照を
+     探し、参照も同じ PR 群で直す。
+   - バナー欠落: `repo-charter` §1 の 6(`scripts/irasutoya-search.sh` と ADR-0028 の帰属)で選ぶ。
+3. **往復は、人の端末で実行する 2 本のスクリプトで挟む。** private リポジトリへの `gh repo` の操作は `bleep` に止められることが
+   あるため、最初から人の端末(`!` 付き)で実行する形にする。置き場は再起動を越える `~/.local/state/claude/github-audit-triage/`
+   (scratchpad は使わない)。1 リポジトリ 1 往復で完結させ、失敗したリポジトリ名を最後に集約して出す。
+   - 前段: GO 済みの対象を `gh repo unarchive` し、各リポジトリの `isArchived` を読み戻して一覧を出力する。
+   - 後段(PR を merge した後): GO 済みの改名(`gh repo rename`)、description と topics(`gh repo edit`)、
+     `gh repo archive` を行い、`isArchived`・名称・description・topics を読み戻して一覧を出力する。
+4. PR は、前段の一覧を読んで解除済みであることを確かめてから、通常どおり worktree で作成する(§6 の 1〜3)。merge は、PR の差分が README・バナー・
+   見出しだけであることを確認してから行う。ruleset で CI を待つリポジトリは、待つ。
+5. **Delete は、GO してもエージェントは実行しない。** `docs/repo-lifecycle.md` の「Delete 前の安全網」のとおり、ミラー bundle の作成と
+   検証(検証用 clone の成功)をエージェントが済ませ、削除そのもの(`gh repo delete`)は人の端末で 1 コマンドずつ実行してもらう。
+   削除は GitHub の復元猶予(90 日)を過ぎると元に戻せない。
 
 ## 7. exempt 処分
 
