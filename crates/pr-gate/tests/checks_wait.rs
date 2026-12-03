@@ -236,3 +236,116 @@ fn usage_errors_exit_2_and_help_exits_0() {
     assert_eq!(r.code, 0);
     assert!(r.stdout.contains("usage:"));
 }
+
+fn per_pr_checks(fx: &Fx, pr: &str, body: &str) -> (String, String) {
+    (
+        format!("PR_GATE_STUB_CHECKS_FILE_{pr}"),
+        fx.write(&format!("checks-{pr}.json"), body),
+    )
+}
+
+#[test]
+fn several_prs_are_ok_only_when_every_one_is_ok() {
+    // #1661: stack の全段を渡す。最上段だけの緑を「全緑」と読まない。
+    let fx = Fx::new();
+    let mut envs = with_rules(&fx, RULES_2, &[]);
+    envs.push(per_pr_checks(&fx, "41", CHECKS_2PASS));
+    envs.push(per_pr_checks(&fx, "42", CHECKS_2PASS));
+    let r = run(&fx, &["41", "42", "--timeout", "30"], &envs);
+    assert_eq!(r.code, 0, "{}", r.all());
+    assert!(
+        r.stdout.starts_with("OK: 2 本の PR がすべて通りました"),
+        "{}",
+        r.stdout
+    );
+    assert!(r.stdout.contains("#41: OK: PR #41") && r.stdout.contains("#42: OK: PR #42"));
+}
+
+#[test]
+fn a_red_lower_stage_is_ng_even_when_the_top_stage_is_green_and_the_rest_are_cut_short() {
+    // 最上段(#43)が緑でも、下の段(#41)が赤なら NG。待っていた段(#42)は、待たずに中断として並べる。
+    let fx = Fx::new();
+    let mut envs = with_rules(&fx, RULES_2, &[]);
+    envs.push(per_pr_checks(&fx, "41", CHECKS_PARTIAL_FAIL));
+    envs.push(per_pr_checks(&fx, "42", CHECKS_PARTIAL_PENDING));
+    envs.push(per_pr_checks(&fx, "43", CHECKS_2PASS));
+    let r = run(&fx, &["41", "42", "43", "--timeout", "30"], &envs);
+    assert_eq!(r.code, 1, "{}", r.all());
+    assert!(
+        r.stdout.starts_with("NG: 3 本の PR のうち赤があります"),
+        "{}",
+        r.stdout
+    );
+    assert!(r.stdout.contains("#41: NG: PR #41"), "{}", r.stdout);
+    // 緑の段(#43)は、赤の旗が先に立てば「中断」になり、先に判定できれば OK のまま(どちらも仕様どおり)。
+    assert!(
+        r.stdout.contains("#43: OK: PR #43") || r.stdout.contains("#43: 中断(別の PR が赤)"),
+        "{}",
+        r.stdout
+    );
+    assert!(
+        r.stdout.contains("--- #41 ---") && r.stdout.contains("失敗: job-b"),
+        "{}",
+        r.stdout
+    );
+    // 打ち切られた PR は、時間切れの文言にしない。
+    assert!(r.stdout.contains("#42: 中断(別の PR が赤)"), "{}", r.stdout);
+}
+
+#[test]
+fn several_prs_with_one_still_pending_at_the_timeout_exit_8() {
+    let fx = Fx::new();
+    let mut envs = with_rules(&fx, RULES_2, &[]);
+    envs.push(per_pr_checks(&fx, "41", CHECKS_2PASS));
+    envs.push(per_pr_checks(&fx, "42", CHECKS_PARTIAL_PENDING));
+    let r = run(&fx, &["41", "42", "--timeout", "0"], &envs);
+    assert_eq!(r.code, 8, "{}", r.all());
+    assert!(
+        r.stdout.starts_with("PENDING: 2 本の PR のうち"),
+        "{}",
+        r.stdout
+    );
+    assert!(r.stdout.contains("--- #42 ---"), "{}", r.stdout);
+    assert!(
+        !r.stdout.contains("--- #41 ---"),
+        "OK の PR の詳細は並べない: {}",
+        r.stdout
+    );
+}
+
+const OTHER_ONLY: &str = r#"[{"name":"pr-title","bucket":"pass","link":"https://x/runs/9/job/91","workflow":"PR Title"}]"#;
+
+#[test]
+fn right_after_the_pr_is_created_a_running_workflow_keeps_the_wait_going_instead_of_unknown() {
+    // F78: 別の workflow(pr-title)の報告だけが先に出て終わり(pending 0)、required を持つ workflow は起動待ち。
+    // 走っている run がある間は、出現待ちの上限(テストでは 0 秒)を過ぎても確定せず、required が現れるのを待つ。
+    let fx = Fx::new();
+    let seq = fx.dir().join("seq").display().to_string();
+    std::fs::write(format!("{seq}.0"), OTHER_ONLY).unwrap();
+    std::fs::write(format!("{seq}.1"), OTHER_ONLY).unwrap();
+    std::fs::write(format!("{seq}.2"), CHECKS_2PASS).unwrap();
+    let envs = with_rules(
+        &fx,
+        RULES_2,
+        &[
+            ("PR_GATE_STUB_CHECKS_SEQ", seq.as_str()),
+            ("PR_GATE_STUB_INFLIGHT", "1"),
+        ],
+    );
+    let r = run(&fx, &["37", "--timeout", "30"], &envs);
+    assert_eq!(r.code, 0, "{}", r.all());
+    // 走っている run がなければ、これまでどおり、起動していないと確定する(判定不能)。
+    let envs = with_rules(
+        &fx,
+        RULES_2,
+        &[
+            (
+                "PR_GATE_STUB_CHECKS_FILE",
+                fx.write("other.json", OTHER_ONLY).as_str(),
+            ),
+            ("PR_GATE_STUB_INFLIGHT", "0"),
+        ],
+    );
+    let r = run(&fx, &["37", "--timeout", "30"], &envs);
+    assert_eq!(r.code, 2, "{}", r.all());
+}

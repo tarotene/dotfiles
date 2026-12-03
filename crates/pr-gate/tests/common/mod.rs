@@ -22,6 +22,7 @@ use std::process::{Command, Stdio};
 ///     `<SEQ>.0` `<SEQ>.1` … を順に返す(最後の 1 つで止まる。進み具合は `<SEQ>.n`)
 ///   PR_GATE_STUB_CHECKS_FILE_<番号> : その PR 番号だけの gh pr checks --json の応答(CHECKS_FILE / SEQ より優先)
 ///   PR_GATE_STUB_CHECKS_RC          : gh pr checks --json の exit code(既定 0。pending の 8 を再現する)
+///   PR_GATE_STUB_INFLIGHT           : 完了していない workflow run の数(`gh api …/actions/runs?head_sha=…`。既定 0)
 ///   PR_GATE_STUB_LOG                : 指定すると gh の全呼び出しの引数を 1 行ずつ追記する
 ///   PR_GATE_STUB_RULES_DEFAULT_FILE : gh api rules/branches/main の応答(RULES_FILE より優先)
 ///   PR_GATE_STUB_MERGEABLE          : gh pr view --json mergeable の応答(既定 MERGEABLE)
@@ -100,6 +101,7 @@ No-Visual: selftest 既定本文}" \
         case "$*" in
           *baseRefName*) printf '%s\n' "${PR_GATE_STUB_BASE:-main}" ;;
           *mergeable*) printf '%s\n' "${PR_GATE_STUB_MERGEABLE:-MERGEABLE}" ;;
+          *headRefOid*) printf '%s\n' "${PR_GATE_STUB_HEAD_OID:-0000000000000000000000000000000000000000}" ;;
           *number*) printf '%s\n' "${PR_GATE_STUB_PR_NUM:-37}" ;;
           *) exit 1 ;;
         esac
@@ -146,6 +148,10 @@ No-Visual: selftest 既定本文}" \
         else
           echo '[]'
         fi
+        ;;
+      *actions/runs*)
+        # 完了していない workflow run の数(`gh api repos/<nwo>/actions/runs?head_sha=…` の `-q` の結果)。
+        printf '%s\n' "${PR_GATE_STUB_INFLIGHT:-0}"
         ;;
       *stacks*)
         if [[ "${PR_GATE_STUB_STACKS_RC:-0}" != "0" ]]; then

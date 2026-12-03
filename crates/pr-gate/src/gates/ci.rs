@@ -22,6 +22,7 @@ use crate::jqv::JqError;
 use crate::{gh, jqv};
 use regex::Regex;
 use serde_json::Value;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
@@ -339,14 +340,21 @@ pub fn decide(expected: &[Value], reported: &str) -> Verdict {
 /// (2026-11-18、PR 作成の直後に実行して、required が報告される前に判定不能で終わった。直後に読むと全緑だった)。
 /// 確定は、全体の時間切れまで待つ。一方、報告が 1 件以上あり、pending が 0 のまま required だけが出ないときは、
 /// 起動していないと見てよい(stacked PR で、base が main でないと `plan` が走らない例。F23)。
+///
+/// workflow run が走っている・並んでいる間(`in_flight > 0`)も、出現待ちの上限では確定しない(F78): PR を作った直後は、
+/// 別の workflow のチェックだけが先に報告されて終わり(pending が 0)、required を持つ workflow が起動待ちのことがある。
+/// 起動していない証拠は、「走っている run もない」ことである。全体の時間切れでは、これまでどおり確定する。
 fn missing_is_final(
     missing: &[Value],
     pending: usize,
     reported: usize,
     appear_expired: bool,
     timed_out: bool,
+    in_flight: usize,
 ) -> bool {
-    !missing.is_empty() && pending == 0 && ((appear_expired && reported > 0) || timed_out)
+    !missing.is_empty()
+        && pending == 0
+        && ((appear_expired && reported > 0 && in_flight == 0) || timed_out)
 }
 
 /// 待ちの結果の注記つき期待集合。`Ok((E, 注記))`。E が空なら quiesce で判定する。
@@ -414,6 +422,20 @@ pub fn wait(
     default_base: Option<&str>,
     limit: Duration,
 ) -> Waited {
+    wait_cancellable(cfg, nwo, pr_num, base, default_base, limit, None)
+}
+
+/// [`wait`] に、中断の旗(`cancel`)を足したもの。旗が立ったら、判定を待たずに `Pending` で返す。複数の PR を並列に待つとき、
+/// どれかが赤になったら、残りを待たずに終えるために使う(`pr-checks-wait` の複数指定)。
+pub fn wait_cancellable(
+    cfg: &Config,
+    nwo: &str,
+    pr_num: &str,
+    base: &str,
+    default_base: Option<&str>,
+    limit: Duration,
+    cancel: Option<&AtomicBool>,
+) -> Waited {
     let Ok((expected, note)) = resolve_expected(nwo, base, default_base) else {
         return Waited {
             outcome: Outcome::of(Status::ApiFailure),
@@ -439,6 +461,9 @@ pub fn wait(
     loop {
         let reported = gh::reported_checks(pr_num, nwo);
         let t = Instant::now();
+        if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+            return done(Outcome::of(Status::Pending), reported);
+        }
         let verdict = decide(&expected, &reported);
         // 失敗が、すべて取り消された run(同じ head の新しい run に置き換えられた run)のものなら、
         // 新しい run のチェックが現れるまで待つ(強制 push の直後は、新しい run のチェックがまだなく、
@@ -483,7 +508,22 @@ pub fn wait(
                     // チェックとして現れない。pending が 0 のまま現れないとき(workflow が
                     // 起動していない)だけ、出現待ちの上限で Missing にする。全体の時間切れも
                     // 同じ理由で、pending が残る間は Missing にせず Pending にする(下の `timed_out`)。
-                    if missing_is_final(&missing, pending, n, t >= appear_deadline, timed_out) {
+                    // 走っている run があるかは、確定しそうなときだけ API で読む(待ちの間、毎回は読まない)。
+                    let would_final =
+                        missing_is_final(&missing, pending, n, t >= appear_deadline, timed_out, 0);
+                    let in_flight = if would_final && !timed_out {
+                        gh::in_flight_runs(pr_num, nwo).unwrap_or(0)
+                    } else {
+                        0
+                    };
+                    if missing_is_final(
+                        &missing,
+                        pending,
+                        n,
+                        t >= appear_deadline,
+                        timed_out,
+                        in_flight,
+                    ) {
                         return done(
                             Outcome {
                                 status: Status::Missing,
@@ -587,15 +627,32 @@ mod tests {
     fn missing_is_final_only_when_nothing_is_pending() {
         let m = vec![json!("CI passed")];
         // 他のチェックが pending の間は、時間切れでも出現待ちの上限でも確定しない(集約ジョブは遅れて現れる)。
-        assert!(!missing_is_final(&m, 3, 5, false, true));
-        assert!(!missing_is_final(&m, 3, 5, true, false));
-        assert!(!missing_is_final(&m, 3, 5, true, true));
+        assert!(!missing_is_final(&m, 3, 5, false, true, 0));
+        assert!(!missing_is_final(&m, 3, 5, true, false, 0));
+        assert!(!missing_is_final(&m, 3, 5, true, true, 0));
         // pending が 0 のまま、出現待ちの上限か時間切れを過ぎたら、起動していないと確定する(報告が 1 件以上)。
-        assert!(missing_is_final(&m, 0, 5, true, false));
-        assert!(missing_is_final(&m, 0, 5, false, true));
+        assert!(missing_is_final(&m, 0, 5, true, false, 0));
+        assert!(missing_is_final(&m, 0, 5, false, true, 0));
         // 上限の前は確定しない。未出現がなければ確定の対象がない。
-        assert!(!missing_is_final(&m, 0, 5, false, false));
-        assert!(!missing_is_final(&[], 0, 5, true, true));
+        assert!(!missing_is_final(&m, 0, 5, false, false, 0));
+        assert!(!missing_is_final(&[], 0, 5, true, true, 0));
+    }
+
+    #[test]
+    fn missing_is_not_final_while_a_workflow_run_is_still_in_flight() {
+        // F78: PR の作成直後は、別の workflow の報告だけが先に出て終わり(pending 0)、required を持つ workflow は起動待ち。
+        // 走っている run がある間は、出現待ちの上限では確定しない。全体の時間切れでは、これまでどおり確定する。
+        let m = vec![json!("CI passed")];
+        assert!(!missing_is_final(&m, 0, 2, true, false, 1));
+        assert!(!missing_is_final(&m, 0, 2, true, false, 3));
+        assert!(
+            missing_is_final(&m, 0, 2, true, false, 0),
+            "走っている run がなければ確定する"
+        );
+        assert!(
+            missing_is_final(&m, 0, 2, true, true, 1),
+            "全体の時間切れでは確定する"
+        );
     }
 
     #[test]
@@ -603,16 +660,16 @@ mod tests {
         // F77: 報告が 0 件の間は、出現待ちの上限(60 秒)では確定しない。全体の時間切れまで待つ。
         let m = vec![json!("CI passed")];
         assert!(
-            !missing_is_final(&m, 0, 0, true, false),
+            !missing_is_final(&m, 0, 0, true, false, 0),
             "上限だけでは確定しない"
         );
         assert!(
-            missing_is_final(&m, 0, 0, true, true),
+            missing_is_final(&m, 0, 0, true, true, 0),
             "全体の時間切れで確定する"
         );
-        assert!(missing_is_final(&m, 0, 0, false, true));
+        assert!(missing_is_final(&m, 0, 0, false, true, 0));
         // F23: 報告が 1 件でもあれば(他の workflow は走った)、上限で確定する。
-        assert!(missing_is_final(&m, 0, 1, true, false));
+        assert!(missing_is_final(&m, 0, 1, true, false, 0));
     }
 
     #[test]
