@@ -1128,7 +1128,8 @@ total: 170 finding(s) across 34 repo(s)
 (Illustrative, not a literal transcript — see
 [Private-repository specifics](#private-repository-specifics).)
 
-Run a subset of domains: `github-audit naming settings`. Exit status is
+Run a subset of domains: `github-audit naming settings`. Run every personal owner:
+`github-audit --all-owners` (see below). Exit status is
 `1` if any non-exempt/non-not-applicable finding is not `ok`, `0`
 otherwise. `--json` prints the findings as a JSON array (one object per
 repository, with a `domains` map) instead of the table. A ledger snapshot
@@ -1155,18 +1156,50 @@ per `gh repo list --json viewerPermission`) before any domain runs.
 `500`) — `gh` paginates internally up to that limit, so no wrapper script
 is needed just to page through more repos.
 
+### Every personal owner at once: `--all-owners`
+
+The personal account is not the only personal owner: the personal organizations
+hold repositories too, and a single-owner run never looked at them (a first audit on
+2026-12-03 found two organizations with three repositories, all drifted).
+`github-audit --all-owners` audits every owner of the **same side as this machine's
+contract** in the owners table (`~/.config/dotfiles/github-owners.toml`; the table and
+its reader `repo-scope` are the single source, so no owner list is copied into this
+tool's configuration, ADR-0000). On a personal machine a company-side owner never
+enters, so the rule that a personal contract does not read company-side private
+repositories (`docs/agents/repo-scope-guard.md`) stays intact.
+
+- Only repositories the account administers (`viewerPermission` `ADMIN`) are judged
+  unless `GITHUB_AUDIT_VIEWER_PERMISSION` says otherwise, so a repository someone else
+  owns on a listed owner is never counted. Forks are left out as before (`--source`).
+- It cannot be combined with `GITHUB_AUDIT_OWNER` (exit 2), and a machine without the
+  table does not carry the side rule, so `--all-owners` is refused there (exit 2).
+- `--json` and the ledger carry `owner` on every repository (also in a single-owner
+  run), and the key of a finding is `owner` + `repo`: `.github` exists under more than
+  one owner. The human report writes `repo=<owner>/<repo>` only when more than one
+  owner is present.
+- The owner is the lowercase login from the table. The releaser install check compares
+  `owner/repo` against the App snapshot without folding case, so an owner whose login
+  has capitals may be reported `releaser-app-not-installed` until the snapshot is
+  matched (the Renovate check folds case).
+
 ### Exempting a repository
 
 ```
 # repo<TAB>domain-or-*<TAB>exempt
 example-coursework-repo	*	exempt
 example-paper-repo	rulesets	exempt
+example-org/shared-name	naming	exempt
 ```
 
 in `$XDG_CONFIG_HOME/github-audit/overrides.tsv`
 (`GITHUB_AUDIT_OVERRIDES_FILE` overrides the path). `*` exempts every
 domain; a specific domain name exempts only that one. An exempt
 repository/domain pair is reported as `exempt` and is never judged.
+
+The first column is either `<repo>` (the repository of that name under **every** owner,
+which is what a name such as `.github` needs) or `<owner>/<repo>` (that owner's
+repository only; the owner is matched without regard to case). Existing bare lines keep
+their meaning. A separate overrides file per organization is no longer needed.
 
 ## Scope
 
@@ -1237,7 +1270,7 @@ caller that used to overwrite `OWNER` builds its own `Gh::new(bin, owner)`.
 | `default_branch_rulesets` | `Gh::default_branch_rulesets(repo) -> Vec<serde_json::Value>` |
 | `build_graphql_query` | `gh::build_graphql_query(owner, names) -> String` |
 | `fetch_graphql_batch` | `Gh::fetch_graphql_batch(names) -> Result<HashMap<String, RepoGql>, FetchError>` |
-| `read_overrides` / `read_tsv_col1` / `read_closed_set_json` / `is_exempt` | `vocab::read_overrides(path)` / `vocab::read_tsv_col1(path)` / `vocab::read_closed_set(file, Option<local_file>)` / `vocab::is_exempt(repo, Domain, &overrides)` |
+| `read_overrides` / `read_tsv_col1` / `read_closed_set_json` / `is_exempt` | `vocab::read_overrides(path)` / `vocab::read_tsv_col1(path)` / `vocab::read_closed_set(file, Option<local_file>)` / `vocab::is_exempt(owner, repo, Domain, &overrides)` |
 | `judge_rulesets` | `domains::rulesets::judge_rulesets(&Gh, repo, has_workflows, &RepoGql, &job_names)`; pure core `judge_rulesets_with(&rulesets, …)`; `required_contexts(&rulesets)` |
 | `extract_purpose` / `first_sentence` / `normalize_text` / `strip_for_lang` / `count_cjk` / `is_cjk_present` / `doc_headings` | same names in `domains::charters` |
 | `nav_doc_path_tokens` / `nav_doc_scan` | same names in `domains::navdoc` |
@@ -1251,7 +1284,7 @@ caller that used to overwrite `OWNER` builds its own `Gh::new(bin, owner)`.
 | `parse_ci_yaml` / `judge_workflows` | `domains::workflows::parse_ci_yaml(text) -> CiYaml`, `quality_status_checks(text)`, `judge_workflows(&RepoGql, canonical_quality_file)` |
 | `docs_stacks_for` / `judge_docs` | `domains::docs::docs_stacks_for(&RepoGql)`, `judge_docs(repo, visibility, &RepoGql, &RepoRest)` |
 | `lifecycle_days_since` / `judge_lifecycle` | `domains::lifecycle::lifecycle_days_since(ts, now)`, `judge_lifecycle(pushed_at, has_workflows, &RepoGql, ci_conclusion, now)` |
-| `parse_domains` / `audit` | `parse_domains(&args)`, `audit(&Config, &domains) -> Result<Vec<RepoFindings>, FetchError>` |
+| `parse_domains` / `audit` | `parse_domains(&args)`, `audit(&Config, &domains) -> Result<Vec<RepoFindings>, FetchError>`; every owner: `audit_owners(&Config, &[owner], &domains)` with the owners from `owners::same_side_owners()` |
 | `write_ledger` / `render_report` / `any_drift` | `write_ledger(state_dir, &findings)`, `render_report(&findings) -> String`, `any_drift(&findings) -> bool` (true **when drift exists** — the bash function's exit status was the inverse) |
 | (findings JSON) | `findings_to_json(&findings)` (the `--json` line), `findings_from_json(text)`, `Finding::to_j()` |
 

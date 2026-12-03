@@ -67,14 +67,24 @@ pub fn read_closed_set(repo_file: &Path, local_file: Option<&Path>) -> Vec<Strin
     jq::unique_strings(v.into_iter().filter(|s| !s.is_empty()).collect())
 }
 
-/// bash: `is_exempt`。`.github` は naming / charters から恒久除外(GitHub の
-/// 予約名で、宣言し得るクラスがない)。
-pub fn is_exempt(repo: &str, domain: Domain, overrides: &[Override]) -> bool {
+/// overrides の 1 列目が、この所有者のこのリポジトリを指すか。`repo`(所有者なし)は、すべての
+/// 所有者のその名前のリポジトリに効く(`.github` のように複数の所有者にある名前を一度に免除できる)。
+/// `owner/repo` は、その所有者のそのリポジトリだけに効く。所有者は大文字小文字を区別しない。
+fn override_matches(key: &str, owner: &str, repo: &str) -> bool {
+    match key.split_once('/') {
+        Some((o, r)) => o.eq_ignore_ascii_case(owner) && r == repo,
+        None => key == repo,
+    }
+}
+
+/// bash: `is_exempt`(所有者の鍵を足した)。`.github` は naming / charters から恒久除外
+/// (GitHub の予約名で、宣言し得るクラスがない)。
+pub fn is_exempt(owner: &str, repo: &str, domain: Domain, overrides: &[Override]) -> bool {
     if repo == ".github" && matches!(domain, Domain::Naming | Domain::Charters) {
         return true;
     }
     overrides.iter().any(|o| {
-        o.repo == repo
+        override_matches(&o.repo, owner, repo)
             && (o.domain == domain.as_str() || o.domain == "*")
             && o.directive == "exempt"
     })
@@ -102,9 +112,22 @@ mod tests {
             domain: "*".into(),
             directive: "exempt".into(),
         }];
-        assert!(is_exempt("x", Domain::Settings, &o));
-        assert!(!is_exempt("y", Domain::Settings, &o));
-        assert!(is_exempt(".github", Domain::Naming, &[]));
-        assert!(!is_exempt(".github", Domain::Settings, &[]));
+        assert!(is_exempt("me", "x", Domain::Settings, &o));
+        assert!(
+            is_exempt("other", "x", Domain::Settings, &o),
+            "所有者なしの鍵は全所有者に効く"
+        );
+        assert!(!is_exempt("me", "y", Domain::Settings, &o));
+        assert!(is_exempt("me", ".github", Domain::Naming, &[]));
+        assert!(!is_exempt("me", ".github", Domain::Settings, &[]));
+        // `owner/repo` は、その所有者のそのリポジトリだけ。
+        let q = vec![Override {
+            repo: "Me/x".into(),
+            domain: "settings".into(),
+            directive: "exempt".into(),
+        }];
+        assert!(is_exempt("me", "x", Domain::Settings, &q));
+        assert!(!is_exempt("other", "x", Domain::Settings, &q));
+        assert!(!is_exempt("me", "x", Domain::Naming, &q));
     }
 }

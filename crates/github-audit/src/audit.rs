@@ -144,6 +144,10 @@ pub fn read_renovate_installations(path: &Path, owner: &str) -> Option<Vec<Strin
 pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, FetchError> {
     let gh = cfg.gh();
     let repos = gh.list_repos_meta(&cfg.repo_limit, cfg.viewer_permission.as_deref())?;
+    // 対象がない所有者(絞り込みの結果が空など)は、GraphQL を引かずに空で返す。
+    if repos.is_empty() {
+        return Ok(Vec::new());
+    }
     let overrides = vocab::read_overrides(&cfg.overrides_file);
 
     let has = |d: Domain| domains.contains(&d);
@@ -215,7 +219,7 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
 
         let mut out: Vec<(Domain, Finding)> = Vec::new();
         for &d in domains {
-            let entry = if vocab::is_exempt(repo, d, &overrides) {
+            let entry = if vocab::is_exempt(&cfg.owner, repo, d, &overrides) {
                 Finding::exempt()
             } else if is_archived && !matches!(d, Domain::Naming | Domain::Charters) {
                 // #278: archived は動かないので、CI・ruleset・Renovate・settings・docs の
@@ -412,6 +416,7 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
             }
         }
         results.push(RepoFindings {
+            owner: cfg.owner.clone(),
             repo: repo.to_string(),
             language: lang,
             visibility,
@@ -419,6 +424,26 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
         });
     }
     Ok(results)
+}
+
+/// 所有者を順に [`audit`] して連結する(`--all-owners`)。各所有者は、`cfg.owner` を差し替え、
+/// `viewerPermission` の絞りがなければ `ADMIN` にして(他人のリポジトリを数えない)判定する。
+/// どれかの所有者の取得が失敗したら、全体を `Err` にする(一部だけの結果を出さない)。
+pub fn audit_owners(
+    cfg: &Config,
+    owners: &[String],
+    domains: &[Domain],
+) -> Result<Vec<RepoFindings>, FetchError> {
+    let mut all = Vec::new();
+    for owner in owners {
+        let mut c = cfg.clone();
+        c.owner = owner.clone();
+        if c.viewer_permission.is_none() {
+            c.viewer_permission = Some("ADMIN".to_string());
+        }
+        all.extend(audit(&c, domains)?);
+    }
+    Ok(all)
 }
 
 /// bash: `write_ledger`。`<state_dir>/ledger.json` に `{generated_at, repos}`
@@ -452,6 +477,13 @@ pub fn write_ledger(state_dir: &Path, findings: &[RepoFindings]) -> std::io::Res
 /// と、合計・verdict ごとの件数。
 pub fn render_report(findings: &[RepoFindings]) -> String {
     let mut lines: Vec<String> = Vec::new();
+    // 所有者が 2 つ以上のときだけ `owner/repo` と書く(1 つのときは従来どおりの出力)。
+    let multi_owner = findings
+        .iter()
+        .map(|r| r.owner.as_str())
+        .collect::<std::collections::BTreeSet<_>>()
+        .len()
+        > 1;
     for r in findings {
         for (d, f) in &r.domains {
             if f.verdict == Verdict::NotApplicable {
@@ -462,7 +494,11 @@ pub fn render_report(findings: &[RepoFindings]) -> String {
                 f.verdict.as_str(),
                 d.as_str(),
                 f.verdict.as_str(),
-                r.repo
+                if multi_owner {
+                    format!("{}/{}", r.owner, r.repo)
+                } else {
+                    r.repo.clone()
+                }
             );
             if !f.missing.is_empty() {
                 line.push_str(" missing=");

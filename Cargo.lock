@@ -1036,6 +1036,7 @@ dependencies = [
  "process-control",
  "process-env",
  "regex",
+ "repo-scope",
  "serde",
  "serde_json",
  "tempfile",
