@@ -384,6 +384,120 @@ pub fn human_turn(plan: &str) -> Vec<String> {
     out
 }
 
+/// 見本の候補(`#### S1-A: …`)。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Candidate {
+    /// `S1-A` の形。
+    pub id: String,
+    /// `S1-A:` の後ろ(見出しの文)。
+    pub title: String,
+}
+
+/// 見本(`## 見本` の中の `### S1: …`)。候補を持たない見本は、見本そのものに OK・NG・保留を返す。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sample {
+    /// `S1` の形。
+    pub id: String,
+    /// `S1:` の後ろ(見出しの文。決めること)。
+    pub title: String,
+    pub candidates: Vec<Candidate>,
+}
+
+/// 見本の ID の文法。見本は `S` と数字(`S1`)、候補はその後ろに `-` と `A`〜`E` の 1 字(`S1-A`)。
+/// 戻り値は (番号, 候補の字)。ページ内の JS が受ける形(`^S\d+(-[A-E])?$`)と同じに保つ。
+fn parse_sample_id(s: &str) -> Option<(u32, Option<char>)> {
+    let rest = s.strip_prefix('S')?;
+    let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
+    if digits == 0 {
+        return None;
+    }
+    let number: u32 = rest[..digits].parse().ok()?;
+    match &rest[digits..] {
+        "" => Some((number, None)),
+        tail => {
+            let mut cs = tail.strip_prefix('-')?.chars();
+            let c = cs.next().filter(|c| ('A'..='E').contains(c))?;
+            cs.next().is_none().then_some((number, Some(c)))
+        }
+    }
+}
+
+/// 見本の ID(`S1`・`S1-A`)の形か。
+pub fn is_sample_id(s: &str) -> bool {
+    parse_sample_id(s).is_some()
+}
+
+/// 見出し行(`###`・`####`)から、(ID, 見出しの文)を取る。ID は `:`・`：`・空白の手前まで。
+fn sample_heading(line: &str) -> Option<(&str, String)> {
+    let hashes = line.bytes().take_while(|b| *b == b'#').count();
+    if !(3..=4).contains(&hashes) || !line.as_bytes().get(hashes)?.is_ascii_whitespace() {
+        return None;
+    }
+    let rest = line[hashes..].trim_start();
+    let end = rest
+        .find(|c: char| c == ':' || c == '：' || c.is_whitespace())
+        .unwrap_or(rest.len());
+    let (id, after) = rest.split_at(end);
+    let after = after.trim_start();
+    let after = after
+        .strip_prefix(':')
+        .or_else(|| after.strip_prefix('：'))
+        .unwrap_or(after);
+    Some((id, after.trim().to_string()))
+}
+
+/// `## 見本` の見本(`### Sn:`)と、その候補(`#### Sn-X:`)。節がなければ空。
+/// 寛容に読む: ID の形に合わない見出し・見本のない候補・同じ ID の 2 つ目は、黙って飛ばす(見出しの段は問わない)。
+pub fn samples(plan: &str) -> Vec<Sample> {
+    let mut out: Vec<Sample> = Vec::new();
+    for (title, lines) in h2_sections(plan) {
+        if !title.starts_with("見本") {
+            continue;
+        }
+        let mut fence = false;
+        for line in lines {
+            if is_fence(line) {
+                fence = !fence;
+                continue;
+            }
+            if fence {
+                continue;
+            }
+            let Some((id, title)) = sample_heading(line) else {
+                continue;
+            };
+            let Some((number, candidate)) = parse_sample_id(id) else {
+                continue;
+            };
+            if candidate.is_none() {
+                if out.iter().any(|s| s.id == id) {
+                    continue;
+                }
+                out.push(Sample {
+                    id: id.to_string(),
+                    title,
+                    candidates: Vec::new(),
+                });
+                continue;
+            }
+            // 候補は、直前の見本のものだけ(別の見本の候補や、見本のない候補は飛ばす)。
+            let owner = format!("S{number}");
+            let Some(sample) = out.last_mut().filter(|s| s.id == owner) else {
+                continue;
+            };
+            if sample.candidates.iter().any(|c| c.id == id) {
+                continue;
+            }
+            sample.candidates.push(Candidate {
+                id: id.to_string(),
+                title,
+            });
+        }
+        break;
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -468,6 +582,64 @@ mod tests {
             ["S0 の使い捨てセッションで 1 回抜ける", "既定を決める"]
         );
         assert!(human_turn("# t\n\n## 検証\n\n- a\n").is_empty());
+    }
+
+    const SAMPLES: &str = "# 題\n\n## 設計\n\n### S9: 見本の節の外は読まない\n\n## 見本\n\n本文\n\n### S1: 状態の表示位置\n\n#### S1-A: ヘッダに常時表示\n\n```html mock\n<p>a</p>\n```\n\n#### S1-B：項目の横に出す\n\n#### S1-F: 範囲の外の字\n\n#### S1-A: 重複\n\n### S2: 配色\n\n```text\n### S3: フェンスの中\n```\n\n#### S5-A: 見本のない候補\n\n#### S2-C: 直前の見本の候補\n\n### S1: 重複した見本\n\n### 見出しだが ID でない\n\n##### S7: 5 段は読まない\n\n### S10 空白だけで続く\n\n## 検証\n\n### S11: 節の外\n";
+
+    #[test]
+    fn samples_and_their_candidates() {
+        let s = samples(SAMPLES);
+        let got: Vec<(&str, &str, Vec<&str>)> = s
+            .iter()
+            .map(|x| {
+                (
+                    x.id.as_str(),
+                    x.title.as_str(),
+                    x.candidates.iter().map(|c| c.id.as_str()).collect(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                ("S1", "状態の表示位置", vec!["S1-A", "S1-B"]),
+                ("S2", "配色", vec!["S2-C"]),
+                ("S10", "空白だけで続く", vec![]),
+            ]
+        );
+        // 全角のコロンでも読み、候補の文は見出しの文。重複は最初のものを採る。
+        assert_eq!(s[0].candidates[0].title, "ヘッダに常時表示");
+        assert_eq!(s[0].candidates[1].title, "項目の横に出す");
+    }
+
+    #[test]
+    fn samples_need_the_section() {
+        assert!(samples("# t\n\n## 設計\n\n### S1: x\n").is_empty());
+        assert!(samples("# t\n\n## 見本\n\n本文だけ\n").is_empty());
+    }
+
+    #[test]
+    fn sample_id_grammar() {
+        for ok in ["S1", "S12", "S1-A", "S10-E"] {
+            assert!(is_sample_id(ok), "{ok}");
+        }
+        for ng in [
+            "",
+            "S",
+            "s1",
+            "S1-",
+            "S1-F",
+            "S1-a",
+            "S1-AB",
+            "S1A",
+            "S-1",
+            "D1",
+            "S1-A-B",
+            "S1 ",
+            "S99999999999",
+        ] {
+            assert!(!is_sample_id(ng), "{ng:?}");
+        }
     }
 
     #[test]
