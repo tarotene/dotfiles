@@ -324,16 +324,17 @@ description: 溜まったメールの受信箱をまとめて処理する手順�
 ## 裁定ページを組む(手順 3 の判断の表)
 
 その回の項目の表を JSON(`reference/verdict-page/items.schema.json` の形)にし、
-(`/my-cleanup` の裁定では、保存した収集の結果から、`~/.claude/hooks/issue-inbox --adjudication-items <収集のディレクトリ> [--classify <cls.json>] [--rec <rec.json>] [--label L]`
-が `items.json` を作る。推奨と根拠は判断なので、項目の id(Issue は `i<番号>`、気づきは `f<短い名前>`)から、在庫の分類
+(`/my-cleanup` の裁定では、保存した収集結果から `~/.claude/hooks/issue-inbox --adjudication-items <収集のディレクトリ> [--classify <cls.json>] [--rec <rec.json>] [--label L]`
+が `items.json` を作る。推奨と根拠は判断によるため、項目の id(Issue は `i<番号>`、気づきは `f<短い名前>`)から、在庫の分類
 `{disposition, automatable?, bundle?, why?, when?}`(`--classify`。処分は `implement`・`drop`・`later`・`other` の閉じた語彙で、
 `implement` は `automatable` が `true` なら `do-agent`、`false` なら `do-me` に写る)か、`{rec_option, rec, why, when}`
-(`--rec`)を渡す。同じ id は `--rec` が勝つ。渡さない項目は、推奨の印が付かず、`rec` は「未起草」になる。#1421)
+(`--rec`)を渡す。同じ id は `--rec` が勝つ。渡さない項目は推奨の印が付かず、`rec` は「未起草」になる。#1421)
 `bash reference/verdict-page/build.sh --data <items.json> --out <page.html>` で HTML を組んで、同じ URL に
 再公開する。再公開では `capabilities` を省略し、`db` の過去の裁定を引き継ぐ。`build.sh` は入力を検証してから
 テンプレートに差し込む。保存先の形(`verdicts.schema.json`)を変えるときの決まり(読む側を同じ変更で直す、
-過去の文書を読める、`format_version` を上げる)と、再公開と目視の検査の手順は
-`reference/verdict-page/FORMAT.md` に従う。
+過去の文書を読めるようにする、`format_version` を上げる)と、再公開および目視検査の手順は
+`reference/verdict-page/FORMAT.md` に従う。ページの挙動(IME・キー・メモ欄・保存)を本人に触って確かめてもらうときは、
+同じ入力に `--practice` を付けて練習用のページを組む(下書きは除かれ、先頭に状態表が入る。`FORMAT.md`「練習用のページ」)。
 
 項目の種類(`kind`)は、返信(`reply`)・通知の確認(`notice`)・期限のある作業(`task`)に加えて、**事実の確認(`fact`)**と
 **完了報告(`report`)**、**差出人の扱い(`sender`。規則のない差出人を、受信箱に残す・読み物・既読で保管・捨てる、のどれにするか。#1342)**、

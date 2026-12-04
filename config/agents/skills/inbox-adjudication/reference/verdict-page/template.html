@@ -2037,10 +2037,12 @@ function guidanceInput(text) {
   gTimer = setTimeout(() => { gTimer = null; saveGuidance(text); }, 900);
 }
 /* 「推奨をすべて採用」: まだ選ばれていない項目のうち、推奨(rec_option)のある項目だけを、推奨の選択肢にする(進まない)。
-   すでに選んだ項目と、推奨のない項目、推奨が「その他」の項目は、そのままにする。例外だけを、あとから個別に直せる。 */
+   すでに選んだ項目(「あとで」と、指示が空の「その他」も、本人が選んだものとして残す)と、推奨のない項目、推奨が「その他」の項目は、
+   そのままにする。例外だけを、あとから個別に直せる。`settled` でなく `optionOf` で見る: `settled` は「あとで」を false と返し、
+   本人が Space で選んだ「あとで」が推奨で上書きされた(件数の `progress()` は「あとで」を選んだ側に数える)。 */
 function adoptAll() {
   for (const it of ITEMS) {
-    if (!it.rec_option || settled(state[it.id])) continue;
+    if (!it.rec_option || optionOf(it, state[it.id])) continue;
     const o = optsOf(it).find(x => x.id === it.rec_option);
     if (o && o.verdict !== "other") choose(it, o);
   }

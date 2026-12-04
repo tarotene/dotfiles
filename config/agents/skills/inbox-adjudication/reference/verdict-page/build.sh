@@ -4,6 +4,8 @@
 #
 # 使い方:
 #   build.sh --data <items.json> [--out <file>]   検証して HTML を標準出力(または --out)へ
+#   build.sh --data <items.json> --practice [--out <file>]
+#                                                 練習用のページ(本人が触れる試験用ページ)を出す
 #   build.sh --selftest                           架空の fixture で自己検査する
 #
 # 手順:
@@ -12,7 +14,12 @@
 #   2. template.html の __FORMAT_VERSION__ を入力の format_version に、__DATA__ を入力の JSON に
 #      置き換える。JSON の < は < に換える(</script> や <!-- で script が途切れない)。
 #
-# 依存: bash, jq。--selftest はさらに node(生成物の script の構文検査)を使う。
+# --practice は、同じ入力(見本の fixtures/valid.items.json など)から、練習用のページを組む: 下書き(drafts[])を除き
+# (reply-coverage の検査は要らない)、回の名前の先頭に「練習用:」を付け、ページの先頭に、FORMAT.md の「キー入力の仕様」の
+# 状態表を差し込む(表は正本から読むので、複写が古くならない)。本人が実際に触れて(IME・キー・メモ欄・保存)確かめるための入口で、
+# 公開する本番のページとは別に出す(F23・F118)。
+#
+# 依存: bash, jq, awk。--selftest はさらに node(生成物の script の構文検査)を使う。
 # 形式を変えるときの決まりは FORMAT.md。保存先の形は verdicts.schema.json。
 set -euo pipefail
 
@@ -29,8 +36,48 @@ usage() {
   cat >&2 <<'EOF'
 使い方:
   build.sh --data <items.json> [--out <file>]
+  build.sh --data <items.json> --practice [--out <file>]
   build.sh --selftest
 EOF
+}
+
+# state_table: FORMAT.md の「キー入力の仕様」の表(画面・状態 × キー × 結果)を、HTML の表にして標準出力へ。
+# 表は正本から読む(複写しない)。見つからなければ空を出し、呼び出し側が失敗にする。
+state_table() {
+  awk '
+    function esc(t) { gsub(/&/, "\\&amp;", t); gsub(/</, "\\&lt;", t); gsub(/>/, "\\&gt;", t); return t }
+    function code(t,   out, n, i, parts) {
+      n = split(t, parts, "`"); out = ""
+      for (i = 1; i <= n; i++) out = out ((i % 2 == 0) ? "<code>" parts[i] "</code>" : parts[i])
+      return out
+    }
+    /^\| 画面・状態 \|/ { on = 1; hdr = 1 }
+    on && !/^\|/ { exit }
+    on && /^\|---/ { next }
+    on {
+      n = split($0, c, /\|/)
+      tag = hdr ? "th" : "td"; hdr = 0
+      row = "<tr>"
+      for (i = 2; i < n; i++) { g = c[i]; sub(/^ +/, "", g); sub(/ +$/, "", g); row = row "<" tag ">" code(esc(g)) "</" tag ">" }
+      print row "</tr>"
+    }
+  ' "$HERE/FORMAT.md"
+}
+
+# practice_banner: 練習用のページの先頭に差し込む HTML(説明と状態表)。
+practice_banner() {
+  local rows
+  rows=$(state_table)
+  [ -n "$rows" ] || { echo "error: FORMAT.md に「画面・状態」の表が見つかりません(練習用の状態表を作れません)" >&2; return 1; }
+  cat <<HTML
+<details id="practice" open style="margin:8px;padding:8px 12px;border:2px solid #b8860b;border-radius:6px;font-size:13px;line-height:1.5">
+<summary><strong>練習用のページです。</strong>本番の裁定ではありません(下の表のとおりに、実際に触れて確かめてください)</summary>
+<p>確かめること: 日本語入力(IME)がオンのままでもキーが効くか、メモ欄の出入り(Esc)、選び直し、確定の前後の表示。保存は、このページを開いた先の保存の仕組みに依存します。</p>
+<table style="border-collapse:collapse"><tbody>
+$rows
+</tbody></table>
+</details>
+HTML
 }
 
 # validate <schema> <instance>: 違反を標準エラーへ出し、適合なら 0、違反なら 1、読めなければ 2。
@@ -247,6 +294,19 @@ selftest() {
   build "$valid" > "$tmp/valid2.html"
   if cmp -s "$tmp/valid.html" "$tmp/valid2.html"; then ok "生成: 同じ入力から同じ HTML"; else ng "生成: 出力が揺れる"; fi
 
+  # 2b. 練習用のページ(--practice)
+  jq 'del(.drafts) | .run_label = ("練習用: " + (.run_label // ""))' "$valid" > "$tmp/no-drafts-practice.json"
+  REPLY_COVERAGE_BIN="$tmp/none" bash "$0" --data "$valid" --practice --out "$tmp/practice.html" >/dev/null 2>&1 || ng "練習用: reply-coverage なしで組めない"
+  if [ -s "$tmp/practice.html" ]; then
+    html_checks practice "$tmp/practice.html" "$tmp/no-drafts-practice.json"
+    if grep -q 'id="practice"' "$tmp/practice.html" && grep -q '練習用: ' "$tmp/practice.html"; then ok "練習用: 説明と回の名前が入る"; else ng "練習用: 説明か回の名前がない"; fi
+    # 状態表は FORMAT.md から読む(見出しと、表の行の語がそのまま入る)。
+    if grep -q '<th>画面・状態</th>' "$tmp/practice.html" && grep -q 'Ctrl+Enter' "$tmp/practice.html"; then ok "練習用: FORMAT.md の状態表が入る"; else ng "練習用: 状態表が入らない"; fi
+  else
+    ng "練習用: 出力がない"
+  fi
+  if grep -q 'id="practice"' "$tmp/valid.html"; then ng "練習用: 通常のページに説明が混ざる"; else ok "練習用: 通常のページには入らない"; fi
+
   # 3. 保存先の形(verdicts.schema.json)
   verdict() { jq -n "$1" > "$tmp/doc.json"; validate "$VERDICTS_SCHEMA" "$tmp/doc.json"; }
   expect_ok "保存先: decide とメモの文書" verdict '{key:"gmail:t1/m1", verdict:"decide", note:"理由", at:"2026-01-02T03:04:05.678Z"}'
@@ -344,6 +404,34 @@ EOF
   } > "$tjs"
   got=$(node "$tjs" "$OPTIONS_FILE" "$HERE/fixtures/valid.items.json" 2>&1); rm -f "$tjs"
   if [ -z "$got" ]; then ok "キー入力の仕様: 順が紙と同じで、表示するキーと効くキーがすべての状態で一致し、件数が合う"; else ng "キー入力の仕様: $got"; fi
+  # 「推奨をすべて採用」(adoptAll): 選び済みの項目(「あとで」・指示が空の「その他」を含む)を推奨で上書きせず、未選択の項目だけを推奨にする(F35)。
+  # `settled` は「あとで」を false と返すので、それで判定していた版は、Space で選んだ「あとで」を推奨に変えた。
+  tjs=$(mktemp)
+  {
+    echo "const OPTIONS = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8')); const DATA = JSON.parse(require('fs').readFileSync(process.argv[3], 'utf8')); const ITEMS = DATA.items, ITEM = {}, state = {}; for (const it of ITEMS) ITEM[it.id] = it;"
+    sed -n '/@pure:begin/,/@pure:end/p' "$TEMPLATE"
+    sed -n '/^function adoptAll()/,/^}/p' "$TEMPLATE"
+    cat <<'EOF'
+const chosen = [];
+function choose(it, o) { chosen.push(it.id + ':' + o.id); state[it.id] = { verdict: o.verdict, owner: o.owner || '', option: o.id, at: 't', note: '' }; }
+const withRec = ITEMS.filter(it => it.rec_option && optsOf(it).some(o => o.id === it.rec_option && o.verdict !== 'other'));
+const bad = [];
+if (withRec.length < 3) bad.push('見本に、推奨のある項目が 3 件未満');
+else {
+  const [a, b, c] = withRec;
+  const later = optsOf(b).find(o => o.verdict === 'later');
+  state[b.id] = { verdict: 'later', owner: '', option: later.id, at: 't', note: '' };
+  const before = JSON.stringify(state[b.id]);
+  adoptAll();
+  if (JSON.stringify(state[b.id]) !== before) bad.push('選び済みの「あとで」が、推奨で上書きされた');
+  if (chosen.some(x => x.startsWith(b.id + ':'))) bad.push('選び済みの項目に choose が呼ばれた');
+  if (!chosen.some(x => x.startsWith(a.id + ':')) || !chosen.some(x => x.startsWith(c.id + ':'))) bad.push('未選択の項目が、推奨にならなかった');
+}
+console.log([...new Set(bad)].join(' / '));
+EOF
+  } > "$tjs"
+  got=$(node "$tjs" "$OPTIONS_FILE" "$HERE/fixtures/valid.items.json" 2>&1); rm -f "$tjs"
+  if [ -z "$got" ]; then ok "推奨をすべて採用: 選び済みの「あとで」を残し、未選択の項目だけを推奨にする"; else ng "推奨をすべて採用: $got"; fi
   # 画面の側が、上の関数だけを使っていること(テストした関数と、実際の挙動が別物にならない)。
   if grep -qF 'decideKey({ order: ORDER, cur, view }' "$TEMPLATE" && grep -qF 'keyState({ focused: document.hasFocus()' "$TEMPLATE" && ! grep -qE 'keysOn|showCursor|cursorbar|syncCursor' "$TEMPLATE"; then ok "テンプレート: キー入力と状態の行は、画面に触れない関数(decideKey・keyState)から導く"; else ng "テンプレート: キー入力か状態の行が、画面に触れない関数を使っていない(または古い名前が残っている)"; fi
   # ショートカットのキーが、ボタン・要約などの標準のキー操作(Enter・Space)を奪わないのは、共有の keyguard の仕事(C12)。手書きの keydown を足さない。
@@ -435,13 +523,30 @@ EOF
   [ "$FAIL" -eq 0 ]
 }
 
+# build_practice <items.json> [<out>]: 下書きを除き、回の名前に「練習用:」を付けた入力で組み、先頭に説明と状態表を差し込む。
+build_practice() {
+  local data=$1 out=${2:-} work
+  work=$(mktemp -d)
+  jq 'del(.drafts) | .run_label = ("練習用: " + (.run_label // ""))' "$data" > "$work/practice.json" \
+    || { rm -rf "$work"; die "$data を読めません"; }
+  if ! practice_banner > "$work/banner.html" || ! build "$work/practice.json" > "$work/built.html"; then
+    rm -rf "$work"
+    return 1
+  fi
+  awk -v f="$work/banner.html" '{ print } /<\/head><body>/ && !done { while ((getline l < f) > 0) print l; done = 1 }' "$work/built.html" > "$work/page.html"
+  grep -q 'id="practice"' "$work/page.html" || { rm -rf "$work"; die "template.html に </head><body> がなく、練習用の説明を差し込めません"; }
+  if [ -z "$out" ]; then cat "$work/page.html"; else mv "$work/page.html" "$out"; fi
+  rm -rf "$work"
+}
+
 main() {
-  local data="" out="" mode=build
+  local data="" out="" mode=build practice=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --selftest) mode=selftest ;;
       --data) [ $# -ge 2 ] || { usage; exit 2; }; data=$2; shift ;;
       --out) [ $# -ge 2 ] || { usage; exit 2; }; out=$2; shift ;;
+      --practice) practice=1 ;;
       -h|--help) usage; exit 0 ;;
       *) usage; exit 2 ;;
     esac
@@ -453,6 +558,10 @@ main() {
     return
   fi
   [ -n "$data" ] || { usage; exit 2; }
+  if [ "$practice" = 1 ]; then
+    build_practice "$data" "$out"
+    return
+  fi
   if [ -z "$out" ]; then
     build "$data"
   else
