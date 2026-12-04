@@ -116,6 +116,35 @@ pub fn reported_checks(pr_num: &str, nwo: &str) -> String {
     or_empty_array(out)
 }
 
+/// PR の head の commit に対する、完了していない workflow run の数(`queued`・`in_progress`・`waiting`・`pending`)。
+/// required のチェックがまだ報告されない理由が「workflow がまだ走っている・並んでいる」ことを見分けるのに使う
+/// (F78: PR を作った直後は、別の workflow の報告だけが先に出て終わり、required を持つ workflow は起動待ちのことがある)。
+/// 取得できなければ `None`。
+pub fn in_flight_runs(pr_num: &str, nwo: &str) -> Option<usize> {
+    let sha = gh_ok(&[
+        "pr",
+        "view",
+        pr_num,
+        "-R",
+        nwo,
+        "--json",
+        "headRefOid",
+        "-q",
+        ".headRefOid",
+    ])?;
+    let sha = sha.trim();
+    if sha.is_empty() {
+        return None;
+    }
+    let out = gh_ok(&[
+        "api",
+        &format!("repos/{nwo}/actions/runs?head_sha={sha}&per_page=100"),
+        "-q",
+        r#"[.workflow_runs[] | select(.status != "completed")] | length"#,
+    ])?;
+    out.trim().parse().ok()
+}
+
 /// PR の base ブランチ名。取得できなければ `None`。
 pub fn pr_base(pr_num: &str, nwo: &str) -> Option<String> {
     gh_ok(&[

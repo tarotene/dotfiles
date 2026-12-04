@@ -774,13 +774,19 @@ OK の下に注記を出す(`stale_failure_note`。run の ID と `gh run rerun 
 「Required status check CI passed is failing」で拒否した 1 件の実測だけ)。
 
 required の未出現は、他のチェックが pending の間は出現待ちの上限(`PR_GATE_CHECK_APPEAR_TIMEOUT`)で打ち切らない。
-報告が 1 件もない間も同じで、出現待ちの上限では確定せず、全体の時間切れまで待つ(F77、2026-11-18。PR を作った直後に
-`pr-checks-wait` を実行して、workflow が 1 つも登録される前に判定不能(exit 2)で終わった。直後に読むと全緑だった)。
-報告が 1 件以上あり、pending が 0 のまま required だけが出ないときは、起動していないと見て、上限で `Missing` にする
+報告が 1 件もない間も同様で、出現待ちの上限では確定させず、全体の時間切れまで待つ(F77、2026-11-18。PR を作成した直後に
+`pr-checks-wait` を実行したところ、workflow が 1 つも登録される前に判定不能(exit 2)で終了した。直後に確認すると全緑だった)。
+報告が 1 件以上あり、pending が 0 のまま required だけが出ないときは、起動していないとみなして上限で `Missing` にする
 (base が既定ブランチでない stacked PR で、required の workflow が `branches` を既定ブランチだけに絞っていると起動しない。
-F23。判定不能の文に、この原因の見分け方を添える)。
-集約ジョブ(`CI passed`)は `needs` の完了までチェックとして現れないので、上限で打ち切ると、他のジョブが走っている
-最中に「揃っていない」と誤って返す。pending が 0 のまま現れないとき(workflow が起動していない)だけ、上限で MISSING にする。
+F23。判定不能のメッセージに、この原因の見分け方を添える)。
+**実行中の workflow run がある間も、出現待ちの上限では確定しない**(F78、2026-11-24。PR 作成直後に、必須チェック(`CI passed`・`PR title`)が報告される前に
+判定不能(exit 2)となり、再実行すると全緑だった。別の workflow のチェックだけが先に報告されて終了し、pending が 0 のまま 60 秒の
+上限を過ぎたためと**推定**する。原因は特定できておらず、再現も取れていない)。起動していない証拠は「走っている run もない」ことなので、確定しそうな
+ときだけ、PR の head の commit の run を `gh api repos/<nwo>/actions/runs?head_sha=…` で取得し、完了していない(`queued`・`in_progress`・
+`waiting`・`pending`)run が 1 件でもあれば待ち続ける(`gh::in_flight_runs`、`missing_is_final` の最後の引数)。取得に失敗した場合は、
+実行中の run はないものとして従来どおり確定する。全体の時間切れでは、これまでどおり確定する。
+集約ジョブ(`CI passed`)は `needs` の完了までチェックとして現れないため、上限で打ち切ると、他のジョブの実行中に
+誤って「揃っていない」と返す。pending が 0 のまま現れないとき(workflow が起動していない場合)のみ、上限で MISSING にする。
 
 全体の時間切れ(`pr-checks-wait` の `--timeout`、既定 1500 秒)も同じ規則に従う。時間切れの時点で他のチェックが
 pending なら、集約ジョブはまだ出ていないだけなので MISSING(判定不能、exit 2)にせず PENDING(exit 8)にする。
@@ -801,8 +807,14 @@ quiesce に縮退する(base 側の API 失敗は縮退させず `ApiFailure` �
 ### `pr-checks-wait`
 
 ```
-pr-checks-wait [<PR>] [-R OWNER/REPO] [--timeout SECS]   # 既定 1500 秒
+pr-checks-wait [<PR>…] [-R OWNER/REPO] [--timeout SECS]   # 既定 1500 秒
 ```
+
+**複数の PR を渡した場合は、すべてを並列で待つ**(stack の全段を渡す。#1661)。stack 最上段の PR だけを待って「全緑」と報告すると、各段の CI は
+段ごとに独立して実行されるため、下位の段の赤を見落とす(2026-11-20、14 段の stack で、下位の段の `API docs` が runner のネットワーク障害で赤となった)。
+いずれかが赤になった時点で、残りの PR の待機をフラグで打ち切り(`ci::wait_cancellable`)、NG(exit 1)を返す。打ち切られた PR は、時間切れではなく
+`#N: 中断(別の PR が赤)` と表示する。終了コードは NG(1) > 判定不能(2) > 時間切れ(8) > OK(0) の優先順位とし、**すべてが OK のときだけ OK(0)** とする。
+出力は、1 行目に全体の結果、続けて PR ごとに 1 行、OK でない PR の詳細(`--- #N ---`)とする。1 本だけ渡したときや省略したときは、従来どおり出力する。
 
 | exit | 意味 |
 |---|---|

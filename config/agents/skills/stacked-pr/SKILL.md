@@ -107,17 +107,18 @@ description: セッション内で複数の PR を作るとき、依存関係を
    1 回で流すと commit 前の HEAD で判定されて止められる(#657)。
 5. 全段の PR ができたら `gh stack link <PR番号1> <PR番号2> ... <PR番号N>`
    (最下段から順)で GitHub 上の stack にまとめる(§5 参照)。**この実行は
-   完了の一部** — `pr-gate` の `G_stack` が未リンクのまま終わろうとする
-   のを block する(ADR-0027、§8 参照)。**ただし upstream の既知バグ
-   (github/gh-stack#319、§5 参照)により、link した瞬間からそのブランチ
+   完了条件の一部である**。`pr-gate` の `G_stack` が未リンクのまま完了する
+   のをブロックする(ADR-0027、§8 参照)。**ただし upstream の既知のバグ
+   (github/gh-stack#319、§5 参照)により、リンクした瞬間からそのブランチ
    への `pull_request` イベントが一切発火しなくなる。実行順は必ず
-   「全段の内容を確定 → push → `pr-checks-wait <N>` で CI green を確認 →
-   最後に1回だけ `gh stack link` → 以後そのブランチには push しない」
-   にする。** link 後に修正が必要になった場合は `gh stack unstack
+   「全段の内容を確定 → push → `pr-checks-wait <全段の N>`(複数の PR を渡すと、全段を並列に待つ。
+   最上段だけの緑を「全緑」と報告しない。#1661)で CI green を確認 →
+   最後に 1 回だけ `gh stack link` → 以後そのブランチには push しない」
+   とする。** リンク後に修正が必要になった場合は `gh stack unstack
    <stack-id>` で解除 → push → CI 確認 → 再度 `gh stack link` の順を
    繰り返す(unstack すると即座に CI が復帰することを実測済み)。
    `gh stack link` の引数は**必ず PR 番号**で渡す。ブランチ名で渡すと、PR の
-   ないブランチには PR が自動で作られ(`gh stack link --help`、2026-10-21)、
+   ないブランチには PR が自動作成され(`gh stack link --help`、2026-10-21)、
    本文を `pr-description` スキルに沿って書く前の PR ができてしまう。
    最下段から順に、作成済みの全段を漏れなく並べる(`pr-gate` の `G_stack` が
    未リンクを検出するが、検出は一次の手段ではない。#836)。
@@ -125,7 +126,7 @@ description: セッション内で複数の PR を作るとき、依存関係を
    プロジェクトの外)の stack をまとめるときは、cwd のリポジトリで PR を探して `failed to look up PR #N: Could not
    resolve to a PullRequest` で失敗する。`-R` も PR の URL も効かない(2026-11-12、2 回失敗。そのリポジトリの worktree を
    cwd にして、`SANDBOX_COMPOUND_GUARD_ALLOW=1` 付き・承認つきの `dangerouslyDisableSandbox` で実行して通った)。`gh stack`
-   拡張の仕様で、こちらから直せない。
+   拡張の仕様であり、こちらでは修正できない。
 
 ## 4. 下位段への修正が入ったときの追従
 

@@ -23,14 +23,16 @@ pub const EXIT_PENDING: i32 = 8;
 /// `--timeout` の既定(秒)。Bash の `run_in_background` の既定(30 分)より先に自分で終わる。
 pub const DEFAULT_TIMEOUT_SECS: u64 = 1500;
 
-const USAGE: &str = "usage: pr-checks-wait [<PR>] [-R OWNER/REPO] [--timeout SECS]
+const USAGE: &str = "usage: pr-checks-wait [<PR>…] [-R OWNER/REPO] [--timeout SECS]
   CI を待つ。赤 1 件で即 NG(exit 1)、required が全緑になったら即 OK(exit 0)。
   時間切れで pending のままなら exit 8、判定できなければ exit 2。
-  <PR> を省くと現在のブランチの PR。--timeout の既定は 1500 秒。";
+  <PR> を省くと現在のブランチの PR。--timeout の既定は 1500 秒。
+  <PR> を複数渡すと、全部を並列に待つ(stack の全段を渡す)。どれかが赤なら、残りを待たずに NG(exit 1)。
+  全部が OK のときだけ OK(exit 0)。最上段だけの緑を「全緑」と読まない(F78・#1661)。";
 
 #[derive(Debug, PartialEq, Eq)]
 struct Args {
-    pr: Option<String>,
+    prs: Vec<String>,
     repo: Option<String>,
     timeout: u64,
     help: bool,
@@ -38,7 +40,7 @@ struct Args {
 
 fn parse(args: &[String]) -> Result<Args, String> {
     let mut a = Args {
-        pr: None,
+        prs: Vec::new(),
         repo: None,
         timeout: DEFAULT_TIMEOUT_SECS,
         help: false,
@@ -64,8 +66,7 @@ fn parse(args: &[String]) -> Result<Args, String> {
                     .map_err(|_| "--timeout は秒数(整数)で指定してください".to_string())?;
             }
             k if k.starts_with('-') => return Err(format!("不明なオプション: {k}")),
-            _ if a.pr.is_none() => a.pr = Some(arg.clone()),
-            _ => return Err(format!("PR が複数指定されています: {arg}")),
+            _ => a.prs.push(arg.clone()),
         }
     }
     Ok(a)
@@ -105,11 +106,104 @@ pub fn execute(args: &[String], cwd: &Path, cfg: &Config) -> (i32, String) {
                 .to_string(),
         );
     };
-    let Some(pr) = a.pr.clone().or_else(|| gh::current_pr_number(&nwo)) else {
-        return unknown(format!(
-            "PR を特定できません。{nwo} の PR 番号を渡すか、PR のあるブランチで実行してください"
-        ));
+    let prs: Vec<String> = if a.prs.is_empty() {
+        match gh::current_pr_number(&nwo) {
+            Some(pr) => vec![pr],
+            None => {
+                return unknown(format!(
+                    "PR を特定できません。{nwo} の PR 番号を渡すか、PR のあるブランチで実行してください"
+                ))
+            }
+        }
+    } else {
+        a.prs.clone()
     };
+    if prs.len() == 1 {
+        return wait_one(&a, &nwo, &prs[0], cwd, cfg, None);
+    }
+    wait_all(&a, &nwo, &prs, cwd, cfg)
+}
+
+/// 複数の PR を並列に待つ。どれかが赤になったら、旗を立てて残りを打ち切る(待つ側が、最上段だけの緑を全緑と読まないよう、
+/// 全部の結果を並べる)。終了コードは、NG(1)> 判定不能(2)> 時間切れ(8)> OK(0)の優先。
+fn wait_all(a: &Args, nwo: &str, prs: &[String], cwd: &Path, cfg: &Config) -> (i32, String) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let cancel = AtomicBool::new(false);
+    let results: Vec<(i32, String)> = std::thread::scope(|scope| {
+        let handles: Vec<_> = prs
+            .iter()
+            .map(|pr| {
+                let cancel = &cancel;
+                scope.spawn(move || {
+                    let r = wait_one(a, nwo, pr, cwd, cfg, Some(cancel));
+                    if r.0 == EXIT_NG {
+                        cancel.store(true, Ordering::Relaxed);
+                    }
+                    r
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| {
+                h.join().unwrap_or((
+                    EXIT_UNKNOWN,
+                    "UNKNOWN: 待ちの処理が異常終了しました".to_string(),
+                ))
+            })
+            .collect()
+    });
+    let cancelled = cancel.load(Ordering::Relaxed);
+    let code = [EXIT_NG, EXIT_UNKNOWN, EXIT_PENDING]
+        .into_iter()
+        .find(|c| results.iter().any(|(r, _)| r == c))
+        .unwrap_or(EXIT_OK);
+    let list = prs
+        .iter()
+        .zip(&results)
+        .map(|(pr, (c, out))| {
+            let head = out.lines().next().unwrap_or("");
+            // 赤が出て打ち切られた PR は、待ちを途中で止めたので、時間切れの文言にしない。
+            if cancelled && *c == EXIT_PENDING {
+                format!("#{pr}: 中断(別の PR が赤)")
+            } else {
+                format!("#{pr}: {head}")
+            }
+        })
+        .collect::<Vec<_>>();
+    let title = match code {
+        EXIT_OK => format!("OK: {} 本の PR がすべて通りました", prs.len()),
+        EXIT_NG => format!("NG: {} 本の PR のうち赤があります", prs.len()),
+        EXIT_PENDING => format!(
+            "PENDING: {} 本の PR のうち、完了していないものがあります",
+            prs.len()
+        ),
+        _ => format!(
+            "UNKNOWN: {} 本の PR のうち、判定できないものがあります",
+            prs.len()
+        ),
+    };
+    let mut out = format!("{title}\n\n{}", list.join("\n"));
+    // 詳細は、OK でない PR のものだけ並べる(OK の PR の詳細は、1 行目で足りる)。
+    for (pr, (c, detail)) in prs.iter().zip(&results) {
+        if *c != EXIT_OK && !(cancelled && *c == EXIT_PENDING) {
+            out.push_str(&format!("\n\n--- #{pr} ---\n{detail}"));
+        }
+    }
+    (code, out)
+}
+
+/// 1 本の PR を待つ。`cancel` が立ったら、判定を待たずに打ち切る(複数の PR を並列に待つとき)。
+fn wait_one(
+    a: &Args,
+    nwo: &str,
+    pr: &str,
+    cwd: &Path,
+    cfg: &Config,
+    cancel: Option<&std::sync::atomic::AtomicBool>,
+) -> (i32, String) {
+    let unknown = |msg: String| (EXIT_UNKNOWN, format!("UNKNOWN: {msg}"));
+    let (nwo, pr) = (nwo.to_string(), pr.to_string());
     let Some(base) = gh::pr_base(&pr, &nwo) else {
         return unknown(format!("PR {pr} の base ブランチを取得できません({nwo})"));
     };
@@ -121,13 +215,14 @@ pub fn execute(args: &[String], cwd: &Path, cfg: &Config) -> (i32, String) {
     };
 
     let started = Instant::now();
-    let w = ci::wait(
+    let w = ci::wait_cancellable(
         cfg,
         &nwo,
         &pr,
         &base,
         default_base.as_deref(),
         Duration::from_secs(a.timeout),
+        cancel,
     );
     let secs = started.elapsed().as_secs();
     let n = ci::reported_count(&w.reported);
@@ -224,11 +319,17 @@ mod tests {
     fn parses_forms() {
         let a = parse(&v(&["12", "-R", "o/r", "--timeout", "30"])).unwrap();
         assert_eq!(
-            (a.pr.as_deref(), a.repo.as_deref(), a.timeout),
-            (Some("12"), Some("o/r"), 30)
+            (a.prs.as_slice(), a.repo.as_deref(), a.timeout),
+            (&["12".to_string()][..], Some("o/r"), 30)
         );
         let a = parse(&v(&["--repo=o/r", "--timeout=5"])).unwrap();
-        assert_eq!((a.pr, a.repo.as_deref(), a.timeout), (None, Some("o/r"), 5));
+        assert_eq!(
+            (a.prs.len(), a.repo.as_deref(), a.timeout),
+            (0, Some("o/r"), 5)
+        );
+        // 複数の PR(stack の全段)を渡せる。
+        let a = parse(&v(&["1841", "1842", "1843", "-R", "o/r"])).unwrap();
+        assert_eq!(a.prs, v(&["1841", "1842", "1843"]));
         assert_eq!(parse(&[]).unwrap().timeout, DEFAULT_TIMEOUT_SECS);
         assert!(parse(&v(&["-h"])).unwrap().help);
     }
@@ -238,6 +339,5 @@ mod tests {
         assert!(parse(&v(&["--timeout", "x"])).is_err());
         assert!(parse(&v(&["--timeout"])).is_err());
         assert!(parse(&v(&["--watch"])).is_err());
-        assert!(parse(&v(&["1", "2"])).is_err());
     }
 }
