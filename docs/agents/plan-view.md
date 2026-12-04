@@ -636,16 +636,20 @@ jq '.hooks.PreToolUse' ~/.claude/settings.json
 plan-view ~/.claude/plans/<slug>.md
 plan-view --no-open --out /tmp/p.html ~/.claude/plans/<slug>.md
 
-# 印刷の確認(紙の体裁は画面では見えない。実 Chrome でヘッドレスに PDF にして、ページを画像で読む)
-# - `PLAN_VIEW_DIR` を書き込める場所に向ける(sandbox の中では、既定の ~/.claude/plan-views に書けない)。`PLAN_VIEW_CSS` は
-#   リポジトリの config/claude/assets/plan-view.css に向ける(配備済みの版は古いことがある)
-# - **Chrome は sandbox の外で動かす**(sandbox の中は、ソケットの作成が `Operation not permitted` で、Chrome が落ちる)。
-#   使い捨てのプロファイルで、出力は scratchpad に置く:
-#     google-chrome --headless=new --disable-gpu --user-data-dir=<使い捨て> --no-pdf-header-footer \
-#       --print-to-pdf=<出力>.pdf file://<HTML のパス>
-#   `pdfinfo` で `Page size: 594.96 x 841.92 pts (A4)` を確かめ、`pdftoppm -r 80 -png` で画像にして読む
+# 印刷の確認(紙の体裁は画面では見えない。実 Chrome でヘッドレスに PDF にして、ページを画像で読む)。入口は `--print-check`:
+#     PLAN_VIEW_DIR=<書き込める場所> plan-view --print-check ~/.claude/plans/<slug>.md \
+#       --css <リポジトリの config/claude/assets/plan-view.css> [--before-css <旧の CSS>] --out-dir <出力先>
+#   HTML 化 → Chrome(ヘッドレス)で PDF → `pdfinfo`(ページ数と用紙の大きさ)→ `pdftoppm -r 80`(ページの画像)→ 一覧画像 `sheet.png` を
+#   1 本で行う。`--before-css` を渡すと、旧・新の 2 通りで刷り、一覧画像に左右(旧 | 新)で並べる。用紙が A4 でなければ終了コード 1
+#   (`Page size: 594.96 x 841.92 pts (A4)` を確かめる手順の置き換え)。どの段で失敗したか(HTML・Chrome・`pdfinfo`・`pdftoppm`)は、標準エラーに出る。
+#   設計: `crates/plan-view/src/print_check.rs`。これまでは、同じ手順(HTML 化 → CSS の写しを足す → Chrome → `pdftoppm` → 一覧画像)を、
+#   前回(#1798)と今回の 2 回、その場のスクリプトで組んでいた。
+# - `PLAN_VIEW_DIR` を書き込める場所に向ける(sandbox の中では、既定の ~/.claude/plan-views に書けない)。`--css` を渡さなければ、環境の探索のとおり
+#   (配備済みの版は古いことがある)なので、リポジトリの版を `--css` で渡す
+# - **Chrome は sandbox の外で動かす**(sandbox の中は、ソケットの作成が `Operation not permitted` で、Chrome が落ちる)。`--print-check` は、
+#   `dangerouslyDisableSandbox` の呼び出しで実行する。Chrome は使い捨てのプロファイルで起動する
 # - **Playwright の `page.pdf` は検証に使えない**(2026-11-30 に実測: 紙のサイズが A4 にならず 241×312pt になり、本文が右で切れる。
-#   `emulate_media(print)` も効かない環境があった)。崩れの有無を、これで判断しない
+#   `emulate_media(print)` も効かない環境があった)。崩れの有無を、これで判断しない(`--print-check` は、A4 でない PDF を失敗にする)
 # - 見る点: 白地・本文が紙の幅いっぱい(右に空きがない)・ページ番号・項目のない「本人の番」の枠が刷られないこと・チェック欄(□)と
 #   1 文字目が欠けていないこと・設計判断のカードと段の連鎖図が刷られないこと・閉じていた「要求と段の対応」の表が 1 ページ目に
 #   収まること・枠の下や、大きな表の前に、白紙に近いページが残らないこと。

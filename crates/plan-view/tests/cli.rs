@@ -1539,7 +1539,11 @@ fn cli_help() {
     let s = String::from_utf8_lossy(&out.stdout);
     assert!(s.starts_with("使い方: plan-view [FILE|-] [--title T] [--no-open] [--out PATH]\n\n"));
     assert!(s.ends_with("無効化:   SKIP_PLAN_VIEW=1 または ~/.claude/plan-views/skip\n"));
-    assert_eq!(s.lines().count(), 10);
+    assert!(
+        s.contains("--print-check") && s.contains("PLAN_VIEW_PDFINFO"),
+        "印刷の確認の入口が使い方に載る"
+    );
+    assert_eq!(s.lines().count(), 18);
     let out2 = e.run(e.cmd(&["-h"]), "");
     assert_eq!(out.stdout, out2.stdout);
 }
@@ -1580,4 +1584,178 @@ fn prune_old_keeps_skip() {
     assert!(out.status.success());
     assert!(!old.exists(), "保持期限より古い生成物が掃除される");
     assert!(skip.exists(), "skip フラグは掃除されない");
+}
+
+/// `--print-check` の偽の道具一式。偽ブラウザは、`--print-to-pdf=` と `--screenshot=` の先にファイルを書き、引数を記録する。
+/// 偽の `pdfinfo` は `FAKE_PAGE_SIZE`(既定は A4)を返し、偽の `pdftoppm` は 2 ページ分の PNG を書く。
+fn print_check_tools(e: &Env) {
+    write_exec(
+        &e.fake_browser(),
+        "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$FAKE_BROWSER_LOG\"\nfor a in \"$@\"; do case \"$a\" in --print-to-pdf=*) printf '%%PDF-fake' > \"${a#--print-to-pdf=}\";; --screenshot=*) printf 'PNG' > \"${a#--screenshot=}\";; esac; done\nexit 0\n",
+    );
+    write_exec(
+        &e.path("fake-pdfinfo"),
+        "#!/bin/sh\nprintf 'Pages:          2\\nPage size:      %s pts\\n' \"${FAKE_PAGE_SIZE:-594.96 x 841.92}\"\n",
+    );
+    write_exec(
+        &e.path("fake-pdftoppm"),
+        "#!/bin/sh\nfor n in 01 02; do printf 'PNG' > \"${5}-$n.png\"; done\n",
+    );
+}
+
+fn print_check_cmd(e: &Env, extra: &[&str]) -> Command {
+    let plan = e.path("plan.md");
+    fs::write(&plan, "# 印刷の確認\n\n本文\n").unwrap();
+    let css = repo_css();
+    let out_dir = e.path("pc");
+    let mut args = vec![
+        "--print-check",
+        plan.to_str().unwrap(),
+        "--css",
+        css.to_str().unwrap(),
+        "--out-dir",
+        out_dir.to_str().unwrap(),
+    ];
+    args.extend_from_slice(extra);
+    let mut c = e.cmd(&args);
+    c.env("PLAN_VIEW_PDFINFO", e.path("fake-pdfinfo"))
+        .env("PLAN_VIEW_PDFTOPPM", e.path("fake-pdftoppm"));
+    c
+}
+
+#[test]
+fn print_check_prints_through_chrome_and_reads_the_pdf() {
+    if !have_pandoc() {
+        eprintln!("skip: pandoc がない");
+        return;
+    }
+    let e = Env::new();
+    print_check_tools(&e);
+    let css = repo_css();
+    let out = e.run(
+        print_check_cmd(&e, &["--before-css", css.to_str().unwrap()]),
+        "",
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "A4 なら成功: {stdout} {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        stdout.contains("before: 2 ページ") && stdout.contains("after: 2 ページ"),
+        "旧・新の 2 通りを刷る: {stdout}"
+    );
+    assert!(stdout.contains("(A4)"), "用紙を読む: {stdout}");
+    assert!(
+        stdout.contains("sheet.png"),
+        "一覧画像の場所を出す: {stdout}"
+    );
+    for f in [
+        "before.pdf",
+        "after.pdf",
+        "sheet.png",
+        "sheet.html",
+        "after-page-01.png",
+        "before-page-02.png",
+    ] {
+        assert!(e.path("pc").join(f).is_file(), "{f} ができる");
+    }
+    let sheet = fs::read_to_string(e.path("pc/sheet.html")).unwrap();
+    assert_eq!(
+        sheet.matches("class=\"col\"").count(),
+        2,
+        "一覧は、旧・新の 2 列"
+    );
+    let log = fs::read_to_string(e.browser_log()).unwrap();
+    assert!(
+        log.contains("--no-pdf-header-footer") && log.contains("--print-to-pdf="),
+        "PDF は見出し・脚注なしで刷る: {log}"
+    );
+    assert!(
+        log.contains("--window-size="),
+        "一覧画像は、大きさを決めて撮る: {log}"
+    );
+}
+
+#[test]
+fn print_check_with_one_css_makes_a_single_column() {
+    if !have_pandoc() {
+        eprintln!("skip: pandoc がない");
+        return;
+    }
+    let e = Env::new();
+    print_check_tools(&e);
+    let out = e.run(print_check_cmd(&e, &[]), "");
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{stdout}");
+    assert!(
+        stdout.contains("print: 2 ページ") && !stdout.contains("before:"),
+        "{stdout}"
+    );
+    assert_eq!(
+        fs::read_to_string(e.path("pc/sheet.html"))
+            .unwrap()
+            .matches("class=\"col\"")
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn print_check_fails_when_the_paper_is_not_a4() {
+    if !have_pandoc() {
+        eprintln!("skip: pandoc がない");
+        return;
+    }
+    let e = Env::new();
+    print_check_tools(&e);
+    // Playwright の `page.pdf` で出た大きさ(2026-11-30 の実測)。A4 でなければ、崩れの有無を判断する前に、失敗にする。
+    let mut c = print_check_cmd(&e, &[]);
+    c.env("FAKE_PAGE_SIZE", "241 x 312");
+    let out = e.run(c, "");
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("A4 でない"),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+}
+
+#[test]
+fn print_check_reports_which_step_failed() {
+    if !have_pandoc() {
+        eprintln!("skip: pandoc がない");
+        return;
+    }
+    let e = Env::new();
+    // 偽ブラウザが何も書かない(sandbox の中で Chrome が落ちた形)。
+    let out = e.run(print_check_cmd(&e, &[]), "");
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        stderr.contains("Chrome が PDF を作りませんでした") && stderr.contains("sandbox"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn print_check_flags_are_rejected_without_print_check() {
+    let e = Env::new();
+    let plan = e.path("plan.md");
+    fs::write(&plan, "# t\n").unwrap();
+    let out = e.run(e.cmd(&["--css", "x.css", plan.to_str().unwrap()]), "");
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("--print-check のときだけ"));
+    let out = e.run(
+        e.cmd(&[
+            "--print-check",
+            "--before-css",
+            "a.css",
+            plan.to_str().unwrap(),
+        ]),
+        "",
+    );
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("--css が要ります"));
 }
