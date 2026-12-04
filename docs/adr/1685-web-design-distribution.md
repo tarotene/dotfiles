@@ -86,3 +86,22 @@ D1 の対抗馬・外した候補を参照。D2 では、値まで全面で同�
 - `bash .github/actions/design-pin/check.sh --selftest`: 12 件が成功(複写と pin の一致、手で直された複写、`main` への浮動した参照、40 桁でない `commit`、`config/web/` の外を指す `name`、隠しファイルの `name`、`sha256` の形、複写が無い、`[[file]]` が無い、欄が揃っていない、pin のファイルが無い、`SOURCE_REPO` の形)。
 - 未実施: 実際の面(別のリポジトリ)の CI から `design-pin` を `@main` で呼ぶこと。このリポジトリのマージ後でないと、呼べない。`check-upstream` の照合(取得できる `url`)も、マージ後の commit でないと試せない。
 - 未実施: 正本の値を、実機の描画で目視すること(明暗・幅 390px)。値は、WCAG の式で計算し、検査が通ることだけを確かめた。
+
+## Amendment 1(2026-12-05): 正本を複写に反映する入口として `check.sh sync` を足す
+
+正本(`config/web/`)を変更するたびに、各面で複写・`commit`・`sha256` を手動で揃える作業が必要になる(Consequences の最初の項目)。複写し、`sha256sum` を取得し、pin を書き換え、複写し直して照合するという手順が、その場の手順として 4 件の気づき(F71・F100・F107・F117。複数の面で `variables.css` などを取り込んだ作業)に残った(wrap-up inbox の記録。2026-12 の F71・F100・F107・F117)。D1 の pin 型は変更せず、この作業を検査と同じツールの 1 つのサブコマンドにする。
+
+- `bash .github/actions/design-pin/check.sh sync [--pin design-pin.toml] [--source-dir config/web] [--commit <40 桁>] [<name>...]`: 正本ファイルの内容を pin の複写先(`begin`・`end` があれば、その区間のみ)に書き込み、pin の `commit` と `sha256` を書き込んだ内容に合わせて更新する。他のリポジトリでは、`--source-dir` に正本の checkout の `config/web` を渡す。
+- 書き込み後に同じ `check`(複写と pin の照合)を実行し、通らなければ失敗とする。**複写と pin が食い違う状態は、`sync` の結果として作成できない**。
+- すでに pin の `sha256` と一致する項目には何も書き込まない(`commit` も更新しない。冪等)。`commit` は既定で、正本ファイルを最後に変更した commit とする。正本が未コミットの場合は失敗する(pin の `commit` に、書き込む内容が含まれている必要がある)。
+- pin のコメントと、`=` の前の桁揃えは維持する(TOML を再出力せず、行の値のみを書き換える)。
+
+先行例: このリポジトリの `.github/actions/design-pin/check.sh`(検査だけで書く側がない)と `design-pin.toml` の実物(4 項目。`commit` が項目ごとに異なる。取得 2026-12-05)。外部の依存更新ツールとの比較はしていない(未確認)。
+差分: 異なる — 検査ツールの中に、書き込み側も同一ツールとして追加する。更新の自動化(Renovate の `git-refs`)は Consequences に「未検証」と残したままであり、このエントリポイントとは別の論点である。
+既存手段: 拡張 — `check.sh` と `yq`・`jq`・`sha256sum`(既存ツールの依存関係)のみで実装する。新しい依存は追加しない。
+軸: 表現不可能 — 複写・commit・sha256 を手動で個別に修正する状態を、1 つのエントリポイントに集約する(宣言 > 手続き)。
+
+### 執行点
+
+- `.github/actions/design-pin/check.sh`
+- `.github/actions/design-pin/action.yml`

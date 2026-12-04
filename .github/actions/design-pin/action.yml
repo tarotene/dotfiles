@@ -26,6 +26,8 @@ description: >-
   正本と別の内容を指していないこと)。取得できないとき(オフライン)は、警告を出して (3) だけを飛ばす。
 
   正本を変えるときは、正本のリポジトリの PR を 1 本出し、各画面で `commit`・`sha256`・複写を同じ変更で上げる。
+  上げる作業は `bash <この action>/check.sh sync [--source-dir <正本の config/web>]` 1 本で行う(複写・commit・sha256 を書き換え、
+  書いた後に検査を走らせる。ADR-1685 Amendment 1)。
   検査の本体は check.sh(`--selftest` を持つ。正本のリポジトリの CI が走らせる)。
 
 inputs:
