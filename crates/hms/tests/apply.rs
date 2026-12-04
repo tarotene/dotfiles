@@ -1747,3 +1747,134 @@ fn foreign_generation_cannot_borrow_a_record_of_the_same_main() {
     assert!(!out(&followed).contains("追従済み"));
     assert_eq!(herdr_calls(&t).len(), 1);
 }
+
+// ---------------------------------------------------------------------------
+// 追従が止まっている間は、セッションの入口(`--session-start`)で毎回知らせる。
+// 検証用の世代は、当てた checkout が消えたら追従を再開する(ADR-1068 の Amendment)。
+// ---------------------------------------------------------------------------
+
+/// `--session-start` の標準出力から、SessionStart の追加文脈を取り出す(出力なしは `None`)。
+fn session_context(o: &Output) -> Option<String> {
+    let text = out(o);
+    if text.trim().is_empty() {
+        return None;
+    }
+    let v: serde_json::Value = serde_json::from_str(&text).expect("the hook prints one json");
+    assert_eq!(v["hookSpecificOutput"]["hookEventName"], "SessionStart");
+    Some(
+        v["hookSpecificOutput"]["additionalContext"]
+            .as_str()
+            .expect("a context")
+            .to_string(),
+    )
+}
+
+#[test]
+fn session_start_says_nothing_when_nothing_is_stopped() {
+    let t = T::new();
+    followable(&t, "{}");
+    let o = t.run(&["--session-start"], &[]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(session_context(&o), None);
+    // 状態ファイルがなくても、壊れていても、黙って終わる(セッションの開始を止めない)。
+    fs::create_dir_all(t.state()).unwrap();
+    fs::write(t.state().join("follow-state.json"), "壊れている").unwrap();
+    let o = t.run(&["--session-start"], &[]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(session_context(&o), None);
+}
+
+#[test]
+fn session_start_keeps_telling_even_after_the_toast_was_shown() {
+    let t = T::new();
+    let generation = followable(&t, "{}");
+    seed_record(&t, "explicit", generation.to_str().unwrap());
+    let o = t.run(&["--follow"], &[]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(herdr_calls(&t).len(), 1);
+    // トーストは 1 回だけだが、セッションの入口は、止まっている間ずっと知らせる。
+    for _ in 0..2 {
+        let o = t.run(&["--session-start"], &[]);
+        assert!(o.status.success(), "{}", err(&o));
+        let text = session_context(&o).expect("still stopped");
+        assert!(text.contains("検証用"), "{text}");
+        assert!(text.contains("bbbbbbb"), "{text}");
+        assert!(text.contains("! hms"), "{text}");
+    }
+    assert_eq!(herdr_calls(&t).len(), 1);
+}
+
+#[test]
+fn session_start_hands_over_a_diff_command_that_really_shows_the_permission_change() {
+    let t = T::new();
+    followable(&t, r#"{"p":1}"#);
+    let package = fake_package(&t, r#"{"p":2}"#);
+    let o = t.run(&["--follow"], &[("BUILD_OUT", &package)]);
+    assert!(o.status.success(), "{}", err(&o));
+    let o = t.run(&["--session-start"], &[]);
+    let text = session_context(&o).expect("stopped for the policy");
+    assert!(text.contains("権限設定の変更"), "{text}");
+    // 文面のコマンドをそのまま実行すると、配備済み(p:1)と新しい世代(p:2)の差が出る。
+    let command = text
+        .split("差分は次のコマンドで読める(出力の要点を本人に 1〜3 行で伝える): ")
+        .nth(1)
+        .and_then(|rest| rest.lines().next())
+        .expect("the diff command is in the text");
+    let ran = Command::new("sh")
+        .args(["-c", command])
+        .env("HOME", t.home())
+        .output()
+        .unwrap();
+    let diff = String::from_utf8_lossy(&ran.stdout);
+    assert!(diff.contains("-{\"p\":1}"), "{diff}");
+    assert!(diff.contains("+{\"p\":2}"), "{diff}");
+}
+
+#[test]
+fn a_bare_hms_ends_the_stopped_notice_without_waiting_for_the_next_follow() {
+    let t = T::new();
+    t.meta(MAIN, r#"{"revision":"deadbeef"}"#);
+    fake_generation(&t, "abc123");
+    fs::create_dir_all(t.state()).unwrap();
+    fs::write(
+        t.state().join("follow-state.json"),
+        r#"{"notified":"explicit:/g","failed_rev":null,"stopped":{"reason":"explicit","main_rev":"deadbeef","since":1,"candidate":null}}"#,
+    )
+    .unwrap();
+    let o = t.run(&["--session-start"], &[]);
+    assert!(session_context(&o).is_some());
+    let o = t.run(&[], &[]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(follow_state(&t)["stopped"], serde_json::Value::Null);
+    let o = t.run(&["--session-start"], &[]);
+    assert_eq!(session_context(&o), None);
+}
+
+#[test]
+fn a_failed_follow_is_kept_for_the_session_start_until_main_is_applied() {
+    let t = T::new();
+    followable(&t, "{}");
+    let package = fake_package(&t, "{}");
+    let env = [("BUILD_OUT", package.as_str()), ("HM_RC", "3")];
+    let o = t.run(&["--follow"], &env);
+    assert!(o.status.success(), "{}", err(&o));
+    let o = t.run(&["--session-start"], &[]);
+    let text = session_context(&o).expect("the failure stands");
+    assert!(text.contains("journalctl --user -u hms-follow"), "{text}");
+    // main に追いつけば、消える。
+    t.meta(MAIN, &format!(r#"{{"revision":"{OLD_REV}"}}"#));
+    let o = t.run(&["--follow"], &[]);
+    assert!(o.status.success(), "{}", err(&o));
+    let o = t.run(&["--session-start"], &[]);
+    assert_eq!(session_context(&o), None);
+}
+
+#[test]
+fn session_start_takes_no_lock_and_makes_no_network_call() {
+    let t = T::new();
+    followable(&t, "{}");
+    let o = t.run(&["--session-start"], &[]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(!t.state().join("lock").exists());
+    assert!(t.calls().is_empty(), "{:?}", t.calls());
+}

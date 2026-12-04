@@ -1164,6 +1164,7 @@ dependencies = [
 name = "hms"
 version = "0.1.0"
 dependencies = [
+ "agent-session",
  "process-env",
  "serde_json",
  "tempfile",

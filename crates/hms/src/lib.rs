@@ -503,6 +503,83 @@ impl Notice {
     }
 }
 
+/// 自動追従が main に追いついていない理由(`follow-state.json` の `stopped.reason`)。
+/// 閉じた語彙: セッションの入口の文面(`session_start_context`)が理由ごとに解き方を変える。
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum StoppedReason {
+    NoRecord,
+    Foreign,
+    Explicit,
+    Policy,
+    Failed,
+}
+
+impl StoppedReason {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            StoppedReason::NoRecord => "no-record",
+            StoppedReason::Foreign => "foreign",
+            StoppedReason::Explicit => "explicit",
+            StoppedReason::Policy => "policy",
+            StoppedReason::Failed => "failed",
+        }
+    }
+
+    fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "no-record" => StoppedReason::NoRecord,
+            "foreign" => StoppedReason::Foreign,
+            "explicit" => StoppedReason::Explicit,
+            "policy" => StoppedReason::Policy,
+            "failed" => StoppedReason::Failed,
+            _ => return None,
+        })
+    }
+}
+
+impl From<StopReason> for StoppedReason {
+    fn from(r: StopReason) -> Self {
+        match r {
+            StopReason::NoRecord => StoppedReason::NoRecord,
+            StopReason::ForeignGeneration => StoppedReason::Foreign,
+            StopReason::ExplicitGeneration => StoppedReason::Explicit,
+        }
+    }
+}
+
+/// いま main に追従していないこと。追従済みになる(または引数なしの `hms` が当たる)と消える。
+/// 通知(herdr のトースト)は同じ原因で 1 回だけだが、こちらは止まっている間ずっと残り、
+/// Claude のセッションの入口(`hms --session-start`)が毎回読む。
+#[derive(Debug, PartialEq, Eq, Clone)]
+pub struct Stopped {
+    pub reason: StoppedReason,
+    /// 追従できていない main の先頭。
+    pub main_rev: String,
+    /// 同じ理由で止まり始めた時刻(unix 秒)。理由が変わるまで動かさない。
+    pub since: u64,
+    /// `Policy` のとき、事前ビルドした新しい世代の store path(権限設定の差分を見る材料)。
+    pub candidate: Option<String>,
+}
+
+impl Stopped {
+    /// 前回と同じ理由なら `since` を引き継ぐ(止まり始めた時刻を、周期のたびに更新しない)。
+    pub fn new(
+        prev: Option<&Stopped>,
+        reason: StoppedReason,
+        main_rev: &str,
+        candidate: Option<String>,
+        now: u64,
+    ) -> Stopped {
+        let since = prev.filter(|p| p.reason == reason).map_or(now, |p| p.since);
+        Stopped {
+            reason,
+            main_rev: main_rev.to_string(),
+            since,
+            candidate,
+        }
+    }
+}
+
 /// 自動追従が覚えておく状態(`follow-state.json`)。
 #[derive(Debug, PartialEq, Eq, Clone, Default)]
 pub struct FollowState {
@@ -510,6 +587,21 @@ pub struct FollowState {
     pub notified: Option<String>,
     /// 追従に失敗した main のコミット。main が進むまで再試行しない。
     pub failed_rev: Option<String>,
+    /// いま追従していない理由。追従していれば `None`。
+    pub stopped: Option<Stopped>,
+}
+
+fn parse_stopped(v: &Value) -> Option<Stopped> {
+    let reason = StoppedReason::parse(v.get("reason")?.as_str()?)?;
+    Some(Stopped {
+        reason,
+        main_rev: v.get("main_rev")?.as_str()?.to_string(),
+        since: v.get("since")?.as_u64()?,
+        candidate: v
+            .get("candidate")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+    })
 }
 
 /// 読めない・壊れているときは空の状態(最悪でも、もう 1 回知らせるだけ)。
@@ -521,17 +613,96 @@ pub fn parse_follow_state(json: &str) -> FollowState {
     FollowState {
         notified: field("notified"),
         failed_rev: field("failed_rev"),
+        stopped: v.get("stopped").and_then(parse_stopped),
     }
 }
 
 pub fn follow_state_json(state: &FollowState) -> String {
+    let stopped = state.stopped.as_ref().map(|s| {
+        serde_json::json!({
+            "reason": s.reason.as_str(),
+            "main_rev": s.main_rev,
+            "since": s.since,
+            "candidate": s.candidate,
+        })
+    });
     let mut text = serde_json::to_string_pretty(&serde_json::json!({
         "notified": state.notified,
         "failed_rev": state.failed_rev,
+        "stopped": stopped,
     }))
     .expect("a json! object always serializes");
     text.push('\n');
     text
+}
+
+/// 止まってからの経過を、日本語の短い言い方にする(`now` が `since` より前なら「たった今」)。
+fn elapsed_text(since: u64, now: u64) -> String {
+    let secs = now.saturating_sub(since);
+    match secs {
+        0..=89 => "たった今".to_string(),
+        90..=5399 => format!("約 {} 分前から", (secs + 30) / 60),
+        5400..=129_599 => format!("約 {} 時間前から", (secs + 1800) / 3600),
+        _ => format!("約 {} 日前から", (secs + 43_200) / 86_400),
+    }
+}
+
+/// 権限設定の差分を見るコマンド(候補の世代と、配備済みの設定ディレクトリの比較)。
+fn policy_diff_command(candidate: &str, deployed_dir: &Path) -> String {
+    let names = NATIVE_SPECS.join(" ");
+    format!(
+        "for f in {names}; do diff -u '{}/agent-native/'\"$f\" '{candidate}/home-files/.config/agent-native/'\"$f\"; done",
+        deployed_dir.display()
+    )
+}
+
+/// Claude のセッションの入口(SessionStart)へ渡す文。追従していれば `None`(何も出さない)。
+///
+/// - `candidate_exists`: `Policy` の候補の世代が、まだ store にあるか(GC で消えうる)
+/// - `deployed_dir`: 配備済みの設定ディレクトリ(`$XDG_CONFIG_HOME` または `~/.config`)
+pub fn session_start_context(
+    state: &FollowState,
+    now: u64,
+    candidate_exists: bool,
+    deployed_dir: &Path,
+) -> Option<String> {
+    let stopped = state.stopped.as_ref()?;
+    let main = short_rev(&stopped.main_rev);
+    let how_long = elapsed_text(stopped.since, now);
+    let (headline, next) = match stopped.reason {
+        StoppedReason::Policy => {
+            let diff = match stopped.candidate.as_deref() {
+                Some(candidate) if candidate_exists => format!(
+                    "差分は次のコマンドで読める(出力の要点を本人に 1〜3 行で伝える): {}",
+                    policy_diff_command(candidate, deployed_dir)
+                ),
+                _ => "差分を見る材料(事前ビルドした世代)はもう store にない。本人に、`docs/agents/agent-permissions.md` と main の変更から権限設定の差を確かめるよう伝える。".to_string(),
+            };
+            (
+                format!("main {main} に Claude / Codex / Antigravity の権限設定の変更が含まれるので、自動では当てていない(ADR-1068 D6)"),
+                format!("{diff}\n問題なければ、本人に `! hms` を勧める。権限設定を当てる判断は本人のもので、エージェントが hms を実行しない。"),
+            )
+        }
+        StoppedReason::Explicit => (
+            format!("いまの世代は `hms .` などで ref を明示して当てた検証用のもので、main {main} へは追従していない"),
+            "検証が終わっていれば、本人に `! hms` を勧める。別のセッションがまだ検証中かもしれないので、確かめずに hms を実行しない。".to_string(),
+        ),
+        StoppedReason::Foreign => (
+            format!("いまの世代が hms の記録と一致しない(rollback や、hms を通さない switch)ので、main {main} へは追従していない"),
+            "意図した rollback でなければ、本人に `! hms` を勧める。".to_string(),
+        ),
+        StoppedReason::NoRecord => (
+            format!("この世代には適用の記録がないので、main {main} へは追従していない"),
+            "本人に `! hms` を 1 回だけ勧める(以後は自動で追従する)。".to_string(),
+        ),
+        StoppedReason::Failed => (
+            format!("main {main} の自動適用が失敗し、同じコミットは再試行しない"),
+            "原因は `journalctl --user -u hms-follow`(macOS は ~/Library/Logs/hms-follow.log)で読める。直せる原因ならその場で直し、本人に `! hms` を勧める。".to_string(),
+        ),
+    };
+    Some(format!(
+        "[hms-follow] この機体の dotfiles は、main に追いついていない({how_long}止まっている)。{headline}。\n{next}\n手で git pull は要らない(引数なしの `hms` は GitHub の main を直接読む)。"
+    ))
 }
 
 /// herdr の `notification show` の応答から、通知が実際に表示されたか。
@@ -775,23 +946,26 @@ fn read_state_file(name: &str) -> Option<String> {
     std::fs::read_to_string(state_dir().join(name)).ok()
 }
 
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
 /// switch に成功した世代の記録を書く。
 fn write_apply_record(
     mode: ApplyMode,
     public_rev: Option<&str>,
     generation: &str,
 ) -> std::io::Result<()> {
-    let applied_at = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
     let text = verified_apply_record_json(
         mode,
         public_rev.or(generation_rev().as_deref()),
         generation,
         &verify::current_profile_generation(),
         &readlink_f(&process_env::home().join(".local/state/home-manager/gcroots/current-home")),
-        applied_at,
+        now_secs(),
     )?;
     write_state_file("last-apply.json", &text)
 }
@@ -916,6 +1090,10 @@ fn print_help(r#ref: &str, wrapper_ref: &str) {
     println!("                  and main has moved on (run by the hms-follow timer; otherwise it");
     println!("                  just says why it is not following)");
     println!(
+        "  hms --session-start   (Claude SessionStart hook) say why --follow is not following"
+    );
+    println!("                  main, if it is stopped; prints nothing otherwise, takes no lock");
+    println!(
         "  hms --version   print the dotfiles commit of the generation that installed this hms"
     );
 }
@@ -1016,6 +1194,7 @@ pub fn run(args: &[String]) -> i32 {
                 println!("{}", version_line(revision));
                 return 0;
             }
+            "--session-start" => return session_start(),
             "--public-only" => public_only = true,
             "--follow" => follow_main = true,
             s if s.starts_with('-') => {
@@ -1094,7 +1273,8 @@ struct Prepared {
 /// `preflight` が switch を止めた理由(`--follow` の事前確認)。
 enum PreflightStop {
     /// 新しい世代のネイティブ権限設定が配備済みと違う、欠けている、または読めない。
-    PolicyChanged,
+    /// 持つのは、事前ビルドした新しい世代の store path(差分を見る材料)。
+    PolicyChanged(String),
     /// 新しい世代の事前ビルドが失敗した(終了コード)。
     BuildFailed(i32),
 }
@@ -1379,15 +1559,19 @@ fn apply(
     // 照合の後に置くのは、食い違ったとき profile は別の適用の世代を指しており、
     // その前に記録すると他人の世代をこの経路で作ったと書いてしまうため。
     // 記録できなくても適用は失敗にしない。
-    if let Err(e) = write_apply_record(
-        apply_mode(ref_given, public_only),
-        public_rev.as_deref(),
-        &verified.target,
-    ) {
-        eprintln!(
+    let mode = apply_mode(ref_given, public_only);
+    match write_apply_record(mode, public_rev.as_deref(), &verified.target) {
+        Ok(()) => {
+            // 引数なしの hms で main を当てたら、「追従していない」の記録は終わる。次の周期の
+            // `--follow` を待たず、いまのセッションの入口からも止まった表示を消す。
+            if mode == ApplyMode::Default {
+                clear_stopped();
+            }
+        }
+        Err(e) => eprintln!(
             "Warning: 適用の記録({})を書けませんでした: {e}",
             state_dir().join("last-apply.json").display()
-        );
+        ),
     }
 
     // Tailscale prefs の収束(ADR-471、下の check_herdr_staleness と同じ warn-only —
@@ -1513,12 +1697,30 @@ fn read_follow_state() -> FollowState {
         .unwrap_or_default()
 }
 
+/// 「追従していない」の記録だけを消す(他の欄は、次の `--follow` が整える)。
+fn clear_stopped() {
+    let mut state = read_follow_state();
+    if state.stopped.is_some() {
+        state.stopped = None;
+        write_follow_state(&state);
+    }
+}
+
 fn write_follow_state(state: &FollowState) {
     if let Err(e) = write_state_file("follow-state.json", &follow_state_json(state)) {
         eprintln!(
             "Warning: 自動追従の状態({})を書けませんでした: {e}",
             state_dir().join("follow-state.json").display()
         );
+    }
+}
+
+/// 「追従していない」を状態に書く。通知(トースト)が表示されたかによらず残す —
+/// セッションの入口は、トーストを見逃した人のためにある。
+fn record_stopped(state: &mut FollowState, stopped: Stopped) {
+    if state.stopped.as_ref() != Some(&stopped) {
+        state.stopped = Some(stopped);
+        write_follow_state(state);
     }
 }
 
@@ -1594,7 +1796,7 @@ fn policy_preflight(p: &Prepared) -> Result<(), PreflightStop> {
         let candidate = read(&candidate);
         let deployed = read(&deployed);
         if policy_changed(candidate.as_deref(), deployed.as_deref()) {
-            return Err(PreflightStop::PolicyChanged);
+            return Err(PreflightStop::PolicyChanged(package.to_string()));
         }
     }
     Ok(())
@@ -1656,16 +1858,26 @@ fn follow(wrapper_ref: &str) -> i32 {
         }
         FollowAction::Stop(reason) => {
             let notice = match reason {
-                StopReason::NoRecord => Notice::NoRecord { main_rev: main },
+                StopReason::NoRecord => Notice::NoRecord {
+                    main_rev: main.clone(),
+                },
                 StopReason::ForeignGeneration => Notice::ForeignGeneration {
-                    main_rev: main,
+                    main_rev: main.clone(),
                     generation,
                 },
                 StopReason::ExplicitGeneration => Notice::ExplicitGeneration {
-                    main_rev: main,
+                    main_rev: main.clone(),
                     generation,
                 },
             };
+            let stopped = Stopped::new(
+                state.stopped.as_ref(),
+                reason.into(),
+                &main,
+                None,
+                now_secs(),
+            );
+            record_stopped(&mut state, stopped);
             notify_once(&mut state, &notice);
             0
         }
@@ -1674,7 +1886,11 @@ fn follow(wrapper_ref: &str) -> i32 {
                 main_rev: main.clone(),
             };
             // 許可ポリシーの変更で止めた main は、通知済みの間は事前ビルドからやり直さない。
-            if state.notified.as_deref() == Some(policy_notice.key().as_str()) {
+            // ただし「追従していない」の記録がまだ無いとき(この記録を持たない旧版が通知した後)は、
+            // 差分の材料(候補の世代)を作るために、もう一度ビルドする。
+            if state.notified.as_deref() == Some(policy_notice.key().as_str())
+                && state.stopped.is_some()
+            {
                 println!(
                     "==> hms --follow: main {} は許可ポリシーの変更を含むので、止めたままです",
                     short_rev(&main)
@@ -1702,12 +1918,28 @@ fn follow(wrapper_ref: &str) -> i32 {
                 ApplyOutcome::Done(rc) | ApplyOutcome::Stopped(PreflightStop::BuildFailed(rc)) => {
                     rc
                 }
-                ApplyOutcome::Stopped(PreflightStop::PolicyChanged) => {
+                ApplyOutcome::Stopped(PreflightStop::PolicyChanged(candidate)) => {
+                    let stopped = Stopped::new(
+                        state.stopped.as_ref(),
+                        StoppedReason::Policy,
+                        &main,
+                        Some(candidate),
+                        now_secs(),
+                    );
+                    record_stopped(&mut state, stopped);
                     notify_once(&mut state, &policy_notice);
                     return 0;
                 }
             };
             state.failed_rev = Some(main.clone());
+            let stopped = Stopped::new(
+                state.stopped.as_ref(),
+                StoppedReason::Failed,
+                &main,
+                None,
+                now_secs(),
+            );
+            state.stopped = Some(stopped);
             write_follow_state(&state);
             notify_once(
                 &mut state,
@@ -1719,6 +1951,31 @@ fn follow(wrapper_ref: &str) -> i32 {
             0
         }
     }
+}
+
+/// `hms --session-start`: Claude のセッションの入口(SessionStart hook)。`--follow` が main に
+/// 追従していないあいだ、その理由と解き方を、セッションの追加文脈として出す。状態ファイルを
+/// 読むだけで、ロックも通信もしない。追従していれば何も出さない。hook は常に終了コード 0。
+fn session_start() -> i32 {
+    // hook の作法に合わせて標準入力を読み切る(中身は使わない)。
+    let _ = agent_session::input::read_stdin();
+    let state = read_follow_state();
+    let candidate_exists = state
+        .stopped
+        .as_ref()
+        .and_then(|s| s.candidate.as_deref())
+        .is_some_and(|c| Path::new(c).exists());
+    let deployed = process_env::Xdg::Config.resolve_lossy();
+    if let Some(text) = session_start_context(&state, now_secs(), candidate_exists, &deployed) {
+        print!(
+            "{}",
+            agent_session::Reply::context(text).render(
+                agent_session::Agent::Claude,
+                agent_session::HookEvent::SessionStart
+            )
+        );
+    }
+    0
 }
 
 /// `x="$(cmd)"` を `set -e` 下で実行する形: 失敗したらその終了コードで中断する。
@@ -2283,13 +2540,139 @@ mod tests {
         let s = FollowState {
             notified: Some("policy:abc".into()),
             failed_rev: Some("abc".into()),
+            stopped: Some(Stopped {
+                reason: StoppedReason::Policy,
+                main_rev: "abc".into(),
+                since: 1_790_000_000,
+                candidate: Some("/nix/store/cand".into()),
+            }),
         };
         assert_eq!(parse_follow_state(&follow_state_json(&s)), s);
+        // `stopped` を持たない旧い状態ファイルも読める。
+        assert_eq!(
+            parse_follow_state(r#"{"notified":"explicit:/g","failed_rev":null}"#),
+            FollowState {
+                notified: Some("explicit:/g".into()),
+                ..FollowState::default()
+            }
+        );
+        // 知らない理由の `stopped` は、止まっていないものとして読む(誤った案内を出さない)。
+        assert_eq!(
+            parse_follow_state(
+                r#"{"stopped":{"reason":"someday","main_rev":"a","since":1,"candidate":null}}"#
+            )
+            .stopped,
+            None
+        );
         assert_eq!(
             parse_follow_state(&follow_state_json(&FollowState::default())),
             FollowState::default()
         );
         assert_eq!(parse_follow_state("oops"), FollowState::default());
+    }
+
+    // Stopped / session_start_context: 止まっている間ずっと、セッションの入口で知らせる。
+
+    fn stopped(reason: StoppedReason, candidate: Option<&str>) -> FollowState {
+        FollowState {
+            stopped: Some(Stopped {
+                reason,
+                main_rev: MAIN_REV.into(),
+                since: 1_000,
+                candidate: candidate.map(str::to_string),
+            }),
+            ..FollowState::default()
+        }
+    }
+
+    #[test]
+    fn stopped_keeps_since_while_the_reason_stays_and_restarts_when_it_changes() {
+        let first = Stopped::new(None, StoppedReason::Explicit, "aaa", None, 100);
+        assert_eq!(first.since, 100);
+        // 同じ理由のまま main が進んでも、止まり始めた時刻は動かさない。
+        let again = Stopped::new(Some(&first), StoppedReason::Explicit, "bbb", None, 700);
+        assert_eq!((again.since, again.main_rev.as_str()), (100, "bbb"));
+        // 理由が変われば、そこから数え直す。
+        let changed = Stopped::new(Some(&again), StoppedReason::Policy, "bbb", None, 900);
+        assert_eq!(changed.since, 900);
+    }
+
+    #[test]
+    fn session_start_says_nothing_when_main_is_followed() {
+        assert_eq!(
+            session_start_context(&FollowState::default(), 5_000, false, Path::new("/cfg")),
+            None
+        );
+        // 通知済みの記憶や失敗の記憶だけでは、止まっているとは言わない。
+        let remembered = FollowState {
+            notified: Some("policy:abc".into()),
+            failed_rev: Some("abc".into()),
+            stopped: None,
+        };
+        assert_eq!(
+            session_start_context(&remembered, 5_000, false, Path::new("/cfg")),
+            None
+        );
+    }
+
+    #[test]
+    fn session_start_for_a_policy_stop_hands_over_the_diff_command_and_leaves_the_decision_to_the_user(
+    ) {
+        let state = stopped(StoppedReason::Policy, Some("/nix/store/cand-home-manager"));
+        let text =
+            session_start_context(&state, 1_000 + 3 * 3600, true, Path::new("/home/u/.config"))
+                .unwrap();
+        assert!(text.contains("約 3 時間前から止まっている"), "{text}");
+        assert!(text.contains("bbbbbbb"), "{text}");
+        assert!(!text.contains(MAIN_REV), "{text}");
+        for spec in NATIVE_SPECS {
+            assert!(text.contains(spec), "{spec}: {text}");
+        }
+        assert!(text.contains("/nix/store/cand-home-manager/home-files/.config/agent-native/"));
+        assert!(text.contains("/home/u/.config/agent-native/"));
+        assert!(text.contains("! hms"));
+        assert!(text.contains("エージェントが hms を実行しない"));
+    }
+
+    #[test]
+    fn session_start_for_a_policy_stop_whose_candidate_was_collected_does_not_invent_a_diff() {
+        let state = stopped(StoppedReason::Policy, Some("/nix/store/gone"));
+        let text = session_start_context(&state, 2_000, false, Path::new("/cfg")).unwrap();
+        assert!(!text.contains("diff -u"), "{text}");
+        assert!(text.contains("もう store にない"), "{text}");
+        let no_candidate = stopped(StoppedReason::Policy, None);
+        let text = session_start_context(&no_candidate, 2_000, true, Path::new("/cfg")).unwrap();
+        assert!(!text.contains("diff -u"), "{text}");
+    }
+
+    #[test]
+    fn session_start_names_the_way_out_for_each_other_reason() {
+        let ctx =
+            |r| session_start_context(&stopped(r, None), 2_000, false, Path::new("/cfg")).unwrap();
+        let explicit = ctx(StoppedReason::Explicit);
+        assert!(explicit.contains("検証用"), "{explicit}");
+        assert!(
+            explicit.contains("確かめずに hms を実行しない"),
+            "{explicit}"
+        );
+        assert!(ctx(StoppedReason::Foreign).contains("rollback"));
+        assert!(ctx(StoppedReason::NoRecord).contains("`! hms` を 1 回"));
+        let failed = ctx(StoppedReason::Failed);
+        assert!(
+            failed.contains("journalctl --user -u hms-follow"),
+            "{failed}"
+        );
+        // どれも、手で git pull は要らないことを添える。
+        assert!(failed.contains("git pull は要らない"));
+    }
+
+    #[test]
+    fn elapsed_text_rounds_to_the_unit_a_person_reads() {
+        assert_eq!(elapsed_text(100, 100), "たった今");
+        assert_eq!(elapsed_text(100, 50), "たった今"); // 時計が戻っても壊れない
+        assert_eq!(elapsed_text(0, 10 * 60), "約 10 分前から");
+        assert_eq!(elapsed_text(0, 5 * 3600), "約 5 時間前から");
+        assert_eq!(elapsed_text(0, 3 * 86_400), "約 3 日前から");
     }
 
     #[test]
