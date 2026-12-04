@@ -281,6 +281,13 @@ repo ライセンス(MIT 等)と異なる利用規約を持つ第三者素材(RE
    節側のみで行い、LICENSE ファイル自体はリポジトリのライセンス原文のみに
    保つ。
 
+**素材の取得の手順(いらすとや。2026-11-27 に、新リポジトリの README banner で、手作業が 3 つ出た)**: `scripts/irasutoya-search.sh` は候補の探索
+だけで、取得は別である。(a) 画像の取得・規約ページの取得は、sandbox の許可に `www.irasutoya.com` と `blogger.googleusercontent.com` が無いと 403 になる
+(`<sandbox_violations>` に `deny network-outbound`)ので、**最初から** `allowed_domains` にこの 2 つ(規約ページを読むなら、そのホストも)を入れて呼ぶ。
+(b) 画像は、`curl -fsSL -o <scratchpad のパス>/<名前>.png <s800 の URL>` で取り、`file` で PNG であることを確かめる。(c) 配置は、`docs/assets/` に置く:
+作業ツリーがセッションのプロジェクトの内側なら、そのまま `cp` できる。**セッションのプロジェクトの外の worktree**(別のリポジトリ)は、書き込み許可の外なので、
+`cp` だけを sandbox の外で、単体で呼ぶ。取得まで 1 本にする拡張(`--fetch`)は、同じ手作業が再発したら検討する(未実装、意図あり)。
+
 本規則は README banner に限らず、`docs/` 配下に置く第三者由来の図版・
 スクリーンショット一般に適用する。出典・調査範囲・却下した代替案は
 `docs/adr/0028-readme-banner-and-third-party-assets.md` を参照。

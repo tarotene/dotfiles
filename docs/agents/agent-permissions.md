@@ -239,6 +239,10 @@ docs のビルドでは intersphinx が `docs.python.org` を読む。同様の�
 紙の出力先 `~/.local/state/claude/desk/sheets` は、`home/modules/downloads.nix` の `systemd.user.tmpfiles.rules` に保持期間 14 日の掃除対象として追加した(ディレクトリは 0700)。
 宣言後の確認(`hms` 適用後の新しいセッションで確認画面が出ること、プリンタを設定した機体で `lp` が通ること)は未実施。
 
+**紙に出すときは、既定で両面(長辺とじ)にする**(#1714。2026-11-25、机上レビュー用のハンドアウト A4・13 ページを `lp -n 1 -o media=A4` の片面で出し、本人から「次から両面印刷を心がけて下さい」と言われた)。`lp` に `-o sides=two-sided-long-edge` を足す。片面にするのは、1 枚だけの紙と、本人が片面を指定したときだけとする。
+プリンタが両面指定を受け付けるかは機体ごとに異なるため、受け付けるかを `lpoptions -p <プリンタ> -l`(`sides` の行)の読み取りであらかじめ確認する。確認できないとき(プリンタが動いていない・未設定)は確認できなかった旨を記録し、片面に倒す前に本人へ確認する。
+この規則を機械的に検査する入口はない(検出のみ)。同じ片面の指摘が再発した場合は、`lp` の包みへの昇格を検討する(ADR-543 の昇格型)。
+
 **離席実行のコマンドと Calendar の書き込み(2026-11-19)**: 勤怠の同期を、本人が出発前に 1 回承認してから席を離れて動かす運用にする。離席中に許可の確認で止まると、その run は戻るまで進まない。
 止まる箇所は 2 か所あった。(1) `ts-browser`(画面付きの Chromium を起動し、Unix ソケットを作れず sandbox 内で起動できない。2026-10-30 に実測)・`wl`(`oauth2.googleapis.com` に届かない。2026-11-11 に実測)・`work-sync-plan.sh`(その 2 つと、スマートカードが必要な `sops` を呼ぶ)は、`excludedCommands` にないため外へ出すたびに許可判定を通る必要があった。(2) Calendar の `update_event`・`delete_event` は事前許可になかった(`create_event` は本線の `settings.local.json` にだけあった)。そこで `excludedCommands` に `uv run --project timesheet/tools ts-browser *`・`uv run --project worklog/tools wl *`・`./scripts/work-sync-plan.sh *` を、`claudePermissions.extraAllow` に Calendar の `create_event`・`update_event`・`delete_event` を追加した。
 **広がる範囲**: sandbox 外では全権限で動く。`uv run --project <dir>` はセッションのディレクトリの `<dir>` にあるコードをそのまま実行するため、別のリポジトリでも同じパスのコードがあれば同じ扱いになる。Calendar の書き込みもどのセッションでも確認なしになる。`google-chrome --headless=new *`・`hms *`・`lp *` とは違い、`askRules` には追加しない(確認を出すと離席実行の意味がない)。書き込みの歯止めは許可層ではなくツール自身にある(プレビューのダイジェストへの束縛・読み戻し・書き込みガード・`labor-core away decide`)。`respond_to_event`(`/leave` の辞退)と `ts-browser punch` の個別許可は追加しない。Codex には追加しない(`mcp_allow` は Codex も読むため使わない)。
