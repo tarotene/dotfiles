@@ -587,6 +587,19 @@ pub fn polish(
         }
     }
 
+    // 戻した文に、元より多く内部記号(`⟦P…⟧`)が残る応答は、書き込まず素通しにする(F62・F126)。照合は伏せ字つきの
+    // 文で行うので、戻したあとの漏れは、ここで初めて見える。
+    for (k, &i) in idxs.iter().enumerate() {
+        if let Ok(v) = &outputs[k] {
+            let restored = mask::unmask(&v.text, &masked[k].slots);
+            if mask::leaked(&blocks[i].text, &restored) {
+                outputs[k] = Err(Skip::permanent(
+                    "戻した文に内部記号(⟦P…⟧)が残りました".to_string(),
+                ));
+            }
+        }
+    }
+
     let mut paras = Vec::new();
     let mut entries = Vec::new();
     for (k, &i) in idxs.iter().enumerate() {
@@ -1442,6 +1455,73 @@ mod tests {
             assert!(d2 >= Duration::from_millis(4500) && d2 <= Duration::from_millis(7500));
         }
         assert_eq!(backoff(Duration::ZERO, 3), Duration::ZERO);
+    }
+
+    #[test]
+    fn a_quote_inside_a_code_span_is_restored_without_leaking_a_token() {
+        // F62・F126: 引用を先に伏せると、コード片の伏せ字が引用の伏せ字を含む。戻しが 1 回だと `⟦P0⟧` が出力に残った。
+        let text = "引用は `「することができる」` の形で書く手順です。\n";
+        let fake = Fake::responding(dessu_to_da);
+        let r = run(text, None, &fake);
+        assert_eq!(r.text, "引用は `「することができる」` の形で書く手順だ。\n");
+        assert!(!r.text.contains('⟦'), "{}", r.text);
+        assert!(matches!(r.paras[0].status, Status::Polished));
+    }
+
+    #[test]
+    fn fixed_terms_and_stage_refs_never_reach_the_model_and_come_back_unchanged() {
+        // F2・F51・F52・F63・F124: 辞書の語は、モデルに渡さないので、言い換えられない。「段落」の「段」は伏せない。
+        let text = "本命: 憧れ駆動 とは別に、感触で外した 候補を書く手順です。段1 の次の段2 でも戻せない: 理由を書く段落です。\n";
+        let fake = Fake::responding(dessu_to_da);
+        let r = run(text, None, &fake);
+        let sent = fake.calls()[0].user.clone();
+        for t in [
+            "本命:",
+            "憧れ駆動",
+            "感触で外した",
+            "戻せない:",
+            "段1",
+            "段2",
+        ] {
+            assert!(!sent.contains(t), "{t} を送っている: {sent}");
+        }
+        assert!(sent.contains("段落"), "「段落」は伏せない");
+        assert_eq!(
+            r.text,
+            "本命: 憧れ駆動 とは別に、感触で外した 候補を書く手順だ。段1 の次の段2 でも戻せない: 理由を書く段落だ。\n"
+        );
+    }
+
+    #[test]
+    fn a_repo_name_before_the_issue_number_is_masked_with_it() {
+        // F25: `dotfiles#1664` の `#1664` だけを伏せると、`dotfiles⟦P0⟧` の間に空白を入れられた。
+        let text = "詳しくは dotfiles#1664 と tarotene/dotfiles#12 を読む手順です。\n";
+        let fake = Fake::responding(dessu_to_da);
+        let r = run(text, None, &fake);
+        let sent = fake.calls()[0].user.clone();
+        assert!(!sent.contains("dotfiles"), "{sent}");
+        assert_eq!(
+            r.text,
+            "詳しくは dotfiles#1664 と tarotene/dotfiles#12 を読む手順だ。\n"
+        );
+    }
+
+    #[test]
+    fn a_batch_keeps_each_paragraphs_own_slots_when_every_paragraph_starts_at_p0() {
+        // F26: 段落ごとの番号は 0 から始まる。同じ束の別の段落の引用と入れ替わらない(各段落は自分の slots で戻す)。
+        let text = "一つ目は `alpha` と「甲」の手順です。\n\n二つ目は `beta` と「乙」の手順です。\n\n三つ目は `gamma` と「丙」の手順です。\n";
+        let fake = Fake::responding(dessu_to_da);
+        let c = Config {
+            chunk_paras: 8,
+            parallel: 1,
+            ..cfg()
+        };
+        let r = run_with(text, None, &c, &fake);
+        assert_eq!(
+            r.text,
+            "一つ目は `alpha` と「甲」の手順だ。\n\n二つ目は `beta` と「乙」の手順だ。\n\n三つ目は `gamma` と「丙」の手順だ。\n"
+        );
+        assert_eq!(fake.calls().len(), 1, "3 段落は 1 束で送る");
     }
 
     #[test]
