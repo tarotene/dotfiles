@@ -123,9 +123,12 @@ Claude Code 本体が、前景の `sleep N` のあとにコマンドを続ける
 `home/modules/claude.nix`)。鍵束・gpg-agent・nix daemon が必要なためである。`git switch`・`git branch` は、
 上流の設定を `.git/config` に書く(`git switch -c <branch> origin/<ref>`、`git branch -D`)が、sandbox の中では
 `.git/config.lock` の代役が見えて `could not lock config file … File exists` で途中で止まる(ブランチと作業ツリーは
-更新されるが、HEAD は元のブランチのまま。2026-11-11 に実測。並行セッションとの取り合いではなかった)ので外に出した。
-`.git/config` は、フックや別名を書けるので、sandbox の書き込み許可には入れない。除外コマンドについて、**呼び出し全体の
-コマンドが除外パターンに合わないと、全体が sandbox の中に残る**(Anthropic, "Sandboxing"、
+更新されるが、HEAD は元のブランチのまま。2026-11-11 に実測。並行セッションとの競合ではなかった)ため、外に出した。
+代役の実体は、`/dev/null` を読み取り専用で bind した文字デバイスであり、sandbox の外には存在しない(2026-12-04 に実測)。外で動く呼び出しでは起きないため、
+`could not lock config file` が出た場合は、その呼び出しが sandbox の中に残っている印である(`rm` で消す残骸ではない。`git push -u` なら、push は届いている。
+`docs/agents/agent-permissions.md`「`.git/config.lock` の代役」)。
+`.git/config` は、フックや別名を書けるため、sandbox の書き込み許可には入れない。除外コマンドについて、**呼び出し全体の
+コマンドが除外パターンに一致しないと、全体が sandbox の中に残る**(Anthropic, "Sandboxing"、
 <https://code.claude.com/docs/en/sandboxing>、取得 2026-10-27)。残ると `gh` は認証できず、署名は
 `No secret key` で失敗し、`nix` は `Read-only file system` になる。2026-10-28 に vega で、
 `gh auth status; echo "exit=$?"` が失敗し、`gh auth status` 単体が成功することを確かめた。
