@@ -220,7 +220,6 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [`agents/herdr-tab-bar-local.md`](agents/herdr-tab-bar-local.md) — herdr-tab-bar-local — タブバー右側にホストごとの 1 行を出すスロット
 - [`agents/hook-router.md`](agents/hook-router.md) — hook-router — ツール呼び出しの検査を、1 つの登録にまとめる
 - [`agents/human-task-scheduling.md`](agents/human-task-scheduling.md) — human-task-scheduling — 電話等ハンドオフ作業をカレンダーに反映する判断知識
-- [`agents/human-task-sync.md`](agents/human-task-sync.md) — 人手の作業に、同期的に付き合う進め方
 - [`agents/impeccable.md`](agents/impeccable.md) — impeccable — 画面デザインの手順と検出器を、版を固定して配布する第三者スキル
 - [`agents/inbox-adjudication.md`](agents/inbox-adjudication.md) — inbox-adjudication — 溜まった受信箱を、返信の裁定から処理する判断知識
 - [`agents/issue-create-guard.md`](agents/issue-create-guard.md) — issue-create-guard — `gh issue create` を、ボールのラベルと本文の先頭行を持たせて作らせる
