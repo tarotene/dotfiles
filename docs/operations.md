@@ -111,7 +111,10 @@ that generation was made in `~/.local/state/hms/last-apply.json`:
 `mode` is `default` for a bare `hms` (pushed main, through the wrapper on a
 wrapper host) and `explicit` whenever a ref was passed (`hms .`, `hms <path>`,
 `hms github:tarotene/dotfiles/<branch>`) or `--public-only` was given — those
-are verification generations, whether the ref is a local path or not. The
+are verification generations, whether the ref is a local path or not. A
+verification generation made from a local checkout (`hms .`, `hms <path>`) also
+carries `"source": "<absolute path of that checkout>"`; `hms --follow` reads it
+to notice that the verification is over (see the table below). The
 record is written as a whole file (temp file, then rename), a failed switch
 leaves the previous record alone, and an unwritable record only prints a
 warning. `hms --follow` (next section) reads the record to tell a generation
@@ -185,9 +188,19 @@ journal / log):
 |---|---|---|
 | 一度 hms を当ててください | no record for this generation (it predates the record) | run `hms` once |
 | 世代の不一致 | the generation is not the one `hms` recorded (a rollback, or a switch that bypassed `hms`) | run `hms` |
-| 検証用の世代 | the generation came from `hms .`, `hms <path>`, `hms <ref>` or `--public-only` | run `hms` when done verifying |
+| 検証用の世代 | the generation came from `hms .`, `hms <path>`, `hms <ref>` or `--public-only` | run `hms` when done verifying. A generation made from a local checkout (`hms .`, `hms <path>`) is released on its own once that checkout no longer exists (see below) |
 | 許可ポリシーの変更 | any native permission spec differs, is missing, or cannot be read | review the Claude, Codex and Antigravity native settings, then run `hms` manually (`docs/agents/agent-permissions.md`) |
 | 自動追従に失敗しました | the apply failed (exit code in the toast) | read the journal: `journalctl --user -u hms-follow` |
+
+**A verification generation from a local checkout ends when the checkout is gone.**
+`hms .` and `hms <path>` record the checkout's absolute path (`source`). Once that
+path no longer exists, `hms --follow` treats the verification as over and follows
+main, still through the permission-spec gate in item 3 above. Worktrees are removed
+after their PR is merged or closed, so this is a fact about the verification, not a
+guess from commit ancestry (which ADR-1068 rejects: under squash-merge the commits of
+a branch are never on main). A verification generation without a `source`
+(`hms github:…/<branch>`, `--public-only`, a record written before this field existed)
+is still held until a bare `hms`.
 
 **The toast is one-shot; the session start is not.** Whenever `hms --follow` leaves
 main unapplied it also writes `stopped` into
