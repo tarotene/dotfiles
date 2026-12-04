@@ -25,11 +25,13 @@
 pub mod decide;
 pub mod diff;
 pub mod figures;
+pub mod print_check;
 pub mod serve;
 pub mod summary;
 pub mod versions;
 
 use agent_session::outline::{h2_sections, top_level_items};
+use print_check::Variant;
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
@@ -675,8 +677,16 @@ const USAGE_BASE: &str = "使い方: plan-view [FILE|-] [--title T] [--no-open] 
   --no-open ブラウザを開かず HTML を作るだけ。
   --out     HTML の出力先。既定は ~/.claude/plan-views/ 配下。
 
+印刷の確認(紙の体裁は画面では見えない。ヘッドレス Chrome で PDF にして、ページの画像と一覧画像を出す):
+  --print-check      HTML を開かず、PDF・ページの画像・一覧画像(sheet.png)を --out-dir に出す。用紙が A4 でなければ終了コード 1。
+                     Chrome は sandbox の外で動かす(中では、ソケットを作れず落ちる)。
+  --css PATH         刷る CSS(省略時は環境の探索のとおり)。
+  --before-css PATH  旧の CSS。渡すと、旧・新の 2 通りで刷り、一覧画像に左右(旧 | 新)で並べる。
+  --out-dir DIR      出力先(既定: PLAN_VIEW_DIR の下の print-check)。
+
 環境変数: PLAN_VIEW_DIR PLAN_VIEW_PANDOC PLAN_VIEW_BROWSER PLAN_VIEW_CSS
           PLAN_VIEW_HIGHLIGHT PLAN_VIEW_WINDOW_SIZE PLAN_VIEW_RETENTION_DAYS PLAN_VIEW_D2
+          PLAN_VIEW_PDFINFO PLAN_VIEW_PDFTOPPM(--print-check が呼ぶ `pdfinfo`・`pdftoppm`)
 ";
 
 /// 使い方。無効化の行は、逃げ道の表(`agent_session::escape`)から作る。
@@ -719,11 +729,30 @@ pub fn run_cli(cfg: &Config, args: &[String]) -> i32 {
     let mut title = String::new();
     let mut out = String::new();
     let mut open = true;
+    let mut print_check = false;
+    let mut css = String::new();
+    let mut before_css = String::new();
+    let mut out_dir = String::new();
 
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
         match a {
+            "--print-check" => {
+                print_check = true;
+                i += 1;
+            }
+            "--css" | "--before-css" | "--out-dir" => {
+                if i + 1 >= args.len() {
+                    return die(&format!("{a} に値がありません"));
+                }
+                match a {
+                    "--css" => css = args[i + 1].clone(),
+                    "--before-css" => before_css = args[i + 1].clone(),
+                    _ => out_dir = args[i + 1].clone(),
+                }
+                i += 2;
+            }
             "--title" => {
                 if i + 1 >= args.len() {
                     return die("--title に値がありません");
@@ -771,6 +800,12 @@ pub fn run_cli(cfg: &Config, args: &[String]) -> i32 {
         }
     }
 
+    if !print_check && (!css.is_empty() || !before_css.is_empty() || !out_dir.is_empty()) {
+        return die("--css・--before-css・--out-dir は、--print-check のときだけ使えます");
+    }
+    if !before_css.is_empty() && css.is_empty() {
+        return die("--before-css には、比べる相手の --css が要ります");
+    }
     if !cfg.pandoc_available() {
         return die(&format!(
             "pandoc が見つかりません (PLAN_VIEW_PANDOC={})",
@@ -800,6 +835,41 @@ pub fn run_cli(cfg: &Config, args: &[String]) -> i32 {
     };
     if !src_path.is_file() {
         return die(&format!("ファイルがありません: {}", src_path.display()));
+    }
+
+    if print_check {
+        if src == "-" {
+            return die("--print-check は、ファイルを指定してください(標準入力は使えません)");
+        }
+        let dir = if out_dir.is_empty() {
+            cfg.view_dir.join("print-check")
+        } else {
+            PathBuf::from(&out_dir)
+        };
+        let new = Variant {
+            label: if before_css.is_empty() {
+                "print".into()
+            } else {
+                "after".into()
+            },
+            css: (!css.is_empty()).then(|| PathBuf::from(&css)),
+        };
+        let mut variants = Vec::new();
+        if !before_css.is_empty() {
+            variants.push(Variant {
+                label: "before".into(),
+                css: Some(PathBuf::from(&before_css)),
+            });
+        }
+        variants.push(new);
+        return match print_check::run(cfg, &src_path, &variants, &dir) {
+            Ok((printed, sheet)) => {
+                let (text, all_a4) = print_check::summarize(&printed, &sheet);
+                print!("{text}");
+                i32::from(!all_a4)
+            }
+            Err(e) => die(&e),
+        };
     }
 
     let out_path = if out.is_empty() {
