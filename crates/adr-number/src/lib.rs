@@ -316,7 +316,7 @@ fn doc_pairs(name_status_z: &str) -> Vec<(String, String)> {
     out
 }
 
-/// 改番で書き換わった文書に、`ja-polish` の「通した」記録を引き継ぐ(ADR-1387 D24)。起草中の ADR は `ADR-0000` の
+/// 改番で書き換わった文書に、`ja-polish` の「通した」記録を引き継ぐ(ADR-1387 D24)。起草中の ADR は全桁 0 の仮番号の
 /// 仮番号のまま `ja-polish` を通すので、PR の番号へ書き換わると、意味が同じでも段落のハッシュが変わり、Stop の関所が
 /// 通し直しを求めていた(F80・F90)。`ja-polish carry` が、数字だけが違う段落に限って記録を足す。`ja-polish` が
 /// なければ(有効にしていない機体)何もしない。
@@ -353,7 +353,7 @@ fn raw_name_status(project: &Path) -> Option<String> {
 }
 
 /// 改番で ADR の題・番号が変わると、`docs/README.md` の索引の生成区間(`docs-index`)も変わる。`--fix` は索引の
-/// `ADR-0000` の行の番号だけを書き換え、並び順は直さないので、そのまま push すると `docs-index` の鮮度検査が
+/// 仮番号の行の番号だけを書き換え、並び順は直さないので、そのまま push すると `docs-index` の鮮度検査が
 /// 落ちる(F73)。生成し直して stage する。索引を持たない(または生成区間のない)リポジトリでは何もしない。
 /// 書き換えたときだけ、`docs/README.md` を返す。
 fn refresh_docs_index(project: &Path) -> Option<String> {
@@ -402,12 +402,12 @@ mod tests {
 
     #[test]
     fn doc_pairs_reads_renames_and_modifications_of_documents_only() {
-        let z = "R100\0docs/adr/0000-x.md\0docs/adr/1729-x.md\0M\0docs/README.md\0M\0src/lib.rs\0A\0docs/new.md\0D\0docs/gone.md\0";
+        let z = "R100\0docs/adr/9999-x.md\0docs/adr/1729-x.md\0M\0docs/README.md\0M\0src/lib.rs\0A\0docs/new.md\0D\0docs/gone.md\0";
         assert_eq!(
             doc_pairs(z),
             vec![
                 (
-                    "docs/adr/0000-x.md".to_string(),
+                    "docs/adr/9999-x.md".to_string(),
                     "docs/adr/1729-x.md".to_string()
                 ),
                 ("docs/README.md".to_string(), "docs/README.md".to_string()),

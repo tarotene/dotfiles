@@ -707,7 +707,7 @@ fn carry_gives_a_renumbered_paragraph_the_record_of_the_original() {
     git(&["config", "user.email", "t@example.com"]);
     git(&["config", "user.name", "t"]);
     git(&["config", "commit.gpgsign", "false"]);
-    let old = "ADR-0000 を参照して直す。\n\nこの段落は語も変わります。\n";
+    let old = "ADR-9999 を参照して直す。\n\nこの段落は語も変わります。\n";
     std::fs::write(repo.join("0000-x.md"), old).unwrap();
     git(&["add", "."]);
     git(&["commit", "-q", "-m", "base"]);
@@ -723,7 +723,7 @@ fn carry_gives_a_renumbered_paragraph_the_record_of_the_original() {
         &records_path,
         &[
             ja_polish::records::Entry::polished(
-                ja_polish::blocks::hash("ADR-0000 を参照して直す。"),
+                ja_polish::blocks::hash("ADR-9999 を参照して直す。"),
                 "m",
             ),
             ja_polish::records::Entry::polished(

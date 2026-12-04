@@ -1,6 +1,6 @@
 //! 改番で数字だけが変わった段落に、元の段落の「通した」記録を引き継ぐ(ADR-1387 D24)。
 //!
-//! 起草中の ADR は、`ADR-0000` の仮番号で書いて `ja-polish` を通し、PR を作ったあとの `adr-number-check --fix` が
+//! 起草中の ADR は、全桁 0 の仮番号で書いて `ja-polish` を通し、PR を作ったあとの `adr-number-check --fix` が
 //! PR の番号へ書き換える。記録は段落の本文のハッシュで引くので、意味が同じでも「通していない段落」に戻り、関所が
 //! 通し直しを求めた(F80・F90)。ここでは、**数字だけが違う**段落の組を探し、新しい本文の記録を足す。
 //!
@@ -68,11 +68,11 @@ mod tests {
     #[test]
     fn a_paragraph_that_only_changed_its_number_inherits_the_record() {
         let old =
-            "# ADR-0000 — 題\n\n本文は ADR-0000 を参照して直すことができる。\n\n別の段落です。\n";
+            "# ADR-9999 — 題\n\n本文は ADR-9999 を参照して直すことができる。\n\n別の段落です。\n";
         let new =
             "# ADR-1729 — 題\n\n本文は ADR-1729 を参照して直すことができる。\n\n別の段落です。\n";
         let k = known(&[
-            "本文は ADR-0000 を参照して直すことができる。",
+            "本文は ADR-9999 を参照して直すことができる。",
             "別の段落です。",
         ]);
         let got = carried_entries(old, new, &k);
@@ -87,18 +87,18 @@ mod tests {
     #[test]
     fn a_changed_word_is_not_carried() {
         // 数字のほかに語が変わった段落は、通していない段落のまま(書き直しの記録は、本文の語を保証しない)。
-        let old = "ADR-0000 を直すことができる。\n";
+        let old = "ADR-9999 を直すことができる。\n";
         let new = "ADR-1729 を直せる。\n";
-        assert!(carried_entries(old, new, &known(&["ADR-0000 を直すことができる。"])).is_empty());
+        assert!(carried_entries(old, new, &known(&["ADR-9999 を直すことができる。"])).is_empty());
     }
 
     #[test]
     fn an_unrecorded_old_paragraph_and_an_already_recorded_new_one_are_not_carried() {
-        let old = "ADR-0000 を参照する段落です。\n";
+        let old = "ADR-9999 を参照する段落です。\n";
         let new = "ADR-1729 を参照する段落です。\n";
         assert!(carried_entries(old, new, &HashSet::new()).is_empty());
         let k = known(&[
-            "ADR-0000 を参照する段落です。",
+            "ADR-9999 を参照する段落です。",
             "ADR-1729 を参照する段落です。",
         ]);
         assert!(carried_entries(old, new, &k).is_empty());
@@ -106,21 +106,21 @@ mod tests {
 
     #[test]
     fn a_different_paragraph_count_carries_nothing() {
-        let old = "ADR-0000 を参照する段落です。\n";
+        let old = "ADR-9999 を参照する段落です。\n";
         let new = "ADR-1729 を参照する段落です。\n\n足した段落です。\n";
-        assert!(carried_entries(old, new, &known(&["ADR-0000 を参照する段落です。"])).is_empty());
+        assert!(carried_entries(old, new, &known(&["ADR-9999 を参照する段落です。"])).is_empty());
     }
 
     #[test]
     fn list_items_inherit_per_item_and_per_whole_list() {
-        let old = "- ADR-0000 の項目です。\n- 別の項目です。\n";
+        let old = "- ADR-9999 の項目です。\n- 別の項目です。\n";
         let new = "- ADR-1729 の項目です。\n- 別の項目です。\n";
         // 項目ごとの記録
-        let got = carried_entries(old, new, &known(&["- ADR-0000 の項目です。"]));
+        let got = carried_entries(old, new, &known(&["- ADR-9999 の項目です。"]));
         assert_eq!(got.len(), 1);
         assert_eq!(got[0].sha, blocks::hash("- ADR-1729 の項目です。"));
         // 箇条書き全体の記録
-        let whole = known(&["- ADR-0000 の項目です。\n- 別の項目です。"]);
+        let whole = known(&["- ADR-9999 の項目です。\n- 別の項目です。"]);
         let got = carried_entries(old, new, &whole);
         assert_eq!(got.len(), 1);
         assert_eq!(

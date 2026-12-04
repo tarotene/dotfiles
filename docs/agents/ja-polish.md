@@ -320,8 +320,8 @@ ja-polish: skip
 
 ## 改番で数字だけが変わった段落は、記録を引き継ぐ(`ja-polish carry`)
 
-起草中の ADR は、`ADR-0000` の仮番号のまま `ja-polish` を通し、PR 作成後に `adr-number-check --fix` が PR 番号へ
-書き換える(`docs/agents/adr-numbering.md`)。記録は段落本文のハッシュで引くため、意味が同じでも「通していない段落」に戻り、
+起草中の ADR は、全桁 0 の仮番号のまま `ja-polish` を通し、PR 作成後に `adr-number-check --fix` が PR 番号へ
+書き換える(`docs/agents/adr-numbering.md`)。記録は段落本文のハッシュで引くため、意味が同じでも 「通していない段落」 に戻り、
 Stop の関所が通し直しを求めていた(F80・F90。通し直すと文も変わった)。`adr-number` の PostToolUse hook が、改番後に書き換わった
 文書ごとに `ja-polish carry --from HEAD:<旧パス> <新パス>` を呼び出す。`ja-polish` がない機体では何もしない。
 
