@@ -241,6 +241,8 @@ Codex 側は、書き込み先が `workspace`・`temp` の 2 つの記号だけ�
 `~/.local/share/uv/tools` を `allowWrite` に追加する案は採らない(`~/.local/bin` から参照される実行ファイルを sandbox 内から置き換えられてしまう)。
 `GIT_EDITOR=true` は宣言しない: Claude Code が Bash の環境にすでに入れており(sandbox 内は `env` で、外の `git rebase --continue` は hook で確認)、前置は不要だった。`uv tool install` は `env` を効かせたセッションでは `~/.cache/uv/tools` に置かれ、`~/.local/bin` の参照先が sandbox から書ける場所になるため、そのセッションでは使わず `uvx` を使う。
 
+**commit の Author を Claude にする(2026-12-04)**: `claude.nix` が `dotfiles.claudePermissions.env` に `GIT_AUTHOR_NAME=Claude`・`GIT_AUTHOR_EMAIL=noreply@anthropic.com` を宣言する。git は `GIT_AUTHOR_*` を config の `user.*` より優先し、`GIT_COMMITTER_*` は置かないので Committer と署名は本人のまま。`env` は Claude Code が起動する全サブプロセスに入るため、セッション内の `!` 付きの `git commit` も Author が Claude になり、セッションの外の端末は変わらない。GitHub で squash した main のコミットの Author は、このリポジトリの設定(`squash_merge_commit_message=BLANK`)では本人で、`Co-authored-by: Claude` の行だけが残っている(2026-12-04 実測)。
+
 宣言の仕組み・キーは [claude-permissions](../claude/claude-permissions.md#sandbox自動モード秘密パスも宣言する2026-10-27) に書く。
 
 ## 旧共有管理を撤去する

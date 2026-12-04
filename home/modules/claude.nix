@@ -463,6 +463,18 @@ in
     # `worklog`, ...) keep their state here. Inside the sandbox this was read-only, so they
     # failed with `Read-only file system` (measured on vega 2026-10-28, #1164).
     dotfiles.claudePermissions.allowWrite = [ "~/.local/state/claude" ];
+    # A commit Claude Code makes has Claude as its Author and the owner as its Committer. git
+    # prefers GIT_AUTHOR_* over `user.name`/`user.email`, and falls back to the config for the
+    # committer (and the signing key) when GIT_COMMITTER_* is unset, so only the author pair is
+    # declared. The `env` of settings.json reaches every subprocess Claude Code starts, so a
+    # terminal outside Claude Code is unchanged (Anthropic, "Settings reference", `env`, retrieved
+    # 2026-12-04). The e-mail is the one of the `Co-Authored-By` trailer Claude Code appends; the
+    # trailer stays, because it carries the model name and survives the squash merge into main.
+    # docs/agents/agent-permissions.md.
+    dotfiles.claudePermissions.env = {
+      GIT_AUTHOR_NAME = "Claude";
+      GIT_AUTHOR_EMAIL = "noreply@anthropic.com";
+    };
     # Native Claude sandbox dependencies remain available for restored settings.
     home.packages = sandboxDeps;
     xdg.configFile."agent-native/claude-permissions.json".text = builtins.toJSON permissionsSpec;
