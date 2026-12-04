@@ -54,7 +54,7 @@ pub enum Problem {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Fence {
     Outside,
-    /// ``` の行(開き・閉じ)。
+    /// コードのフェンス(バッククォート 3 つ)の行(開き・閉じ)。
     Marker,
     Inside,
 }

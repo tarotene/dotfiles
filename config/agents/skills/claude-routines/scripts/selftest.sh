@@ -83,7 +83,7 @@ live_file="$TMPDIR_T/live.json"
 printf '%s' "$live_in_sync" > "$live_file"
 
 check "2 classify in-sync" "in-sync" \
-  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_file" --live "$live_file" | head -1)"
+  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_file" --live "$live_file" | sed -n 1p)"
 
 # --- 3) declared-ahead: 宣言(md)だけ更新し、live は古いまま -------------
 
@@ -104,12 +104,12 @@ live_drift_file="$TMPDIR_T/live-drift.json"
 printf '%s' "$live_drifted" > "$live_drift_file"
 
 check "4 classify live-drift" "live-drift" \
-  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_file" --live "$live_drift_file" | head -1)"
+  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_file" --live "$live_drift_file" | sed -n 1p)"
 
 # --- 5) conflict: 宣言(md v2)と live の本文、両方が注記から乖離 --------
 
 check "5 classify conflict" "conflict" \
-  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_changed_file" --live "$live_drift_file" | head -1)"
+  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_changed_file" --live "$live_drift_file" | sed -n 1p)"
 
 # --- 6) suspended: suspension_reason が非空 -----------------------------
 
@@ -118,7 +118,7 @@ live_suspended_file="$TMPDIR_T/live-suspended.json"
 printf '%s' "$live_suspended" > "$live_suspended_file"
 
 check "6 classify suspended" "suspended" \
-  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_file" --live "$live_suspended_file" | head -1)"
+  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_file" --live "$live_suspended_file" | sed -n 1p)"
 
 # --- 7) refuse: routine-spec 注記がない ---------------------------------
 
@@ -127,7 +127,7 @@ live_no_annotation_file="$TMPDIR_T/live-no-annotation.json"
 printf '%s' "$live_no_annotation" > "$live_no_annotation_file"
 
 check "7 classify refuse(注記なし)" "refuse" \
-  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_file" --live "$live_no_annotation_file" 2> /dev/null | head -1)"
+  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_file" --live "$live_no_annotation_file" 2> /dev/null | sed -n 1p)"
 
 # --- 8) refuse: live.name が宣言の名前空間キーと不一致 -------------------
 
@@ -136,7 +136,7 @@ live_name_mismatch_file="$TMPDIR_T/live-name-mismatch.json"
 printf '%s' "$live_name_mismatch" > "$live_name_mismatch_file"
 
 check "8 classify refuse(name不一致)" "refuse" \
-  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_file" --live "$live_name_mismatch_file" 2> /dev/null | head -1)"
+  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_file" --live "$live_name_mismatch_file" 2> /dev/null | sed -n 1p)"
 
 # --- 9) new: 宣言に id がない -------------------------------------------
 
@@ -147,7 +147,7 @@ null_file="$TMPDIR_T/null.json"
 printf 'null' > "$null_file"
 
 check "9 classify new" "new" \
-  "$(bash "$PLAN" classify --declaration "$decl_no_id_file" --md "$md_file" --live "$null_file" | head -1)"
+  "$(bash "$PLAN" classify --declaration "$decl_no_id_file" --md "$md_file" --live "$null_file" | sed -n 1p)"
 
 # --- 10) build-body は cron_utc がない宣言を拒否する(D11) --------------
 
@@ -207,16 +207,16 @@ jq -n --argjson body "$body_auto" \
   '{id:"trig_TEST0001", name:$body.name, cron_expression:$body.cron_expression,
     enabled:$body.enabled, job_config:$body.job_config, suspension_reason:"", ended_reason:""}' > "$live_auto_file"
 check "12e live が宣言と同じ auto_mode_* を持てば in-sync" "in-sync" \
-  "$(bash "$PLAN" classify --declaration "$decl_auto_file" --md "$md_file" --live "$live_auto_file" | head -1)"
+  "$(bash "$PLAN" classify --declaration "$decl_auto_file" --md "$md_file" --live "$live_auto_file" | sed -n 1p)"
 check "12f 宣言が auto_mode_* を追加し、live が古いままなら declared-ahead" "declared-ahead" \
-  "$(bash "$PLAN" classify --declaration "$decl_auto_file" --md "$md_file" --live "$live_file" | head -1)"
+  "$(bash "$PLAN" classify --declaration "$decl_auto_file" --md "$md_file" --live "$live_file" | sed -n 1p)"
 
 # --- 13) get の生応答 {"trigger": {...}} を渡せる / refuse の理由を stderr に出す(#982) ---
 
 live_wrapped_file="$TMPDIR_T/live-wrapped.json"
 jq -n --argjson t "$live_in_sync" '{trigger: $t}' > "$live_wrapped_file"
 check "13a get の生応答({trigger:…})でも in-sync" "in-sync" \
-  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_file" --live "$live_wrapped_file" | head -1)"
+  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_file" --live "$live_wrapped_file" | sed -n 1p)"
 
 refuse_reason() { # $@ = classify の引数。refuse の stderr(理由)だけを返す
   { bash "$PLAN" classify "$@" > /dev/null; } 2>&1 || true
@@ -246,7 +246,7 @@ printf 'not json' > "$live_garbage_file"
 check_contains "13f refuse の理由(JSON でない)" "JSON のオブジェクトではありません" \
   "$(refuse_reason --declaration "$decl_file" --md "$md_file" --live "$live_garbage_file")"
 check "13g refuse の分類名は stdout に出る" "refuse" \
-  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_file" --live "$live_garbage_file" 2> /dev/null | head -1)"
+  "$(bash "$PLAN" classify --declaration "$decl_file" --md "$md_file" --live "$live_garbage_file" 2> /dev/null | sed -n 1p)"
 
 # --- 結果 -----------------------------------------------------------------
 

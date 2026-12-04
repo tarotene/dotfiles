@@ -74,10 +74,13 @@ runs:
 
     # lib ターゲットがない workspace(bin のみ)では `cargo test --doc` が
     # "no library targets found" で失敗するため、lib の有無で分岐する。
+    # `cargo doc` と同じ `RUSTDOCFLAGS`(`-D warnings`)を渡す。渡さないと、doctest の警告(`invalid_codeblock_attributes`
+    # など)が、緑のまま毎回出る(#1783。doc コメントの ``` の行が、コードブロックの開きと読まれた)。
     - name: cargo test --doc
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
+        RUSTDOCFLAGS: ${{ steps.toolchain.outputs.flags }}
         CARGO: ${{ steps.toolchain.outputs.cargo }}
       run: |
         set -euo pipefail

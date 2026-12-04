@@ -13,6 +13,11 @@
 # fix-PR channel, so the two mechanisms stop racing each other on the same
 # advisory.
 #
+# The ball labels (ball:me / ball:them / ball:agent, ADR-667) are created here too, with
+# `gh label create --force` (idempotent). The issue-create guard refuses a new Issue unless
+# it carries exactly one of them, and a new repository has none, so the first Issue cost a
+# round trip to create the labels first (a wrap-up finding of 2026-11-28).
+#
 # Deployed into every *-repo-governance skill directory by
 # home/modules/agents.nix (ADR-0032-style single-source, multi-mount).
 set -euo pipefail
@@ -88,10 +93,18 @@ STUB
   check_not_contains "5 vulnerability-alerts skipped" "vulnerability-alerts" "$(cat "$log")"
   check_not_contains "6 automated-security-fixes skipped" "automated-security-fixes" "$(cat "$log")"
 
+  echo "ball ラベル:"
+  : > "$log"
+  bash "$SELF" --owner o --repo r > /dev/null 2>&1 || true
+  check_contains "8 ball:me を作る" "label create ball:me -R o/r --color 0e8a16" "$(cat "$log")"
+  check_contains "9 ball:agent を作る" "label create ball:agent -R o/r --color 1d76db" "$(cat "$log")"
+  check_contains "10 ball:them を作る" "label create ball:them -R o/r --color fbca04" "$(cat "$log")"
+  check_contains "11 --force で、再実行しても落ちない" "--force" "$(cat "$log")"
+
   echo "--dry-run:"
   : > "$log"
   bash "$SELF" --owner o --repo r --dry-run > /dev/null 2>&1 || true
-  check_empty "7 no gh api calls at all" "$(cat "$log")"
+  check_empty "7 no gh calls at all(label create も呼ばない)" "$(cat "$log")"
 
   rm -rf "$tmp"
 
@@ -174,3 +187,20 @@ if [[ "$ENABLE_DEPENDABOT" == "true" ]]; then
     echo "  ✓  Dependabot vulnerability-fix PRs disabled (Renovate vulnerabilityAlerts is the single fix-PR channel, ADR-568)"
   fi
 fi
+
+# ADR-667: the ball labels the issue-create guard requires on every new Issue. `--force` updates
+# an existing label's color/description instead of failing, so a re-run is harmless.
+BALL_LABELS=(
+  "ball:me|0e8a16|ボールが自分にある(台帳。ADR-667)"
+  "ball:agent|1d76db|ボールがエージェントにある(台帳。ADR-667)"
+  "ball:them|fbca04|ボールが相手にある。next: の日付が過ぎると自分に戻る(台帳。ADR-667)"
+)
+for entry in "${BALL_LABELS[@]}"; do
+  IFS='|' read -r name color desc <<< "$entry"
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "  DRY-RUN: would create label $name"
+  else
+    gh label create "$name" -R "$OWNER/$REPO" --color "$color" --description "$desc" --force > /dev/null
+    echo "  ✓  Label $name ensured"
+  fi
+done
