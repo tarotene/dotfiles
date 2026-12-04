@@ -23,12 +23,14 @@
 //! `ja-polish` が失敗して素通しにした段落は、記録に `skipped` で残るので、この関所は通す
 //! (止めない設計。後から知らせる経路は gate イベント)。
 //!
+//! `git commit` では、commit される(staged の)日本語の文書も、Stop の関所と同じ判定で見る(`staged_docs_reason`、F79)。
+//!
 //! `gh issue edit` / `gh pr edit` の本文は、git の外なので基点がなく、既存の長い本文に 1 行追加するだけでも
 //! 全段落の通過を求めていた。そこで、未通過の段落があるときだけ `gh <issue|pr> view --json body` で
 //! いまの本文を引き、そこにある段落は通過済みとして数えない(文書ファイルの基点と同じ型、ADR-1387 D5)。
 //! 引けないとき(認証・ネットワーク・番号の省略)は、基点なしの従来の判定のままにする。
 
-use crate::{config, polish, records};
+use crate::{baseline, config, polish, records, snapshot, stop};
 use agent_session::hook::ToolCall;
 use agent_session::{Agent, Outcome};
 use command_inspection::command::{first_deny, gh_command_at};
@@ -37,6 +39,7 @@ use github_command::gh::{has_heredoc, read_body_file, ApiBody, BodyFlags};
 use process_control::output_with_timeout;
 use serde_json::Value;
 use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
@@ -225,15 +228,57 @@ fn edit_target(tokens: &[String]) -> Option<EditTarget> {
 /// いまの本文を `gh <noun> view` で引く。引けなければ `None`(認証・ネットワーク・時間切れを区別しない)。
 /// CRLF は LF にそろえる(段落の記録は LF で数えている)。
 fn fetch_current_body(t: &EditTarget) -> Option<String> {
+    fetch_body_within(t, FETCH_TIMEOUT)
+}
+
+fn fetch_body_within(t: &EditTarget, timeout: Duration) -> Option<String> {
     let mut cmd = Command::new("gh");
     cmd.args([t.noun, "view", &t.target, "--json", "body", "--jq", ".body"]);
     if let Some(r) = &t.repo {
         cmd.args(["-R", r]);
     }
-    let (status, out) = output_with_timeout(&mut cmd, FETCH_TIMEOUT, None)?;
+    let (status, out) = output_with_timeout(&mut cmd, timeout, None)?;
     status
         .success()
         .then(|| String::from_utf8_lossy(&out).replace("\r\n", "\n"))
+}
+
+/// `ja-polish --issue|--pr` が基点にする、いまの本文を引く。`spec` は `owner/repo#N`・`#N`・`N`・URL。
+/// 関所と同じ取り方(`gh <noun> view --json body`)で、CLI は時間の余裕がある(ルータの持ち時間に縛られない)ので
+/// 上限を長くする。引けないときは、理由を返す(黙って基点なしにしない: 本人が基点を求めている)。
+pub fn fetch_body(noun: &'static str, spec: &str) -> Result<String, String> {
+    let (repo, target) = parse_target(spec)?;
+    fetch_body_within(
+        &EditTarget {
+            noun,
+            target,
+            repo,
+        },
+        Duration::from_secs(30),
+    )
+    .ok_or_else(|| {
+        format!("`gh {noun} view {spec}` で本文を取得できません(認証・ネットワーク・番号を確かめてください)")
+    })
+}
+
+/// `owner/repo#N` → (`owner/repo`, `N`)、`#N`・`N` → (なし, `N`)、URL はそのまま `gh` に渡す。
+fn parse_target(spec: &str) -> Result<(Option<String>, String), String> {
+    let spec = spec.trim();
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    if spec.starts_with("https://") || spec.starts_with("http://") {
+        return Ok((None, spec.to_string()));
+    }
+    if let Some((repo, n)) = spec.rsplit_once('#') {
+        if digits(n) {
+            return Ok(((!repo.is_empty()).then(|| repo.to_string()), n.to_string()));
+        }
+    }
+    if digits(spec) {
+        return Ok((None, spec.to_string()));
+    }
+    Err(format!(
+        "対象の形が読めません: {spec}(`owner/repo#N`・`#N`・`N`・URL のどれか)"
+    ))
 }
 
 /// 本文に、通していない日本語の段落があれば、拒否の理由。`baseline` は、すでにある本文(編集の前)。`message` は、
@@ -261,9 +306,15 @@ fn judge(
     } else {
         ("", "ja-polish <そのファイル>")
     };
+    // 既存の Issue・PR の本文を直すときは、いまの本文を基点にすると、触っていない項目を書き直さずに済む(F64・F65・F76)。
+    let existing = if what.contains("GitHub") {
+        "既存の Issue・PR の本文を直すときは、`ja-polish --issue <owner/repo#N> <そのファイル>`(PR は `--pr`)で、いまの本文を基点にすると、触っていない項目を書き直さずに済みます。"
+    } else {
+        ""
+    };
     Some(format!(
         "[ja-polish] {what}に、{basis}書き直しを通していない日本語の段落が {n} 個あります(最初の段落: 「{head}」)。\
-本文を scratchpad のファイルに書き、`{command}` で書き直してから、直したファイルの内容を使ってください。\
+本文を scratchpad のファイルに書き、`{command}` で書き直してから、直したファイルの内容を使ってください。{existing}\
 `ja-polish` は単体で呼びます(`<`・`>` のリダイレクトや `$(…)` を追加すると sandbox の中に残ってキーに届きません)。\
 出力の差分を読み、意味がずれていたら、直したファイルを手で直さず、下書きを直して通し直します(記録は段落の中身で照合します)。\
 `ja-polish` が通せなかった段落は素通しとして記録されるので、この検査は通ります。\
@@ -386,6 +437,69 @@ fn mcp_draft(tool: &str, input: &Value) -> Option<(&'static str, String, bool)> 
     None
 }
 
+/// 1 回に見る staged の文書の数の上限(Stop の関所と同じ。ルータの持ち時間に収める)。
+const MAX_STAGED_DOCS: usize = 40;
+
+/// `git commit` を含むコマンドで、commit される(staged の)日本語の文書に、通していない段落があれば、拒否の理由。
+/// 文書は index の内容で判定し、基点・記録・見ない場所([`stop::excluded`])は Stop の関所と同じ。`-a` で後から
+/// 加わる変更は見ない(その分は Stop の関所が見る)。git が使えない・リポジトリの外では `None`(判定不能を拒否にしない)。
+pub fn staged_docs_reason(cmd: &str, cwd: &Path, known: &HashSet<String>) -> Option<String> {
+    first_deny(cmd, is_target_at, |r| {
+        (r.kind == Kind::GitCommit).then(String::new)
+    })?;
+    let git = |args: &[&str]| -> Option<Vec<u8>> {
+        let mut c = Command::new("git");
+        c.arg("-C").arg(cwd).args(args);
+        let (status, out) = output_with_timeout(&mut c, FETCH_TIMEOUT, None)?;
+        status.success().then_some(out)
+    };
+    let top = PathBuf::from(
+        String::from_utf8_lossy(&git(&["rev-parse", "--show-toplevel"])?)
+            .trim()
+            .to_string(),
+    );
+    let names = git(&["diff", "--cached", "--name-only", "-z", "--diff-filter=AMR"])?;
+    let mut found: Vec<(String, usize, String)> = Vec::new();
+    for name in String::from_utf8_lossy(&names)
+        .split('\0')
+        .filter(|n| !n.is_empty())
+        .take(MAX_STAGED_DOCS)
+    {
+        let abs = top.join(name);
+        if !snapshot::is_doc(&abs) || stop::excluded(&abs) {
+            continue;
+        }
+        let spec = format!(":{name}");
+        let Some(blob) = git(&["show", &spec]) else {
+            continue;
+        };
+        let text = String::from_utf8_lossy(&blob).replace("\r\n", "\n");
+        let base = baseline::baseline_for(&abs);
+        let pending = polish::pending(&text, base.as_deref(), known);
+        if let Some(first) = pending.first() {
+            found.push((
+                name.to_string(),
+                pending.len(),
+                first.text.chars().take(40).collect(),
+            ));
+        }
+    }
+    if found.is_empty() {
+        return None;
+    }
+    let mut msg = String::from(
+        "[ja-polish] commit する日本語の文書に、書き直しを通していない段落があります(push のあとで気づくと、積んだ PR の下の段へ戻って commit を足し、上の段を rebase して force push し直すことになります):\n",
+    );
+    for (name, n, head) in &found {
+        msg.push_str(&format!("- {name} ({n} 段落。最初: 「{head}」)\n"));
+    }
+    msg.push_str(
+        "`ja-polish <ファイル>` で書き直し(出力の差分を読む)、`git add` し直してから commit してください。`ja-polish` は単体で呼びます。\
+いま通さない文書は、先頭の front matter に `ja-polish: skip` を宣言できます(書き直してはいけない文書だけ)。設計: docs/agents/ja-polish.md",
+    );
+    Some(msg)
+}
+
 /// MCP ツールの呼び出しを判定する。メール・Slack の下書きは、メッセージの基準で通した段落(`known_message`)だけを
 /// 通過とみなす。文書の基準で通した段落(`known`)は、例文どおりの言い回しを保つ指示を受けていないので通さない。
 pub fn decide_mcp(
@@ -427,7 +541,17 @@ pub fn hook(agent: Agent, raw: &str) -> Option<Outcome> {
         .unwrap_or_default();
 
     let reason = if let Some(cmd) = call.bash_command() {
-        decide_bash(&cmd, &known)
+        decide_bash(&cmd, &known).or_else(|| {
+            // `git commit` では、commit される文書(staged)も同じ判定で見る。push してから通していない段落に気づくと、
+            // 積んだ PR の下の段へ戻って commit を足し、上の段を rebase して force push し直すことになる(F79)。
+            let cwd = call
+                .raw
+                .get("cwd")
+                .and_then(Value::as_str)
+                .map(PathBuf::from)
+                .or_else(|| std::env::current_dir().ok())?;
+            staged_docs_reason(&cmd, &cwd, &known)
+        })
     } else if call.tool.starts_with("mcp__") {
         let key = match agent {
             Agent::Copilot => "toolArgs",
@@ -482,6 +606,52 @@ mod tests {
         let f = write(&dir, "b.md", &format!("{JP} `cargo test` を実行した。\n"));
         let cmd = format!("gh pr create --title t --body-file {f}");
         assert!(decide_bash(&cmd, &HashSet::new()).is_some());
+    }
+
+    fn git_in(dir: &std::path::Path, args: &[&str]) {
+        let st = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_SYSTEM", "/dev/null")
+            .status()
+            .unwrap();
+        assert!(st.success(), "git {args:?}");
+    }
+
+    #[test]
+    fn git_commit_also_judges_the_staged_documents() {
+        // F79: commit する文書に未通過の段落があれば、commit の前に止める(push のあとで気づくと、積んだ PR の下の段へ戻る)。
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path().canonicalize().unwrap();
+        git_in(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join("doc.md"), format!("{JP}\n")).unwrap();
+        std::fs::create_dir_all(repo.join("tests/cmd/c.in")).unwrap();
+        std::fs::write(repo.join("tests/cmd/c.in/plan.md"), format!("{JP}\n")).unwrap();
+        std::fs::write(repo.join("code.rs"), "// 日本語のコメントです。\n").unwrap();
+        git_in(
+            &repo,
+            &["add", "doc.md", "tests/cmd/c.in/plan.md", "code.rs"],
+        );
+
+        let commit = "git commit -m fix";
+        let reason = staged_docs_reason(commit, &repo, &HashSet::new()).expect("deny");
+        assert!(reason.contains("doc.md (1 段落"), "{reason}");
+        assert!(
+            !reason.contains("plan.md"),
+            "見ない場所は数えない: {reason}"
+        );
+        assert!(
+            !reason.contains("code.rs"),
+            "文書の拡張子だけ見る: {reason}"
+        );
+        // 記録があれば通る。commit でないコマンドでは見ない。
+        assert!(staged_docs_reason(commit, &repo, &known(&[JP])).is_none());
+        assert!(staged_docs_reason("git status", &repo, &HashSet::new()).is_none());
+        // git のリポジトリでない場所では、判定不能を拒否にしない。
+        let outside = tempfile::tempdir().unwrap();
+        assert!(staged_docs_reason(commit, outside.path(), &HashSet::new()).is_none());
     }
 
     #[test]

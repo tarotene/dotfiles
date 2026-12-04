@@ -53,6 +53,10 @@ fn pending_indexes(
             .map(|x| blocks::hash(&x.text))
             .collect()
     });
+    // 基点つきで項目に分けた文書でも、項目を含む段落全体(基点なしで通した形)が記録にあれば、その項目は通している。
+    // 基点なしの書き直しは箇条書き全体のハッシュを記録し、基点つきの関所は項目ごとに引くので、そのままでは食い違い、
+    // 通した箇条書きを、関所がもう一度求めた(F97)。
+    let covered = items_of_recorded_lists(blocks, baseline.is_some(), records);
     blocks
         .iter()
         .enumerate()
@@ -61,11 +65,30 @@ fn pending_indexes(
         .filter(|(_, b)| is_japanese(&b.text))
         .filter(|(_, b)| {
             !is_recorded(b, records)
+                && !covered.contains(&blocks::hash(&b.text))
                 && !base
                     .as_ref()
                     .is_some_and(|s| s.contains(&blocks::hash(&b.text)))
         })
         .map(|(i, _)| i)
+        .collect()
+}
+
+/// 項目ごとに分けた文書(基点あり)で、項目を束ねた段落全体が記録にあるものの、項目のハッシュの集合。
+/// 基点なしは項目に分けていないので、空。
+fn items_of_recorded_lists(
+    blocks: &[Block],
+    split_into_items: bool,
+    records: &HashSet<String>,
+) -> HashSet<String> {
+    if !split_into_items {
+        return HashSet::new();
+    }
+    blocks::split(&blocks::join(blocks))
+        .into_iter()
+        .filter(|whole| !whole.verbatim && records.contains(&blocks::hash(&whole.text)))
+        .flat_map(|whole| blocks::split_items(vec![whole]))
+        .map(|item| blocks::hash(&item.text))
         .collect()
 }
 
@@ -1455,6 +1478,30 @@ mod tests {
             assert!(d2 >= Duration::from_millis(4500) && d2 <= Duration::from_millis(7500));
         }
         assert_eq!(backoff(Duration::ZERO, 3), Duration::ZERO);
+    }
+
+    #[test]
+    fn a_list_recorded_as_a_whole_passes_a_baseline_judgement_item_by_item() {
+        // F97: 基点なしの書き直しは箇条書き全体のハッシュを記録する。基点つきの関所は項目ごとに引くので、
+        // そのままでは食い違い、通した箇条書きをもう一度求めた。
+        let list = "- 一つ目の項目です。\n- 二つ目の項目です。\n- 新しく足した三つ目の項目です。";
+        let text = format!("{list}\n");
+        let base = "- 一つ目の項目です。\n- 二つ目の項目です。\n";
+        assert_eq!(
+            pending(&text, Some(base), &HashSet::new()).len(),
+            1,
+            "基点つきでは、足した項目だけが未通過"
+        );
+        let mut rec = HashSet::new();
+        rec.insert(blocks::hash(list));
+        assert!(
+            pending(&text, Some(base), &rec).is_empty(),
+            "箇条書き全体を通した記録があれば、項目ごとに見ても通っている"
+        );
+        // 別の箇条書きの記録では通らない。
+        let mut other = HashSet::new();
+        other.insert(blocks::hash("- 全く別の箇条書きです。\n- 二つ目です。"));
+        assert_eq!(pending(&text, Some(base), &other).len(), 1);
     }
 
     #[test]

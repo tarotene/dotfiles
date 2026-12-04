@@ -4,6 +4,7 @@
 //! 設計と手順: docs/agents/ja-polish.md。
 //!
 //! - `blocks`: 文書を段落に分け、日本語かどうかとハッシュを出す
+//! - `carry`: 改番で数字だけが変わった段落に、元の段落の「通した」記録を引き継ぐ(`ja-polish carry`)
 //! - `mask`: コード・URL・参照・見出しなどを伏せ字にし、戻りを照合する
 //! - `llm`: `llm` コマンドの呼び出しと、指示文・依頼文・応答の読み取り
 //! - `textlint`: Gemini の前後に挟む、textlint の自動修正(定型の冗長表現)
@@ -21,6 +22,7 @@ pub mod app;
 pub mod baseline;
 pub mod bench;
 pub mod blocks;
+pub mod carry;
 pub mod config;
 pub mod gate;
 pub mod llm;

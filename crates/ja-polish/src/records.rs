@@ -41,6 +41,10 @@ pub struct Entry {
     /// 直近 7 日の 89%)。古い記録・素通しの記録にはない(`None`)ので、率は印のある記録だけで数える。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub changed: Option<bool>,
+    /// 書き直したのでなく、別の段落(改番だけで数字が変わる前の本文)の記録から引き継いだ記録か
+    /// ([`crate::carry`])。質の率(予備のモデルが答えた割合・変更なしの割合)には数えない。古い記録にはないので `false`。
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub carried: bool,
 }
 
 fn is_false(b: &bool) -> bool {
@@ -59,7 +63,16 @@ impl Entry {
             message: false,
             daily_limit: false,
             changed: None,
+            carried: false,
         }
+    }
+
+    /// 改番だけで数字が変わった段落に、元の段落の記録を引き継ぐ([`Entry::carried`])。書き直しではないので、
+    /// モデルの名前は `carried`、`changed` の印も付けない(質の率に数えない)。
+    pub fn carried(sha: String) -> Self {
+        let mut e = Entry::polished(sha, "carried");
+        e.carried = true;
+        e
     }
 
     /// 書き直しで本文が変わったか([`Entry::changed`])を記録する。
@@ -79,6 +92,7 @@ impl Entry {
             message: false,
             daily_limit: false,
             changed: None,
+            carried: false,
         }
     }
 
@@ -255,7 +269,7 @@ pub fn quality_rate(path: &Path, now_unix: u64, window_secs: u64, primary: &str)
     for e in text
         .lines()
         .filter_map(|l| serde_json::from_str::<Entry>(l).ok())
-        .filter(|e| e.ts_unix >= since && e.state == "polished")
+        .filter(|e| e.ts_unix >= since && e.state == "polished" && !e.carried)
     {
         rate.polished += 1;
         if e.model != primary {
@@ -361,7 +375,31 @@ mod tests {
             message: false,
             daily_limit: false,
             changed: None,
+            carried: false,
         }
+    }
+
+    #[test]
+    fn carried_entries_count_as_polished_for_the_gate_but_not_in_the_quality_rates() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("r.jsonl");
+        let t = now();
+        append(
+            &path,
+            &[
+                Entry::polished("a".into(), "main").with_changed(true),
+                Entry::carried("b".into()),
+            ],
+        )
+        .unwrap();
+        // 関所は、引き継いだ段落も通したとみなす。
+        assert!(load(&path).contains("b") && load_polished(&path).contains("b"));
+        // 率には数えない(モデル名が主と違っても、予備のモデルが答えた割合に入らない)。
+        let r = quality_rate(&path, t + 10, 3600, "main");
+        assert_eq!((r.polished, r.fallback, r.marked), (1, 0, 1), "{r:?}");
+        // 印は、引き継ぎの記録にだけ付き、ふつうの記録の形は変わらない。
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(text.matches("\"carried\":true").count(), 1, "{text}");
     }
 
     #[test]

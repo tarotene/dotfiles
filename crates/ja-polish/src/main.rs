@@ -8,6 +8,10 @@
 //!                                               `--model` は、この 1 回だけモデルを替える(環境変数
 //!                                               `JA_POLISH_MODEL` より優先。環境変数の前置が sandbox-compound-guard に
 //!                                               拒否されるときの代わり)
+//!   ja-polish --issue|--pr SPEC [--check] FILE…  いまの Issue・PR の本文を基点にする(`gh issue edit` で本文を直す前に、
+//!                                               触っていない項目を書き直さないため。SPEC は `owner/repo#N`・`#N`・`N`・URL)
+//!   ja-polish carry --from REV:PATH FILE        改番で数字だけが変わった段落に、REV:PATH の段落の記録を引き継ぐ
+//!                                               (`adr-number` の hook が呼ぶ。ADR-1387 D24)
 //!   ja-polish --check [--no-baseline] FILE…|-   未通過の日本語の段落を一覧する(あれば終了コード 1)
 //!   ja-polish --message …                       メール・メッセージの下書き用。文体規約に例文集を追加した基準で書き直す
 //!                                               (--check も、メッセージの基準で通した段落だけを通過とみなす)
@@ -34,6 +38,8 @@ const USAGE: &str = "使い方:
   ja-polish --stdin [--dry-run]
   ja-polish [--dry-run] [--no-baseline] [--trace DIR] [--model NAME] FILE…
   ja-polish --check [--no-baseline] FILE…|-
+  ja-polish --issue|--pr SPEC [--check] FILE…   (いまの Issue・PR の本文を基点にする。SPEC は owner/repo#N・#N・N・URL)
+  ja-polish carry --from REV:PATH FILE   (改番で数字だけが変わった段落に、REV:PATH の記録を引き継ぐ)
   ja-polish --message …   (メール・メッセージの下書き。例文集つきの基準。上のどの形にも付けられる)
   ja-polish stop-gate   (Stop hook。標準入力の JSON を読む)
   ja-polish bench LIST [--variants model[@level],…]   (固定の見本で測る。書き換えない)";
@@ -44,6 +50,8 @@ struct Opts {
     check: bool,
     dry_run: bool,
     no_baseline: bool,
+    /// `--issue <対象>`・`--pr <対象>`: いまの本文を `gh` で引いて、基点にする(`noun`, `spec`)。
+    remote: Option<(&'static str, String)>,
     /// `--trace <dir>`: 依頼と応答を、この置き場に 1 依頼 1 ファイルで書く(`llm::TRACE_ENV` と同じ)。
     trace: Option<String>,
     /// `--model <名前>`: この 1 回だけ使うモデル(環境変数 `JA_POLISH_MODEL` より優先)。
@@ -61,6 +69,24 @@ fn parse(args: &[String]) -> Result<Opts, String> {
             "--check" => o.check = true,
             "--dry-run" => o.dry_run = true,
             "--no-baseline" => o.no_baseline = true,
+            "--issue" | "--pr" => {
+                let noun = if a == "--issue" { "issue" } else { "pr" };
+                match it.next() {
+                    Some(v) if !v.trim().is_empty() && !v.starts_with("--") => {
+                        if o.remote.is_some() {
+                            return Err(
+                                "--issue と --pr は、どちらか 1 つだけ指定できます".to_string()
+                            );
+                        }
+                        o.remote = Some((noun, v.clone()));
+                    }
+                    _ => {
+                        return Err(format!(
+                            "{a} には、対象(owner/repo#N・#N・N・URL)を渡してください"
+                        ))
+                    }
+                }
+            }
             "--trace" => match it.next() {
                 Some(d) if !d.is_empty() && !d.starts_with("--") => o.trace = Some(d.clone()),
                 _ => return Err("--trace には、記録を書く置き場を渡してください".to_string()),
@@ -89,6 +115,9 @@ fn parse(args: &[String]) -> Result<Opts, String> {
     if !o.stdin && o.inputs.is_empty() {
         return Err("ファイルか --stdin を指定してください".to_string());
     }
+    if o.remote.is_some() && (o.stdin || o.no_baseline) {
+        return Err("--issue・--pr は、--stdin・--no-baseline と一緒に使えません".to_string());
+    }
     Ok(o)
 }
 
@@ -112,6 +141,9 @@ fn main() -> ExitCode {
     }
     if args.first().map(String::as_str) == Some("bench") {
         return bench_command(&args[1..]);
+    }
+    if args.first().map(String::as_str) == Some("carry") {
+        return carry_command(&args[1..]);
     }
     let opts = match parse(&args) {
         Ok(o) => o,
@@ -174,6 +206,14 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
+    let remote = match fetch_remote_baseline(&opts) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("ja-polish: {e}");
+            return ExitCode::from(1);
+        }
+    };
+
     let mut failed = false;
     for input in &opts.inputs {
         let path = PathBuf::from(input);
@@ -185,7 +225,9 @@ fn main() -> ExitCode {
                 continue;
             }
         };
-        let base = if opts.no_baseline {
+        let base = if remote.is_some() {
+            remote.clone()
+        } else if opts.no_baseline {
             None
         } else {
             baseline::baseline_for(&path)
@@ -217,6 +259,72 @@ fn main() -> ExitCode {
     } else {
         ExitCode::SUCCESS
     }
+}
+
+/// `--issue`・`--pr` で指定された、いまの本文(基点)。指定がなければ `None`。
+fn fetch_remote_baseline(opts: &Opts) -> Result<Option<String>, String> {
+    match &opts.remote {
+        Some((noun, spec)) => ja_polish::gate::fetch_body(noun, spec).map(Some),
+        None => Ok(None),
+    }
+}
+
+/// `carry --from REV:PATH FILE`: 改番で数字だけが変わった段落に、REV:PATH の本文の記録を引き継ぐ(ADR-1387 D24)。
+/// 数字だけの違いの組に限る。引き継いだ件数を出す。ja-polish を有効にしていない機体(設定なし)では何もしない。
+fn carry_command(args: &[String]) -> ExitCode {
+    let (mut from, mut file) = (None, None);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--from" => from = it.next().cloned(),
+            s if s.starts_with("--") => {
+                eprintln!("ja-polish carry: 未知の引数です: {s}\n{USAGE}");
+                return ExitCode::from(2);
+            }
+            s if file.is_none() => file = Some(s.to_string()),
+            _ => {
+                eprintln!("ja-polish carry: ファイルは 1 つだけ指定してください\n{USAGE}");
+                return ExitCode::from(2);
+            }
+        }
+    }
+    let (Some(from), Some(file)) = (from, file) else {
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    };
+    if config::load().is_none() {
+        return ExitCode::SUCCESS;
+    }
+    let Some(path) = records::records_path() else {
+        return ExitCode::SUCCESS;
+    };
+    let old = match git_show(&from) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("ja-polish carry: {from} を読めません: {e}");
+            return ExitCode::from(1);
+        }
+    };
+    let new = match std::fs::read_to_string(&file) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("ja-polish carry: {file} を読めません: {e}");
+            return ExitCode::from(1);
+        }
+    };
+    let known = records::load_polished(&path);
+    let entries = ja_polish::carry::carried_entries(&old, &new, &known);
+    if !entries.is_empty() {
+        if let Err(e) = records::append(&path, &entries) {
+            eprintln!("ja-polish carry: 記録を書けません({}): {e}", path.display());
+            return ExitCode::from(1);
+        }
+    }
+    println!(
+        "ja-polish carry: {file}: 記録を引き継いだ段落 {}",
+        entries.len()
+    );
+    ExitCode::SUCCESS
 }
 
 /// `bench` の引数: 一覧のファイルと、`--variants`(カンマ区切りの `model` か `model@level`)。
@@ -372,6 +480,13 @@ fn check(env: &Env, opts: &Opts) -> ExitCode {
             records::load
         })
         .unwrap_or_default();
+    let remote = match fetch_remote_baseline(opts) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("ja-polish: {e}");
+            return ExitCode::from(1);
+        }
+    };
     let mut any = false;
     for input in &opts.inputs {
         let (text, base) = if input == "-" {
@@ -386,7 +501,9 @@ fn check(env: &Env, opts: &Opts) -> ExitCode {
             let path = PathBuf::from(input);
             match std::fs::read_to_string(&path) {
                 Ok(t) => {
-                    let base = if opts.no_baseline {
+                    let base = if remote.is_some() {
+                        remote.clone()
+                    } else if opts.no_baseline {
                         None
                     } else {
                         baseline::baseline_for(&path)

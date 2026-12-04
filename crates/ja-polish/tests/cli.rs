@@ -34,10 +34,26 @@ impl Sandbox {
         std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
 
+    /// 偽の `gh`: `gh <issue|pr> view …` に、`body` を標準出力で返す(引数は `gh.args` に残す)。
+    fn fake_gh(&self, body: &str) {
+        let script = format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > $0.args\nprintf '%s' '{body}'\n");
+        let p = self.path("gh");
+        std::fs::write(&p, script).unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
     fn cmd(&self) -> Command {
         let mut c = Command::new(env!("CARGO_BIN_EXE_ja-polish"));
         c.env_clear()
-            .env("PATH", std::env::var("PATH").unwrap_or_default())
+            // この一時ディレクトリを PATH の先頭に置く(`fake_gh` を置いたときだけ、偽の `gh` が使われる)。
+            .env(
+                "PATH",
+                format!(
+                    "{}:{}",
+                    self.dir.path().display(),
+                    std::env::var("PATH").unwrap_or_default()
+                ),
+            )
             .env("HOME", self.dir.path())
             // `env_clear` は TMPDIR も消す。textlint の一時ディレクトリが /tmp(sandbox では読み取り専用)に
             // 向かわないよう、作業用のディレクトリを指す。
@@ -605,5 +621,135 @@ fn missing_phrasebank_refuses_to_send_in_message_mode() {
 fn bad_usage_exits_2() {
     let sb = Sandbox::new();
     let o = sb.cmd().output().unwrap();
+    assert_eq!(o.status.code(), Some(2));
+}
+
+#[test]
+fn issue_baseline_keeps_the_items_already_in_the_body_untouched() {
+    // F64・F65・F76: 既存の Issue の本文に項目を足すとき、いまの本文を基点にすると、足した項目だけが対象になる
+    // (基点なしでは、箇条書き全体が 1 段落で、触っていない項目まで書き直して用語を変えた)。
+    let sb = Sandbox::new();
+    sb.fake_llm("<para n=\"1\">- 新しい項目を直す。</para>", false);
+    sb.fake_gh("- 一つ目の項目で、直すことができる。\n- 二つ目の項目です。\n");
+    let file = sb.path("body.md");
+    std::fs::write(
+        &file,
+        "- 一つ目の項目で、直すことができる。\n- 二つ目の項目です。\n- 新しい項目を直すことができる。\n",
+    )
+    .unwrap();
+
+    let (out, err, code) = text(
+        &sb.cmd()
+            .args(["--issue", "o/r#12"])
+            .arg(&file)
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(out.contains("書き直し 1 / 変更なし 0 / 素通し 0"), "{out}");
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "- 一つ目の項目で、直すことができる。\n- 二つ目の項目です。\n- 新しい項目を直す。\n",
+        "既存の項目は、そのまま残る"
+    );
+    let args = std::fs::read_to_string(sb.path("gh.args")).unwrap();
+    assert_eq!(
+        args.lines().collect::<Vec<_>>(),
+        ["issue", "view", "12", "--json", "body", "--jq", ".body", "-R", "o/r"]
+    );
+}
+
+#[test]
+fn issue_baseline_reports_when_the_body_cannot_be_fetched() {
+    // 本人が基点を求めたのに、黙って基点なしにしない(全項目を書き直すことになる)。
+    let sb = Sandbox::new();
+    sb.fake_llm(GOOD, false);
+    let file = sb.path("body.md");
+    std::fs::write(&file, SRC).unwrap();
+    std::fs::write(sb.path("gh"), "#!/bin/sh\nexit 1\n").unwrap();
+    std::fs::set_permissions(sb.path("gh"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (out, err, code) = text(&sb.cmd().args(["--pr", "#3"]).arg(&file).output().unwrap());
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(err.contains("本文を取得できません"), "{err}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), SRC, "書き換えない");
+    // 組み合わせの誤り・対象の形の誤りは、使い方の誤り(2)。
+    for args in [
+        vec!["--issue", "x", "--pr", "1"],
+        vec!["--issue", "1", "--no-baseline"],
+        vec!["--issue"],
+    ] {
+        let o = sb.cmd().args(&args).arg(&file).output().unwrap();
+        assert_eq!(o.status.code(), Some(2), "{args:?}");
+    }
+}
+
+#[test]
+fn carry_gives_a_renumbered_paragraph_the_record_of_the_original() {
+    // F80・F90: 改番で数字だけが変わった段落は、元の段落の記録を引き継ぐ。語が変わった段落は引き継がない。
+    let sb = Sandbox::new();
+    sb.fake_llm(GOOD, false);
+    std::fs::create_dir_all(sb.path("config/dotfiles")).unwrap();
+    std::fs::write(sb.path("config/dotfiles/ja-polish.toml"), "model = \"m\"\n").unwrap();
+    let repo = sb.path("repo");
+    std::fs::create_dir(&repo).unwrap();
+    let git = |args: &[&str]| {
+        let st = Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(args)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_SYSTEM", "/dev/null")
+            .status()
+            .unwrap();
+        assert!(st.success(), "git {args:?}");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["config", "user.email", "t@example.com"]);
+    git(&["config", "user.name", "t"]);
+    git(&["config", "commit.gpgsign", "false"]);
+    let old = "ADR-9999 を参照して直す。\n\nこの段落は語も変わります。\n";
+    std::fs::write(repo.join("0000-x.md"), old).unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "base"]);
+    // 改番のあと: 1 つ目は数字だけ、2 つ目は語も変わった。
+    std::fs::write(
+        repo.join("1729-x.md"),
+        "ADR-1729 を参照して直す。\n\nこの段落は語を変えました。\n",
+    )
+    .unwrap();
+    // 元の 2 段落を、書き直しの記録に載せる(`ja-polish` を通したのと同じ)。
+    let records_path = sb.path("state/claude/ja-polish/records.jsonl");
+    ja_polish::records::append(
+        &records_path,
+        &[
+            ja_polish::records::Entry::polished(
+                ja_polish::blocks::hash("ADR-9999 を参照して直す。"),
+                "m",
+            ),
+            ja_polish::records::Entry::polished(
+                ja_polish::blocks::hash("この段落は語も変わります。"),
+                "m",
+            ),
+        ],
+    )
+    .unwrap();
+    let before = sb.records().lines().count();
+    let (out, err, code) = text(
+        &sb.cmd()
+            .current_dir(&repo)
+            .args(["carry", "--from", "HEAD:0000-x.md", "1729-x.md"])
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(out.contains("引き継いだ段落 1"), "{out}");
+    let records = sb.records();
+    assert_eq!(records.lines().count(), before + 1, "{records}");
+    assert!(
+        records.lines().last().unwrap().contains("\"carried\":true"),
+        "{records}"
+    );
+    // 何もしない形: 設定のない機体、使い方の誤り。
+    let o = sb.cmd().args(["carry", "--from"]).output().unwrap();
     assert_eq!(o.status.code(), Some(2));
 }
