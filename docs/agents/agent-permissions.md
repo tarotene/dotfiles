@@ -199,19 +199,25 @@ git は worktree の cwd で `-C` なしに呼ぶ。`git -C *` のような広�
 | `nix build nixpkgs#hello --no-link`(`nix build *` を追加した後) | **成功** | 除外が効く |
 | `cargo --version`・`$TMPDIR` への書き込み | 成功 | sandbox 内で確認なしに通る |
 
-### `.git/config.lock` の代役(F8・F16・F60・F123)
+### `.git/config.lock` の代役と、外に残る空のファイル(F8・F16・F60・F123)
 
-sandbox 内で `.git/config` を読み取り専用に維持するため、実際のチェックアウトの `.git/config.lock` の位置に、**`/dev/null` を読み取り専用で bind mount した文字デバイス**が配置される
-(2026-12-04、vega で実測。sandbox 内: `stat` は `character special file`・サイズ 0、`/proc/self/mountinfo` に `/null … ro` の行。sandbox 外: ファイルが存在しない)。
-git が `.git/config` を書き込む際(`git push -u` の上流設定、`git switch -c <branch> origin/<ref>`、`git branch -D`)は、`config.lock` を作成しようとしてこの代役に衝突し、
-`could not lock config file …/.git/config: File exists` で停止する。**空の残骸ファイルではなく sandbox が配置した代役であるため、`rm` による削除対象ではない**(sandbox 外にはそもそも存在しない)。
+sandbox は、`.git/config` を読み取り専用に保つため、本物のチェックアウトの `.git/config.lock` の位置に `/dev/null` を読み取り専用で bind mount する
+(bwrap の `--ro-bind /dev/null …/.git/config.lock`。実行中の sandbox プロセスの引数から確認。2026-12-05)。
 
-- `git push -u` の場合、push 自体は到達する。失敗するのは上流設定の書き込みのみであり、ブランチ名や push の結果には影響しない。
-- この失敗は、**その呼び出しが sandbox 内に留まっている印**である。`git push *`・`git switch *`・`git branch *` は除外コマンド(外部で実行)であるため、
-  外部で動作していれば発生しない(2026-12-04、vega: `git push -u origin <branch>` を単体で 6 回呼び出し、すべて成功して上流が設定された)。発生するのは除外パターンに一致しない形式の場合である
-  (`;`・`&&`・リダイレクトでの連結、`git -C`、別リポジトリの worktree の cwd。いずれも後述の「照合規則」および `docs/agents/sandbox-compound-guard.md`)。
-- 対処法: 単体かつ worktree の cwd で呼び直す。上流のみが未設定の場合は、`git push -u` を外部でもう一度呼び出す(`push.autoSetupRemote=true` であるため `git push` でも設定される)。
-- 外部から見える理由(sandbox 外の `git` が同一の代役を参照する場合)は検証されていない。上記の実測結果は、外部には存在しないことのみを示している。
+- **sandbox の中**(2026-12-04、vega で実測): `stat` は `character special file`・サイズ 0、`/proc/self/mountinfo` に `/null … ro` の行がある。git が `.git/config` を書き込むとき
+  (`git push -u` の上流設定、`git switch -c <branch> origin/<ref>`、`git branch -D`)、`config.lock` を作成しようとしてこの代役に当たり、
+  `could not lock config file …/.git/config: File exists` で停止する。`git push -u` なら、push 自体は成功している(失敗するのは上流設定の書き込みのみ)。
+- **sandbox の外**: bind mount の置き場として、**本物の空ファイル**(0 バイト・読み取り専用 `-r--r--r--`)がホストの `.git/config.lock` の位置に作成される。
+  通常は sandbox のコマンド終了時に削除される(2026-12-05: 削除後、sandbox 内で `true` を 1 回実行すると外には残らなかった)。**ただし、外にも空ファイルが残っていることがあり、その間は外で動作する git(`git push *`・`git switch *` など)の `.git/config` への書き込みも `File exists` で失敗する。**
+  観測: 2026-12-05 01:28 に作成された空ファイルが 1 分以上残り、外で実行した `git push -u` が失敗した(push は成功し、上流設定のみ書き込めなかった)。そのとき、別のセッションの
+  `bwrap` のプロセスが動いていた(`.git` は全 worktree で共有される)。そのファイルを消したあとは、別の `bwrap` が動いたままでも再生成されなかった。
+  残る理由は**特定していない**。考えられるのは、(a) 別のセッションの長い sandbox コマンドの実行中の置き場、(b) 異常終了による後始末の漏れ(未検証)である。
+  (b) なら、これが本物のチェックアウトにおける「空の `.git/config.lock` が残る」(F60)の正体である。
+- 区別と対処手順: 失敗した場合は**外で**(`dangerouslyDisableSandbox`)`ls -la .git/config.lock` を確認する。ファイルがなければ、その呼び出しが sandbox 内に残っていたことを意味する
+  (`;`・`&&`・リダイレクトでの連結、`git -C`、別リポジトリの worktree の cwd。いずれも後述の「照合規則」と `docs/agents/sandbox-compound-guard.md`)。単体かつ worktree の cwd で再実行する。
+  空の通常ファイルが存在する場合は、`pgrep -x git`(外で)で git プロセスがないことを確認した上で、そのファイルを削除する(空・0 バイトで git プロセスがなければ残骸である。
+  再び現れたら、もう一度削除して直ちに再実行する)。push 済みで上流のみ未設定であれば、
+  `git branch --set-upstream-to=origin/<branch> <branch>` で足りる(`push.autoSetupRemote=true` なので、次の `git push` でも設定される)。
 
 自動モードの分類器は実測の全呼び出しを許可した(sandbox を外した再実行はしていないため、「Safety Bypass」の問題は除外コマンドで外実行になるこの構成では起きなかった、という範囲で確かめられた)。
 署名が必要な書き換え系の `git rebase *`・`git merge *`・`git cherry-pick *`・`git revert *`・`git tag *` も除外に追加した(`git rebase` は上の表で実測した失敗。残りは同じ理由からの推定で、`hms` 後に確認する)。
