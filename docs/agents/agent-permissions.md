@@ -165,12 +165,14 @@ systemd の user unit のような headless 起動の PATH には `~/.nix-profil
 つないだ文字列、読み取り専用)を生成する。headless で `claude` を起動する unit は、これを `Environment=PATH=…` に連結する。
 unit の実値は private wrapper に置く(ADR-0034)。
 
-`excludedCommands` の既定は、sandbox 内では鍵束の D-Bus・gpg-agent・nix daemon のソケットに届かない
-コマンド(`gh`・`git commit`・`git push`・`git add`・`git fetch`・`git pull`・`nix build`・`nix eval`・`nix flake`・`nix fmt`)である。sandbox 外で動くため、
-狭い allow と分類器を通る。内部で `gh` を呼ぶ自前ツール `pr-checks-wait` も同じ理由で追加した(sandbox 内でバックグラウンド起動すると
-`PR の base ブランチを取得できません` で exit 2 になった。2026-10-28。適用後の確認は `hms` の後)。同様に `pr-hygiene-check *`(自分の PR を
-点検するツール。内部で `gh` を呼ぶため、sandbox 内では所有者表もログイン名も取得できず失敗した。2026-11-15、朝の机の段 5a。読み取り専用)と、`lpstat *`
-(プリンタの状態を読むのみ。下の `lp` の節)も追加した(2026-11-20)。
+`excludedCommands` の既定は、sandbox 内から鍵束の D-Bus・gpg-agent・nix daemon の各ソケットに到達できない
+コマンド群(`gh`・`git commit`・`git push`・`git add`・`git fetch`・`git pull`・`nix build`・`nix eval`・`nix flake`・`nix fmt`)である。sandbox 外で実行されるため、
+狭い allow と分類器を通過する。内部で `gh` を呼び出す自前ツール `pr-checks-wait` も同様の理由で追加した(sandbox 内でバックグラウンド起動すると
+`PR の base ブランチを取得できません` により exit 2 となった。2026-10-28。適用後の確認は `hms` 以降)。同様に `pr-hygiene-check *`(自身の PR を
+点検するツール。内部で `gh` を呼び出すため、sandbox 内では所有者表もログイン名も取得できずに失敗した。2026-11-15、朝の机の段 5a。読み取り専用)および `lpstat *`
+(プリンタの状態の読み取りのみ。後述の `lp` の節)も追加した(2026-11-20)。さらに `issue-inbox --collect *`・`issue-inbox --collect-diff *`(`~/.claude/hooks/issue-inbox` の形式も含む)を追加した
+(内部で `gh issue list`・`gh pr list` を呼び出す読み取り収集処理において、`/my-cleanup` の初回呼び出しが sandbox 内での認証に失敗し、外部で再呼び出しされていた。2026-12-03、F72)。
+`--add` は除外しない(本文のバッククォートが複合コマンドの検査に該当し、`gh` も不要であるため)。これらのパターンが実際に sandbox 外へ送出されるかは未測定である(`hms` の後に検証予定。台帳 #1538)。
 
 **除外パターンの照合規則**(Anthropic, "Sandboxing"、取得 2026-10-27): 呼び出し 1 行全体のコマンドがすべて
 除外パターンに一致しないと、全体が sandbox の中に残る。パターンは呼び出しの文字列全体に対して照合される。`cd`・
@@ -196,6 +198,20 @@ git は worktree の cwd で `-C` なしに呼ぶ。`git -C *` のような広�
 | `nix build nixpkgs#hello --no-link`(除外に `nix build *` を追加する前) | 失敗(`Read-only file system`、`cannot create Unix domain socket`) | `nix` は除外になかった。socket の作成自体が sandbox に拒否される(#1050) |
 | `nix build nixpkgs#hello --no-link`(`nix build *` を追加した後) | **成功** | 除外が効く |
 | `cargo --version`・`$TMPDIR` への書き込み | 成功 | sandbox 内で確認なしに通る |
+
+### `.git/config.lock` の代役(F8・F16・F60・F123)
+
+sandbox 内で `.git/config` を読み取り専用に維持するため、実際のチェックアウトの `.git/config.lock` の位置に、**`/dev/null` を読み取り専用で bind mount した文字デバイス**が配置される
+(2026-12-04、vega で実測。sandbox 内: `stat` は `character special file`・サイズ 0、`/proc/self/mountinfo` に `/null … ro` の行。sandbox 外: ファイルが存在しない)。
+git が `.git/config` を書き込む際(`git push -u` の上流設定、`git switch -c <branch> origin/<ref>`、`git branch -D`)は、`config.lock` を作成しようとしてこの代役に衝突し、
+`could not lock config file …/.git/config: File exists` で停止する。**空の残骸ファイルではなく sandbox が配置した代役であるため、`rm` による削除対象ではない**(sandbox 外にはそもそも存在しない)。
+
+- `git push -u` の場合、push 自体は到達する。失敗するのは上流設定の書き込みのみであり、ブランチ名や push の結果には影響しない。
+- この失敗は、**その呼び出しが sandbox 内に留まっている印**である。`git push *`・`git switch *`・`git branch *` は除外コマンド(外部で実行)であるため、
+  外部で動作していれば発生しない(2026-12-04、vega: `git push -u origin <branch>` を単体で 6 回呼び出し、すべて成功して上流が設定された)。発生するのは除外パターンに一致しない形式の場合である
+  (`;`・`&&`・リダイレクトでの連結、`git -C`、別リポジトリの worktree の cwd。いずれも後述の「照合規則」および `docs/agents/sandbox-compound-guard.md`)。
+- 対処法: 単体かつ worktree の cwd で呼び直す。上流のみが未設定の場合は、`git push -u` を外部でもう一度呼び出す(`push.autoSetupRemote=true` であるため `git push` でも設定される)。
+- 外部から見える理由(sandbox 外の `git` が同一の代役を参照する場合)は検証されていない。上記の実測結果は、外部には存在しないことのみを示している。
 
 自動モードの分類器は実測の全呼び出しを許可した(sandbox を外した再実行はしていないため、「Safety Bypass」の問題は除外コマンドで外実行になるこの構成では起きなかった、という範囲で確かめられた)。
 署名が必要な書き換え系の `git rebase *`・`git merge *`・`git cherry-pick *`・`git revert *`・`git tag *` も除外に追加した(`git rebase` は上の表で実測した失敗。残りは同じ理由からの推定で、`hms` 後に確認する)。

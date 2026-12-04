@@ -355,6 +355,19 @@ in
         # there), and every call had to be re-run outside it (F51, the morning desk's step 5a; measured
         # 2026-11-15). The tool only reads. The pattern stays on the tool's own name, like the one above.
         "pr-hygiene-check *"
+        # `issue-inbox --collect` and `--collect-diff` (crates/issue-inbox) run `gh issue list` / `gh pr list`
+        # inside themselves, so inside the sandbox they failed with `gh issue list ... が失敗した(認証・
+        # ネットワーク)` and the morning of `/my-cleanup` always needed one more call outside it (a wrap-up
+        # finding of 2026-12-03). Only the two read-only collecting sub-commands are excluded, in both the
+        # PATH form and the form the skills and hooks print (`~/.claude/hooks/issue-inbox`). `--add`
+        # is NOT excluded: its JSON body often holds backticks, which the compound-command guard
+        # rejects next to an excluded command (docs/agents/sandbox-compound-guard.md), and it needs no
+        # `gh`. That these exact patterns take a call out of the sandbox is the same kind as the lines
+        # above, and is not measured yet (docs/agents/agent-permissions.md).
+        "issue-inbox --collect *"
+        "issue-inbox --collect-diff *"
+        "~/.claude/hooks/issue-inbox --collect *"
+        "~/.claude/hooks/issue-inbox --collect-diff *"
         # nix needs socket(AF_UNIX) for its daemon, which the sandbox denies outright
         # (#1050; `cannot create Unix domain socket`), and ~/.cache/nix for its fetcher.
         "nix build *"
