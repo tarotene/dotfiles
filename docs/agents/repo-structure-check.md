@@ -157,13 +157,12 @@ ADR-1677 の範囲外)。空のツリーを読んで通ってしまわないよ�
 | 検査 | 内容 |
 |---|---|
 | 層 | 原色(`--ref-*`)は 16 進の値だけを持つ。役割・尺度の層が 16 進を直書きしたら失敗する(原色を `var()` で指す) |
-| 役割の集合 | `REQUIRED_ROLES` の 16 の役割(`--bg`・`--surface`・`--text`・`--text-muted`・`--border`・`--border-subtle`・`--accent`・`--on-accent`・`--accent-text`・`--focus`・`--ok`・`--ok-bg`・`--ng`・`--ng-bg`・`--warn`・`--warn-bg`)が、明暗の両方で色に解けること。欠けても、解けなくても(`oklch()` など)失敗する。読めない色を、通してしまわない |
+| 役割の集合 | `REQUIRED_ROLES` の 17 の役割(`--bg`・`--surface`・`--text`・`--text-muted`・`--border`・`--border-subtle`・`--accent`・`--on-accent`・`--accent-text`・`--focus`・`--marker`・`--ok`・`--ok-bg`・`--ng`・`--ng-bg`・`--warn`・`--warn-bg`)が、明暗の両方で色に解けること。欠けても、解けなくても(`oklch()` など)失敗する。読めない色を、通してしまわない |
 | コントラスト | `PAIRS` の 21 の組を、明暗の両方で WCAG 2.2 の式で計算する。文字は 4.5:1(本文・弱い文字・リンク・強調色の上の文字・成功/誤り/注意の文字)、図形は 3:1(境界・フォーカスの輪・強調色) |
 | 規則の形 | `color-scheme: light dark`、Artifact のホストの契約 `:root[data-theme="light"]`・`:root[data-theme="dark"]`、`prefers-reduced-motion` の規則が必要。`@media (prefers-color-scheme)` の規則(明暗の二重書き)は失敗する |
 
-例外はない。範囲は正本 1 ファイルの値と形で、各画面が独自のテーマで上書きした値には届かない(各画面を正本に従わせる段で、同じ組を
-画面のテーマに当てる。未実装、意図あり)。各画面が持つ複写の検査は、`.github/actions/design-pin`(CI が `check.sh --selftest` を走らせる)。
-空のツリーを読んで通ってしまわないよう、`tests/tree.rs` が、16 の役割と尺度の主な名前の宣言が正本にあることを確かめる。
+例外はない。検査の範囲は正本 1 ファイルの値と形式であり、各画面が独自のテーマで上書きした値は対象外である(各画面を正本に従わせる段階で、同じ組を画面のテーマに適用する。未実装、意図あり)。各画面が持つ複写の検査は `.github/actions/design-pin` で行う(CI が `check.sh --selftest` を実行する)。
+空のツリーを読み込んで通過してしまわないよう、`tests/tree.rs` が、17 の役割(`REQUIRED_ROLES` のすべて)と尺度の主な名前の宣言が正本に存在することを確認する。
 
 ### 共有の部品(`web_components::check_tree`、ADR-1687)
 

@@ -14,7 +14,10 @@
 |---|---|---|
 | 閲覧だけの静的サイト(private) | `Cloudflare Workers` の静的アセット([`deploy-worker.md`](deploy-worker.md)) | 保存先と Worker のスクリプトが不要 |
 | 画面から入力し、保存する(private、本人だけ) | `Cloudflare Workers` + `D1`(この文書) | 入力を受ける口(API)と保存先が必要。`GitHub Pages` は private 公開を `GitHub Enterprise Cloud` に限る(ADR-1553 の Context) |
-| 誰でも見てよい | `GitHub Pages`(`repo-governance` の `astro-site` の雛形) | 公開制限を外す宣言が不要 |
+| 誰でも見てよい(public、または private で公開してよい) | `GitHub Pages`(`repo-governance` の `astro-site` の雛形) | 公開制限を外す宣言が不要。private のまま公開してよいときは、Workers でもよい(下の注) |
+
+**置き場の分岐の正本は、[`deploy-worker.md`](deploy-worker.md) の「どちらに置くか」の表である**(ADR-1660 D1。表を 1 か所に集める)。この表は、その表の「入力して保存する」行を
+このアプリの側から言い直したものであり、行の集合は同じではない。「private で誰でも見てよい」は、あちらの表では「どちらでもよい」(`GitHub Pages` が手軽)である。食い違った場合は、あちらを正とする。
 
 claude.ai の Artifact(db つき)は、この標準の対象でない。置き場が別(claude.ai)で、リポジトリの CI・配信・About の URL と一続きにならないため。
 

@@ -25,7 +25,11 @@ Workers に置いたサイトの閲覧は、`Cloudflare Access` が GitHub の�
 
 1. Google Cloud を宣言するリポジトリの `bootstrap/cloudflare.tf` にある `local.site_repository_ids` に、サイトのリポジトリの数値 ID(`gh api repos/OWNER/REPO --jq .id`)を 1 行追加し(静的サイトは `static`、D1 を持つアプリは `d1`)、手動で `bootstrap/` を適用する。これで、サイトの deploy job が共有 token を読み出せるようになる。サイトのリポジトリに Cloudflare の secret も WIF の変数も置かない。D1 を持つアプリ、または JWT をサイトで検証するアプリは、さらにインフラのリポジトリのサイト一覧(`bootstrap/sites.tf` の `site_repos`)に「Worker 名 = リポジトリ名」を 1 行追加し、手動で `bootstrap/` を適用する(D1 の宣言と、Access の値を Actions 変数へ設定するため)。`d1 = true` は D1 の宣言、`app = true` は Access の値が Actions 変数に入る印である([`personal-web-app.md`](personal-web-app.md))。
 2. サイトのリポジトリに下の `wrangler.jsonc` と workflow を配置する。`name` には、配信する Worker の名前を書く(アクセス制限の宣言がこの名前で Worker を参照する)。
-3. `main` へ入れる。最初の配信で Worker が作成される。それまで Worker は存在しないため、最初の PR の `Preview` は必ず失敗する(下の「失敗したとき」)。`Preview` は参考用(`continue-on-error`)のため、`CI passed` は通る。
+3. `main` へ入れる。最初の配信で Worker が作成される。それまで、最初の PR の `Preview` は、段階ごとに別の理由で失敗する(下の「失敗したとき」)。手順 1 の適用前は、共有 token を読む
+   `Authenticate to Google Cloud through Workload Identity Federation` の step が失敗し、適用後も Worker がまだないため `wrangler` が「You cannot upload a new version of a Worker that does not yet exist」で失敗する。
+   **失敗ではなく、警告だけで成功(skipped)になるのは、job に `id-token: write` がないとき**(`::warning::the job has no id-token permission …; skipped the preview.`)であり、fork からの PR も同様である。
+   token を `api-token` の入力で渡していた古い action(2026-12-02 の #1806 で入力を削除)は、token が空のときに同じく警告だけで成功にした(2026-11-28 に、あるサイトの最初の PR で、文書どおりに「失敗する」と書いて訂正した)。
+   `Preview` は参考用(`continue-on-error`)のため、`CI passed` は失敗・成功のいずれでも通る。
 4. 閲覧の確認: ログインなしで `https://<Worker 名>.<アカウントの workers.dev のサブドメイン>.workers.dev/` を開くとログイン画面へ転送される。GitHub でログインして本文が表示されることを確認する。
 5. 共同開発者に見せるときは、インフラのリポジトリでその Worker の許可にメールか Org のチームを追加する(PR 1 本)。
 
