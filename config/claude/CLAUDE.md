@@ -288,3 +288,7 @@ commit / PR の署名(`Co-Authored-By: Claude <モデル名> …`)の案内は�
 替わるたびに、その時点のモデル名で案内が出し直される。したがって、**最新の
 案内に従う**。Plan と実行で署名のモデル名が違うのは想定内で、異常ではない
 (発生源の特定: #719、`docs/claude/opusplan-model-aliases.md`)。
+
+commit の Author は、settings.json の `env`(`GIT_AUTHOR_*`、`home/modules/claude.nix`)が `Claude <noreply@anthropic.com>` にしている。
+Committer と署名は本人のままで、セッション内の `!` 付きの `git commit` も同じ。`git log` で Author が Claude なのは想定内で、異常ではない。
+GitHub で squash した main のコミットの Author は本人で、`Co-authored-by: Claude` の行が残る(`docs/agents/agent-permissions.md`)。
