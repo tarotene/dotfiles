@@ -1769,6 +1769,79 @@ fn session_context(o: &Output) -> Option<String> {
     )
 }
 
+fn seed_record_from(t: &T, mode: &str, generation: &str, source: &Path) {
+    fs::create_dir_all(t.state()).unwrap();
+    fs::write(
+        t.state().join("last-apply.json"),
+        serde_json::json!({
+            "mode": mode, "rev": OLD_REV, "generation": generation, "applied_at": 1,
+            "source": source.to_str().unwrap(),
+        })
+        .to_string(),
+    )
+    .unwrap();
+}
+
+#[test]
+fn a_local_apply_records_the_checkout_it_came_from_and_a_default_apply_does_not() {
+    let t = T::new();
+    fake_generation(&t, "abc123");
+    let checkout = t.checkout();
+    let o = t.run(&[checkout.to_str().unwrap()], &[]);
+    assert!(o.status.success(), "{}", err(&o));
+    let r = t.record().unwrap();
+    assert_eq!(r["mode"], "explicit");
+    assert_eq!(r["source"], checkout.to_str().unwrap());
+
+    // 引数なしの hms は、検証用の checkout を持たない。
+    let t = T::new();
+    t.meta(MAIN, r#"{"revision":"deadbeef"}"#);
+    fake_generation(&t, "abc123");
+    let o = t.run(&[], &[]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(t.record().unwrap().get("source").is_none());
+}
+
+#[test]
+fn follow_stays_stopped_while_the_checkout_of_a_verification_generation_exists() {
+    let t = T::new();
+    let generation = followable(&t, "{}");
+    seed_record_from(&t, "explicit", generation.to_str().unwrap(), &t.checkout());
+    let o = t.run(&["--follow"], &[]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(hm_calls(&t), 0);
+    assert_eq!(follow_state(&t)["stopped"]["reason"], "explicit");
+}
+
+#[test]
+fn follow_resumes_when_the_checkout_of_a_verification_generation_is_gone() {
+    let t = T::new();
+    let generation = followable(&t, r#"{"p":1}"#);
+    let gone = t.dir.path().join("worktree-already-removed");
+    seed_record_from(&t, "explicit", generation.to_str().unwrap(), &gone);
+    let package = fake_package(&t, r#"{"p":1}"#);
+    let o = t.run(&["--follow"], &[("BUILD_OUT", &package)]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(hm_calls(&t), 1, "{}", t.diag(&o));
+    assert_eq!(t.record().unwrap()["mode"], "default");
+    assert!(herdr_calls(&t).is_empty());
+    assert_eq!(follow_state(&t)["stopped"], serde_json::Value::Null);
+}
+
+/// checkout が消えても、権限設定の関門(ADR-1068 D6)は外れない。
+#[test]
+fn follow_resumed_after_the_checkout_is_gone_still_stops_for_a_permission_change() {
+    let t = T::new();
+    let generation = followable(&t, r#"{"p":1}"#);
+    let gone = t.dir.path().join("worktree-already-removed");
+    seed_record_from(&t, "explicit", generation.to_str().unwrap(), &gone);
+    let package = fake_package(&t, r#"{"p":2}"#);
+    let o = t.run(&["--follow"], &[("BUILD_OUT", &package)]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert_eq!(hm_calls(&t), 0);
+    assert_eq!(follow_state(&t)["stopped"]["reason"], "policy");
+}
+
 #[test]
 fn session_start_says_nothing_when_nothing_is_stopped() {
     let t = T::new();

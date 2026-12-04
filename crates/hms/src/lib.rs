@@ -308,19 +308,26 @@ pub fn apply_mode(ref_given: bool, public_only: bool) -> ApplyMode {
 ///   表示用 marker を残す(読めなければ null)。wrapper 自体の rev は使わない。
 /// - `generation`: 適用後の profile の指す store path
 /// - `applied_at`: 適用を終えた時刻(unix 秒)
+/// - `source`: ローカルの checkout から当てた検証用の世代(`hms .`・`hms <path>`)の、その checkout の
+///   絶対パス。checkout が消えたことを、検証の終わりの事実として `--follow` が読む(ADR-1068 の
+///   Amendment)。ない世代では、キーごと書かない。
 pub fn apply_record_json(
     mode: ApplyMode,
     rev: Option<&str>,
     generation: &str,
     applied_at: u64,
+    source: Option<&str>,
 ) -> String {
-    let mut text = serde_json::to_string_pretty(&serde_json::json!({
+    let mut record = serde_json::json!({
         "mode": mode.as_str(),
         "rev": rev,
         "generation": generation,
         "applied_at": applied_at,
-    }))
-    .expect("a json! object always serializes");
+    });
+    if let Some(source) = source {
+        record["source"] = Value::String(source.to_string());
+    }
+    let mut text = serde_json::to_string_pretty(&record).expect("a json! object always serializes");
     text.push('\n');
     text
 }
@@ -331,6 +338,8 @@ pub struct ApplyRecord {
     pub mode: ApplyMode,
     pub rev: Option<String>,
     pub generation: String,
+    /// 検証用の世代を当てた checkout の絶対パス(なければ `None`)。
+    pub source: Option<String>,
 }
 
 /// `last-apply.json` を読む。壊れている・`mode` が未知の値のときは `None`
@@ -346,6 +355,11 @@ pub fn parse_apply_record(json: &str) -> Option<ApplyRecord> {
         mode,
         rev: v.get("rev").and_then(Value::as_str).map(str::to_string),
         generation: v.get("generation")?.as_str()?.to_string(),
+        source: v
+            .get("source")
+            .and_then(Value::as_str)
+            .filter(|p| !p.is_empty())
+            .map(str::to_string),
     })
 }
 
@@ -381,6 +395,9 @@ pub struct FollowFacts<'a> {
     pub record: Option<&'a ApplyRecord>,
     /// 前回の自動追従が失敗した main のコミット。
     pub failed_rev: Option<&'a str>,
+    /// 検証用の世代を当てた checkout(`ApplyRecord::source`)が、もう無いか。
+    /// 記録に `source` がなければ false(検証の終わりを示す事実がない)。
+    pub source_gone: bool,
 }
 
 /// A recorded public source belongs only to the default apply that produced
@@ -401,7 +418,9 @@ fn recorded_public_revision<'a>(
 ///
 /// 追従済みかを先に見る: 検証用の世代でも、たまたま main の先頭と同じなら、止める
 /// 理由を知らせる必要はない。追従するのは、記録の世代がいまの世代と一致し、かつ
-/// 引数なしの `hms` が作った世代(`ApplyMode::Default`)だけ。
+/// 引数なしの `hms` が作った世代(`ApplyMode::Default`)だけ。ただし検証用の世代でも、
+/// 当てた checkout が消えていれば(`source_gone`)、検証は終わったので追従する。rev の祖先関係
+/// からの推測ではなく、checkout が無いという事実だけを根拠にする(ADR-1068 の Amendment)。
 pub fn follow_decision(f: &FollowFacts) -> FollowAction {
     let Some(main_rev) = f.main_rev else {
         return FollowAction::Idle;
@@ -415,7 +434,7 @@ pub fn follow_decision(f: &FollowFacts) -> FollowAction {
     if record.generation.is_empty() || record.generation != f.current_generation {
         return FollowAction::Stop(StopReason::ForeignGeneration);
     }
-    if record.mode == ApplyMode::Explicit {
+    if record.mode == ApplyMode::Explicit && !f.source_gone {
         return FollowAction::Stop(StopReason::ExplicitGeneration);
     }
     if recorded_public_revision(f.record, f.current_generation) == Some(main_rev) {
@@ -685,7 +704,7 @@ pub fn session_start_context(
         }
         StoppedReason::Explicit => (
             format!("いまの世代は `hms .` などで ref を明示して当てた検証用のもので、main {main} へは追従していない"),
-            "検証が終わっていれば、本人に `! hms` を勧める。別のセッションがまだ検証中かもしれないので、確かめずに hms を実行しない。".to_string(),
+            "検証が終わっていれば、本人に `! hms` を勧める(`hms .` を当てた checkout が消えると、自動で追従を再開する)。別のセッションがまだ検証中かもしれないので、確かめずに hms を実行しない。".to_string(),
         ),
         StoppedReason::Foreign => (
             format!("いまの世代が hms の記録と一致しない(rollback や、hms を通さない switch)ので、main {main} へは追従していない"),
@@ -953,11 +972,13 @@ fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
-/// switch に成功した世代の記録を書く。
+/// switch に成功した世代の記録を書く。`source` は、ローカルの checkout から当てた検証用の世代の
+/// checkout の絶対パス(`ApplyRecord::source`)。
 fn write_apply_record(
     mode: ApplyMode,
     public_rev: Option<&str>,
     generation: &str,
+    source: Option<&str>,
 ) -> std::io::Result<()> {
     let text = verified_apply_record_json(
         mode,
@@ -966,6 +987,7 @@ fn write_apply_record(
         &verify::current_profile_generation(),
         &readlink_f(&process_env::home().join(".local/state/home-manager/gcroots/current-home")),
         now_secs(),
+        source,
     )?;
     write_state_file("last-apply.json", &text)
 }
@@ -979,6 +1001,7 @@ fn verified_apply_record_json(
     profile: &str,
     current_home: &str,
     applied_at: u64,
+    source: Option<&str>,
 ) -> std::io::Result<String> {
     if expected.is_empty()
         || verify::judge(expected, profile, current_home) != verify::Verdict::Active
@@ -987,7 +1010,7 @@ fn verified_apply_record_json(
             "generation changed after verification; apply record not written",
         ));
     }
-    Ok(apply_record_json(mode, rev, expected, applied_at))
+    Ok(apply_record_json(mode, rev, expected, applied_at, source))
 }
 
 // ---------------------------------------------------------------------------
@@ -1560,7 +1583,18 @@ fn apply(
     // その前に記録すると他人の世代をこの経路で作ったと書いてしまうため。
     // 記録できなくても適用は失敗にしない。
     let mode = apply_mode(ref_given, public_only);
-    match write_apply_record(mode, public_rev.as_deref(), &verified.target) {
+    // 検証用の世代は、当てた checkout の場所を覚える。その checkout が消えたら、`--follow` は
+    // 検証が終わったものとして追従を再開する(ADR-1068 の Amendment)。
+    let source = (mode == ApplyMode::Explicit && ref_is_local)
+        .then(|| std::fs::canonicalize(&r#ref).ok())
+        .flatten()
+        .map(|p| p.display().to_string());
+    match write_apply_record(
+        mode,
+        public_rev.as_deref(),
+        &verified.target,
+        source.as_deref(),
+    ) {
         Ok(()) => {
             // 引数なしの hms で main を当てたら、「追従していない」の記録は終わる。次の周期の
             // `--follow` を待たず、いまのセッションの入口からも止まった表示を消す。
@@ -1838,6 +1872,10 @@ fn follow(wrapper_ref: &str) -> i32 {
         current_generation: &generation,
         record: record.as_ref(),
         failed_rev: state.failed_rev.as_deref(),
+        source_gone: record
+            .as_ref()
+            .and_then(|r| r.source.as_deref())
+            .is_some_and(|path| !Path::new(path).exists()),
     });
     match action {
         FollowAction::Idle => {
@@ -2312,17 +2350,34 @@ mod tests {
             Some("abc123"),
             "/nix/store/x-home-manager-generation",
             1_790_000_000,
+            None,
         ))
         .unwrap();
         assert_eq!(v["mode"], "default");
         assert_eq!(v["rev"], "abc123");
         assert_eq!(v["generation"], "/nix/store/x-home-manager-generation");
         assert_eq!(v["applied_at"], 1_790_000_000u64);
+        // 検証用の checkout がない世代は、`source` のキーごと書かない。
+        assert!(v.get("source").is_none());
+    }
+
+    #[test]
+    fn apply_record_json_keeps_the_checkout_a_verification_generation_came_from() {
+        let text = apply_record_json(ApplyMode::Explicit, None, "/g", 1, Some("/w/tree"));
+        let v: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(v["source"], "/w/tree");
+        assert_eq!(
+            parse_apply_record(&text).and_then(|r| r.source).as_deref(),
+            Some("/w/tree")
+        );
+        // 空の `source` は、検証の終わりを示す事実にしない。
+        let empty = r#"{"mode":"explicit","generation":"/g","source":""}"#;
+        assert_eq!(parse_apply_record(empty).and_then(|r| r.source), None);
     }
 
     #[test]
     fn apply_record_json_marks_an_unreadable_rev_as_null_and_ends_with_a_newline() {
-        let text = apply_record_json(ApplyMode::Explicit, None, "/g", 1);
+        let text = apply_record_json(ApplyMode::Explicit, None, "/g", 1, None);
         assert!(text.ends_with('\n'));
         let v: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(v["mode"], "explicit");
@@ -2337,13 +2392,14 @@ mod tests {
             (ApplyMode::Default, Some("abc123")),
             (ApplyMode::Explicit, None),
         ] {
-            let text = apply_record_json(mode, rev, "/nix/store/g", 7);
+            let text = apply_record_json(mode, rev, "/nix/store/g", 7, None);
             assert_eq!(
                 parse_apply_record(&text),
                 Some(ApplyRecord {
                     mode,
                     rev: rev.map(str::to_string),
                     generation: "/nix/store/g".into(),
+                    source: None,
                 })
             );
         }
@@ -2371,7 +2427,25 @@ mod tests {
             mode,
             rev: Some(OLD_REV.into()),
             generation: generation.into(),
+            source: None,
         }
+    }
+
+    fn decide_with(
+        main_rev: Option<&str>,
+        current_rev: Option<&str>,
+        record: Option<&ApplyRecord>,
+        failed_rev: Option<&str>,
+        source_gone: bool,
+    ) -> FollowAction {
+        follow_decision(&FollowFacts {
+            main_rev,
+            current_rev,
+            current_generation: GEN,
+            record,
+            failed_rev,
+            source_gone,
+        })
     }
 
     fn decide(
@@ -2380,13 +2454,7 @@ mod tests {
         record: Option<&ApplyRecord>,
         failed_rev: Option<&str>,
     ) -> FollowAction {
-        follow_decision(&FollowFacts {
-            main_rev,
-            current_rev,
-            current_generation: GEN,
-            record,
-            failed_rev,
-        })
+        decide_with(main_rev, current_rev, record, failed_rev, false)
     }
 
     #[test]
@@ -2436,6 +2504,7 @@ mod tests {
                 current_generation: "",
                 record: Some(&empty),
                 failed_rev: None,
+                source_gone: false,
             }),
             FollowAction::Stop(StopReason::ForeignGeneration)
         );
@@ -2447,6 +2516,38 @@ mod tests {
         assert_eq!(
             decide(Some(MAIN_REV), Some(OLD_REV), Some(&r), None),
             FollowAction::Stop(StopReason::ExplicitGeneration)
+        );
+    }
+
+    #[test]
+    fn follow_resumes_once_the_checkout_a_verification_generation_came_from_is_gone() {
+        let r = record(ApplyMode::Explicit, GEN);
+        // checkout がまだある(または記録に場所がない)間は、これまでどおり止める。
+        assert_eq!(
+            decide_with(Some(MAIN_REV), Some(OLD_REV), Some(&r), None, false),
+            FollowAction::Stop(StopReason::ExplicitGeneration)
+        );
+        // checkout が消えたら、検証は終わったものとして追従する。
+        assert_eq!(
+            decide_with(Some(MAIN_REV), Some(OLD_REV), Some(&r), None, true),
+            FollowAction::Apply
+        );
+        // 失敗した main は再試行しない規則は、そのまま効く。
+        assert_eq!(
+            decide_with(
+                Some(MAIN_REV),
+                Some(OLD_REV),
+                Some(&r),
+                Some(MAIN_REV),
+                true
+            ),
+            FollowAction::Idle
+        );
+        // 記録の世代がいまの世代でなければ、checkout が無くても追従しない(別の世代を巻き戻さない)。
+        let other = record(ApplyMode::Explicit, "/nix/store/gen-before");
+        assert_eq!(
+            decide_with(Some(MAIN_REV), Some(OLD_REV), Some(&other), None, true),
+            FollowAction::Stop(StopReason::ForeignGeneration)
         );
     }
 
@@ -2651,6 +2752,7 @@ mod tests {
             |r| session_start_context(&stopped(r, None), 2_000, false, Path::new("/cfg")).unwrap();
         let explicit = ctx(StoppedReason::Explicit);
         assert!(explicit.contains("検証用"), "{explicit}");
+        assert!(explicit.contains("checkout が消えると"), "{explicit}");
         assert!(
             explicit.contains("確かめずに hms を実行しない"),
             "{explicit}"
@@ -2709,6 +2811,7 @@ mod resolved_revision_tests {
             mode: ApplyMode::Default,
             rev: Some("main".into()),
             generation: "/ours".into(),
+            source: None,
         };
         let decide = |r: &ApplyRecord| {
             follow_decision(&FollowFacts {
@@ -2717,6 +2820,7 @@ mod resolved_revision_tests {
                 current_generation: "/ours",
                 record: Some(r),
                 failed_rev: None,
+                source_gone: false,
             })
         };
         assert_eq!(decide(&record), FollowAction::Idle);
@@ -2750,7 +2854,8 @@ mod resolved_revision_tests {
                 "/ours",
                 profile,
                 current_home,
-                1
+                1,
+                None
             )
             .is_err());
         }
@@ -2761,6 +2866,7 @@ mod resolved_revision_tests {
             "/ours",
             "/ours",
             1,
+            None,
         )
         .unwrap();
         assert_eq!(parse_apply_record(&record).unwrap().generation, "/ours");
