@@ -199,19 +199,25 @@ git は worktree の cwd で `-C` なしに呼ぶ。`git -C *` のような広�
 | `nix build nixpkgs#hello --no-link`(`nix build *` を追加した後) | **成功** | 除外が効く |
 | `cargo --version`・`$TMPDIR` への書き込み | 成功 | sandbox 内で確認なしに通る |
 
-### `.git/config.lock` の代役(F8・F16・F60・F123)
+### `.git/config.lock` の代役と、外に残る空のファイル(F8・F16・F60・F123)
 
-sandbox 内で `.git/config` を読み取り専用に維持するため、実際のチェックアウトの `.git/config.lock` の位置に、**`/dev/null` を読み取り専用で bind mount した文字デバイス**が配置される
-(2026-12-04、vega で実測。sandbox 内: `stat` は `character special file`・サイズ 0、`/proc/self/mountinfo` に `/null … ro` の行。sandbox 外: ファイルが存在しない)。
-git が `.git/config` を書き込む際(`git push -u` の上流設定、`git switch -c <branch> origin/<ref>`、`git branch -D`)は、`config.lock` を作成しようとしてこの代役に衝突し、
-`could not lock config file …/.git/config: File exists` で停止する。**空の残骸ファイルではなく sandbox が配置した代役であるため、`rm` による削除対象ではない**(sandbox 外にはそもそも存在しない)。
+sandbox は、`.git/config` を読み取り専用に保つため、本物のチェックアウトの `.git/config.lock` の位置に `/dev/null` を読み取り専用で bind mount する
+(bwrap の `--ro-bind /dev/null …/.git/config.lock`。実行中の sandbox プロセスの引数から確認。2026-12-05)。
 
-- `git push -u` の場合、push 自体は到達する。失敗するのは上流設定の書き込みのみであり、ブランチ名や push の結果には影響しない。
-- この失敗は、**その呼び出しが sandbox 内に留まっている印**である。`git push *`・`git switch *`・`git branch *` は除外コマンド(外部で実行)であるため、
-  外部で動作していれば発生しない(2026-12-04、vega: `git push -u origin <branch>` を単体で 6 回呼び出し、すべて成功して上流が設定された)。発生するのは除外パターンに一致しない形式の場合である
-  (`;`・`&&`・リダイレクトでの連結、`git -C`、別リポジトリの worktree の cwd。いずれも後述の「照合規則」および `docs/agents/sandbox-compound-guard.md`)。
-- 対処法: 単体かつ worktree の cwd で呼び直す。上流のみが未設定の場合は、`git push -u` を外部でもう一度呼び出す(`push.autoSetupRemote=true` であるため `git push` でも設定される)。
-- 外部から見える理由(sandbox 外の `git` が同一の代役を参照する場合)は検証されていない。上記の実測結果は、外部には存在しないことのみを示している。
+- **sandbox の中**(2026-12-04、vega で実測): `stat` は `character special file`・サイズ 0、`/proc/self/mountinfo` に `/null … ro` の行がある。git が `.git/config` を書き込むとき
+  (`git push -u` の上流設定、`git switch -c <branch> origin/<ref>`、`git branch -D`)、`config.lock` を作成しようとしてこの代役に当たり、
+  `could not lock config file …/.git/config: File exists` で停止する。`git push -u` なら、push 自体は成功している(失敗するのは上流設定の書き込みのみ)。
+- **sandbox の外**: bind mount の置き場として、**本物の空ファイル**(0 バイト・読み取り専用 `-r--r--r--`)がホストの `.git/config.lock` の位置に作成される。
+  通常は sandbox のコマンド終了時に削除される(2026-12-05: 削除後、sandbox 内で `true` を 1 回実行すると外には残らなかった)。**ただし、外にも空ファイルが残っていることがあり、その間は外で動作する git(`git push *`・`git switch *` など)の `.git/config` への書き込みも `File exists` で失敗する。**
+  観測: 2026-12-05 01:28 に作成された空ファイルが 1 分以上残り、外で実行した `git push -u` が失敗した(push は成功し、上流設定のみ書き込めなかった)。そのとき、別のセッションの
+  `bwrap` のプロセスが動いていた(`.git` は全 worktree で共有される)。そのファイルを消したあとは、別の `bwrap` が動いたままでも再生成されなかった。
+  残る理由は**特定していない**。考えられるのは、(a) 別のセッションの長い sandbox コマンドの実行中の置き場、(b) 異常終了による後始末の漏れ(未検証)である。
+  (b) なら、これが本物のチェックアウトにおける「空の `.git/config.lock` が残る」(F60)の正体である。
+- 区別と対処手順: 失敗した場合は**外で**(`dangerouslyDisableSandbox`)`ls -la .git/config.lock` を確認する。ファイルがなければ、その呼び出しが sandbox 内に残っていたことを意味する
+  (`;`・`&&`・リダイレクトでの連結、`git -C`、別リポジトリの worktree の cwd。いずれも後述の「照合規則」と `docs/agents/sandbox-compound-guard.md`)。単体かつ worktree の cwd で再実行する。
+  空の通常ファイルが存在する場合は、`pgrep -x git`(外で)で git プロセスがないことを確認した上で、そのファイルを削除する(空・0 バイトで git プロセスがなければ残骸である。
+  再び現れたら、もう一度削除して直ちに再実行する)。push 済みで上流のみ未設定であれば、
+  `git branch --set-upstream-to=origin/<branch> <branch>` で足りる(`push.autoSetupRemote=true` なので、次の `git push` でも設定される)。
 
 自動モードの分類器は実測の全呼び出しを許可した(sandbox を外した再実行はしていないため、「Safety Bypass」の問題は除外コマンドで外実行になるこの構成では起きなかった、という範囲で確かめられた)。
 署名が必要な書き換え系の `git rebase *`・`git merge *`・`git cherry-pick *`・`git revert *`・`git tag *` も除外に追加した(`git rebase` は上の表で実測した失敗。残りは同じ理由からの推定で、`hms` 後に確認する)。
@@ -238,6 +244,10 @@ docs のビルドでは intersphinx が `docs.python.org` を読む。同様の�
 **`lp` を sandbox の外で動かす(2026-11-17)**: 朝の机の紙を家のプリンタへ印刷する `lp` は CUPS に Unix ソケットで届くため、sandbox 内では失敗すると推定して(2026-11-17 の時点では、書いた機体で CUPS が動いておらず `lpstat` が「Scheduler is not running」を返したため未実測だった。その後、2026-11-12 の vega の実測が見つかった: `lpstat -p -d` は sandbox 内で「Scheduler is not running」、外ではプリンタの状態を返した。読み取り専用の `lpstat *` も同様に 2026-11-20 に追加した。`lp` そのものを sandbox 内で動かした実測はない)、`excludedCommands` に追加した。外では全権限で動くため、`google-chrome --headless=new *`・`hms *` と同様に同じパターン `Bash(lp *)` を `askRules` にも追加し、印刷のたびに確認を出す(除外と対)。
 紙の出力先 `~/.local/state/claude/desk/sheets` は、`home/modules/downloads.nix` の `systemd.user.tmpfiles.rules` に保持期間 14 日の掃除対象として追加した(ディレクトリは 0700)。
 宣言後の確認(`hms` 適用後の新しいセッションで確認画面が出ること、プリンタを設定した機体で `lp` が通ること)は未実施。
+
+**紙に出すときは、既定で両面(長辺とじ)にする**(#1714。2026-11-25、机上レビュー用のハンドアウト A4・13 ページを `lp -n 1 -o media=A4` の片面で出し、本人から「次から両面印刷を心がけて下さい」と言われた)。`lp` に `-o sides=two-sided-long-edge` を足す。片面にするのは、1 枚だけの紙と、本人が片面を指定したときだけとする。
+プリンタが両面指定を受け付けるかは機体ごとに異なるため、受け付けるかを `lpoptions -p <プリンタ> -l`(`sides` の行)の読み取りであらかじめ確認する。確認できないとき(プリンタが動いていない・未設定)は確認できなかった旨を記録し、片面に倒す前に本人へ確認する。
+この規則を機械的に検査する入口はない(検出のみ)。同じ片面の指摘が再発した場合は、`lp` の包みへの昇格を検討する(ADR-543 の昇格型)。
 
 **離席実行のコマンドと Calendar の書き込み(2026-11-19)**: 勤怠の同期を、本人が出発前に 1 回承認してから席を離れて動かす運用にする。離席中に許可の確認で止まると、その run は戻るまで進まない。
 止まる箇所は 2 か所あった。(1) `ts-browser`(画面付きの Chromium を起動し、Unix ソケットを作れず sandbox 内で起動できない。2026-10-30 に実測)・`wl`(`oauth2.googleapis.com` に届かない。2026-11-11 に実測)・`work-sync-plan.sh`(その 2 つと、スマートカードが必要な `sops` を呼ぶ)は、`excludedCommands` にないため外へ出すたびに許可判定を通る必要があった。(2) Calendar の `update_event`・`delete_event` は事前許可になかった(`create_event` は本線の `settings.local.json` にだけあった)。そこで `excludedCommands` に `uv run --project timesheet/tools ts-browser *`・`uv run --project worklog/tools wl *`・`./scripts/work-sync-plan.sh *` を、`claudePermissions.extraAllow` に Calendar の `create_event`・`update_event`・`delete_event` を追加した。

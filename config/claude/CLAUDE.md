@@ -120,18 +120,20 @@ Claude Code 本体が、前景の `sleep N` のあとにコマンドを続ける
 
 `gh`・`git commit`・`git push`・`git add`・`git rebase`・`git merge`・`git cherry-pick`・`git revert`・`git tag`・
 `git switch`・`git branch`・`nix build` などは sandbox の外で動く(`sandbox.excludedCommands`、
-`home/modules/claude.nix`)。鍵束・gpg-agent・nix daemon が必要なためである。`git switch`・`git branch` は、
-上流の設定を `.git/config` に書く(`git switch -c <branch> origin/<ref>`、`git branch -D`)が、sandbox の中では
-`.git/config.lock` の代役が見えて `could not lock config file … File exists` で途中で止まる(ブランチと作業ツリーは
-更新されるが、HEAD は元のブランチのまま。2026-11-11 に実測。並行セッションとの競合ではなかった)ため、外に出した。
-代役の実体は、`/dev/null` を読み取り専用で bind した文字デバイスであり、sandbox の外には存在しない(2026-12-04 に実測)。外で動く呼び出しでは起きないため、
-`could not lock config file` が出た場合は、その呼び出しが sandbox の中に残っている印である(`rm` で消す残骸ではない。`git push -u` なら、push は届いている。
-`docs/agents/agent-permissions.md`「`.git/config.lock` の代役」)。
-`.git/config` は、フックや別名を書けるため、sandbox の書き込み許可には入れない。除外コマンドについて、**呼び出し全体の
+`home/modules/claude.nix`)。鍵束・gpg-agent・nix daemon が必要なためである。`git switch`・`git branch` は
+上流の設定を `.git/config` に書き込む(`git switch -c <branch> origin/<ref>`、`git branch -D`)が、sandbox の中では
+`.git/config.lock` の代役が見えて `could not lock config file … File exists` の途中で止まる(ブランチと作業ツリーは
+更新されるが、HEAD は元のブランチのまま。2026-11-11 に実測。並行セッションとの競合ではない)ため、外に出した。
+代役の実体は、sandbox の中では `/dev/null` を読み取り専用で bind した文字デバイスであり、外ではその置き場に**空のファイル**(0 バイト・0444)が
+残っていることがある(2026-12-05 に実測。残る理由は特定していない)。そのため、外で動く `git push -u` も
+`could not lock config file … File exists` で上流の設定だけ失敗することがある(push 自体は成功している)。外で `ls -la .git/config.lock` を確認し、空の通常ファイルであって
+`pgrep -x git` に git がなければ消してよい(ファイルがなければ、その呼び出しが sandbox 内に残っている印である)。上流だけなら `git branch --set-upstream-to=origin/<branch> <branch>` でよい
+(`docs/agents/agent-permissions.md`「`.git/config.lock` の代役と、外に残る空のファイル」)。
+`.git/config` はフックや別名を書けるため、sandbox の書き込み許可には入れない。除外コマンドについて、**呼び出し全体の
 コマンドが除外パターンに一致しないと、全体が sandbox の中に残る**(Anthropic, "Sandboxing"、
 <https://code.claude.com/docs/en/sandboxing>、取得 2026-10-27)。残ると `gh` は認証できず、署名は
 `No secret key` で失敗し、`nix` は `Read-only file system` になる。2026-10-28 に vega で、
-`gh auth status; echo "exit=$?"` が失敗し、`gh auth status` 単体が成功することを確かめた。
+`gh auth status; echo "exit=$?"` が失敗し、`gh auth status` 単体なら成功することを確かめた。
 
 - これらは単体で呼ぶ。`; echo …`・`cd <dir> &&`・`> file` のリダイレクト(`> /dev/null`・`2>/dev/null` も同じ。2026-11-20 に `gh api user --jq .login` で実測、どれも HTTP 401)・`$(…)` を連結しない。
 - git は worktree の cwd で、`-C` なしに呼ぶ。シェルの cwd が呼び出しをまたいで保たれるのは、プロジェクトの

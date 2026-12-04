@@ -122,6 +122,12 @@ Preserve the compatibility contracts and removal conditions in the migration doc
   (the `Nix flake check` job) and fails on an unformatted file.
 
 ### Private machine-state values vs. public rules (ADR-0034)
+- **Before writing where a new declaration goes** (a new module, a tool's source and path, an internal CLI, a service): decide first whether its value
+  *and its comments* may appear in this public repository. Anything that depends on a workplace or a private matter (an internal CLI's description, its install
+  path or source) goes into the private wrapper flake, not `home/identities/*.nix` or `home/modules/*.nix`. A plan that only avoids naming a private repository
+  in a comment has not made this decision (2026-12-02: a plan put a workplace tool's declaration in the public layer and was sent back before approval; nothing
+  reached the public repository). There is no machine check for "is this content private"; if the same miss repeats, add a `置き場: 公開|非公開 — <理由>`
+  field to the plan's `Dn` block (ADR-543 promotion).
 - This repo is PUBLIC. Write the **rule, schema, or derivation procedure** for
   a machine-state decision here, with a placeholder standing in for any real
   value (see the operations doc's B2 endpoint example). Do **not**
