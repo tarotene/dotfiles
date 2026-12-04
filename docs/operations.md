@@ -606,6 +606,44 @@ Notes:
   that feature too. Re-fit it against a new source tree by re-diffing
   `generated_branch_slug` and its stability test.
 
+### Herdr plugins
+
+herdr's plugin system (v0.7.0+, "plugin v1") has no declaration in `config.toml`, and
+its registry `~/.config/herdr/plugins.json` is a file herdr itself writes, so the source
+of truth is the `dotfiles.herdr.plugins` option (`home/modules/herdr-plugins.nix`): plugin
+id, GitHub source and the **commit SHA** it is pinned to (the option's type only accepts a
+40-hex SHA, so a tag or branch name cannot be written). `home-manager switch` runs `herdr
+plugin install <source> --ref <SHA> --yes` only when the registry's
+`source.resolved_commit` differs from that SHA, so a normal switch does not touch the
+network. A failed install (offline) only warns; the next switch retries. A key to open
+the plugin goes in `config/herdr/config.toml` as a `[[keys.command]]` with
+`type = "plugin_action"`, as for any other binding (on a host without the plugin, the key
+does nothing).
+
+The declaration is written by the identity that wants the plugin:
+`home/identities/personal/herdr-plugins.nix`. **Company hosts get no plugins by default**
+— a plugin is third-party code run without a sandbox next to the AI agents, the same
+reason cloud-connected AI tools stay in the personal identity (#9). To widen the scope,
+declare it in a company-side module; ask first.
+
+Plugins run **without a sandbox, as your user** (herdr docs v0.9.5, "Trust and security"),
+and their `[[build]]` runs at install time, so before writing a SHA read the plugin's
+`herdr-plugin.toml` and the script its build runs. `--yes` is used because a switch has no
+terminal to confirm on; the SHA you reviewed is the confirmation.
+
+- **Update**: change `ref` (in the identity's declaration) to the new release commit and
+  switch. The README of
+  `persiyanov/herdr-reviewr` also updates by reinstalling. The old installation stays on
+  disk until herdr cleans it up after the next install or server start.
+- **Remove**: delete the entry **and** run `herdr plugin uninstall <plugin id>`; removing
+  the entry alone leaves it installed (the activation only installs).
+- **`persiyanov.reviewr`** opens itself beside the agent when herdr creates a worktree's
+  workspace. To stop that, put `auto_open = false` in
+  `~/.config/herdr/plugins/config/persiyanov.reviewr/config.toml` (saving applies at once;
+  that directory is herdr's, not managed here). Open it by hand with `prefix+alt+r`.
+- The plugin's colour theme defaults to `catppuccin`, which matches this repository's
+  palette (`config/herdr/config.toml`).
+
 ### Restarting herdr after a switch that changes its binary or hooks
 
 `herdr` (nix-managed, `home/modules/herdr.nix`) is not restarted by

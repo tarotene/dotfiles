@@ -177,3 +177,16 @@ next_workspace = "prefix+alt+n"
 previous_workspace = "prefix+alt+p"
 switch_workspace = "prefix+shift+1..9"
 last_pane = "prefix+backtick"
+
+# reviewr(プラグイン persiyanov.reviewr)の開閉。エージェントの diff を横のペインで読み、
+# 行コメントをエージェントへ戻す。プラグイン本体は個人のアイデンティティだけが SHA で固定して
+# 導入する(home/identities/personal/herdr-plugins.nix。入っていない機体では、キーを押しても
+# 何も起きないだけ)。ワークツリーの作成時に自動で開く動作(既定)を止めるときは、プラグインの
+# 設定ディレクトリの config.toml に `auto_open = false`(docs/operations.md「Herdr plugins」)。
+# `prefix+alt+r` は既定の `prefix+r`(resize_mode)・`prefix+shift+r`(reload_config)と
+# 衝突しない。上の alt 修飾の写しと同じ流儀。
+[[keys.command]]
+key = "prefix+alt+r"
+type = "plugin_action"
+command = "persiyanov.reviewr.toggle"
+description = "toggle reviewr"
