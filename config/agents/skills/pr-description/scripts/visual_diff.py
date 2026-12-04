@@ -5,9 +5,10 @@
 # ///
 """visual_diff.py — 見た目の Before / After / Diff を、固定の撮り方で撮り、並べる(ADR-1698 の執行点)。
 
-  capture  撮影定義(visual.toml)の全セル(面 × 状態 × 明暗 × 幅)を撮る。画面のファイルは --ref から取り出す
+  capture  撮影定義(visual.toml)の全セル(面 × 状態 × 明暗 × 幅)を撮る。画面のファイルは --ref から取り出す。
+           撮影定義を書かずに、リポジトリの外の HTML(build の出力を含む)を撮るときは `--html <file>...`(撮影定義の代わり。--ref は要らない)
   diff     2 つの撮影ディレクトリを比べ、セルごとに Before | After | Diff の 1 枚と report.json を出す
-  page     report.json から、本人に見せる並べたページ(index.html)を作る
+  page     report.json から、本人に見せる並べたページ(index.html)を作る(`--cells` でセルを絞れる)
   audit    面が宣言した型(types)の要件のうち、描画した HTML で測れるものを検査する(page-types.toml。ADR-1701)
 
 固定の手順は pr-description スキル §5b。要点:
@@ -32,6 +33,7 @@
   name = "failed"                  # 状態の名前([a-z0-9-]+)
   globals = { mode = "fail" }      # 任意。window.__VISUAL__ に入る(疑似が読む)
   steps = [ { click = "#go" }, { press = "Tab" }, { fill = "#q", value = "x" }, { wait = 300 } ]
+  shoot = "#panel"                 # 任意。ページ全体でなく、この要素(最初の 1 つ)だけを撮る(8000px を超えるページの、狙った箇所)
 """
 from __future__ import annotations
 
@@ -68,7 +70,7 @@ AUDITS = (
 REQ_ID_RE = re.compile(r"^[CLFD][0-9]+$")
 # 要件が結びつく原則の ID(config/web/principles.toml)。実在の照合は repo-structure-check の web_principles が行う。
 PRINCIPLE_ID_RE = re.compile(r"^[a-z][a-z0-9-]*$")
-STATE_KEYS = {"name", "globals", "steps"}
+STATE_KEYS = {"name", "globals", "steps", "shoot"}
 STEP_KEYS = {"click", "press", "fill", "value", "wait"}
 
 
@@ -121,6 +123,8 @@ def load_spec(path: Path) -> list[dict]:
             if s["name"] in names:
                 raise SpecError(f"{path}: state.name が重複しています: {p['id']}/{s['name']}")
             names.add(s["name"])
+            if "shoot" in s and (not isinstance(s["shoot"], str) or not s["shoot"].strip()):
+                raise SpecError(f"{path}: state.shoot は、CSS の選択子の文字列です: {s['shoot']!r}")
             for st in s.get("steps", []):
                 extra = set(st) - STEP_KEYS
                 kinds = [k for k in ("click", "press", "fill", "wait") if k in st]
@@ -128,6 +132,38 @@ def load_spec(path: Path) -> list[dict]:
                     raise SpecError(f"{path}: step の形が違います: {st}")
         p["state"] = states
     return pages
+
+
+def html_pages(paths: list[Path]) -> list[dict]:
+    """リポジトリの外にある HTML(build の出力を含む)を、撮影定義の面として扱う。ファイルのあるディレクトリをそのまま配信のルートにする
+    (取り出し・prepare はしない。ページが fetch する隣のファイル、たとえば build が書いた model.json も届く)。面の id はファイル名から作る。"""
+    pages: list[dict] = []
+    seen: set[str] = set()
+    for path in paths:
+        f = path.resolve()
+        if not f.is_file():
+            raise SpecError(f"{path}: ファイルがありません")
+        base = re.sub(r"[^a-z0-9]+", "-", f.stem.lower()).strip("-") or "page"
+        pid, n = base, 1
+        while pid in seen:
+            n += 1
+            pid = f"{base}-{n}"
+        seen.add(pid)
+        pages.append({"id": pid, "root": str(f.parent), "entry": f.name, "state": [{"name": "initial"}], "_site": str(f.parent)})
+    return pages
+
+
+def filter_cells(report: dict, patterns: str) -> dict:
+    """report.json のセルを、カンマ区切りのパターン(セル名の glob。`a--b--light--390` の形)で絞る。1 件も残らなければ誤り。"""
+    import fnmatch
+
+    pats = [x.strip() for x in patterns.split(",") if x.strip()]
+    if not pats:
+        raise SpecError("--cells が空です")
+    kept = [c for c in report["cells"] if any(fnmatch.fnmatchcase(c["cell"], pt) for pt in pats)]
+    if not kept:
+        raise SpecError(f"--cells {patterns!r} に当たるセルがありません(セル名の例: {report['cells'][0]['cell'] if report['cells'] else '(なし)'})")
+    return {**report, "cells": kept}
 
 
 def cell_name(page: str, state: str, theme: str, width: int) -> str:
@@ -210,23 +246,28 @@ def _run_steps(page, steps: list[dict]) -> None:
             page.wait_for_timeout(min(int(st["wait"]), 2000))
 
 
-def _walk(spec_path: Path, ref: str, only: str | None):
-    """撮影定義の面 × 状態を、ブラウザと配信ツリーつきで順に出す。"""
+def _walk(spec_path: Path | None, ref: str, only: str | None, pages: list[dict] | None = None):
+    """撮影定義の面 × 状態を、ブラウザと配信ツリーつきで順に出す。`pages` を渡すと(`--html`)、撮影定義と git の取り出しを使わず、
+    面の `_site`(ディレクトリ)をそのまま配信する。"""
     from playwright.sync_api import sync_playwright
 
-    spec_path = spec_path.resolve()
-    pages = load_spec(spec_path)
-    repo = repo_root(spec_path.parent)
+    if pages is None:
+        spec_path = spec_path.resolve()
+        pages = load_spec(spec_path)
+        repo = repo_root(spec_path.parent)
     with tempfile.TemporaryDirectory(prefix="visual-diff-") as tmp, sync_playwright() as pw:
         browser = pw.chromium.launch(chromium_sandbox=False)
         try:
             for p in pages:
                 if only and only.split(":")[0] != p["id"]:
                     continue
-                site = Path(tmp) / p["id"]
-                materialize(repo, p["root"], ref, site)
-                if p.get("prepare"):
-                    subprocess.run(["bash", "-c", p["prepare"]], cwd=site, check=True)
+                if p.get("_site"):
+                    site = Path(p["_site"])
+                else:
+                    site = Path(tmp) / p["id"]
+                    materialize(repo, p["root"], ref, site)
+                    if p.get("prepare"):
+                        subprocess.run(["bash", "-c", p["prepare"]], cwd=site, check=True)
                 if not (site / p["entry"]).is_file():
                     raise SpecError(f"{p['id']}: entry がない({p['entry']}。ref={ref})")
                 stub = (spec_path.parent / p["stub"]).read_text(encoding="utf-8") if p.get("stub") else ""
@@ -238,10 +279,11 @@ def _walk(spec_path: Path, ref: str, only: str | None):
             browser.close()
 
 
-def capture(spec_path: Path, ref: str, out: Path, only: str | None = None, measure: bool = False) -> dict:
+def capture(spec_path: Path | None, ref: str, out: Path, only: str | None = None, measure: bool = False, html: list[Path] | None = None) -> dict:
     out.mkdir(parents=True, exist_ok=True)
-    manifest: dict = {"ref": ref, "spec": str(spec_path.resolve()), "cells": []}
-    for browser, site, p, s, stub in _walk(spec_path, ref, only):
+    pages = html_pages(html) if html else None
+    manifest: dict = {"ref": ref if not html else "HTML", "spec": str(spec_path.resolve()) if spec_path else None, "cells": []}
+    for browser, site, p, s, stub in _walk(spec_path, ref, only, pages):
         for theme in THEMES:
             for width in WIDTHS:
                 manifest["cells"].append(_shoot(browser, site, p, s, theme, width, stub, out, measure))
@@ -279,13 +321,37 @@ def _open(browser, site: Path, p: dict, s: dict, theme: str, width: int, stub: s
     return ctx, page, blocked, errors, dialogs
 
 
+SCREENSHOT_RETRIES = 2
+
+
+def _snap(page, path: Path, shoot: str | None = None) -> None:
+    """ページ全体(`shoot` があればその要素だけ)を PNG に撮る。`Unable to capture screenshot` は、新しいブラウザの最初の 1 枚で
+    ときどき出る(F40。2026-12-05 に裁定ページの撮影定義で、同じ入力を 4 回撮って 2 回出て、残りは出なかった)ので、少し待って撮り直す。
+    原因は特定していない(再現が不安定)。撮り直しても出続けるなら、そのまま失敗にする(撮れなかった画像を、撮れたことにしない)。"""
+    last: Exception | None = None
+    for _ in range(SCREENSHOT_RETRIES + 1):
+        try:
+            if shoot:
+                page.locator(shoot).first.screenshot(path=str(path), animations="disabled", caret="hide", timeout=10000)
+            else:
+                page.screenshot(path=str(path), full_page=True, animations="disabled", caret="hide")
+            return
+        except Exception as e:  # playwright の Error。型を import せず、メッセージで見る
+            if "Unable to capture screenshot" not in str(e):
+                raise
+            last = e
+            page.wait_for_timeout(500)
+    assert last is not None
+    raise last
+
+
 def _shoot(browser, site: Path, p: dict, s: dict, theme: str, width: int, stub: str, out: Path, measure: bool = False) -> dict:
     name = cell_name(p["id"], s["name"], theme, width)
     ctx, page, blocked, errors, dialogs = _open(browser, site, p, s, theme, width, stub)
     try:
         overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1")
         measures = page.evaluate(AUDIT_JS) if measure else None
-        page.screenshot(path=str(out / f"{name}.png"), full_page=True, animations="disabled", caret="hide")
+        _snap(page, out / f"{name}.png", s.get("shoot"))
         height = page.evaluate("document.documentElement.scrollHeight")
     finally:
         ctx.close()
@@ -294,6 +360,8 @@ def _shoot(browser, site: Path, p: dict, s: dict, theme: str, width: int, stub: 
         "overflow_x": bool(overflow), "height": int(height),
         "blocked": sorted(set(blocked)), "page_errors": errors, "dialogs": dialogs,
     }
+    if s.get("shoot"):
+        cell["shoot"] = s["shoot"]
     if measures is not None:
         cell["measures"] = measures
     return cell
@@ -315,6 +383,10 @@ AUDIT_JS = """() => {
   const visible = (el) => { const r = el.getBoundingClientRect(); if (!r.width || !r.height) return false; const s = getComputedStyle(el); return s.visibility !== 'hidden' && s.display !== 'none'; };
   const bgOf = (el) => { const chain = []; for (let e = el; e; e = e.parentElement) { const c = rgba(getComputedStyle(e).backgroundColor); chain.push(c); if (c[3] >= 0.99) break; } let acc = canvasColor; for (let i = chain.length-1; i >= 0; i--) acc = over(chain[i], acc); return acc; };
   const label = (el) => el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/)[0] : '');
+  // 24px 未満の操作部の出処が分かるように、名前に親要素(最大 2 段。id・class を持つか、構造を表す要素)と、中の文字を付ける。
+  const ctxOf = (el) => { const out = []; for (let e = el.parentElement; e && out.length < 2 && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      if (e.id || (typeof e.className === 'string' && e.className.trim()) || /^(nav|header|footer|main|aside|section|article|li|ul|ol|table|form|dialog|details)$/i.test(e.tagName)) out.push(label(e)); } return out; };
+  const labelp = (el) => label(el) + (ctxOf(el).length ? ' ← ' + ctxOf(el).join(' ← ') : '');
   const texts = [], seen = new Set(), walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) { const n = walker.currentNode; if (!n.nodeValue.trim()) continue; const el = n.parentElement;
     if (!el || seen.has(el) || ['SCRIPT','STYLE','NOSCRIPT','OPTION'].includes(el.tagName) || !visible(el)) continue; seen.add(el); texts.push(el); }
@@ -330,7 +402,7 @@ AUDIT_JS = """() => {
     if (el.tagName === 'A' && s.display === 'inline' && el.parentElement && el.parentElement.textContent.trim().length > el.textContent.trim().length + 8) continue;
     // ラベルで囲まれた(ラベルに結びついた)ラジオ・チェックボックスは、押せる範囲がラベルの行全体になる(WCAG 2.5.8 の「対象」)
     const r = (el.tagName === 'INPUT' && el.labels && el.labels.length) ? el.labels[0].getBoundingClientRect() : el.getBoundingClientRect(), m = Math.min(r.width, r.height);
-    if (m < 24) (el.tagName === 'A' ? smallLinks : small).push({ el: label(el), w: Math.round(r.width), h: Math.round(r.height) }); }
+    if (m < 24) (el.tagName === 'A' ? smallLinks : small).push({ el: labelp(el), text: (el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 14), w: Math.round(r.width), h: Math.round(r.height) }); }
   // `:hover` の規則が、`@media (hover: hover)` の外にあるか(スマートフォンで、タップした要素のホバー表示が残る)。読めないシートは数えない。
   const hoverRules = [];
   const walkRules = (rules, gated) => { for (const r of rules) {
@@ -439,6 +511,13 @@ def load_types(path: Path) -> dict[str, dict]:
     return out
 
 
+def _examples(items: list[dict], n: int = 3) -> str:
+    """小さい操作部の例を、出処が分かる形(`a ← li.item ← nav#toc「目次」 29×21`)で、最大 n 件並べる。"""
+    return "、".join(
+        f"{i.get('el')}{'「' + i['text'] + '」' if i.get('text') else ''} {i.get('w')}×{i.get('h')}" for i in items[:n]
+    )
+
+
 def cell_findings(cell: dict, host: str, audits: set[str], structures: dict[str, dict] | None = None) -> list[tuple[str, str]]:
     """撮った 1 セルの測定から、(検査の名前, 違反の説明) を作る。測定だけを見る純粋関数(ブラウザなしでテストできる)。
     `structures`(structures.toml の構造パターンの id → パターン)があれば、宣言した構造が語彙にあるかと、構造ごとの測定(measure)も見る。"""
@@ -467,11 +546,9 @@ def cell_findings(cell: dict, host: str, audits: set[str], structures: dict[str,
         add("contrast", f"基準に届かない文字が {m['contrastFailCount']} 件。最悪は {worst['el']}「{worst['text']}」の {worst['ratio']}:1({worst['px']:g}px)")
     n_small = m.get("smallControlCount", 0) + m.get("smallLinkCount", 0)
     if n_small:
-        first = (m.get("smallControls") or m.get("smallLinks") or [{}])[0]
-        add("targets", f"24px 未満の操作部が {n_small} 件(例: {first.get('el')} {first.get('w')}×{first.get('h')})")
+        add("targets", f"24px 未満の操作部が {n_small} 件(例: {_examples((m.get('smallControls') or []) + (m.get('smallLinks') or []))})")
     if m.get("smallLinkCount"):
-        first = m["smallLinks"][0]
-        add("links", f"24px 未満のリンクが {m['smallLinkCount']} 件(例: {first['el']} {first['w']}×{first['h']})")
+        add("links", f"24px 未満のリンクが {m['smallLinkCount']} 件(例: {_examples(m['smallLinks'])})")
     if cell.get("width") == 390 and cell.get("overflow_x"):
         add("overflow", "幅 390px で横スクロールが出る")
     if cell.get("blocked"):
@@ -989,6 +1066,38 @@ def selftest(browser: bool) -> int:
         check([a for a, _ in cell_findings(inp, "site", {"input-size"})] == ["input-size"], "16px 未満の入力欄は、幅 390px のセルで拾う")
         check(cell_findings({**inp, "width": 1280}, "site", {"input-size"}) == [], "入力欄の文字の大きさは、幅 390px のセルだけで見る(拡大は小さい画面の挙動)")
 
+        # shoot(要素だけを撮る)と、--html(リポジトリの外の HTML)と、セルの絞り込み
+        (t / "shoot.toml").write_text('[[page]]\nid = "p"\nroot = "r"\nentry = "i.html"\n[[page.state]]\nname = "a"\nshoot = "#x"\n', encoding="utf-8")
+        check(load_spec(t / "shoot.toml")[0]["state"][0]["shoot"] == "#x", "state.shoot(要素だけを撮る選択子)を読める")
+        (t / "shoot-bad.toml").write_text('[[page]]\nid = "p"\nroot = "r"\nentry = "i.html"\n[[page.state]]\nname = "a"\nshoot = 3\n', encoding="utf-8")
+        try:
+            load_spec(t / "shoot-bad.toml")
+            check(False, "state.shoot が文字列でなければ誤り")
+        except SpecError:
+            check(True, "state.shoot が文字列でなければ誤り")
+        (t / "out").mkdir()
+        (t / "out/My Page.v2.html").write_text("<p>x</p>", encoding="utf-8")
+        (t / "out/other.html").write_text("<p>y</p>", encoding="utf-8")
+        hp = html_pages([t / "out/My Page.v2.html", t / "out/other.html", t / "out/other.html"])
+        check([x["id"] for x in hp] == ["my-page-v2", "other", "other-2"], "--html: 面の id をファイル名から作り、重複は番号で避ける")
+        check(all(NAME_RE.match(x["id"]) and x["_site"] == str((t / "out").resolve()) for x in hp), "--html: id は命名規則に合い、ファイルのディレクトリを配信のルートにする")
+        try:
+            html_pages([t / "out/none.html"])
+            check(False, "--html: ないファイルは誤り")
+        except SpecError:
+            check(True, "--html: ないファイルは誤り")
+        rep_all = {"tolerance": 8, "cells": [{"cell": f"today--{s}--{th}--{w}", "status": "same"} for s in ("a", "b") for th in ("light", "dark") for w in (390, 1280)]}
+        got = [c["cell"] for c in filter_cells(rep_all, "today--a--dark--*,today--b--light--390")["cells"]]
+        check(got == ["today--a--dark--390", "today--a--dark--1280", "today--b--light--390"], "--cells: glob とカンマで、セルを絞る")
+        try:
+            filter_cells(rep_all, "nothing*")
+            check(False, "--cells: 1 件も当たらなければ誤り")
+        except SpecError:
+            check(True, "--cells: 1 件も当たらなければ誤り")
+        # audit の例: 親の文脈と文字を付けて、出処が分かる
+        ex = _examples([{"el": "a ← li.item ← nav#toc", "text": "目次", "w": 29, "h": 21}, {"el": "button", "w": 10, "h": 10}])
+        check(ex == "a ← li.item ← nav#toc「目次」 29×21、button 10×10", f"audit の例に、親要素と文字を付ける: {ex}")
+
         # Before は ref から取り、作業ツリーからは取れない
         repo = t / "repo"
         (repo / "site").mkdir(parents=True)
@@ -1029,6 +1138,24 @@ def selftest(browser: bool) -> int:
             check(compare(light, dark)["status"] == "changed", "明と暗が実際に描き分けられる")
             check(light.width == 390 and Image.open(t / "c1/t--initial--light--1280.png").width == 1280, "幅は要求どおり(Firefox の 0.75 倍にならない)")
 
+            # --html(リポジトリの外の HTML。隣のファイルを fetch できる)と、shoot(要素だけ)
+            (t / "ext").mkdir()
+            (t / "ext/ext.html").write_text(
+                '<!doctype html><meta charset=utf-8><title>e</title><div id="box" style="width:120px;height:40px;background:#c00"></div>'
+                '<div style="height:1500px"></div><script>fetch("data.json").then(r=>r.json()).then(d=>{document.getElementById("box").textContent=d.v})</script>',
+                encoding="utf-8")
+            (t / "ext/data.json").write_text('{"v":"fetched"}', encoding="utf-8")
+            mh = capture(None, "", t / "c-html", html=[t / "ext/ext.html"])
+            check(len(mh["cells"]) == len(THEMES) * len(WIDTHS) and mh["ref"] == "HTML", "--html: 撮影定義なしで、リポジトリの外の HTML を明暗 × 幅で撮る")
+            im = Image.open(t / "c-html/ext--initial--light--390.png")
+            check(im.height > 1500, f"--html: ページ全体を撮る(高さ {im.height}px)")
+            check(not mh["cells"][0]["blocked"], "--html: 隣のファイルの fetch は、遮断された要求に数えない")
+            pg_shoot = [{"id": "ext", "root": str(t / "ext"), "entry": "ext.html", "_site": str(t / "ext"), "state": [{"name": "box", "shoot": "#box"}]}]
+            for browser_, site_, p_, s_, stub_ in _walk(None, "", None, pg_shoot):
+                c_ = _shoot(browser_, site_, p_, s_, "light", 1280, stub_, t / "c-html")
+            sh = Image.open(t / "c-html/ext--box--light--1280.png")
+            check(sh.size == (120, 40) and c_.get("shoot") == "#box", f"shoot: その要素だけを撮る({sh.size[0]}×{sh.size[1]}px)")
+
             # 型の要件の検査: わざと悪いページ(番兵)が、すべての検査で失敗し、良いページが通る
             ids = {"C1": "document", "C2": "contrast", "C3": "targets", "C4": "overflow", "C9": "third-party",
                    "C12": "keyboard", "C16": "hover", "C17": "input-size", "F1": "main-button", "F2": "default-choice",
@@ -1057,6 +1184,8 @@ def selftest(browser: bool) -> int:
             got = {v["req"] for v in by["bad"]["violations"]}
             check(got == set(ids), f"悪いページは、13 の検査のすべてで失敗する(漏れ: {sorted(set(ids) - got)})")
             check(by["good"]["violations"] == [] and sorted(by["good"]["passed"]) == sorted(ids), "良いページは、13 の検査のすべてを通る")
+            tv = [v for v in by["bad"]["violations"] if v["req"] == "D7"]
+            check(tv and all("a" in v["detail"] and "「l」" in v["detail"] for v in tv), f"小さいリンクの違反は、中の文字つきで出処が分かる: {[v['detail'] for v in tv][:1]}")
             kb = [v for v in by["bad"]["violations"] if v["req"] == "C12"]
             keys = sorted(k for v in kb for k in ("Enter", "Space") if k in v["detail"])
             check(kb and all("steal" in v["detail"] for v in kb) and keys == ["Enter", "Space"], f"キーを奪うボタンだけを、キーの名前つきで拾う(他のボタンは拾わない): {[v['detail'] for v in kb]}")
@@ -1073,10 +1202,11 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--browser", action="store_true", help="--selftest に、実際の撮影の検査を追加する(Chromium が必要)")
     sub = ap.add_subparsers(dest="cmd")
     c = sub.add_parser("capture")
-    c.add_argument("--spec", required=True, type=Path)
-    c.add_argument("--ref", required=True, help="画面のファイルを取り出す git の ref。作業ツリーなら WORKTREE")
+    c.add_argument("--spec", type=Path, help="撮影定義 visual.toml(--html を使わないとき)")
+    c.add_argument("--ref", help="画面のファイルを取り出す git の ref。作業ツリーなら WORKTREE(--spec のとき必須。--html では使わない)")
+    c.add_argument("--html", nargs="+", type=Path, help="撮影定義の代わりに、この HTML(リポジトリの外でもよい。build の出力を含む)を撮る。ファイルのあるディレクトリを配信のルートにする")
     c.add_argument("--out", required=True, type=Path)
-    c.add_argument("--only", help="面[:状態] に絞る")
+    c.add_argument("--only", help="面[:状態] に絞る(--html の面の id は、ファイル名から作る)")
     d = sub.add_parser("diff")
     d.add_argument("--before", required=True, type=Path)
     d.add_argument("--after", required=True, type=Path)
@@ -1095,14 +1225,19 @@ def main(argv: list[str]) -> int:
     g.add_argument("--out", required=True, type=Path)
     g.add_argument("--urls", type=Path, help='{"<セル>.png": "<アップロード後の URL>"} の JSON')
     g.add_argument("--note", default="")
+    g.add_argument("--cells", help="並べるセルを、セル名の glob のカンマ区切りで絞る(例: `today--*--dark--*`)。全セルだと画像が上限を超えるとき")
     args = ap.parse_args(argv)
 
     if args.selftest:
         return selftest(args.browser)
     try:
         if args.cmd == "capture":
-            m = capture(args.spec, args.ref, args.out, args.only)
-            print(f"{len(m['cells'])} セルを {args.out} に撮った(ref={args.ref})")
+            if bool(args.html) == bool(args.spec):
+                raise SpecError("--spec と --html のどちらか 1 つだけを渡してください")
+            if args.spec and not args.ref:
+                raise SpecError("--spec には --ref が要ります(作業ツリーなら WORKTREE)")
+            m = capture(args.spec, args.ref or "", args.out, args.only, html=args.html)
+            print(f"{len(m['cells'])} セルを {args.out} に撮った(ref={m['ref']})")
             for cell in m["cells"]:
                 notes = []
                 if cell["blocked"]:
@@ -1125,6 +1260,8 @@ def main(argv: list[str]) -> int:
             return 1 if any(pg["violations"] for pg in report["pages"]) else 0
         elif args.cmd == "page":
             report = json.loads(args.report.read_text(encoding="utf-8"))
+            if args.cells:
+                report = filter_cells(report, args.cells)
             urls = json.loads(args.urls.read_text(encoding="utf-8")) if args.urls else None
             args.out.write_text(build_page(report, args.title, urls, args.note), encoding="utf-8")
             print(f"{args.out} を書いた")
