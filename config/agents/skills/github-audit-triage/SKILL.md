@@ -526,6 +526,39 @@ Renovate・settings は対象外とする(動かないリポジトリには追�
    検証(検証用 clone の成功)をエージェントが済ませ、削除そのもの(`gh repo delete`)は人の端末で 1 コマンドずつ実行してもらう。
    削除は GitHub の復元猶予(90 日)を過ぎると元に戻せない。
 
+## 6d. clone を使わずに、署名つきの複数ファイルのコミットを作る(`createCommitOnBranch`)
+
+多数のリポジトリへ同じ形式の PR を出すとき、clone や worktree の代わりに、API でブランチと署名付きコミットを作成できる。**新しいツールは不要である**。既存の `gh api graphql` の
+`createCommitOnBranch` で対応できる(2026-12-05 に、このリポジトリの使い捨てブランチで検証した。検証用のブランチは削除し、残っていないことを確認した)。
+`ghcp`(suzuki-shunsuke)と `ghcommit`(planetscale)も、同じ API を使うツールである。**試していない**(上記の実測で十分だったため。README や保守状況は確認していない)。
+
+**署名の違い(実測)**: `createCommitOnBranch` で作成したコミットは `verified: true`(`reason: valid`、committer は `GitHub`)。contents API(`PUT repos/…/contents/<path>`)で作成したコミットは `verified: false`(`reason: unsigned`、committer は本人)となり、署名必須の ruleset があると PR が BLOCKED になる。署名が必要なリポジトリには contents API を使わない。
+
+**手順**(入力の JSON を sandbox 内で組み立て、`gh` は別の呼び出しで単体実行する):
+
+1. ブランチを作る(既存のブランチにコミットするだけなら要らない): `gh api -X POST repos/OWNER/REPO/git/refs -f ref=refs/heads/<ブランチ> -f sha=<既定ブランチの先頭の sha>`。
+   先頭の sha は `gh api repos/OWNER/REPO/git/ref/heads/<既定ブランチ> --jq .object.sha`。
+2. 入力の JSON を組む。追加・変更するファイルごとに `{path, contents}`(`contents` は base64)、消すファイルは `{path}`。ディレクトリの中の変更後のファイルから:
+   ```bash
+   adds=$(for f in <相対パス>...; do jq -n --arg p "$f" --arg c "$(base64 -w0 "$f")" '{path:$p,contents:$c}'; done | jq -s .)
+   jq -n --arg repo OWNER/REPO --arg branch <ブランチ> --arg oid <現在の先頭の sha> --arg head "<題>" --argjson adds "$adds" --argjson dels '[{"path":"<消すパス>"}]' \
+     '{query:"mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+       variables:{input:{branch:{repositoryNameWithOwner:$repo,branchName:$branch},message:{headline:$head},expectedHeadOid:$oid,
+       fileChanges:{additions:$adds,deletions:$dels}}}}' > <scratchpad のパス>/input.json
+   ```
+   日本語・入れ子のパス(`scratch-probe/sub/日本語.txt`)・置換(同じパスの `additions`)・削除を、1 つのコミットに入れられた(実測)。本文は `message.body`。
+3. 実行は単体で: `gh api graphql --input <scratchpad のパス>/input.json --jq .data.createCommitOnBranch.commit.oid`。
+4. 読み戻す: `gh api repos/OWNER/REPO/commits/<oid> --jq '{verified: .commit.verification.verified, files: [.files[]|{f:.filename,s:.status}]}'`。
+   GraphQL の応答の `commit` には `verification` の欄がない(`Field 'verification' doesn't exist on type 'Commit'`)ので、REST で読む。
+
+**注意点**:
+
+- `expectedHeadOid` は必須であり、ブランチの先頭と一致しなければ `STALE_DATA`(`Expected branch to point to "…" but it did not. Pull and try again.`)で拒否される(実測済み)。直前の応答の oid を次の呼び出しの `expectedHeadOid` に渡す。並行する更新の上書きを防ぐ役割もある。
+- 1 回の呼び出しで作成できるコミットは 1 つ。複数のコミットに分けるときは呼び出しを分け、oid をつなぐ。
+- 既存のコミットを署名付きで作り直す(未署名のコミットを後から直す)ときは、作業ブランチをデフォルトブランチの先頭へ強制的に戻してから、`createCommitOnBranch` で 1 コミットにまとめる。
+  **PR のブランチをデフォルトブランチの先頭に戻した瞬間に、PR が空になって自動でクローズされる**ことがある(報告による。本 PR では再現していない)。`gh pr reopen` で再オープンできる。強制更新からコミット作成までの間隔を短くし、完了後に PR の状態を確認する。
+- 大きいファイルやバイナリの上限は、測定していない(未確認)。
+
 ## 7. exempt 処分
 
 一括レビューで「このリポジトリ×ドメインには基準を適用しない」と裁定された
