@@ -33,7 +33,7 @@ ADR-1677 は、Pages の基準を DADS を土台にした自分用のものと�
 
 ### D2: 正本の形は、2 層(原色・役割)で、役割の集合を閉じ、明暗を `light-dark()` で 1 回だけ書く
 
-`config/web/variables.css`。原色(`--ref-*`)は DADS のトークン名の階調で、16 進の値だけを持つ。役割(`--bg`・`--surface`・`--text`・`--text-muted`・`--border`・`--border-subtle`・`--accent`・`--on-accent`・`--accent-text`・`--focus`・`--ok`・`--ok-bg`・`--ng`・`--ng-bg`・`--warn`・`--warn-bg`)は、原色を `var()` で指し、明暗を `light-dark(明, 暗)` で書く。役割の層に 16 進を直書きしない。面ごとのテーマは、`--accent`・`--on-accent`・`--accent-text`・`--focus` の値だけを上書きしてよく、役割を足さず、状態の色の意味を変えない(ADR-1677 D4)。尺度(文字の大きさ・行高・角丸・余白・操作部の大きさ・動きの長さ)と書体のスタックも、同じ場所に置く。
+`config/web/variables.css`。原色(`--ref-*`)は DADS のトークン名の階調で、16 進の値だけを持つ。役割(`--bg`・`--surface`・`--text`・`--text-muted`・`--border`・`--border-subtle`・`--accent`・`--on-accent`・`--accent-text`・`--focus`・`--marker`(ADR-1723 で追加)・`--ok`・`--ok-bg`・`--ng`・`--ng-bg`・`--warn`・`--warn-bg`。計 17)は、原色を `var()` で参照し、明暗を `light-dark(明, 暗)` で記述する。役割の層に 16 進を直書きしない。面ごとのテーマは、`--accent`・`--on-accent`・`--accent-text`・`--focus` の値だけを上書きしてよく、役割を追加せず、状態の色の意味を変えない(ADR-1677 D4)。尺度(文字の大きさ・行高・角丸・余白・操作部の大きさ・動きの長さ)と書体のスタックも、同じ場所に置く。
 
 明暗の切り替えは、OS の設定に追従するだけにし、切り替えの UI を置かない。Artifact のホストが root に付ける `data-theme` の契約には、`:root[data-theme="light"]`・`:root[data-theme="dark"]` が `color-scheme` を指定して応える。`@media (prefers-color-scheme)` と `[data-theme]` の二重書きは、正本に持たない(`light-dark()` は `color-scheme` に従うので、1 回の記述で OS の設定と `data-theme` の両方に追従する)。
 

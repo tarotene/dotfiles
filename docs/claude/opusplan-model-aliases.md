@@ -319,6 +319,19 @@ settings.json は jq の代わりに挿入順を保つ最小パーサで読み�
 奪わない / `sync` が 3 モードそれぞれを保ったまま腐った ID を更新し、`.model` が
 何であっても失敗しない / 無関係なキーが保存される。
 
+## エフォート(effort)は、実行側のモデルの設定に従う(実測 2026-11-30・12-01)
+
+モデルの解決とは別に、送信される effort も Opus Plan Mode では Plan 側と実行側で分かれる。実測の記録(この文書の更新では再実測していない):
+
+- **Plan 中の effort は、Plan 側のモデルの `modelSettings` ではなく、実行側(`sonnet` エイリアスの行き先)のモデルのエントリに従う**(F55)。`--settings` の `s.json` と、
+  値を入れ替えた `s2.json` の 2 本で、`-p` を `plan` と `acceptEdits` の両方で実行した対照実験において、Opus 5.5 の応答が Sonnet 側のエントリの値(xhigh と low)に追従した。
+  claude 本体の `modelSettings` は、実行側の 1 つしか引かない。
+- **mod の `turn.step` hook で `e.effort` を書き換えると、`e.model` ごとに別の effort を送信できる**(F54)。Plan 側と実行側を別の effort にする、確認できた唯一の手段である
+  (PoC 2026-11-30: opus を low、sonnet を xhigh にして、`plan` と `acceptEdits` の履歴の effort がそれぞれ low と xhigh になった)。
+- **ただし、状態行の表示は書き換えに追従しない**(F56)。mod が書き換えると、状態行の表示(`Opus 5.5 · ↯ xhigh`)は native の値のままで、実際のリクエストは書き換えた値(low)になる
+  (TUI の実測 2026-12-01: `plan` 中の状態行は `↯ xhigh`、mod のログと履歴の effort は low)。`claude-statusline` と herdr のサイドバーが表示する effort は、
+  実際に送信した値とずれる。表示を信じず、履歴(transcript の effort)を確認する。
+
 ## 前提のバージョン依存性
 
 上の関数名(`$l` / `Mp` / `en`)は minify 後の名前で、バージョンが上がれば変わる。
