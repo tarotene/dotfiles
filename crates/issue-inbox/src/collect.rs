@@ -421,6 +421,69 @@ fn item(
     v
 }
 
+/// 要求インベントリの行(`## 要求インベントリ` の `- Rn: …`)を、処分の対応表から作る。
+///
+/// `map` は、項目 → 処分の文(`段3 で実装`・`Obsolete: 済み(根拠)` など)。項目は、気づきを `F<番号>`
+/// (`findings.json` の並びの 1 始まり)、Issue を `#<番号>` で指す。同じ処分の文の項目は 1 行にまとめ、行は母集団の
+/// 並び(気づき、Issue の順)での初出の順。`title_chars` は、行に載せる題の先頭の文字数(逐語の先頭で切る)。
+///
+/// 母集団の全件が、対応表にちょうど 1 回ずつあることを検査する(手で組むと、抜けと二重が出る)。母集団にない項目、
+/// 空の処分、母集団にあるのに対応表にない項目は、すべて理由を並べて返す。
+pub fn inventory(
+    findings: &[Finding],
+    pop: &[Pop],
+    map: &serde_json::Map<String, Value>,
+    title_chars: usize,
+) -> Result<Vec<String>, Vec<String>> {
+    let clip = |t: &str| -> String {
+        let n = t.chars().count();
+        if n <= title_chars {
+            t.to_string()
+        } else {
+            format!("{}…", t.chars().take(title_chars).collect::<String>())
+        }
+    };
+    // (項目の鍵, 行に載せる文字列)を母集団の並びで。
+    let mut items: Vec<(String, String)> = findings
+        .iter()
+        .enumerate()
+        .map(|(i, f)| (format!("F{}", i + 1), clip(&f.title)))
+        .collect();
+    items.extend(
+        pop.iter()
+            .map(|p| (format!("#{}", p.number), clip(&p.title))),
+    );
+
+    let mut problems = Vec::new();
+    for k in map.keys() {
+        if !items.iter().any(|(key, _)| key == k) {
+            problems.push(format!("母集団にない項目: {k}"));
+        }
+    }
+    let mut groups: Vec<(String, Vec<String>)> = Vec::new();
+    for (key, title) in &items {
+        match map.get(key).and_then(Value::as_str).map(str::trim) {
+            Some(d) if !d.is_empty() => {
+                let entry = format!("{key} {title}");
+                match groups.iter_mut().find(|(g, _)| g == d) {
+                    Some((_, v)) => v.push(entry),
+                    None => groups.push((d.to_string(), vec![entry])),
+                }
+            }
+            Some(_) => problems.push(format!("処分が空: {key}")),
+            None => problems.push(format!("処分がない項目: {key}")),
+        }
+    }
+    if !problems.is_empty() {
+        return Err(problems);
+    }
+    Ok(groups
+        .iter()
+        .enumerate()
+        .map(|(i, (d, entries))| format!("- R{}: {} — {d}", i + 1, entries.join(" / ")))
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -704,5 +767,47 @@ mod tests {
         );
         assert!(overlapping(&prs, &t(&[""])).is_empty());
         assert!(overlapping(&prs, &[]).is_empty());
+    }
+
+    #[test]
+    fn inventory_groups_by_disposition_and_checks_every_item_exactly_once() {
+        let f = |t: &str| Finding {
+            title: t.to_string(),
+            repo: "o/r".to_string(),
+            count: 1,
+            note: String::new(),
+            rows: Vec::new(),
+        };
+        let findings = vec![f("一つ目の気づきの題です"), f("二つ目")];
+        let pop = vec![Pop {
+            number: 12,
+            title: "Issue の題".to_string(),
+            updated_at: String::new(),
+        }];
+        let map = |pairs: &[(&str, &str)]| -> serde_json::Map<String, Value> {
+            pairs
+                .iter()
+                .map(|(k, v)| (k.to_string(), json!(v)))
+                .collect()
+        };
+        let ok = map(&[
+            ("F1", "段1 で実装"),
+            ("F2", "Obsolete: 済み"),
+            ("#12", "段1 で実装"),
+        ]);
+        let lines = inventory(&findings, &pop, &ok, 5).unwrap();
+        assert_eq!(
+            lines,
+            vec![
+                "- R1: F1 一つ目の気… / #12 Issue… — 段1 で実装",
+                "- R2: F2 二つ目 — Obsolete: 済み",
+            ]
+        );
+        // 抜け・母集団にない項目・空の処分は、すべて並べて返す。
+        let bad = map(&[("F1", "段1 で実装"), ("F9", "段1 で実装"), ("#12", " ")]);
+        let err = inventory(&findings, &pop, &bad, 5).unwrap_err();
+        assert!(err.contains(&"母集団にない項目: F9".to_string()), "{err:?}");
+        assert!(err.contains(&"処分がない項目: F2".to_string()), "{err:?}");
+        assert!(err.contains(&"処分が空: #12".to_string()), "{err:?}");
     }
 }

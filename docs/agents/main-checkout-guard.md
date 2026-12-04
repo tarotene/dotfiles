@@ -90,6 +90,14 @@ checkout は、使い捨ての clone とみなして注意しない(#845)。`git
 Alternatives)ので採らない。既定ブランチ以外すべてで注意を消す案は、人が `switch -c` した
 親から worktree を切る事故(この注意の本来の用途)で注意が消えるので採らない。
 
+## scratchpad の中のコピーは守らない(F103、ADR-705 Amendment 2026-12-04)
+
+Claude Code の scratchpad(`claude-…/…/scratchpad/` 配下)で `git init` した使い捨てのコピーは、「本物の checkout」 と数えない
+(`is_throwaway_location`)。deny も台帳への記録もしない。検証用のコピーへの Edit が拒否され、`node -e` で迂回する往復が発生していた。
+`$TMPDIR` 配下のすべてを除外する案は採らない(一時ディレクトリに clone した作業用の checkout まで保護されなくなる)。`scratchpad` という名前だけでも
+除外しない(`claude-…` 配下に限る)。なお、`config/git/hooks/pre-commit` の `main` への直接 commit の拒否は別の仕組みであり、使い捨てのコピーでは
+`GIT_ALLOW_MAIN_COMMIT=1` を付ける(`docs/git-sync.md`)。
+
 ## 逃げ道
 
 ない(env も ask もない)。本人が直接作業するときは `!` 付きのコマンドで操作する。

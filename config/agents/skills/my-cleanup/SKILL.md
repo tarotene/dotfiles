@@ -230,7 +230,10 @@ plan mode でなければ `EnterPlanMode` を呼ぶ。Plan を書く直前に `g
 
 - `## 要求インベントリ` — 母集団の**全件**を `R1..Rn` で列挙する(open Issue +
   inbox の open な気づき)。各 `Rn` の処分は `段N で実装` / `Blocked-Upstream:` / `Obsolete:` /
-  `User-Excluded:` のいずれか 1 つ
+  `User-Excluded:` のいずれか 1 つ。
+  **この節の行は、手動で組まず `issue-inbox --inventory <§1 のディレクトリ> --map <対応表.json>` で出力する**(対応表は、項目 →
+  処分の文。気づきは `F<番号>`(`findings.json` の並びの 1 始まり)、Issue は `#<番号>`)。同じ処分の項目を 1 行にまとめ、
+  母集団の全件がちょうど 1 回ずつあることを検査する(抜け・重複・母集団にない項目は終了コード 1。手作業で組むと、抜けと重複が生じた。F9)。
 - L5 の `Rn` の処分は、本人作業の結果を反映する最後の段(§6)の `段N で実装` にする。
   閉じられなかったものは、状況コメントつきで open のままにする(§7a、§9)
 - `## 先行例との対比` — §3 の返値から `Dn` 行を組み立てる
@@ -406,12 +409,13 @@ ADR-0027 に従い単一チェーンに積む。手順・`Stack:` 行・段ご�
 
   `signal` を持たない古い気づきは、理由なしで `dropped` にできる。
 
-- **別のリポジトリへ移す(`moved`)ときは、行き先の inbox へ `--add` する JSON に `"repo": "<owner/repo>"` を書く**
-  (F34・F35)。`--add <inbox> <JSON>` は、行き先を第 1 引数の jsonl のパスでなく、JSON の `"repo"` で決める(書かないと cwd の
-  git のリポジトリになり、同じ題名のノートが元にあれば、新しいノートを作らず元のノートに行を追加して、`dropped` のノートを
-  open に戻す)。`--repo owner/repo` を後ろに追加すると、終了コード 64 で止まり、何も書かない(`docs/agents/wrapup-inbox.md` の `--add`)。
-  行き先で書いたあと、こちらのノートを `--set-status <note> dropped --reason moved` で閉じる(`signal` を持たないノートは理由が不要)。
-  行き先のリポジトリが非公開なら、その名前を公開側の文書・Issue・PR に書かない(ADR-0034)。
+- **別のリポジトリへ移す(`moved`)ときは、`--add` する JSON に `"repo": "<owner/repo>"` を書く**(F34・F35・F94)。
+  `--add <inbox> <JSON>` は、行き先を第 1 引数の jsonl のパスではなく JSON の `"repo"` で決める(書かないと cwd の Git リポジトリになり、
+  同じ題名のノートが元にあれば、新しいノートを作らず元のノートに行を追加して、`dropped` のノートを open に戻す)。**`"repo"` を書かずに
+  別のリポジトリの受け箱のパスを渡すと、終了コード 64 で止まり何も書かない**(以前は、cwd のリポジトリに黙って追記されていた)。`"repo"` を
+  書けば、パスは何でもよい。`--repo owner/repo` を後ろに追加しても、終了コード 64 で止まり何も書かない(`docs/agents/wrapup-inbox.md` の `--add`)。
+  移動先に書き込んだ後、こちらのノートを `--set-status <note> dropped --reason moved` で閉じる(`signal` を持たないノートは理由が不要)。
+  移動先のリポジトリが非公開なら、その名前を公開側の文書・Issue・PR に書かない(ADR-0034)。
 
 - **Issue にするのは L3 と L5 だけ**: 本人が裁定で「Issue にする」と選んだものを `gh issue create` で
   起票し(本文の末尾に出自フッター「🤖 Filed from [Claude Code](https://claude.com/claude-code) wrap-up inbox」を

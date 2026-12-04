@@ -16,6 +16,14 @@ fn add(e: &Env, inbox: &Path, line: &str) -> Run {
     run_args(e.gate(), &["--add", inbox.to_str().unwrap(), line])
 }
 
+/// `project` の受け箱(`github-com-<owner>-<repo>.jsonl`)へ追加する。行き先はプロジェクトの `origin` で決まるので、
+/// 標準の名前の受け箱には、そのプロジェクトを指して呼ぶ(別のリポジトリの cwd から呼ぶと、行き先との食い違いで止まる。F94)。
+fn add_for(e: &Env, project: &Path, inbox: &Path, line: &str) -> Run {
+    let mut c = e.gate();
+    c.env("CLAUDE_PROJECT_DIR", project);
+    run_args(c, &["--add", inbox.to_str().unwrap(), line])
+}
+
 fn inbox_path(e: &Env, project: &Path) -> String {
     let r = run_args(e.gate(), &["--inbox-path", project.to_str().unwrap()]);
     assert_eq!(r.code, 0);
@@ -149,8 +157,8 @@ fn a_non_empty_inbox_never_blocks_the_stop() {
         Some("https://github.com/example/example.git"),
     );
     let inbox = inbox_path(&e, &repo);
-    add(&e, Path::new(&inbox), LINE1);
-    add(&e, Path::new(&inbox), LINE2);
+    add_for(&e, &repo, Path::new(&inbox), LINE1);
+    add_for(&e, &repo, Path::new(&inbox), LINE2);
     let r = stop(&e, &repo);
     assert_eq!((r.code, r.stdout.as_str(), r.stderr.as_str()), (0, "", ""));
     // 行は消えず、裁定を待つ。
@@ -303,7 +311,7 @@ fn migrate_merges_legacy_inbox() {
     let l2 = r#"{"ts":"2026-08-25T00:00:00+09:00","title":"shared","detail":"b"}"#;
     std::fs::create_dir_all(legacy.parent().unwrap()).unwrap();
     std::fs::write(&legacy, format!("{l1}\n{l2}\n")).unwrap();
-    add(&e, &new, l2);
+    add_for(&e, &mig, &new, l2);
     let r = run_args(e.gate(), &["--migrate", mig.to_str().unwrap()]);
     assert_eq!((r.code, r.stdout.as_str(), r.stderr.as_str()), (0, "", ""));
     assert_eq!(read(&new), format!("{l2}\n{l1}\n"));

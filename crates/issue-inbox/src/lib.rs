@@ -338,6 +338,29 @@ fn fill_missing_ts(v: &mut J, now: &str) {
     }
 }
 
+/// `--add` の宛先の食い違い(F94)。`inbox` が標準の受け箱(`github-com-<owner>-<repo>.jsonl`)なのに、**`"repo"` のない行**の
+/// 行き先(プロジェクトの `origin`)がそれと違うときの理由。`"repo"` のない行の行き先は cwd のリポジトリで決まり、渡した
+/// jsonl のパスは見ない。別のリポジトリの受け箱のパスを渡して移管したつもりで、cwd のリポジトリのノートに追記され、
+/// 読み戻して初めて気づいた。`"repo"` を書いた行は、行き先がその値で決まる設計(`verdict-escalate` は、セッションの受け箱のパスに、
+/// `"repo": "<別のリポジトリ>"` の行を追加する)なので、検査しない。パスが標準の形でないときも検査しない。
+fn destination_mismatch(inbox: &str, destinations_without_repo: &[String]) -> Option<String> {
+    let base = basename(inbox);
+    let in_path = base.strip_suffix(".jsonl").unwrap_or(&base);
+    if !in_path.starts_with("github-com-") {
+        return None;
+    }
+    destinations_without_repo.iter().find_map(|repo| {
+        let slug = normalize_remote_url(&format!("https://github.com/{repo}"));
+        (slug != in_path).then(|| {
+            format!(
+                "wrapup-stop-gate: --add: `\"repo\"` のない行の行き先(cwd のリポジトリ: {repo})と、渡した受け箱のパス({in_path})が食い違います。\
+                 `\"repo\"` のない行は、cwd のリポジトリに追記されます(パスは見ません)。\
+                 別のリポジトリへ追加するときは、JSON に `\"repo\": \"owner/repo\"` を書いてください"
+            )
+        })
+    })
+}
+
 /// `--add`: `jq -ce .` でコンパクト化して 1 行(複数値なら値ごとに 1 行)追記する。
 /// 行(JSON オブジェクト)に `ts` がなければ、今の時刻(JST の ISO 8601)を機械が追加する。
 /// vault を宣言している機体では、行ごとに vault のノートへ追加する(Issue にはしない)。
@@ -354,6 +377,17 @@ pub fn add(inbox: &str, line: &str) -> Code {
             return 64;
         }
     };
+    // `"repo"` のない行の行き先(cwd のリポジトリ)を、渡されたパスと突き合わせる(F94)。
+    let destinations: Vec<String> = compact
+        .iter()
+        .filter_map(|l| vault::parse_item(l).ok())
+        .filter(|item| item.repo.is_empty())
+        .map(|_| default_repo(&project_dir(), inbox))
+        .collect();
+    if let Some(msg) = destination_mismatch(inbox, &destinations) {
+        eprintln!("{msg}");
+        return 64;
+    }
     let compact = match open_vault() {
         None => compact,
         Some(vault) => compact
@@ -1287,6 +1321,52 @@ fn adjudication_items_cmd(args: &[String]) -> Code {
     }
 }
 
+/// `--inventory <dir> --map <file> [--title-chars N]`: 保存した母集団(`population.json`・`findings.json`)と、
+/// 処分の対応表(項目 → 処分の文。気づきは `F<番号>`、Issue は `#<番号>`)から、計画の `## 要求インベントリ` の行
+/// (`- Rn: … — 段N で実装`)を標準出力に出す。同じ処分の項目は 1 行にまとめる。母集団の全件が対応表にちょうど 1 回ずつ
+/// あることを検査し、抜け・母集団にない項目・空の処分があれば、理由を並べて終了コード 1(何も出さない)。手で組むと、
+/// 抜けと二重が出た(F9)。
+fn inventory_cmd(args: &[String]) -> Code {
+    let run = || -> Result<Vec<String>, String> {
+        const USAGE: &str = "usage: issue-inbox --inventory <dir> --map <file> [--title-chars N]";
+        let (mut map_path, mut chars): (Option<&str>, usize) = (None, 40);
+        let mut rest: Vec<String> = Vec::new();
+        let mut it = args.iter();
+        while let Some(a) = it.next() {
+            match a.as_str() {
+                "--map" => map_path = it.next().map(String::as_str),
+                "--title-chars" => {
+                    chars = it
+                        .next()
+                        .and_then(|n| n.parse().ok())
+                        .ok_or("--title-chars には数を渡してください")?;
+                }
+                _ => rest.push(a.clone()),
+            }
+        }
+        let dir = std::path::PathBuf::from(rest.first().ok_or(USAGE)?);
+        let pop = collect::read_population(&read_json(&dir.join("population.json"))?)?;
+        let findings = collect::read_findings(&read_json(&dir.join("findings.json"))?)?;
+        let map = read_json(Path::new(map_path.ok_or(USAGE)?))?;
+        let map = map
+            .as_object()
+            .ok_or("対応表が、項目から処分への写し(オブジェクト)でない")?;
+        collect::inventory(&findings, &pop, map, chars).map_err(|p| p.join("\n"))
+    };
+    match run() {
+        Ok(lines) => {
+            for l in lines {
+                println!("{l}");
+            }
+            0
+        }
+        Err(e) => {
+            eprintln!("issue-inbox: --inventory: {e}");
+            1
+        }
+    }
+}
+
 /// `--set-status <title> <fixed|issued|dropped> [url] [--repo R] [--reason R]`: 気づきの状態を変える。
 /// vault では frontmatter だけを書き換える。jsonl の機体では、その行を取り除く
 /// (`<inbox>.filed.jsonl` に退避)。
@@ -1526,6 +1606,7 @@ pub fn gate_main(self_path: &str, args: &[String]) -> Code {
             "--collect" => collect_cmd(&args[1..]),
             "--collect-diff" => collect_diff_cmd(&args[1..]),
             "--adjudication-items" => adjudication_items_cmd(&args[1..]),
+            "--inventory" => inventory_cmd(&args[1..]),
             "--list-lapsed" => list_lapsed_cmd(&args[1..]),
             "--sweep" => sweep_cmd(&args[1..]),
             "--set-status" => set_status_cmd(self_path, &args[1..]),
@@ -1623,6 +1704,27 @@ mod tests {
         assert_eq!(a, jsonl_id("o/a", "T"));
         assert_ne!(a, jsonl_id("o/b", "T"));
         assert_ne!(a, jsonl_id("o/a", "U"));
+    }
+
+    #[test]
+    fn add_refuses_a_row_without_repo_whose_destination_differs_from_the_inbox_path() {
+        // F94: `"repo"` を書かずに別のリポジトリの受け箱のパスを渡しても、行き先は cwd のリポジトリで決まり、黙って
+        // 別のリポジトリのノートに追記された。`"repo"` を書いた行は、行き先がその値で決まる設計なので検査しない。
+        let inbox = "/state/claude/wrapup/github-com-tarotene-dotfiles.jsonl";
+        let repos = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(destination_mismatch(inbox, &repos(&["tarotene/dotfiles"])).is_none());
+        // 大文字・小文字は、slug が畳む。
+        assert!(destination_mismatch(inbox, &repos(&["Tarotene/Dotfiles"])).is_none());
+        let msg = destination_mismatch(inbox, &repos(&["tarotene/dotfiles", "o/other"]))
+            .expect("食い違い");
+        assert!(
+            msg.contains("o/other") && msg.contains("github-com-tarotene-dotfiles"),
+            "{msg}"
+        );
+        assert!(msg.contains("\"repo\""), "直し方を案内する: {msg}");
+        // 標準の形でないパス(テストの一時ファイルなど)と、`"repo"` を書いた行(宛先の一覧に入らない)は、検査しない。
+        assert!(destination_mismatch("/tmp/x/inbox.jsonl", &repos(&["o/other"])).is_none());
+        assert!(destination_mismatch(inbox, &[]).is_none());
     }
 
     #[test]

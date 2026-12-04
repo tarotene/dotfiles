@@ -56,6 +56,9 @@ impl Launch {
             .env("XDG_CONFIG_HOME", dir.path())
             .env("FIXTURE_DIR", dir.path())
             .env("FIXTURE_EXIT", if exit { "yes" } else { "no" })
+            // 端末つきの環境(PTY)で、別のプロセスグループの子が端末の標準入力を読もうとして SIGTTOU/SIGTTIN で
+            // 止まり、10 秒の待ちが切れていた(F53)。標準入力は使わないので、端末につなげない。
+            .stdin(std::process::Stdio::null())
             .process_group(0)
             .spawn()
             .unwrap();

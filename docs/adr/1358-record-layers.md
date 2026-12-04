@@ -140,6 +140,23 @@ Git に作らせない拒否(D3)と、変化の速さのずれを拾う検出(D6
 - `crates/promotion-detect/tests/cli.rs`
 - `pipeline-map.toml`
 
+## Amendment (2026-12-04 — 機械が書く生成物・固定点は、変化の速さを測らない, F4)
+
+D6 の日次のずれ検出は、`docs/README.md`(`docs-index` が生成する索引)と `Cargo.lock`(依存の更新で書き換わる固定点)を、L1 の宣言に対して「書き換わりすぎ」と毎日のように報告した(2026-11-14〜12-03 に 8 回)。この 2 つの変化の速さは記録の種類を表さない(機械が書き換える)ため、宣言を直しても置き場を移しても信号は消えない。
+
+- 宣言に `[[drift_exempt]]`(`glob`・`reason`)の表を加える。**理由は必須**とし、空の場合は読み込みエラーとする。`detect_layer_drift` はこの表のパスを測定しない(`Declaration::drift_exempt`)。層の宣言(`[[path]]`。1 パス 1 層)とは別の表であり、漏れや重複の検査には影響しない。
+- 表に実在しないパスの glob が残らないよう、`tests/dotfiles_declaration.rs` が各 glob の追跡対象ファイルへのマッチを検査する(宣言の鮮度検査と同じ形式)。
+- dotfiles の宣言には `docs/README.md` と `Cargo.lock` を含める。`flake.lock` は実測値に出ていないため含めない(検出された時点で理由を付記して追加する)。
+- 先行例: 同じ ADR の D5(`docs/assets/pipeline-map/**` を L4 と宣言し、Git に残すが Write では作成しない)(取得 2026-12-04)。差分: 異なる — L4 は「置き場を Git の外へ移す」宣言であり、`docs/README.md` は手書き部分を含む生成物、`Cargo.lock` は Git で管理する固定点であるため、層を変更するのではなく速度測定のみを除外する。
+- 軸: 表現不可能 — 機械が生成物を書き換えたことを「記録の種類のずれ」と誤認する状態を、表の宣言によって防ぐ。
+
+### 執行点
+
+- `.config/record-layers.toml` — `[[drift_exempt]]`
+- `crates/record-layer/src/lib.rs` — `Declaration::drift_exempt`
+- `crates/record-layer/src/drift.rs` — `detect_layer_drift` が表のパスを測定しないこと
+- `crates/record-layer/tests/dotfiles_declaration.rs` — 表の glob の鮮度検査
+
 ## 参考文献
 
 - Stewart Brand, "Pace Layering: How Complex Systems Learn and Keep Learning", Journal of Design and Science, 2018-01-18,

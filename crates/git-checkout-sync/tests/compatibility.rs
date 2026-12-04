@@ -19,7 +19,8 @@ fn run(bin: &str, home: &std::path::Path) -> std::process::Output {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(b"{}\n").unwrap();
+    // 子が標準入力を読まずに終わると、書き込みは Broken pipe になる。入力は任意なので、失敗を無視する(F61。まれに赤になった)。
+    let _ = child.stdin.take().unwrap().write_all(b"{}\n");
     child.wait_with_output().unwrap()
 }
 #[test]

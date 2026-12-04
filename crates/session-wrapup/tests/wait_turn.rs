@@ -58,7 +58,10 @@ fn inbox(e: &Env, p: &Path) -> String {
 }
 
 fn add_row(e: &Env, inbox: &str) {
-    assert_eq!(run_args(e.gate(), &["--add", inbox, LINE]).code, 0);
+    // 行き先はプロジェクトの `origin` で決まる(別のリポジトリの cwd から標準の受け箱へ追加すると、食い違いで止まる。F94)。
+    let mut c = e.gate();
+    c.env("CLAUDE_PROJECT_DIR", e.path().join("proj"));
+    assert_eq!(run_args(c, &["--add", inbox, LINE]).code, 0);
 }
 
 /// PR を作ったセッション(振り返りが必要)にする。
