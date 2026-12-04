@@ -189,6 +189,21 @@ journal / log):
 | 許可ポリシーの変更 | any native permission spec differs, is missing, or cannot be read | review the Claude, Codex and Antigravity native settings, then run `hms` manually (`docs/agents/agent-permissions.md`) |
 | 自動追従に失敗しました | the apply failed (exit code in the toast) | read the journal: `journalctl --user -u hms-follow` |
 
+**The toast is one-shot; the session start is not.** Whenever `hms --follow` leaves
+main unapplied it also writes `stopped` into
+`~/.local/state/hms/follow-state.json` (`reason` is one of `no-record`, `foreign`,
+`explicit`, `policy`, `failed`; `main_rev`; `since`, kept while the reason stays the
+same; and, for `policy`, `candidate`, the store path of the new generation that was
+pre-built). `hms --session-start`, registered as a Claude Code `SessionStart` hook
+(`startup|resume`), reads that file — no lock, no network — and, only while
+`stopped` is set, tells the agent why main is not followed and how to resolve it. For
+`policy` it hands over a `diff -u` of the three native specs, deployed against
+`candidate`, and leaves the decision to run `hms` to the user. A bare `hms` clears
+`stopped` the moment it succeeds; `--follow` clears it when main is applied. This
+is for the case where the toast was missed (arcturus, 30 days to 2026-12-04: the
+policy gate held it on 12 days, a verification generation on 6) and nothing else
+reminded the user to run `hms` by hand.
+
 A toast is repeated only when its cause changes (a different generation, or a
 newer main for the policy and failure cases), and is remembered only once herdr
 reports it was actually shown (`~/.local/state/hms/follow-state.json`). A commit

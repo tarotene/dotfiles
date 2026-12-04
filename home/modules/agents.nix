@@ -607,6 +607,9 @@ let
   # ja-polish の文書ファイルの関所(Stop)。本体は home/modules/ja-polish.nix が ~/.local/bin に置く。
   jaPolishStopCmd = "'${config.home.homeDirectory}/.local/bin/ja-polish' stop-gate";
   worklogStartCmd = "'${hooksDir}/worklog' session-start";
+  # hms 本体(packages.nix が ~/.local/bin に置く)。`--session-start` は状態ファイルを読むだけで、
+  # 自動追従(hms-follow)が main に追いついていないときだけ、理由と解き方を出す。
+  hmsSessionStartCmd = "'${config.home.homeDirectory}/.local/bin/hms' --session-start";
   signPrewarmCmd = "'${hooksDir}/gpg-prewarm'";
   legacySignPrewarmCmd = "bash '${hooksDir}/sign-prewarm.sh'";
   # #415 (ADR-0024 Stage 4a): pr-gate は Rust バイナリ(crates/pr-gate、
@@ -1307,6 +1310,17 @@ let
       node = "worklog";
       matcher = "startup";
       command = worklogStartCmd;
+      timeout = 10;
+    }
+    # hms-follow が main に追いついていないあいだ、その理由と解き方を毎回知らせる(ADR-1068 の
+    # Amendment)。herdr のトーストは同じ原因で 1 回だけなので、見逃すと、本人が手で hms を
+    # 打つまで止まったままになる。startup|resume: 新しいセッションと、日をまたいだ再開。
+    # compact は同じセッションの中で繰り返すだけなので含めない。止まっていなければ何も出さない。
+    {
+      event = "SessionStart";
+      node = "hms-session-start";
+      matcher = "startup|resume";
+      command = hmsSessionStartCmd;
       timeout = 10;
     }
     # gpg-prewarm は compact を含めない: 同一プロセス内の事象なので agent の

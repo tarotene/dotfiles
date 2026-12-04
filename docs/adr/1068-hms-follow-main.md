@@ -156,3 +156,43 @@ cargo test -p hms --test apply unknown_generation_marker_does_not_reapply_the_sa
 
 - `crates/hms/src/lib.rs`
 - `crates/hms/src/verify.rs`
+
+## Amendment (2026-12-04 — 追従が止まっている間は、セッションの入口で毎回知らせる)
+
+手で `git pull` して `hms` を打つ運用が負担になり、忘れるようになった。追従の引き金は既にある
+(`git-checkout-sync` が親 checkout を、`hms-follow` が main を、それぞれ 10 分おきに進める。引数なしの
+`hms` は GitHub の main を直接読むので、`git pull` は前提にもならない)。足りなかったのは、追従が
+**止まったあと**だった。arcturus の 30 日分の journal(`journalctl --user -u hms-follow`、2026-12-04 取得)では、
+許可ポリシーの変更で 12 日、検証用の世代で 6 日止まり、解く手段は本人が手で `hms` を打つことだけで、知らせは
+D4 の 1 回のトーストだった。見逃すと、次に気づくまで止まったままになる。
+
+D6(許可ポリシーの関門)は変えない。自動で当てる条件も広げない。変えるのは、止まったことを見えるところに
+出し続けることだけである。
+
+- D10: 追従していない理由を `follow-state.json` の `stopped`(`reason`・`main_rev`・`since`・`candidate`)に残し、
+  `hms --session-start`(Claude の `SessionStart` hook、`startup|resume`)が、止まっているあいだ毎回、理由と
+  解き方を追加文脈に出す。D4 の「同じ原因では 1 回だけ」はトーストのまま変えず、セッションの入口は別の面として
+  毎回出す。`stopped` は、通知が表示されたかによらず書く。`policy` では、事前ビルドした新しい世代の store path
+  (`candidate`)を持ち、配備済みの 3 つの native 権限設定との `diff -u` を渡す。`hms` を実行する判断は本人に残す。
+  先行例: このリポジトリの `crates/issue-index`(`last-apply.json` を読んで、確認台帳の「未適用」を SessionStart に出す)と
+  `crates/calendar-handshake-reminder`(状態があるときだけ SessionStart に文脈を出す)。差分: 状態の持ち主は
+  hms なので、issue-index には足さず `hms` に置く。軸: 検出のみ。既存手段: 拡張(状態ファイルと SessionStart の
+  宣言の形)。
+- D11: 引数なしの `hms` が成功したら、その場で `stopped` を消す。次の `--follow` の周期(最大 10 分)を待たない。
+  いまの世代が main に追いついた直後に、止まった表示が出続けないようにするため。
+
+### 執行点
+
+- `crates/hms/src/lib.rs`
+- `crates/hms/tests/apply.rs`
+- `home/modules/agents.nix`
+- `pipeline-map.toml`
+
+### 検証
+
+- `cargo test -p hms`: `Stopped` の `since` の引き継ぎ、`session_start_context` の理由ごとの文面、`stopped` を持たない旧い
+  状態ファイルの読み取り、`--session-start` がロックも通信もしないこと、権限設定の文面の `diff -u` を実際に実行して
+  差が出ること、引数なしの `hms` で `stopped` が消えること。
+- 変異で落ちることを確かめた: 引数なしの `hms` で `stopped` を消さない、`stopped` を書かない。
+- 実機での確認(arcturus で止まった状態のあと、新しいセッションの入口に文面が出ること)は、マージ後の実機確認の台帳
+  (#1539、arcturus 用)で追う。

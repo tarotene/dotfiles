@@ -170,6 +170,9 @@ n_agent_session: "Agent session (Claude / Codex / Copilot)" {
   class: session
   l_session_start: "SessionStart" {
     class: lane
+    n_hms_session_start: "hms --session-start" {
+      class: s_rust
+    }
     n_herdr_status_advisory: "herdr-status-advisory" {
       class: s_rust
     }
@@ -396,6 +399,9 @@ l_timer.n_hms_follow -> l_manual.n_hms: "follow main" {
 }
 l_timer.n_hms_follow -> l_external.n_herdr: "stop / failure toast" {
   class: e_notify
+}
+l_timer.n_hms_follow -> n_agent_session.l_session_start.n_hms_session_start: "follow-state.json (stopped)" {
+  class: e_file
 }
 l_external.n_github -> l_timer.n_herdr_issue_counts: "open Issue counts" {
   class: e_context
