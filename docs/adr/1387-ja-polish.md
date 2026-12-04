@@ -201,8 +201,24 @@ D20 の指示文を実機の文(`docs/agents/ja-polish.md`)に通すと、`gemin
 先行例なし: このリポジトリの D13・D20 と `docs/agents/ja-polish.md`、`crates/ja-polish/src/bench.rs` を読んだ。置き換えを禁じる規則と、直す量との釣り合いを測った先行例は、探した範囲では見つからなかった。外部は探していない(未確認)。
 軸: 検出のみ — 測るだけで、防がない。
 
+### D22: 文書ファイルの関所(Stop)は、生成区間と、読まれない・書き直すと壊れる場所を見ない
+
+文書ファイルの関所は、触れた日本語の文書のすべてを対象にしていた。次の文書では、通しても意味がなく、通す往復だけが増えた(wrap-up inbox に、2026-11-21〜12-03 の同じ指摘が 10 件ある)。
+
+- **生成区間**(`<!-- BEGIN GENERATED: … -->` から `<!-- END GENERATED -->`。`docs-index` が書く `docs/README.md` の索引など)。生成器が正本なので、書き直すと生成結果と食い違い、鮮度の検査(`cargo test --workspace` の `tests/tree.rs`)が壊れる。rebase の衝突解決で残しただけの、他人の索引の行も数えていた。フェンスと同じく、中に空行があっても 1 つの逐語の段落にする(`blocks::split`)。
+- **`.claude/plans/` の計画ファイル**。承認されたあとは読まれない中間文書で、45〜75 段落を通しても、読む人がいない。
+- **Claude Code の scratchpad**(`claude-…/…/scratchpad/`)。保存した第三者の原文や、担当への指示書。投稿の本文は、投稿の関所(PreToolUse)が本文そのものを見るので、ここを外しても素通りしない。
+- **`tests/cmd/*.in/`**(trycmd のテストの入力)。書き直すと、検査する書式の意味が変わる(実際に fixture の語が書き換わった)。
+
+**これは、2026-11-20 の裁定の変更である。** `docs/agents/ja-polish.md` は「計画ファイルは対象のままである(ADR-1387 の『人が後で読む文書すべて』を保つ)」としていた。同じ指摘が 4 回再発した(計画ファイルの差し戻し)ので、計画ファイルを外す。生成物・テストの入力・scratchpad は、この裁定が触れていなかった場所である。明示の `ja-polish <ファイル>` と、投稿の関所・コミットの関所は、この除外を見ない。
+
+先行例: このリポジトリの `docs/agents/ja-polish.md`(計画ファイルを対象に含める 2026-11-20 の裁定)と `crates/ja-polish/src/stop.rs`(対象を拡張子と実在だけで絞っていた)(取得 2026-12-04)。差分: 異なる — 場所と文書の中身(生成区間)で除外する。
+軸: 表現不可能 — 生成物・入力 fixture を書き直す状態を、除外の規則で作れなくする。
+
 ### 執行点
 
+- `crates/ja-polish/src/stop.rs` — Stop の関所が見ない場所(`excluded`、D22)
+- `crates/ja-polish/src/blocks.rs` — 生成区間を逐語の段落にする(`split`、D22)
 - `crates/ja-polish/src/llm.rs` — 失敗の 3 種(`FailureKind`)と、標準エラーからの判定(`classify_stderr`)、`-o thinking_level` の受け渡し
 - `crates/ja-polish/src/polish.rs` — 再依頼とバックオフ、予備のモデル(`call`)、束への分割と並列(`polish`)
 - `crates/ja-polish/src/config.rs` — 設定の項目(`fallback_model`・`thinking_level`・`timeout_secs`・`chunk_paras`・`parallel`・`retries`・`retry_base_ms`)と既定値
@@ -285,6 +301,7 @@ D20 の指示文を実機の文(`docs/agents/ja-polish.md`)に通すと、`gemin
 - D13: Gemini の前後に textlint の自動修正を挟む。先行例: textlint, "CLI" https://textlint.org/docs/cli/ (取得 2026-11-12、調査の委譲先が `--fix` の説明を逐語で引いたもの)。差分: 一致 — `--fix` の自動修正をそのまま使う。設定は作業ツリーに置かず、ja-polish が実行のたびに作る。既存手段: 採用 — textlint(nixpkgs の固定版 15.7.1)。軸: 還元 — 定型の直しを、決定論の道具へ移す。
 - D14: 一時的な原因の素通しの率が閾値を超えたら、セッションの冒頭で知らせる。先行例: `crates/gate-failopen-advisory`(連続の fail-open を SessionStart で知らせる既存の仕組み、`docs/agents/gate-failopen-advisory.md`、取得 2026-11-12)。差分: 異なる — 連続回数でなく、期間内の率で判定し、件数の下限を持つ。軸: 検出のみ — 課金の判断は本人に残す。
 - D19: 送り先を有料枠のキーとし、主のモデル・思考量・予備を測定で決める。先行例: Google, Gemini API "Billing" https://aistudio.google.com/docs/billing (取得 2026-11-27)、同 "Pricing" https://aistudio.google.com/docs/pricing (取得 2026-11-28。原文の一部は要約でしか読めていない)。差分: 一致 — 有料枠は製品の改善に使わず、切り捨てられにくい。モデルと思考量は、D15・D18 の測定で決める。軸: 還元。本命: 有料の API キー + `llm`。対抗馬: agy の `-p` で Gemini 4 を呼ぶ — 道具を持つエージェントで、D1 の懸念が再発し、データの扱いも一次資料で未確認。外した候補: 無料のまま、モデルごとの 1 日 20 回を順に使う(利用の多い日の件数に足りない。直近 7 日で、1 日 3,000 段落を超えた日がある)。既存手段: 採用 — `llm` + `llm-gemini`。戻せない: 外部契約 — Google Cloud の課金契約(Prepay ¥3,200 は払い戻しできず、1 年で失効)。
+- D22: 文書ファイルの関所は、生成区間・計画ファイル・scratchpad・`tests/cmd/*.in/` を見ない。先行例: このリポジトリの `docs/agents/ja-polish.md`(計画ファイルを対象に含める 2026-11-20 の裁定)と `crates/ja-polish/src/stop.rs`(取得 2026-12-04)。差分: 異なる — 計画ファイルの裁定を改め、生成区間・入力 fixture・scratchpad を足す。軸: 表現不可能。
 - D21: 語の形を保つ規則を試して採用は見送り、物差しだけを広げる。先行例なし(上の D21 のとおり)。軸: 検出のみ。
 - D20: 指示文に点検観点を入れる。先行例: PR #1738(取得 2026-11-27)。差分: 異なる — 直しの型を観点として明示し、用語の置き換え禁止を加える。軸: 還元。
 - D17: 書き直しの記録に変更の有無を残し、予備のモデルが答えた割合を知らせる。先行例: `crates/gate-failopen-advisory` の `billing_line`(ADR-1387 D14、`docs/agents/gate-failopen-advisory.md`、取得 2026-11-27)。差分: 異なる — 素通しの率でなく、通ったが予備のモデルが答えた段落の率を数える。軸: 検出のみ — 質の劣化を見えるようにするだけで、防がない。

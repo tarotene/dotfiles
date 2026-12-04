@@ -32,13 +32,45 @@ pub struct Unpolished {
     pub head: String,
 }
 
+/// Stop の関所が見ない場所(ADR-1387 D22)。書き直しても読まれない、または書き直すと意味が壊れる文書。
+///
+/// - `.claude/plans/` の計画ファイル: 承認されたあとは読まれない中間文書(2026-11-20 の裁定を、4 回の
+///   再発で改めた。同じ指摘が `F66`・`F91`・`F114`・`F127`)。
+/// - Claude Code の scratchpad(`claude-…/…/scratchpad/`): 保存した第三者の原文や、担当への指示書。
+///   投稿の本文は、投稿の関所(PreToolUse)が本文そのものを見るので、ここで外しても素通りしない。
+/// - `tests/cmd/*.in/`: trycmd のテストの入力。書き直すと、検査する書式の意味が変わる。
+///
+/// 生成区間(`<!-- BEGIN GENERATED … -->`)は、場所でなく文書の中身で外す([`crate::blocks`])。
+/// 明示の `ja-polish <ファイル>` は、この除外を見ない(本人が名指しした文書は書き直す)。
+pub fn excluded(path: &Path) -> bool {
+    let comps: Vec<String> = path
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    if comps
+        .windows(2)
+        .any(|w| w[0] == ".claude" && w[1] == "plans")
+    {
+        return true;
+    }
+    if let Some(i) = comps.iter().position(|c| c == "scratchpad") {
+        if comps[..i].iter().any(|c| c.starts_with("claude-")) {
+            return true;
+        }
+    }
+    comps
+        .windows(3)
+        .any(|w| w[0] == "tests" && w[1] == "cmd" && w[2].ends_with(".in"))
+}
+
 /// 見る候補のファイル: 触れた文書と、git の変更。文書の拡張子で絞り、実在するものを、重複なく。
+/// 関所が見ない場所([`excluded`])は外す。
 fn candidates(cwd: &Path, session_id: &str) -> Vec<PathBuf> {
     let mut all = snapshot::touched(session_id);
     all.extend(baseline::git_changed_files(cwd));
     let mut seen = std::collections::BTreeSet::new();
     all.into_iter()
-        .filter(|p| snapshot::is_doc(p) && p.is_file())
+        .filter(|p| snapshot::is_doc(p) && !excluded(p) && p.is_file())
         .filter(|p| seen.insert(p.canonicalize().unwrap_or_else(|_| p.clone())))
         .take(MAX_FILES)
         .collect()
@@ -125,4 +157,38 @@ fn check(raw: &str) -> Option<StopOutcome> {
         return None;
     }
     Some(StopOutcome::block(reason(&cwd, &files)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn plan_files_scratchpad_and_trycmd_inputs_are_excluded() {
+        for p in [
+            "/home/u/.claude/plans/quiet-gliding-wave.md",
+            "/tmp/claude-1000/-home-u-proj/abc/scratchpad/cleanup/brief.md",
+            "/tmp/claude-1000/-home-u-proj/abc/scratchpad/x.md",
+            "crates/plan-scope-gate/tests/cmd/check-missing-file.in/plan.md",
+        ] {
+            assert!(excluded(Path::new(p)), "{p}");
+        }
+    }
+
+    #[test]
+    fn ordinary_documents_are_not_excluded() {
+        for p in [
+            "docs/agents/ja-polish.md",
+            "/home/u/.ghr/github.com/o/r/README.md",
+            // `scratchpad` という名前だけでは外さない(claude-… の下でない)。
+            "/home/u/notes/scratchpad/memo.md",
+            // `plans` だけ、`.claude` だけでは外さない。
+            "/home/u/plans/q.md",
+            "/home/u/.claude/CLAUDE.md",
+            // `tests/cmd` でも `.in` でなければ文書。
+            "crates/x/tests/cmd/README.md",
+        ] {
+            assert!(!excluded(Path::new(p)), "{p}");
+        }
+    }
 }

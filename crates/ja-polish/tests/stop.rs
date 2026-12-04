@@ -138,4 +138,43 @@ fn stop_gate_end_to_end() {
     )
     .unwrap();
     assert!(run(&stop_input(&vault, false)).is_none());
+
+    // 7. 関所が見ない場所(ADR-1387 D22): 計画ファイル・scratchpad・trycmd の入力は、通していない段落があっても
+    //    止めない。生成区間も、中の段落を数えない。
+    let skipped_dir = |rel: &str| {
+        let dir = vault.join(rel);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    };
+    for rel in [
+        ".claude/plans",
+        "claude-1000/proj/sess/scratchpad/cleanup",
+        "crates/x/tests/cmd/case.in",
+    ] {
+        let f = skipped_dir(rel).join("doc.md");
+        // 基点を取ってから、通していない段落を足す(手順 5 と同じ)。
+        std::fs::write(&f, "既にあった段落で、承認済みの文章です。\n").unwrap();
+        assert!(snapshot::hook(Agent::Claude, &pre_write("Edit", &f)).is_none());
+        std::fs::write(
+            &f,
+            "既にあった段落で、承認済みの文章です。\n\nこの文書は書き直しを通していない未通過の段落です。\n",
+        )
+        .unwrap();
+    }
+    assert!(
+        run(&stop_input(&vault, false)).is_none(),
+        "除外した場所の文書では止めない"
+    );
+    let gen = vault.join("index.md");
+    std::fs::write(&gen, "既にあった段落で、承認済みの文章です。\n").unwrap();
+    assert!(snapshot::hook(Agent::Claude, &pre_write("Edit", &gen)).is_none());
+    std::fs::write(
+        &gen,
+        "既にあった段落で、承認済みの文章です。\n\n<!-- BEGIN GENERATED: docs-index adr -->\n- 生成された索引の行で、通していない段落です。\n\n- 空行の後の生成された行です。\n<!-- END GENERATED -->\n",
+    )
+    .unwrap();
+    assert!(
+        run(&stop_input(&vault, false)).is_none(),
+        "生成区間の中は数えない"
+    );
 }

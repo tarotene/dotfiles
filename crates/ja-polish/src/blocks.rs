@@ -5,10 +5,15 @@
 //! すべてを順に連結すると元の文書に戻る。書き直しは本文だけを差し替えるので、空行の数や
 //! 末尾の改行が動かない。
 //!
-//! コードのフェンス(``` と ~~~)と、文書の先頭の front matter(`---` で囲む部分)は、
-//! 中に空行があっても 1 つの段落として扱い、`verbatim` を立てる。書き直しの対象にしない。
+//! コードのフェンス(``` と ~~~)と、文書の先頭の front matter(`---` で囲む部分)と、
+//! 生成区間(`<!-- BEGIN GENERATED … -->` から `<!-- END GENERATED -->` まで。`docs-index` などが
+//! 書く索引)は、中に空行があっても 1 つの段落として扱い、`verbatim` を立てる。書き直しの対象にしない。
+//! 生成区間は生成器が正本なので、書き直すと生成結果と食い違い、鮮度の検査が壊れる(ADR-1387 D22)。
 
 use sha2::{Digest, Sha256};
+
+/// 生成区間の開きと閉じを、フェンスの種類として区別する記号(行の中身ではない)。
+const GENERATED: &str = "<!-- GENERATED -->";
 
 /// 段落 1 つ。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -56,6 +61,8 @@ pub fn split(text: &str) -> Vec<Block> {
         if let Some(marker) = fence {
             let closes = if marker == "---" {
                 trimmed.trim_end() == "---"
+            } else if marker == GENERATED {
+                trimmed.starts_with("<!-- END GENERATED")
             } else {
                 trimmed.starts_with(marker)
             };
@@ -72,6 +79,8 @@ pub fn split(text: &str) -> Vec<Block> {
             Some("```")
         } else if trimmed.starts_with("~~~") {
             Some("~~~")
+        } else if trimmed.starts_with("<!-- BEGIN GENERATED") {
+            Some(GENERATED)
         } else {
             None
         };
@@ -283,6 +292,36 @@ mod tests {
 
     fn texts(blocks: &[Block]) -> Vec<&str> {
         blocks.iter().map(|b| b.text.as_str()).collect()
+    }
+
+    #[test]
+    fn a_generated_region_is_one_verbatim_block_even_with_blank_lines_inside() {
+        let src = "手で書いた段落です。\n\n<!-- BEGIN GENERATED: docs-index adr -->\n- [ADR-1](a.md) — 索引の行です\n\n- [ADR-2](b.md) — 空行の後の行です\n<!-- END GENERATED -->\n\n後ろの段落です。\n";
+        let blocks = split(src);
+        assert_eq!(join(&blocks), src, "round trip");
+        let verbatim: Vec<&Block> = blocks.iter().filter(|b| b.verbatim).collect();
+        assert_eq!(verbatim.len(), 1, "{blocks:?}");
+        assert!(verbatim[0].text.starts_with("<!-- BEGIN GENERATED"));
+        assert!(verbatim[0].text.ends_with("<!-- END GENERATED -->"));
+        // 区間の外は、これまでどおり本文として残る。
+        assert_eq!(
+            texts(&blocks)
+                .iter()
+                .filter(|t| t.contains("段落です"))
+                .count(),
+            2
+        );
+        assert!(blocks.iter().filter(|b| !b.verbatim).count() == 2);
+    }
+
+    #[test]
+    fn an_unclosed_generated_region_keeps_the_rest_verbatim_like_a_fence() {
+        let src =
+            "前の段落です。\n\n<!-- BEGIN GENERATED: x -->\n中の行です。\n\nまだ区間の中です。\n";
+        let blocks = split(src);
+        assert_eq!(join(&blocks), src);
+        assert!(blocks.last().unwrap().verbatim);
+        assert!(!blocks[0].verbatim);
     }
 
     #[test]
