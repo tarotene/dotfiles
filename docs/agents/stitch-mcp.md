@@ -63,7 +63,7 @@ API キーを平文で置かずに使える状態に保つ仕組み。実装は 
 - **料金・生成回数の上限・レート制限・入力データの学習利用**: 取得した資料に記述なし。MCP の利用は Google APIs Terms of Service に従う、とだけ書かれている。
   第三者の記事には数字があるが、互いに食い違うので採っていない。
 - **sandbox**: Claude Code の sandbox はシェルのコマンドだけを包み、MCP サーバーはその外で動く(Claude Code Docs「Sandboxing」)。したがって `stitch.googleapis.com` を
-  sandbox の許可ドメインに足す必要はない。`headersHelper` が sandbox の外で動くかは、その文書に名指しがなく、**未確認**(下の「未確認」)。
+  sandbox の許可ドメインに足す必要はない。`headersHelper` が sandbox の外で動くかは、その文書に名指しがない。実機では動いた(下の「実機で確かめたこと」)。
 
 ## 許可の姿勢
 
@@ -92,9 +92,16 @@ Claude 側の `permissions.allow` には何も足さない(既存の 3 つの MC
 - パスフレーズを聞かれ続ける・pinentry が出ないなどは `gpg-agent` の状態(`gpgconf --reload gpg-agent`)。[E] の鍵は keygrip ごとのキャッシュで、esa の `token.gpg`
   の前倒し(`gpg-prewarm`)が温めたキャッシュは、同じ [E] 鍵で暗号化された Stitch のファイルにも効くと推測している(未確認)。
 
-## 未確認(実機で確かめ、結果をここに書く)
+## 実機で確かめたこと(2026-12-05、vega)
 
-- `headersHelper` が sandbox の外で動き、`gpg` と gpg-agent に届くか。
-- ログイン直後の冷えた状態で、pinentry の入力が 10 秒の打ち切りに間に合うか(間に合わなければ、`/mcp` からの再接続で足りるか)。
-- helper が失敗したとき(キーのファイルがない、復号に失敗したなど)、Claude Code の `/mcp` と `claude mcp list` にどう表示されるか、stderr の診断が見えるか。
+- `hms` を適用したあとの新しい Claude Code セッションで、`stitch` のツール 18 件が見え、`list_projects`(読み取り専用)が成功してプロジェクトの一覧を返した
+  (1 件。鍵なしの同じ呼び出しは HTTP 401 になる。上の「鍵なしの応答」)。**`headersHelper` は動き、`gpg` と gpg-agent に届き、復号したキーが `X-Goog-Api-Key` として送られた。**
+- この機体では、Bash ツールの sandbox が `~/.gnupg` の読み取りを拒否している。それでも helper が復号できたので、**`headersHelper` は Bash の sandbox の外で動く**と読める
+  (推論。helper のプロセスが sandbox に入っているかは直接見ていない)。
+
+## 未確認
+
+- ログイン直後の冷えた状態(gpg-agent が [E] 鍵のパスフレーズを持っていない)で、パスフレーズの入力画面が 10 秒の打ち切りに間に合うか。今回は入力画面が出たかを記録していない。
+  間に合わなければ、`/mcp` からの再接続で足りるか。
+- helper が失敗したとき(キーのファイルがない、復号に失敗したなど)、Claude Code の `/mcp` と `claude mcp list` にどう表示されるか、stderr の診断が見えるか。意図して失敗させる試験はしていない。
 - helper が非ゼロで終了したときや 10 秒を超えたときに、接続が失敗するのか、静的な `headers` だけで続くのか(公式の文書に記述なし)。
