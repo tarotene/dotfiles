@@ -1,0 +1,15 @@
+[package]
+name = "stitch-headers-helper"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Google Stitch の MCP サーバー用の headersHelper(ホストローカルの gpg 暗号化ファイルから API キーを復号し、X-Goog-Api-Key のヘッダの JSON を返す。ADR-0022 の Amendment)"
+
+[dependencies]
+process-control = { version = "0.1.0", path = "../process-control" }
+process-env = { version = "0.1.0", path = "../process-env" }
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
