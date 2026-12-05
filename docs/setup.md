@@ -154,6 +154,52 @@ list to overwrite `~/.config/esa/token.gpg` on every personal host.
 
 Full design + troubleshooting: [`docs/agents/esa-mcp.md`](agents/esa-mcp.md).
 
+## Manual step: Stitch API key (host-local, personal identity only)
+
+The Google Stitch MCP server (`https://stitch.googleapis.com/mcp`, registered via
+`home/identities/personal/stitch.nix`) takes an API key in the `X-Goog-Api-Key` header. Claude Code asks
+`stitch-headers-helper` (`crates/stitch-headers-helper`) for that header on every connection (a `headersHelper`),
+and the helper decrypts `~/.config/stitch/api-key.gpg`. The file is host-local, never enters git, and is
+created like the esa token above: **multi-recipient**, encrypted to every personal host's on-disk [E]
+subkey plus the master fingerprint (the same recipient list as `~/.config/esa/token.gpg`). Personal hosts
+only — company hosts do not import this module.
+
+**On Stitch** — quoted from Stitch Docs "Stitch via MCP" (<https://stitch.withgoogle.com/docs/mcp/setup>,
+retrieved 2026-12-05); the Settings screen itself needs a login and was not viewed, so if a step does not
+match what is on screen, the goal is still an API key created for this purpose:
+
+1. Open your **Stitch Settings** page.
+2. Scroll to the **API Keys** section.
+3. Click **Create API Key**.
+4. Copy the key — keep it out of the clipboard history and out of any file.
+
+The docs state no expiry, scope, or IP restriction for the key (not in the retrieved text), and the live
+server lists a `delete_project` tool: treat it as a long-lived key that can delete projects.
+
+**Locally** — paste this whole block; it prompts once for the key and never echoes, logs, or leaves it in
+shell history. Use the same `--recipient` lines as for the esa token (placeholders below):
+
+```bash
+mkdir -p ~/.config/stitch && chmod 700 ~/.config/stitch
+read -rs STITCH_KEY     # paste the key, press Enter (not echoed)
+printf '%s' "$STITCH_KEY" | gpg --encrypt --no-throw-keyids \
+  --recipient <THIS_HOST_E_SUBKEY_FPR>! \
+  --recipient <OTHER_PERSONAL_HOST_E_SUBKEY_FPR>! \
+  --recipient <PERSONAL_MASTER_FPR> \
+  --output ~/.config/stitch/api-key.gpg
+unset STITCH_KEY
+gpg --quiet --decrypt ~/.config/stitch/api-key.gpg | wc -c   # round-trip: prints byte length, not the key
+```
+
+Check that the helper returns the header without printing the key:
+`~/.local/libexec/stitch-headers-helper | jq -c 'keys'` prints `["X-Goog-Api-Key"]`. Then open a new Claude Code
+session and run `/mcp`: `stitch` should be connected.
+
+Rotating: delete the old key in Stitch Settings first, create a new one, then re-run the block above with the
+same recipient list on every personal host. Adding a new personal host means re-encrypting with the full
+updated recipient list, as for the esa token. Full design + troubleshooting:
+[`docs/agents/stitch-mcp.md`](agents/stitch-mcp.md).
+
 ## Company host: CrowdStrike Falcon Sensor
 
 Falcon Sensor is a root-owned system service and is installed separately from

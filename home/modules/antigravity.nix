@@ -193,7 +193,8 @@ let
   # Only `Bash(...)` rules convert. Claude's `mcp__…` allow rules name servers that are no longer declared
   # (brave-search, github) or connector tools (claude_ai_*); none of the servers agy now gets from
   # `dotfiles.agents.mcpServers` (playwright, playwright-chrome, esa) has an allow rule in Claude, so there is
-  # nothing to convert, and agy asks per tool for them.
+  # nothing to convert, and agy asks per tool for them. (stitch is declared too but never reaches agy: it
+  # authenticates through `headersHelper`, which `mcpServersForAgy` below leaves out.)
   toCommands =
     rules:
     lib.unique (
@@ -248,9 +249,13 @@ let
     "disabled"
     "variables"
   ];
-  mcpServersForAgy = lib.mapAttrs (
-    _: lib.filterAttrs (k: _: builtins.elem k mcpAllowedKeys)
-  ) config.dotfiles.antigravity.mcpServers;
+  # `headersHelper`(Claude Code が接続のたびに実行してヘッダを作る機能。stitch の API キーの供給に使う、
+  # home/identities/personal/stitch.nix)を持つサーバーは、agy に出さない。agy の mcp_config.json に
+  # 同じものはなく(許可キーの外)、キーを落として `url` だけを渡すと、認証のない登録(必ず失敗する)になる。
+  # 誰がどのサーバーに `headersHelper` を宣言しても、agy が表現できない認証が黙って落ちる形を作らない。
+  mcpServersForAgy = lib.mapAttrs (_: lib.filterAttrs (k: _: builtins.elem k mcpAllowedKeys)) (
+    lib.filterAttrs (_: server: !(server ? headersHelper)) config.dotfiles.antigravity.mcpServers
+  );
   # build の検査(home.checks)は、所有の記録(実ホームのファイル)を書かないよう、`state` を持たない宣言を使う。
   mcpSpecForCheck = builtins.toJSON { servers = mcpServersForAgy; };
   mcpSpec = builtins.toJSON {
