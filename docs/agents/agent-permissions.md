@@ -61,7 +61,7 @@ Claude の許可・確認規則から、`home/modules/antigravity.nix` が `~/.g
 |---|---|---|
 | `secret_paths` | `permissions.deny` | `read_file(<絶対パス>)`。`~/` は Nix が `home.homeDirectory` に展開する(`~` の展開は文書に記述なし)。読み取りの拒否は書き込みの拒否も含む |
 | `domains` + `raw.githubusercontent.com` | `permissions.allow` | `read_url(<host>)`。sandbox の外向き通信の許可リストにもなる |
-| `dotfiles.claudePermissions.allowRules` | `permissions.allow` | `Bash(P *)`・`Bash(P)` → `command(P)`(語単位の前方一致)。`mcp__…` は変換しない(Claude の許可に、agy へ載せる 3 サーバー — playwright・playwright-chrome・esa — の `mcp__…` がなく、agy は道具ごとに確認する)。`P` に `*` を含む規則は、`noAgyCounterpart` に載せたものだけを除外し、他は評価時に失敗する |
+| `dotfiles.claudePermissions.allowRules` | `permissions.allow` | `Bash(P *)`・`Bash(P)` → `command(P)`(語単位の前方一致)。`mcp__…` は変換しない(Claude の許可に、agy へ載せる 4 サーバー — playwright・playwright-chrome・esa・stitch — の `mcp__…` がなく、agy は道具ごとに確認する)。`P` に `*` を含む規則は、`noAgyCounterpart` に載せたものだけを除外し、他は評価時に失敗する |
 | `dotfiles.claudePermissions.askRules` | `permissions.ask` | 同じ変換 |
 | `sandboxed_shell = "auto"` | `toolPermission` | `proceed-in-sandbox`(`prompt` なら書かない) |
 | (Claude の `sandbox.enabled`) | `enableTerminalSandbox` | `true` |

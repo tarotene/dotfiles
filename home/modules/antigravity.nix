@@ -193,8 +193,9 @@ let
   # Only `Bash(...)` rules convert. Claude's `mcp__…` allow rules name servers that are no longer declared
   # (brave-search, github) or connector tools (claude_ai_*); none of the servers agy now gets from
   # `dotfiles.agents.mcpServers` (playwright, playwright-chrome, esa) has an allow rule in Claude, so there is
-  # nothing to convert, and agy asks per tool for them. (stitch is declared too but never reaches agy: it
-  # authenticates through `headersHelper`, which `mcpServersForAgy` below leaves out.)
+  # nothing to convert, and agy asks per tool for them. (stitch reaches agy in its own stdio form from
+  # `dotfiles.antigravity.mcpServerOverrides`, because its shared declaration authenticates through
+  # `headersHelper`, which agy cannot express; it has no allow rule either, so agy asks per tool.)
   toCommands =
     rules:
     lib.unique (
@@ -250,12 +251,20 @@ let
     "variables"
   ];
   # `headersHelper`(Claude Code が接続のたびに実行してヘッダを作る機能。stitch の API キーの供給に使う、
-  # home/identities/personal/stitch.nix)を持つサーバーは、agy に出さない。agy の mcp_config.json に
-  # 同じものはなく(許可キーの外)、キーを落として `url` だけを渡すと、認証のない登録(必ず失敗する)になる。
-  # 誰がどのサーバーに `headersHelper` を宣言しても、agy が表現できない認証が黙って落ちる形を作らない。
-  mcpServersForAgy = lib.mapAttrs (_: lib.filterAttrs (k: _: builtins.elem k mcpAllowedKeys)) (
-    lib.filterAttrs (_: server: !(server ? headersHelper)) config.dotfiles.antigravity.mcpServers
-  );
+  # home/identities/personal/stitch.nix)を持つサーバーは、共有の宣言のままでは agy に出さない。agy の
+  # mcp_config.json に同じものはなく(許可キーの外)、キーを落として `url` だけを渡すと、認証のない登録(必ず
+  # 失敗する)になる。誰がどのサーバーに `headersHelper` を宣言しても、agy が表現できない認証が黙って落ちる形を
+  # 作らない。agy に出すには、`dotfiles.antigravity.mcpServerOverrides` に、agy で表現できる形(stdio の起動
+  # ラッパーなど)を名前ごとに宣言する。上書きは、同じ名前の共有の宣言を丸ごと置き換える。
+  mcpServersForAgy =
+    let
+      shared = lib.filterAttrs (
+        _: server: !(server ? headersHelper)
+      ) config.dotfiles.antigravity.mcpServers;
+    in
+    lib.mapAttrs (_: lib.filterAttrs (k: _: builtins.elem k mcpAllowedKeys)) (
+      shared // config.dotfiles.antigravity.mcpServerOverrides
+    );
   # build の検査(home.checks)は、所有の記録(実ホームのファイル)を書かないよう、`state` を持たない宣言を使う。
   mcpSpecForCheck = builtins.toJSON { servers = mcpServersForAgy; };
   mcpSpec = builtins.toJSON {
@@ -275,7 +284,21 @@ in
     description = ''
       MCP servers written to Antigravity CLI's `~/.gemini/config/mcp_config.json`. Follows the shared
       `dotfiles.agents.mcpServers` (Claude's declaration); override it to leave a server out of agy
-      (its tool output goes to a different vendor's model).
+      (its tool output goes to a different vendor's model). A server that declares `headersHelper`
+      is left out unless `mcpServerOverrides` gives it a form agy can express.
+    '';
+  };
+
+  options.dotfiles.antigravity.mcpServerOverrides = lib.mkOption {
+    type = lib.types.attrsOf lib.types.anything;
+    default = { };
+    description = ''
+      Per-name forms of MCP servers that agy needs in a different shape from the shared declaration.
+      Each entry replaces the shared entry of the same name (or adds one). Keys agy's `mcp_config.json`
+      does not accept are dropped, so write the stdio form (`command`/`args`/`env`) or the HTTP form
+      (`url`/`headers`) directly. Typical use: a remote server that authenticates through Claude's
+      `headersHelper`, which agy cannot express, is given a stdio launcher that decrypts the secret and
+      starts a bridge (stitch: `stitch-mcp-launcher`, home/identities/personal/stitch.nix).
     '';
   };
 

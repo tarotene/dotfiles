@@ -202,3 +202,32 @@ Claude Code が接続のたびに実行する `headersHelper`(標準出力の JS
 - `crates/stitch-headers-helper/tests/helper.rs` — 契約をテストで固定する(決定 2)
 - `home/identities/personal/stitch.nix` — personal identity 層への宣言と補助コマンドの配備(決定 1・2)
 - `home/modules/antigravity.nix` — `headersHelper` を持つサーバーを agy に出さない(決定 3)
+
+## Amendment (2026-12-05 — Google Stitch を Antigravity CLI(agy)にも配る)
+
+直前の Amendment の決定 3 では、`headersHelper` を持つサーバーを agy に配布しないとしていた。その後、agy にも Stitch を配布することに決めた(本人の依頼)。agy は `headersHelper` を持たず
+(agy 1.5.24 同梱の `migrate-agent-settings/SKILL.md` と `agy-customizations/docs/mcp_servers.md`、取得 2026-12-05)、HTTP の `headers` は静的な値として設定ファイルに平文で残る。また、
+`${X}` の差し込みはプラグインの MCP 設定に限られ、本人が設定画面に入力した値が agy の平文の秘密置き場に保存される。同梱の文書には、stdio ブリッジ(`mcp-remote` など)を stdio
+サーバーとして実行する手段が挙げられている。
+
+**決定**:
+
+1. agy には、esa と同型の stdio 起動ラッパー `stitch-mcp-launcher` を配置する。`~/.config/stitch/api-key.gpg` を起動時にのみ復号し、環境変数 `STITCH_API_KEY` に設定して、
+   バージョンを固定したブリッジ `mcp-remote@0.17.4`(`--transport http-only`、`--header "X-Goog-Api-Key:${STITCH_API_KEY}"`)を `exec` する。ブリッジが `${STITCH_API_KEY}` を環境変数から展開するため、キーは
+   argv に露出しない(README と `src/lib/utils.ts`、取得 2026-12-05)。縮退させない契約は esa-mcp-launcher と同様とする。
+2. 復号の手順は、`stitch-headers-helper` crate の lib(`read_key`)で 1 か所に集約し、Claude Code 用の `headersHelper` と agy 用の起動ラッパーで共有する。直前の Amendment の決定 4 にある
+   `esa-mcp-launcher` との共有ライブラリ化には、今回も着手しない(方針は決定済みだが未着手のまま)。
+3. agy 用の形式は、`dotfiles.antigravity.mcpServerOverrides` に名前ごとに宣言する。共有宣言に `headersHelper` があり、agy 用の形式の宣言がないサーバーは、従来どおり agy には配置しない。
+4. 棄却した案: agy プラグインの `variables`(キーを設定画面から再入力する必要があり、agy の平文の秘密置き場に複製が増える)、`headers` への平文保存(設定ファイルに平文で残る)、
+   公式 CLI `@google/stitch` の `stitch-mcp`(公開されるツールが別個の 7 個でリモートの 18 件と異なり、接続先も `/v2alpha`)、公式 SDK の `StitchProxy`(`bin` がなく、JS ファイルと依存関係の配置場所が必要)。
+5. `mcp-remote` はサードパーティの npm パッケージであり、キーを保持するプロセスの環境変数を参照できる。過去に CVE-2025-6514(CVSS 9.6、`>= 0.0.5, < 0.1.16`、修正版は 0.1.16)が報告されており、リポジトリは geelen から
+   punkpeye へ移行している(移行の理由は参照した資料に記載なし)。バージョンの固定と接続先の Stitch への限定を安全策とし、バージョンを更新する際は意図的に変更する。
+
+設計と手順は `docs/agents/stitch-mcp.md` を参照。
+
+### 執行点
+
+- `crates/stitch-headers-helper/src/launcher.rs` — 起動ラッパー(決定 1)
+- `crates/stitch-headers-helper/src/lib.rs` — 復号手順の共有(決定 2)
+- `home/modules/antigravity.nix` — agy 用の形式を宣言するインターフェースと、`headersHelper` を持つサーバーの扱い(決定 3)
+- `home/identities/personal/stitch.nix` — agy 用の形式の宣言と、起動ラッパーの配備(決定 1・3)

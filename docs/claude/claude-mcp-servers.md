@@ -11,14 +11,16 @@ hook 登録 / permissions(`docs/claude/claude-permissions.md`)と
 `options.dotfiles.agents.mcpServers`(旧名 `dotfiles.claude.mcpServers` は別名として残る)/
 `home.activation.registerClaudeMcpServers`。
 
-宣言は 1 か所で、Antigravity CLI(`agy`)にも配る: `home/modules/antigravity.nix` が、同じ宣言から agy の
-`mcp_config.json` が許すキー(`command`・`args`・`env`・`cwd`・`url`・`headers`・`disabled`・`variables`)だけを残し
-(Claude の `type` などは除外する)、`~/.gemini/config/mcp_config.json` へ `agent-settings-reconcile antigravity-mcp-servers`
-で書く。agy へは**所有の記録に載せた名前だけ**を管理し、`agy mcp add` で本人が追加したサーバーは消さない(Claude と
-違い、宣言外を消さない)。agy に出さないサーバーは `dotfiles.antigravity.mcpServers` で上書きして除外する
-(agy のツールの出力は、別の事業者のモデルに送られる)。`headersHelper`(Claude Code が接続のたびに実行してヘッダを作る機能)を持つ
-サーバーは、`dotfiles.antigravity.mcpServers` の上書きなしに、自動で agy から除く(agy の `mcp_config.json` に同じ機能がなく、`url` だけを渡すと、
-認証のない必ず失敗する登録になるため。`stitch` がその例)。
+宣言は 1 か所で行い、Antigravity CLI(`agy`)にも配布する。`home/modules/antigravity.nix` が、同じ宣言から agy の
+`mcp_config.json` で許可されたキー(`command`、`args`、`env`、`cwd`、`url`、`headers`、`disabled`、`variables`)だけを残し
+(Claude の `type` などは除外)、`~/.gemini/config/mcp_config.json` へ `agent-settings-reconcile antigravity-mcp-servers`
+で書き込む。agy では**所有の記録に載せた名前だけ**を管理し、`agy mcp add` で本人が追加したサーバーは削除しない(Claude と
+異なり、宣言外のサーバーを削除しない)。agy に出力しないサーバーは `dotfiles.antigravity.mcpServers` で上書きして除外する
+(agy のツールの出力が、別の事業者のモデルに送信されるため)。`headersHelper`(Claude Code が接続ごとに実行してヘッダーを生成する機能)を持つ
+サーバーは、共有の宣言のままでは、上書きを行わずに自動で agy から除外する(agy の `mcp_config.json` に同等の機能がなく、`url` だけを渡すと
+認証が欠落して必ず失敗する登録になるため)。agy にも出力する場合は、agy で表現できる形式(stdio の起動ラッパーなど)を
+`dotfiles.antigravity.mcpServerOverrides.<名前>` に宣言する(共有の宣言の同名定義を置き換える。`stitch` がその例であり、
+`stitch-mcp-launcher` が復号して、バージョンを固定したブリッジ `mcp-remote` を起動する。[`stitch-mcp.md`](../agents/stitch-mcp.md))。
 
 ## 宣言集合が user scope の完全状態である(reconcile)
 
