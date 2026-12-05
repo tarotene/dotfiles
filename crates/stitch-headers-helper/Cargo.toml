@@ -4,7 +4,11 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Google Stitch の MCP サーバー用の headersHelper(ホストローカルの gpg 暗号化ファイルから API キーを復号し、X-Goog-Api-Key のヘッダの JSON を返す。ADR-0022 の Amendment)"
+description = "Google Stitch の MCP サーバーへの API キーの供給(ホストローカルの gpg 暗号化ファイルから復号する。Claude Code 用の headersHelper と、Antigravity CLI 用の stdio の起動ラッパー。ADR-0022 の Amendment)"
+
+[[bin]]
+name = "stitch-mcp-launcher"
+path = "src/launcher.rs"
 
 [dependencies]
 process-control = { version = "0.1.0", path = "../process-control" }
