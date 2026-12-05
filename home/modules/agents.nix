@@ -2210,7 +2210,8 @@ let
   # distribution above (docs/agents/impeccable.md). It is not rewritten to
   # `user-invocable: false`: its `/impeccable <command>` entry is the point, and
   # a third-party skill keeps its upstream name and frontmatter
-  # (docs/agents/tooling-conventions.md). Only the skill directory is placed; the
+  # (docs/agents/tooling-conventions.md), except for the one line of
+  # `impeccableClaudeSkill` below. Only the skill directory is placed; the
   # upstream hook, plugin, sub-agents and sign-in are not installed.
   #
   # The detector engine is a static binary, pinned at fetch time by the sha256 in
@@ -2260,6 +2261,16 @@ let
     builtins.readFile "${impeccable}/.claude/skills/impeccable/scripts/VERSION"
   );
   impeccableChecksums = builtins.readFile "${impeccable}/.claude/skills/impeccable/scripts/engine-checksums.txt";
+  # Claude Code's copy only: upstream's `description` ("design, redesign, critique … dashboards, app UI …") makes Claude load the skill on
+  # its own whenever a task looks like design, and its whole procedure then applies. The skill is for being called with `/impeccable`, so
+  # this copy gets one line of frontmatter, `disable-model-invocation: true` (Claude Code's own field: the person can still call it, Claude
+  # cannot start it, and its description leaves the context). The rest of the directory is upstream's, byte for byte.
+  impeccableClaudeSkill = pkgs.runCommand "impeccable-claude-skill" { } ''
+    cp -r ${impeccable}/.claude/skills/impeccable "$out"
+    chmod -R u+w "$out"
+    sed -i '/^user-invocable: true$/a disable-model-invocation: true' "$out/SKILL.md"
+    grep -q '^disable-model-invocation: true$' "$out/SKILL.md"
+  '';
 
 in
 assert lib.assertMsg (lib.all skillNameMatches skillNames)
@@ -2769,7 +2780,7 @@ assert lib.assertMsg
   # impeccable: the skill directory (Claude Code, and the shared `.agents` root that
   # Codex and Copilot read) and the pinned engine on PATH. See the let-binding above
   # and docs/agents/impeccable.md; hook, plugin and sign-in are not installed.
-  home.file.".claude/skills/impeccable".source = "${impeccable}/.claude/skills/impeccable";
+  home.file.".claude/skills/impeccable".source = impeccableClaudeSkill;
   home.file.".agents/skills/impeccable".source = "${impeccable}/.agents/skills/impeccable";
   home.packages = [
     impeccableCli

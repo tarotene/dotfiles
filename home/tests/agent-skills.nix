@@ -57,6 +57,8 @@ pkgs.runCommand "agent-skills" { } (
             test "$(sed -n 's/^name: //p' "$dir/SKILL.md" | head -n 1)" = "$name"
             if [ "$claude" = 1 ]; then
               grep -q '^user-invocable: true$' "$dir/SKILL.md"
+              # Claude does not start it on its own (the person calls `/impeccable`): exactly one such line, in the frontmatter.
+              test "$(grep -c '^disable-model-invocation: true$' "$dir/SKILL.md")" -eq 1
             else
               test "$(grep -c '^user-invocable:' "$dir/SKILL.md" || true)" -eq 0
             fi

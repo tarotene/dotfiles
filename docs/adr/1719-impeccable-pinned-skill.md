@@ -87,3 +87,18 @@ hook が担う仕事(編集直後に検出の指摘を返す)は、同じ検出�
 - `nix build .#checks.x86_64-linux.agent-skills --no-link`: 配布先に `impeccable` が名指しで入り、`user-invocable: true`(Claude 用)、ランチャーが実行可能、hook の置き場が無いことを検査して通る。評価時の `assert` が、エンジンの版と 4 つの digest を、固定したスキルの `scripts/VERSION`・`engine-checksums.txt` と突き合わせる。
 - `home.packages` の `impeccable` をビルドし、固定したスキルのランチャー経由で `detect --json` が動く(終了コード 2)。`detect --list-rules` が 62 件を返す。`strace -f -e trace=connect` の `connect` が 0 件。
 - `nix build .#checks.x86_64-linux.dotfiles-tools-clippy --no-link`(CI の clippy の再現)。
+
+## Amendment 2026-12-05 — Claude Code の写しは、Claude が自分では起動しない
+
+上流の `description` (「デザイン・再設計・批評・監査・磨き上げ・ダッシュボード・アプリの UI …」) は、デザインに見える作業のたびに Claude にこのスキルを自動で読み込ませ、24 コマンドの手順をそのまま適用させる。外部のデザインツールで確定した出力を取り込む作業では、この手順(世界を抽選し直す `new-work` など)が邪魔になる。
+
+Claude Code に配る写しにだけ、frontmatter に `disable-model-invocation: true` を 1 行足す(Claude Code の公式項目。人が `/impeccable <command>` で呼び出すことは可能なまま、Claude は自発的に起動できず、`description` も文脈に載らない)。上流ディレクトリのその他の内容は、そのまま使う。Codex・Copilot の写し(`.agents/skills`)は、上流のまま変更しない。
+
+先行例: Anthropic, Claude Code Docs「Extend Claude with skills」の frontmatter の表(`disable-model-invocation`)https://code.claude.com/docs/en/skills (取得 2026-12-05、Context7 経由)
+差分: 一致 — 公式が、手動で呼び出す手順の用途として挙げる使い方のままである。
+軸: 表現不可能 — Claude が自発的に起動できない状態を、配置したファイルの形式で作る(指示文で「使わないこと」と書くより、起動経路が確実に閉じている)。
+
+### 執行点
+
+- `home/modules/agents.nix`
+- `home/tests/agent-skills.nix`
