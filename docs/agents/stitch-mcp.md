@@ -1,17 +1,19 @@
 # stitch-mcp — Google Stitch の MCP サーバーと、API キーの供給
 
-Google Stitch(UI デザインを生成するサービス)のリモート MCP サーバー `https://stitch.googleapis.com/mcp` を、Claude Code の全セッションから、
-API キーを平文で置かずに使える状態に保つ仕組み。実装は `crates/stitch-headers-helper`(Rust、配備先 `~/.local/libexec/stitch-headers-helper`)と、
-`home/identities/personal/stitch.nix` が設定する `dotfiles.agents.mcpServers.stitch`(登録の仕組み自体は
-[`claude-mcp-servers.md`](../claude/claude-mcp-servers.md) の共通機構)。裁定と代替案の比較は
+Google Stitch(UI デザインを生成するサービス)のリモート MCP サーバー `https://stitch.googleapis.com/mcp` を、Claude Code と Antigravity CLI(agy)の全セッションから、
+API キーを平文で置かずに使える状態に保つ仕組み。実装は `crates/stitch-headers-helper`(Rust)の 2 つの bin で、Claude Code 用の `stitch-headers-helper`
+(`headersHelper`)と、agy 用の `stitch-mcp-launcher`(stdio の起動ラッパー。配備先はどちらも `~/.local/libexec/`)。復号の手順は、同じ crate の lib(`read_key`)が 1 か所で持つ。
+宣言は `home/identities/personal/stitch.nix` で、Claude には `dotfiles.agents.mcpServers.stitch`(登録の仕組み自体は
+[`claude-mcp-servers.md`](../claude/claude-mcp-servers.md) の共通機構)、agy には `dotfiles.antigravity.mcpServerOverrides.stitch`。裁定と代替案の比較は
 `docs/adr/0022-esa-mcp-host-local-gpg-secret.md` の Amendment(2 つ目の利用先が現れた結果の再検討)。esa の MCP の同型の仕組みは [`esa-mcp.md`](esa-mcp.md)。
 
 ## キーの管理(結論)
 
 1. **置き場**は `~/.config/stitch/api-key.gpg`。personal identity の [E] 鍵宛てに暗号化した、機体ローカルのファイル(Git 管理外)。
    esa のトークンと同じ受信者で、同じ手順で作る(`docs/setup.md` の「Stitch API key」節)。
-2. **渡し方**は `headersHelper`。接続のたびに(セッション開始時と再接続時に)補助コマンドが復号して、ヘッダーの JSON を返す。キーは設定ファイル・
-   Nix store・環境変数・シェルの履歴のどこにも残らない。
+2. **渡し方**は、Claude Code では `headersHelper`。接続のたびに(セッション開始時と再接続時に)補助コマンドが復号して、ヘッダーの JSON を返す。キーは設定ファイル・
+   Nix store・環境変数・シェルの履歴のどこにも残らない。agy には `headersHelper` がないので、stdio の起動ラッパーが起動時にだけ復号し、起動したブリッジプロセスの
+   環境変数にだけ載せる(下の「Antigravity CLI(agy)への配り方」)。
 3. **やらないこと**: `claude mcp add --header "X-Goog-Api-Key: …"`(公式の例。キーが `~/.claude.json` に平文で残る)。`${STITCH_API_KEY}` を
    シェルで export する(ログイン時の復号・export は ADR-0010 で廃止した形)。
 4. **キーの性質**: 公式ドキュメントに、キーの権限範囲・有効期限・IP 制限の記述はない(取得した資料に記述なし)。**期限のない、プロジェクトを削除できるキー**として扱う
@@ -71,18 +73,46 @@ Claude 側の `permissions.allow` には何も足さない(既存の 3 つの MC
 読み取り専用の 6 ツールを通すかは、使ってから決める。通すなら `dotfiles.agentPermissions.mcp_allow` に `mcp__stitch__<tool>` を 1 件ずつ足す
 (Claude と Codex の両方に効くので、レビューつきの migrate が要る。`home/modules/agent-permissions.nix`)。
 
-## なぜ personal identity 層限定か・agy に配らない理由
+## Antigravity CLI(agy)への配り方
+
+**agy は `headersHelper` を持たない。** 同梱の資料(agy 1.5.24 の `migrate-agent-settings/SKILL.md`・`agy-customizations/docs/mcp_servers.md`、取得 2026-12-05)で確かめた範囲は次のとおり。
+
+- HTTP の `headers` は静的な値で、`agy mcp add --header "Key: Value"` の値は設定ファイル(`~/.gemini/config/mcp_config.json`)に平文で残る。
+- `${X}` の差し込みは、**プラグインの MCP の設定だけ**。`variables` に宣言した値を、本人が設定画面へ入力する形で、OS の環境変数は展開されない(入力した値は、agy の平文の
+  秘密置き場に入る)。グローバルの設定で展開されるかは、資料に記述なし。
+- stdio の `command`・`args`・`env` は使える。同梱の文書は、HTTP だけを話せない場合の手段として「`mcp-remote` のような stdio ブリッジを stdio サーバーとして走らせる」と書く。
+
+このため、共有の宣言(`headersHelper`)は agy に出さず(`home/modules/antigravity.nix` の `mcpServersForAgy` が除く。出すと `url` だけが残って、鍵なしで必ず失敗する登録になる)、
+agy 用の形を `dotfiles.antigravity.mcpServerOverrides.stitch` で宣言する。esa の MCP と同じ型の、stdio の起動ラッパーである。
+
+- **`stitch-mcp-launcher`**(`crates/stitch-headers-helper/src/launcher.rs`)は、`~/.config/stitch/api-key.gpg` を起動時にだけ復号し、環境変数 `STITCH_API_KEY` に載せて、
+  `npx -y mcp-remote@0.17.4 https://stitch.googleapis.com/mcp --transport http-only --header "X-Goog-Api-Key:${STITCH_API_KEY}"` を `exec` する。
+  `${STITCH_API_KEY}` はブリッジ(`mcp-remote`)が自分で環境変数から展開する(README と `src/lib/utils.ts`、取得 2026-12-05)ので、キーは `ps` に見える引数に出ない。
+  引数は取らない。縮退しない(esa-mcp-launcher と同じ契約): gpg 不在・ファイル欠如・復号失敗・空・制御文字・npx 不在は、診断(ファイルのパスだけ)を stderr に出して exit 1。
+  テストは `crates/stitch-headers-helper/tests/launcher.rs`(`gpg`・`npx` を PATH 上のスタブにして、環境変数に載ること・argv に出ないこと・固定した引数を検査する)。
+- **`mcp-remote` の版は固定する**(定数 `MCP_REMOTE`)。`@latest` のままだと npx のキャッシュが更新されるたびに別のものが動く。上げるときは意図して変える
+  (`crates/playwright-mcp-launcher` の `PLAYWRIGHT_MCP` と同じ扱い)。固定する理由は 2 つある。過去に CVE-2025-6514(信頼できないサーバーへ繋ぐと OS コマンドを注入される。CVSS 9.6。
+  `>= 0.0.5, < 0.1.16`、修正は 0.1.16)があった。リポジトリは geelen から punkpeye へ移っており、移転の理由は、見つけた資料に記述がない。
+- **ブリッジに渡るのは、キーと、固定の URL・引数だけ。** 接続先は Google の Stitch だけで、ブリッジは信頼できない MCP サーバーへ繋がない(CVE の前提を外す)。キーは、npm の第三者パッケージ
+  (`mcp-remote`)の中のプロセスの環境変数に入る。これは、esa の MCP が `@esaio/esa-mcp-server` にトークンを渡すのと同じ種類の信頼であり、ブリッジの版の固定(provenance つきの公開)が歯止めである。
+- **キーが誤りか失効しているとき**: ブリッジは、起動時に OAuth の探索(`Discovered authorization server: https://accounts.google.com/` とログに出る)をし、401 が返ったときだけ
+  OAuth のサインインへ進む作りである(ソースの読み取り。実行では確かめていない)。キーが正しい限り、サインインには進まない(下の「実機で確かめたこと」)。
+- **許可**: Claude と同じく、agy にも許可は足さない(agy はツールごとに確認する)。**ツールの出力の送り先**: agy のツールの出力は、別の事業者のモデルに送られる(`docs/claude/claude-mcp-servers.md` の既存の記録)。
+  agy が使うモデルの一覧は、この確認では読めなかった(sandbox の中では agy のログインの記録に届かない)ため、どの事業者のモデルかは未確認。Stitch の出力(プロジェクトの題名・画面の記述)を agy に渡すことは、本人の依頼で決めた。
+- **公式の別の道を採らなかった理由**: 公式 CLI `@google/stitch` の `stitch-mcp` は stdio の MCP サーバーだが、公開するツールが `stitch_find` など別の 7 個で、リモートの 18 件と違い、接続先も
+  `/v2alpha` である(取得 2026-12-05)。公式 SDK の `StitchProxy` はリモートのツールをそのまま転送するが、`bin` がなく、JS のファイルと依存の置き場が要る。
+
+## なぜ personal identity 層限定か・Codex の扱い
 
 - `home/identities/personal/stitch.nix` は personal identity だけが評価する。キーの gpg 宛先が personal の master fingerprint なので、会社の機体では原理的に復号できない
   (esa と同じ。[`esa-mcp.md`](esa-mcp.md) の「なぜ personal identity 層限定か」)。
-- Antigravity(agy)には配らない。agy の `mcp_config.json` に `headersHelper` はなく、渡すと `url` だけが残って、鍵なしで必ず失敗する登録になる。
-  `home/modules/antigravity.nix` の `mcpServersForAgy` が、`headersHelper` を持つサーバーを除く。
 - Codex には MCP サーバーを宣言する口がない(`dotfiles.agents.mcpServers` は Claude と agy だけに配られる)。繋ぐなら、新しい機構になる。
 
 ## 既知の重複
 
-復号の下回り(gpg の呼び出しと診断、約 12 行)は、`crates/esa-mcp-launcher` から写している。白紙で選ぶなら、共有ライブラリが単一の正本になる
-(`repo-structure-check` の `deps::LIBRARIES` に追加し、`esa-mcp-launcher` を同じ動作のまま差し替える)。意図は決まっていて、実行は wrap-up inbox に置いている。
+復号の基盤は、Stitch の 2 つの bin が同じ crate の lib(`read_key`)を使う。残る重複は、`crates/esa-mcp-launcher` との間の約 12 行(gpg の呼び出しと診断)である。
+白紙で選ぶなら、共有ライブラリが単一の正本になる(`repo-structure-check` の `deps::LIBRARIES` に追加し、`esa-mcp-launcher` と `stitch-headers-helper` の lib を同じ動作のまま差し替える)。
+意図は決まっていて、実行は wrap-up inbox に置いている。
 
 ## トラブルシュート
 
@@ -99,8 +129,15 @@ Claude 側の `permissions.allow` には何も足さない(既存の 3 つの MC
 - この機体では、Bash ツールの sandbox が `~/.gnupg` の読み取りを拒否している。それでも helper が復号できたので、**`headersHelper` は Bash の sandbox の外で動く**と読める
   (推論。helper のプロセスが sandbox に入っているかは直接見ていない)。
 
+- 起動ラッパーを、実際のキーで、agy に載せる前に確かめた(2026-12-05、vega、`hms` の適用前のビルド済みバイナリを直接実行)。JSON-RPC の `initialize`・`notifications/initialized`・
+  `tools/call`(`list_projects`)を標準入力に流し、応答の `isError` はなく(成功。鍵なしの失敗は `isError: true`)、内容が 1 件返った。`mcp-remote` のログ(標準エラー)には、
+  `Using custom headers: X-Goog-Api-Key`(ヘッダの名前だけで、値は出ない)、`Replacing ${STITCH_API_KEY} with environment value in header 'X-Goog-Api-Key'`、
+  `Connected to remote server using StreamableHTTPClientTransport`、`Proxy established successfully between local STDIO and remote StreamableHTTPClientTransport` が出た。OAuth のサインインには進まなかった。
+
 ## 未確認
 
+- agy に載せた状態(`hms` の適用後)での実際の呼び出し。`agy mcp list` の表示と、`agy -p` での `list_projects`。agy が起動ラッパーを呼ぶときの環境(PATH に mise の node の `npx` があるか)は、esa と同じ経路で動くはずだが、Stitch では未確認。
+- キーの誤りや失効時に、`mcp-remote` が実際に OAuth のサインイン(ブラウザ)へ進むか。ソースコードの確認のみで、実行していない。
 - ログイン直後の冷えた状態(gpg-agent が [E] 鍵のパスフレーズを持っていない)で、パスフレーズの入力画面が 10 秒の打ち切りに間に合うか。今回は入力画面が出たかを記録していない。
   間に合わなければ、`/mcp` からの再接続で足りるか。
 - helper が失敗したとき(キーのファイルがない、復号に失敗したなど)、Claude Code の `/mcp` と `claude mcp list` にどう表示されるか、stderr の診断が見えるか。意図して失敗させる試験はしていない。
