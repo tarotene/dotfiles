@@ -13,10 +13,12 @@
 | スキル(Codex・Copilot) | `~/.agents/skills/impeccable` | 同じ内容の共有版(`$impeccable <command>`) |
 | 検出エンジン | `impeccable` コマンド(PATH) | 固定した版の静的バイナリ。環境変数でテレメトリ・更新確認・Pro を止める薄いラッパー |
 
+**Claude Code に配布するコピーは、Claude が自律的には起動しない**(2026-12-05。frontmatter に `disable-model-invocation: true` を 1 行追加。ADR-1719 の Amendment)。上流の `description` が、デザインに見える作業のたびにスキルの手順を自動で適用してしまうのを防ぐためである。人が `/impeccable <command>` で明示的に呼び出す使い方は、そのまま維持される。
+
 スキルは 24 のコマンド(`shape`・`critique`・`audit`・`polish`・`typeset`・`layout` など)を持つ 1 本である。検出エンジンは LLM を使わない 62 のルール(`impeccable detect --list-rules`)で、「AI の癖」(`side-tab`・`gradient-text`・`nested-cards` など)と描画の品質(`low-contrast`・`tiny-text`・`text-overflow` など)を検査する。
 
 スキルは `config/agents/skills/` の外から flake の入力(rev 固定)で配布する。`my-` で始まらない自作スキルを `/` の一覧から隠す書き換え(`docs/agents/tooling-conventions.md`)は、第三者のスキルには適用しない。`/impeccable` で呼べることがこのスキルの価値だからである。
-`checks.<system>.agent-skills` が、配布先の集合に `impeccable` が名指しで入っていること、`user-invocable` が上流のままであること、ランチャーが実行できること、hook の配置先がないことを検査する。
+`checks.<system>.agent-skills` は、配布先の集合に `impeccable` が名指しで含まれること、`user-invocable` が上流のままであること、Claude Code のコピーにのみ `disable-model-invocation: true` の 1 行があること、ランチャーが実行可能であること、hook の配置先が存在しないことを検査する。
 
 ## 入れないもの
 
