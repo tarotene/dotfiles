@@ -139,6 +139,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1826](adr/1826-visual-samples-in-plan.md) — 見た目に触れる計画は、見本を計画のうちに固めて出し、見本ごとに本人が返す
 - [ADR-1829](adr/1829-archived-readme-and-naming.md) — アーカイブ済みのリポジトリにも、トップの README と名称を要求する
 - [ADR-1830](adr/1830-github-audit-all-owners.md) — github-audit は、持ち主の表の「機体と同じ側」の持ち主をすべて監査する
+- [ADR-1870](adr/1870-retire-plan-visual-format-gates.md) — 見た目に触れる計画に `構造:`・`見本:` の行を要求する検査と、それを必須にする指示を撤去する
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)
