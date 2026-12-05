@@ -269,6 +269,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [`agents/stack-base-guard.md`](agents/stack-base-guard.md) — stack-base-guard — セッション内 PR を常時単一チェーンに積む PreToolUse hook
 - [`agents/stacked-pr.md`](agents/stacked-pr.md) — stacked-pr スキル
 - [`agents/state-vocabulary.md`](agents/state-vocabulary.md) — state-vocabulary — 対象の状態遷移の語彙 JSON の書き方と検査
+- [`agents/stitch-mcp.md`](agents/stitch-mcp.md) — stitch-mcp — Google Stitch の MCP サーバーと、API キーの供給
 - [`agents/task-slot.md`](agents/task-slot.md) — task-slot — 作業の枠の「済んだ・やめた」を、作業ログに完了記録として残す
 - [`agents/technology-selection.md`](agents/technology-selection.md) — technology-selection — 「クリーンかつ先進的」を検証可能な 3 軸に変換する
 - [`agents/test-grounding.md`](agents/test-grounding.md) — test-grounding スキル

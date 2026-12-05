@@ -16,7 +16,9 @@ hook 登録 / permissions(`docs/claude/claude-permissions.md`)と
 (Claude の `type` などは除外する)、`~/.gemini/config/mcp_config.json` へ `agent-settings-reconcile antigravity-mcp-servers`
 で書く。agy へは**所有の記録に載せた名前だけ**を管理し、`agy mcp add` で本人が追加したサーバーは消さない(Claude と
 違い、宣言外を消さない)。agy に出さないサーバーは `dotfiles.antigravity.mcpServers` で上書きして除外する
-(agy のツールの出力は、別の事業者のモデルに送られる)。
+(agy のツールの出力は、別の事業者のモデルに送られる)。`headersHelper`(Claude Code が接続のたびに実行してヘッダを作る機能)を持つ
+サーバーは、`dotfiles.antigravity.mcpServers` の上書きなしに、自動で agy から除く(agy の `mcp_config.json` に同じ機能がなく、`url` だけを渡すと、
+認証のない必ず失敗する登録になるため。`stitch` がその例)。
 
 ## 宣言集合が user scope の完全状態である(reconcile)
 
@@ -65,7 +67,8 @@ identity 層(`home/identities/personal.nix` / `home/identities/company.nix`)か�
 `home/modules/claude.nix` 自身からも、同じ属性に追加できる。会社 workspace 専用の
 接続情報を common 層に書いてしまう事故(全ホストへの意図しない配備)を、
 モジュール分割そのもので防ぐ。現在の populate は `home/identities/personal/esa.nix` の `esa`
-(personal 限定、ADR-0022)と `home/identities/personal.nix` の `playwright` —
+(personal 限定、ADR-0022)、`home/identities/personal/stitch.nix` の `stitch`(personal 限定。リモート HTTP で、API キーは `headersHelper` が供給する。
+[`stitch-mcp.md`](../agents/stitch-mcp.md))、`home/identities/personal.nix` の `playwright` —
 外部サービス(ブラウザ経由の Web UI)に繋ぐ経路なので identity 層に置いている
 (warp-terminal #9 と同じ判断)。
 
@@ -243,6 +246,11 @@ Firefox の複製を headless で動かすので、本人には見えない(`sho
   [`esa-mcp.md`](../agents/esa-mcp.md)、ADR-0022)。セッション環境に元から乗っている
   トークン(例: 別プロセスが供給する company workspace のトークン)なら
   `${ENV_VAR}` 間接参照のままでよい(`claude-permissions.md` と同じ規律)。
+- リモート(`type = "http"`)のサーバーが、秘密のヘッダ(API キーなど)を要するときは、`headers` に値を書かず、`headersHelper` に**コマンドのパスだけ**を書く。
+  Claude Code が接続のたび(セッション開始時と再接続時)に実行し、標準出力の JSON(文字列の組のオブジェクト)をヘッダに足す(10 秒で打ち切り、結果はキャッシュされない。
+  Anthropic, Claude Code Docs「Connect Claude Code to tools via MCP」、<https://code.claude.com/docs/en/mcp>、取得 2026-12-05)。宣言値は Nix store と公開の
+  リポジトリに載るので、秘密そのものは載せない。実例は `dotfiles.agents.mcpServers.stitch`(`home/identities/personal/stitch.nix` +
+  `crates/stitch-headers-helper`、[`stitch-mcp.md`](../agents/stitch-mcp.md))。
 - 宣言した key は merge のたびに上書きされる。宣言していない key(`claude mcp add`
   で手で追加したもの、他ツールが書いたもの)には一切触れない。
 

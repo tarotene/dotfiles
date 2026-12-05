@@ -173,3 +173,32 @@ Consequences が明記していた復旧経路をそのまま踏み、`sops` を
 ### 執行点
 
 - `home/modules/packages.nix` — `sops` を戻す(#451)
+
+## Amendment (2026-12-05 — 2 つ目の消費者(Google Stitch)が現れた結果の再検討)
+
+「汎用 secret ラッパー」を棄却した理由は「env トークンを要求する MCP サーバは esa 1 件のみ。将来 2 件目が現れたら再検討」だった。2 件目として、Google Stitch の
+リモート MCP サーバー(`https://stitch.googleapis.com/mcp`)が現れた。API キーを HTTP ヘッダ `X-Goog-Api-Key` で受け取る(Stitch Docs「Stitch via MCP」、
+<https://stitch.withgoogle.com/docs/mcp/setup>、取得 2026-12-05)。公式の Claude Code 向け設定例は、キーを `--header` で渡し、`~/.claude.json` に平文で残す。
+
+**再検討の結果、汎用 secret ラッパーは採らない。** 契約が違う。esa は stdio の MCP で、復号したトークンを環境変数に載せて `exec` する。Stitch は HTTP の MCP で、
+Claude Code が接続のたびに実行する `headersHelper`(標準出力の JSON をヘッダに足す機能。Anthropic, Claude Code Docs「Connect Claude Code to tools via MCP」、
+<https://code.claude.com/docs/en/mcp>、取得 2026-12-05)が、ヘッダの JSON を返す。共通なのは、復号の下回り(gpg の呼び出しと診断)だけである。
+
+**決定**:
+
+1. 置き場・受信者・暗号化の手順・personal identity 層限定(Decision 1・4)は、そのまま Stitch にも適用する。ファイルは `~/.config/stitch/api-key.gpg`。
+2. 渡し方は、Stitch 専用の補助コマンド `stitch-headers-helper` を `headersHelper` に据える。`--header` の平文と、`${STITCH_API_KEY}` のシェルでの export は、
+   本 ADR の棄却理由(平文の保存、ADR-0010 が退役させた形)がそのまま当てはまるので採らない。縮退しない契約(欠如・復号失敗・空は診断つきで exit 1、キーは出力しない)も、
+   esa-mcp-launcher と同じ。
+3. `headersHelper` を持つサーバーは、Antigravity(agy)に配らない。agy の `mcp_config.json` に同じ機能がなく、`url` だけを渡すと、認証のない必ず失敗する登録になる。
+4. 白紙で選ぶなら、復号の下回りは共有ライブラリが単一の正本である(`repo-structure-check` の `deps::LIBRARIES` に追加し、`esa-mcp-launcher` を同じ動作のまま差し替える)。
+   今回の `stitch-headers-helper` は、その下回り(約 12 行)を写している。意図は決まっていて、未着手(wrap-up inbox で追跡する)。
+
+設計と手順は `docs/agents/stitch-mcp.md`、手動の操作は `docs/setup.md` の「Stitch API key」節。
+
+### 執行点
+
+- `crates/stitch-headers-helper/src/main.rs` — 縮退しない契約の実装(決定 2)
+- `crates/stitch-headers-helper/tests/helper.rs` — 契約をテストで固定する(決定 2)
+- `home/identities/personal/stitch.nix` — personal identity 層への宣言と補助コマンドの配備(決定 1・2)
+- `home/modules/antigravity.nix` — `headersHelper` を持つサーバーを agy に出さない(決定 3)
