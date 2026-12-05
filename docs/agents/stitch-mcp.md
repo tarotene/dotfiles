@@ -97,8 +97,11 @@ agy 用の形を `dotfiles.antigravity.mcpServerOverrides.stitch` で宣言す�
   (`mcp-remote`)の中のプロセスの環境変数に入る。これは、esa の MCP が `@esaio/esa-mcp-server` にトークンを渡すのと同じ種類の信頼であり、ブリッジの版の固定(provenance つきの公開)が歯止めである。
 - **キーが誤りか失効しているとき**: ブリッジは、起動時に OAuth の探索(`Discovered authorization server: https://accounts.google.com/` とログに出る)をし、401 が返ったときだけ
   OAuth のサインインへ進む作りである(ソースの読み取り。実行では確かめていない)。キーが正しい限り、サインインには進まない(下の「実機で確かめたこと」)。
-- **許可**: Claude と同じく、agy にも許可は足さない(agy はツールごとに確認する)。**ツールの出力の送り先**: agy のツールの出力は、別の事業者のモデルに送られる(`docs/claude/claude-mcp-servers.md` の既存の記録)。
-  agy が使うモデルの一覧は、この確認では読めなかった(sandbox の中では agy のログインの記録に届かない)ため、どの事業者のモデルかは未確認。Stitch の出力(プロジェクトの題名・画面の記述)を agy に渡すことは、本人の依頼で決めた。
+- **許可**: Claude と同様に、agy にも許可は追加しない(agy はツールごとに確認する)。**ツールの出力の送信先**: agy のツールの出力は、別の事業者のモデルに送信される(`docs/claude/claude-mcp-servers.md` の既存の記録)。
+  agy が使うモデルの一覧は、今回の確認では取得できなかった(sandbox 内からは agy のログイン記録を参照できない)ため、どの事業者のモデルかは未確認である。Stitch の出力(プロジェクト名・画面の記述)を agy に渡すことは、本人の依頼に基づいて決定した。
+  **非対話の実行(`agy -p`)では、許可の確認に応答できないため、ルールのない MCP の呼び出しが自動で拒否される**(実機、agy 1.5.24、2026-12-05。`a tool required the "mcp" permission that headless mode cannot prompt for, so it was auto-denied`)。
+  非対話で Stitch を使うには、`permissions.allow` に `mcp(<サーバー名>/<ツール名>)` の形式のルール(例: `mcp(stitch/list_projects)`。agy 同梱の `automation/SKILL.md`)が必要となる。現時点では追加していない。
+  読み取り専用の 6 ツールを非対話で許可する場合は、その都度 1 件ずつ判断する(`--dangerously-skip-permissions` は、すべての確認を無効化するため使用しない)。
 - **公式の別の道を採らなかった理由**: 公式 CLI `@google/stitch` の `stitch-mcp` は stdio の MCP サーバーだが、公開するツールが `stitch_find` など別の 7 個で、リモートの 18 件と違い、接続先も
   `/v2alpha` である(取得 2026-12-05)。公式 SDK の `StitchProxy` はリモートのツールをそのまま転送するが、`bin` がなく、JS のファイルと依存の置き場が要る。
 
@@ -134,9 +137,15 @@ agy 用の形を `dotfiles.antigravity.mcpServerOverrides.stitch` で宣言す�
   `Using custom headers: X-Goog-Api-Key`(ヘッダの名前だけで、値は出ない)、`Replacing ${STITCH_API_KEY} with environment value in header 'X-Goog-Api-Key'`、
   `Connected to remote server using StreamableHTTPClientTransport`、`Proxy established successfully between local STDIO and remote StreamableHTTPClientTransport` が出た。OAuth のサインインには進まなかった。
 
+- agy に組み込んだ状態で検証した(2026-12-05、vega、agy 1.5.24、`hms` の適用後)。`agy mcp list` に `stitch`(stdio、`enabled`、起動ラッパー `stitch-mcp-launcher` のパス)が出力された。
+  対話画面で「Stitch の list_projects を呼んで、プロジェクトの題名の一覧だけを出して」と送信すると、agy が `stitch/list_projects` を呼び出し(添付された画面の記録は `Called 1 MCP tool (stitch/list_projects)`。許可確認の画面が表示されたかは未記録)、タイトル「Aero Terminal Modern Web」を返した。
+  **agy → 起動ラッパー(gpg の復号)→ `mcp-remote` → Stitch の経路が、実際のキーで開通した。** agy が起動ラッパーを呼び出す環境において、`npx` と `gpg` の双方が使用できた。
+  同様のリクエストを非対話の `agy -p` で送信したところ、MCP の許可を確認できないため自動で拒否された(前述の「許可」)。接続の失敗ではない。
+  なお、agy は MCP ツールの定義を `~/.gemini/antigravity-cli/mcp/stitch/`(`list_projects.json`・`instructions.md` など)に配置し、モデルがそれを読み取った上で呼び出した(添付された画面の記録より)。
+
 ## 未確認
 
-- agy に載せた状態(`hms` の適用後)での実際の呼び出し。`agy mcp list` の表示と、`agy -p` での `list_projects`。agy が起動ラッパーを呼ぶときの環境(PATH に mise の node の `npx` があるか)は、esa と同じ経路で動くはずだが、Stitch では未確認。
+- agy が許可の確認時に表示する、ルールの対象の形式(`stitch/list_projects` の形式か)。今回は記録していない。
 - キーの誤りや失効時に、`mcp-remote` が実際に OAuth のサインイン(ブラウザ)へ進むか。ソースコードの確認のみで、実行していない。
 - ログイン直後の冷えた状態(gpg-agent が [E] 鍵のパスフレーズを持っていない)で、パスフレーズの入力画面が 10 秒の打ち切りに間に合うか。今回は入力画面が出たかを記録していない。
   間に合わなければ、`/mcp` からの再接続で足りるか。
