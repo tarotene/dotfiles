@@ -140,6 +140,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1829](adr/1829-archived-readme-and-naming.md) — アーカイブ済みのリポジトリにも、トップの README と名称を要求する
 - [ADR-1830](adr/1830-github-audit-all-owners.md) — github-audit は、持ち主の表の「機体と同じ側」の持ち主をすべて監査する
 - [ADR-1870](adr/1870-retire-plan-visual-format-gates.md) — 見た目に触れる計画に `構造:`・`見本:` の行を要求する検査と、それを必須にする指示を撤去する
+- [ADR-0000](adr/0000-web-world-aero-tui.md) — Web の面の世界に、外部のデザインツールで作った Aero TUI を足す
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)

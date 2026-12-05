@@ -65,7 +65,7 @@ check = "visual"
 
 [[type.requirement]]
 id = "C8"
-text = "暗色は OS の設定に追従し、切り替えの UI を持たない(Artifact は `data-theme` の契約に従う)。"
+text = "暗色は OS の設定に追従し、切り替えの UI を持たない(Artifact は `data-theme` の契約に従う)。Aero TUI の世界の面は例外で、OS の設定を初期値にして、切り替えの UI と選択の保存を持ってよい。"
 principles = ["nn-dark"]
 check = "visual"
 
