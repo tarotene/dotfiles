@@ -1,6 +1,6 @@
 # ADR-1723 — Web の面の全体に通す見た目の世界を「機体のマーキング」に決め、色の役割に `--marker` を足す
 
-- Status: Accepted
+- Status: Accepted(世界をもう 1 つ追加した: Aero TUI。後続の ADR を参照)
 - Date: 2026-11-26
 - Issue: No-Issue（本人の依頼。Web ページの見た目を作り直す前に、全体に適用するデザインのコンセプト = デザインシステムを固める）
 - Related: ADR-1677(Pages のデザイン基準)、ADR-1685(正本の配り方)、ADR-1687(部品)、ADR-1700(見本ページ)、ADR-1719(impeccable の配備)、ADR-1722(目視できる Chrome の Playwright)
