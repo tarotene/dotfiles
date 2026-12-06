@@ -179,19 +179,12 @@ ADR-1677 の範囲外)。空のツリーを読んで通ってしまわないよ�
 
 例外はない。この検査が対象にするのは、部品の CSS 1 ファイルのみである。各画面が部品を使う HTML の検査は、`未実装(意図あり)` である。
 
-### 見本ページと生成した値(`web_specimen::check_tree`・`web_variables::check_tokens_json_tree`、ADR-1700)
+### 生成した値(`web_variables::check_tokens_json_tree`、ADR-1700)
 
-見本ページ `config/web/specimen.html` は、正本を複写せず実際に読み込み、役割と部品のすべてを並べる。`variables.json` は、CSS から生成した派生物。
+`variables.json` は CSS から生成した派生物。見本ページ `config/web/specimen.html` の検査(役割と部品の網羅)は、見本を Aero TUI の見本に作り替えたときに外した(見本の CSS は生成物であり、設定との一致は `Aero CSS` の検査で確かめる。`config/web/aero/README.md`)。
 
 | 検査 | 失敗する条件 |
 |---|---|
-| 読み込み | `variables.css`・`components.css`・`specimen.css` を相対パスで読み込まない |
-| 持たないもの | インラインの `style` 属性、`<style>`、インラインの `<script>`(本体のあるもの)、第三者の URL(`http://`・`https://`) |
-| スクリプト | `<script>` は、本体の空の `<script src>` で、同一オリジンの `behavior.js`・`specimen.js` だけを読み込める。ほかの `src`・本体のあるスクリプトは失敗する。2 つのどちらかを読み込まなくても失敗する(動く見本を、共有の部品から外さない。ADR-1703 D2) |
-| 役割の網羅 | 役割(`REQUIRED_ROLES`)に、`data-role` の見本か、`specimen.css` の `var(--役割)` で塗る規則が欠ける |
-| 部品の網羅 | `components.css` のセレクタが使うクラスを、見本の HTML が使わない(部品を追加して見本に載せ忘れた) |
-| 値 | `specimen.css` に 16 進の直書きがある、または `var()` の名前が正本に宣言されていない |
-| 基本 | `lang="ja"`・viewport・`title`・`main`・`h1` がない |
 | `variables.json` | 正本の CSS から生成した内容と違う(再生成: `cargo run -q -p repo-structure-check --example web_variables_json > config/web/variables.json`) |
 
 例外はない。見本は、面ごとのテーマの上書き(accent の 4 つ)を持たない。
@@ -337,7 +330,6 @@ ADR-1529 の置き場 4)。例外を解消すると鮮度の検査が失敗す�
 - crates/repo-structure-check/src/deps.rs
 - crates/repo-structure-check/src/web_variables.rs
 - crates/repo-structure-check/src/web_components.rs
-- crates/repo-structure-check/src/web_specimen.rs
 - crates/repo-structure-check/src/web_selection.rs
 - crates/repo-structure-check/src/web_principles.rs
 - crates/repo-structure-check/src/web_structures.rs

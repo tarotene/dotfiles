@@ -2,365 +2,180 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="page-structure" content="document">
-<title>デザインの見本(役割・尺度・部品)</title>
-<link rel="stylesheet" href="variables.css">
-<link rel="stylesheet" href="components.css">
+<title>Aero TUI の見本</title>
 <link rel="stylesheet" href="specimen.css">
 <script src="behavior.js" defer></script>
 <script src="specimen.js" defer></script>
 </head>
-<body>
+<body class="min-h-screen bg-light-background bg-gradient-to-b from-light-surface-variant to-light-background font-body text-body-lg text-light-on-surface dark:bg-dark-background dark:from-dark-surface dark:to-dark-background dark:text-dark-on-surface">
 <a class="skip-link" href="#main">本文へ</a>
-
-<header class="masthead">
-  <div class="masthead-inner">
-    <p class="doc-no readout">WEB DESIGN SYSTEM · 機体のマーキング · 2026-11</p>
-    <h1>デザインの見本</h1>
-    <p class="masthead-lead">決めたことは札として残り、いまの 1 件だけが黄色の枠で囲まれる。Web の面が共有する、役割・尺度・部品を、<code class="mono">variables.css</code> と <code class="mono">components.css</code> から実際に描いた 1 枚。明暗は OS の設定に追従する。</p>
-
-    <div class="hero">
-      <ol class="steps" aria-label="11 件の概要(見本)">
-        <li><button type="button" class="step" data-state="done" aria-label="1 件目 選択 a"><span class="step-no readout">1</span><span class="step-letter readout">a</span></button></li>
-        <li><button type="button" class="step" data-state="done" aria-label="2 件目 選択 c"><span class="step-no readout">2</span><span class="step-letter readout">c</span></button></li>
-        <li><button type="button" class="step" data-state="done" aria-label="3 件目 選択 d"><span class="step-no readout">3</span><span class="step-letter readout">d</span></button></li>
-        <li><button type="button" class="step" data-state="current" aria-current="step" aria-label="4 件目 いま"><span class="step-no readout">4</span></button></li>
-        <li><button type="button" class="step" data-state="pending" aria-label="5 件目"><span class="step-no readout">5</span></button></li>
-        <li><button type="button" class="step" data-state="pending" aria-label="6 件目"><span class="step-no readout">6</span></button></li>
-        <li><button type="button" class="step" data-state="due" aria-label="7 件目 期限が近い"><span class="step-no readout">7</span></button></li>
-        <li><button type="button" class="step" data-state="pending" aria-label="8 件目"><span class="step-no readout">8</span></button></li>
-        <li><button type="button" class="step" data-state="pending" aria-label="9 件目"><span class="step-no readout">9</span></button></li>
-        <li><button type="button" class="step" data-state="pending" aria-label="10 件目"><span class="step-no readout">10</span></button></li>
-        <li><button type="button" class="step" data-state="pending" aria-label="11 件目"><span class="step-no readout">11</span></button></li>
-      </ol>
-      <ul class="legend">
-        <li>済み = 検査札(消えずに残る)</li>
-        <li>いま = 黄色の枠(一段浮く)</li>
-        <li>まだ = 破線(一段下に退く)</li>
-        <li>期限 = 橙の丸と「!」</li>
-      </ul>
-    </div>
+<header class="glass-bar sticky top-0 z-10">
+  <div class="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-sm">
+    <h1 class="font-headline text-headline-md">Aero TUI の見本</h1>
+    <nav class="flex flex-wrap items-center gap-gutter-sm font-mono text-label-md" aria-label="見本の節">
+      <a class="navlink" href="#colors">色</a>
+      <a class="navlink" href="#type">文字</a>
+      <a class="navlink" href="#parts">部品</a>
+      <a class="navlink" href="#behavior">振る舞い</a>
+      <button type="button" class="btn" id="theme-toggle">明暗</button>
+    </nav>
   </div>
 </header>
 
-<div class="layout">
-  <nav class="toc" aria-label="目次">
-    <p class="toc-title">目次</p>
-    <ol>
-      <li><a href="#world"><span class="readout">01</span>世界</a></li>
-      <li><a href="#types"><span class="readout">02</span>ページの型</a></li>
-      <li><a href="#colors"><span class="readout">03</span>色の役割</a></li>
-      <li><a href="#scale"><span class="readout">04</span>文字・余白・角丸</a></li>
-      <li><a href="#components"><span class="readout">05</span>部品</a></li>
-      <li><a href="#behavior"><span class="readout">06</span>振る舞い</a></li>
-    </ol>
-  </nav>
+<main id="main" class="mx-auto flex max-w-4xl flex-col gap-section px-gutter-lg py-section">
+  <p class="note">見た目の世界は Aero TUI の 1 つ。値の正本は <code class="mono">aero.tailwind.config.cjs</code>(Tailwind の設定)で、このページの CSS(<code class="mono">specimen.css</code>)は、<code class="mono">specimen.input.css</code> から生成したもの(<code class="mono">aero/README.md</code>)。1 枚だけの HTML の面を作るときの見本を兼ねる。</p>
 
-<main id="main">
-  <div class="section-head" id="world"><span class="section-no readout">01</span><h2>世界: 機体のマーキング</h2></div>
-  <p>航空機の外板の、ステンシルの太い文字・歩行ライン・検査札から借りた。借りたのは、書体の使い方・配色・密度と、署名の動き 1 つ(上のステップの列)だけ。部品の構成と操作は標準のまま。この見本ページ自身も同じ世界で組んでいる(太い帯の見出し、書類番号のような読み出し、節の番号)。</p>
-  <div class="cols">
-    <div>
-      <h3>借りたもの</h3>
-      <ul>
-        <li>短い見出しと符号は太く(800)、字間を空ける</li>
-        <li>数字・時刻・符号は、桁が動かない等幅の読み出し</li>
-        <li>鋼色の灰色と墨色の地、安全黄は「いま」だけ</li>
-        <li>決めた件は札として残り、まだの件は破線で退く</li>
-      </ul>
+  <section aria-labelledby="colors" class="flex flex-col gap-gutter-lg">
+    <h2 id="colors" class="section-title"><span class="section-no">01</span>色</h2>
+    <p class="note">色は、設定の語(<code class="mono">light-primary</code>・<code class="mono">dark-surface-container-low</code> など)で書く。状態の色の意味は、緑(secondary)= 済み、橙(tertiary)= 注意、赤(error)= 誤り。</p>
+    <ul class="grid grid-cols-2 gap-gutter-sm sm:grid-cols-4">
+      <li class="swatch"><span class="chip bg-light-background dark:bg-dark-background"></span><span class="mono">background</span></li>
+      <li class="swatch"><span class="chip bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest"></span><span class="mono">surface-container-lowest</span></li>
+      <li class="swatch"><span class="chip bg-light-surface-container-low dark:bg-dark-surface-container-low"></span><span class="mono">surface-container-low</span></li>
+      <li class="swatch"><span class="chip bg-light-surface-container dark:bg-dark-surface-container"></span><span class="mono">surface-container</span></li>
+      <li class="swatch"><span class="chip bg-light-on-surface dark:bg-dark-on-surface"></span><span class="mono">on-surface</span></li>
+      <li class="swatch"><span class="chip bg-light-on-surface-variant dark:bg-dark-on-surface-variant"></span><span class="mono">on-surface-variant</span></li>
+      <li class="swatch"><span class="chip bg-light-outline dark:bg-dark-outline"></span><span class="mono">outline</span></li>
+      <li class="swatch"><span class="chip bg-light-outline-variant dark:bg-dark-outline-variant"></span><span class="mono">outline-variant</span></li>
+      <li class="swatch"><span class="chip bg-light-primary dark:bg-dark-primary"></span><span class="mono">primary</span></li>
+      <li class="swatch"><span class="chip bg-light-primary-container dark:bg-dark-primary-container"></span><span class="mono">primary-container</span></li>
+      <li class="swatch"><span class="chip bg-light-secondary dark:bg-dark-secondary"></span><span class="mono">secondary</span></li>
+      <li class="swatch"><span class="chip bg-light-secondary-container dark:bg-dark-secondary-container"></span><span class="mono">secondary-container</span></li>
+      <li class="swatch"><span class="chip bg-light-tertiary dark:bg-dark-tertiary"></span><span class="mono">tertiary</span></li>
+      <li class="swatch"><span class="chip bg-light-tertiary-container dark:bg-dark-tertiary-container"></span><span class="mono">tertiary-container</span></li>
+      <li class="swatch"><span class="chip bg-light-error dark:bg-dark-error"></span><span class="mono">error</span></li>
+      <li class="swatch"><span class="chip bg-light-error-container dark:bg-dark-error-container"></span><span class="mono">error-container</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="type" class="flex flex-col gap-gutter-lg">
+    <h2 id="type" class="section-title"><span class="section-no">02</span>文字・角丸・余白</h2>
+    <div class="pane flex flex-col gap-gutter-md p-gutter-lg">
+      <p class="font-display text-display-lg-mobile sm:text-display-lg">Display 40 — Space Grotesk</p>
+      <p class="font-headline text-headline-lg">Headline 28 — 見出しは Space Grotesk</p>
+      <p class="font-title text-title-lg">Title 18 — 題は Noto Sans JP</p>
+      <p class="font-body text-body-lg">Body 15 — 本文は Noto Sans JP。和文は、端末にある書体を同じ名前で引く。</p>
+      <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Body 14 — 補足の文。</p>
+      <p class="font-mono text-mono-md tabular-nums">Mono 13 — IBM Plex Mono 0123456789 07:30 [OK]</p>
+      <p class="font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">LABEL 12 — 等幅のラベル</p>
     </div>
-    <div>
-      <h3>借りなかったもの</h3>
-      <ul>
-        <li>計器や装置の見た目(貼り付けた装い)</li>
-        <li>黄色と黒の縞(工事中の見た目)</li>
-        <li>画面の構成・ナビゲーション・操作部の形</li>
-        <li>面ごとの色の変更(主色は accent の 4 つで指定する)</li>
-      </ul>
-    </div>
-  </div>
-  <div class="demo">
-    <p class="demo-title">等幅の読み出し(.readout)。数字・時刻・符号は、桁が動かないようにそろえる。本文は標準の書体のまま。</p>
-    <p>来週の火曜 <span class="readout">10:00</span>、水曜 <span class="readout">15:30</span>、木曜 <span class="readout">11:00</span> のいずれかで、<span class="readout">11/28</span> までに返す。</p>
-  </div>
+    <ul class="flex flex-wrap items-end gap-gutter-lg font-mono text-mono-sm">
+      <li class="flex flex-col items-center gap-gutter-xs"><span class="corner rounded-sm"></span>sm 4</li>
+      <li class="flex flex-col items-center gap-gutter-xs"><span class="corner rounded"></span>DEFAULT 8</li>
+      <li class="flex flex-col items-center gap-gutter-xs"><span class="corner rounded-md"></span>md 12</li>
+      <li class="flex flex-col items-center gap-gutter-xs"><span class="corner rounded-lg"></span>lg 16</li>
+      <li class="flex flex-col items-center gap-gutter-xs"><span class="corner rounded-full"></span>full</li>
+    </ul>
+    <ul class="flex flex-col gap-gutter-xs font-mono text-mono-sm">
+      <li class="flex items-center gap-gutter-md"><span class="bar w-gutter-xs"></span>gutter-xs 4</li>
+      <li class="flex items-center gap-gutter-md"><span class="bar w-gutter-sm"></span>gutter-sm 8</li>
+      <li class="flex items-center gap-gutter-md"><span class="bar w-gutter-md"></span>gutter-md 12</li>
+      <li class="flex items-center gap-gutter-md"><span class="bar w-gutter-lg"></span>gutter-lg 16</li>
+      <li class="flex items-center gap-gutter-md"><span class="bar w-gutter-xl"></span>gutter-xl 24</li>
+      <li class="flex items-center gap-gutter-md"><span class="bar w-section"></span>section 32</li>
+    </ul>
+  </section>
 
-  <div class="section-head" id="types"><span class="section-no readout">02</span><h2>ページの型</h2></div>
-  <p class="note">基準(ADR-1677)の 3 つの型を、この世界で並べた見本。部品の組み合わせ方だけを示し、各画面の実物は作り直していない。デスクトップとスマートフォンで、位置と大きさは変わらない(スマートフォンは縦に積み、次へが上)。</p>
+  <section aria-labelledby="parts" class="flex flex-col gap-gutter-lg">
+    <h2 id="parts" class="section-title"><span class="section-no">03</span>部品</h2>
+    <p class="note">外側はガラスのカード(角丸 16px)、内側は平坦な端末風のペイン(角丸 8px、1px の罫)。数字と時刻は等幅。暗い画面と印刷では、カードも平坦にする。ここにある組み合わせは見本で、面はそれぞれ、自分の入力の CSS に必要なものを持つ。</p>
 
-  <div class="screens">
-    <div class="screen">
-      <div class="screen-bar"><span>裁定フォーム · 1 件ずつ進む(step)</span><span class="readout">デスクトップ</span></div>
-      <div class="screen-body">
-        <p class="status" role="status" data-state="saved">直前: 3 件目「断る」を保存しました <span class="readout">09:14</span></p>
-        <ol class="steps" aria-label="11 件の概要(裁定フォーム)">
-          <li><button type="button" class="step" data-state="done" aria-label="1 件目 選択 a"><span class="step-no readout">1</span><span class="step-letter readout">a</span></button></li>
-          <li><button type="button" class="step" data-state="done" aria-label="2 件目 選択 c"><span class="step-no readout">2</span><span class="step-letter readout">c</span></button></li>
-          <li><button type="button" class="step" data-state="done" aria-label="3 件目 選択 d"><span class="step-no readout">3</span><span class="step-letter readout">d</span></button></li>
-          <li><button type="button" class="step" data-state="current" aria-current="step" aria-label="4 件目 いま"><span class="step-no readout">4</span></button></li>
-          <li><button type="button" class="step" data-state="pending" aria-label="5 件目"><span class="step-no readout">5</span></button></li>
-          <li><button type="button" class="step" data-state="pending" aria-label="6 件目"><span class="step-no readout">6</span></button></li>
-          <li><button type="button" class="step" data-state="due" aria-label="7 件目 期限が近い"><span class="step-no readout">7</span></button></li>
-          <li><button type="button" class="step" data-state="pending" aria-label="8 件目"><span class="step-no readout">8</span></button></li>
-          <li><button type="button" class="step" data-state="pending" aria-label="9 件目"><span class="step-no readout">9</span></button></li>
-          <li><button type="button" class="step" data-state="pending" aria-label="10 件目"><span class="step-no readout">10</span></button></li>
-          <li><button type="button" class="step" data-state="pending" aria-label="11 件目"><span class="step-no readout">11</span></button></li>
-        </ol>
-        <p class="label"><span class="readout">4 / 11</span> · 返信が必要なメール · 期限 <span class="readout">11/28</span>(金)</p>
-        <h3>紹介会社から、面談の日程候補が 3 つ届いています</h3>
-        <blockquote class="quote">来週の火曜 <span class="readout">10:00</span>、水曜 <span class="readout">15:30</span>、木曜 <span class="readout">11:00</span> のいずれかで、ご都合はいかがでしょうか。</blockquote>
-        <fieldset class="choices">
-          <legend>どうしますか</legend>
-          <label class="choice"><input type="radio" name="type-verdict" value="a"><span class="readout">a</span> 水曜 <span class="readout">15:30</span> で受ける(推奨)</label>
-          <label class="choice"><input type="radio" name="type-verdict" value="b"><span class="readout">b</span> 火曜 <span class="readout">10:00</span> で受ける</label>
-          <label class="choice"><input type="radio" name="type-verdict" value="c"><span class="readout">c</span> 木曜 <span class="readout">11:00</span> で受ける</label>
-          <label class="choice"><input type="radio" name="type-verdict" value="d"><span class="readout">d</span> 別の日を提案して返す</label>
-          <label class="choice"><input type="radio" name="type-verdict" value="e"><span class="readout">e</span> あとで</label>
-          <label class="choice"><input type="radio" name="type-verdict" value="f"><span class="readout">f</span> その他(メモ)</label>
-        </fieldset>
-        <div class="actions">
-          <button type="button" class="btn btn-main">次へ</button>
-          <button type="button" class="btn btn-sub">戻る</button>
-        </div>
+    <div class="glass flex flex-col gap-gutter-md p-gutter-lg">
+      <div class="flex flex-wrap items-baseline justify-between gap-gutter-sm">
+        <h3 class="font-title text-title-lg">ガラスのカード</h3>
+        <span class="font-mono text-mono-md tabular-nums text-light-primary dark:text-dark-primary" role="img" aria-label="済み 3 件 / 全 8 件">[###-----] 3/8</span>
       </div>
-    </div>
-
-    <div class="screen phone">
-      <div class="screen-bar"><span>裁定フォーム</span><span class="readout">スマートフォン</span></div>
-      <div class="screen-body">
-        <p class="status" role="status" data-state="saved">直前: 3 件目を保存 <span class="readout">09:14</span></p>
-        <ol class="steps" aria-label="11 件の概要(スマートフォン)">
-          <li><button type="button" class="step" data-state="done" aria-label="1 件目 選択 a"><span class="step-no readout">1</span><span class="step-letter readout">a</span></button></li>
-          <li><button type="button" class="step" data-state="done" aria-label="2 件目 選択 c"><span class="step-no readout">2</span><span class="step-letter readout">c</span></button></li>
-          <li><button type="button" class="step" data-state="done" aria-label="3 件目 選択 d"><span class="step-no readout">3</span><span class="step-letter readout">d</span></button></li>
-          <li><button type="button" class="step" data-state="current" aria-current="step" aria-label="4 件目 いま"><span class="step-no readout">4</span></button></li>
-          <li><button type="button" class="step" data-state="pending" aria-label="5 件目"><span class="step-no readout">5</span></button></li>
-          <li><button type="button" class="step" data-state="pending" aria-label="6 件目"><span class="step-no readout">6</span></button></li>
-        </ol>
-        <p class="label"><span class="readout">4 / 11</span> · 期限 <span class="readout">11/28</span></p>
-        <h3>面談の日程候補が 3 つ届いています</h3>
-        <fieldset class="choices">
-          <legend>どうしますか</legend>
-          <label class="choice"><input type="radio" name="type-verdict-phone" value="a"><span class="readout">a</span> 水曜 <span class="readout">15:30</span>(推奨)</label>
-          <label class="choice"><input type="radio" name="type-verdict-phone" value="b"><span class="readout">b</span> 火曜 <span class="readout">10:00</span></label>
-          <label class="choice"><input type="radio" name="type-verdict-phone" value="e"><span class="readout">e</span> あとで</label>
-        </fieldset>
-        <div class="actions">
-          <button type="button" class="btn btn-main">次へ</button>
-          <button type="button" class="btn btn-sub">戻る</button>
-        </div>
+      <p class="font-mono text-mono-md"><span class="text-light-primary dark:text-dark-primary">[&gt;&gt;]</span> 状態の行: 直前の結果を 1 行で出す</p>
+      <div class="pane divide-y divide-light-outline-variant dark:divide-dark-outline-variant" role="group" aria-label="選択肢の行">
+        <button type="button" class="choice-row"><kbd class="key">a</kbd><span>選択肢の行(キーの札つき)</span><span class="font-mono text-label-sm text-light-primary dark:text-dark-primary">[推奨]</span></button>
+        <button type="button" class="choice-row" aria-pressed="true"><kbd class="key">b</kbd><span>選んだ行</span><span class="font-mono text-mono-sm">[OK]</span></button>
+        <button type="button" class="choice-row"><kbd class="key">c</kbd><span>もう 1 つの行</span><span class="font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">07:30</span></button>
       </div>
+      <p class="keys"><span><kbd>a</kbd> 選ぶ</span><span><kbd>j/k</kbd> 件を移る</span><span><kbd>Ctrl+Enter</kbd> 確定</span></p>
     </div>
-  </div>
 
-  <div class="screens">
-    <div class="screen">
-      <div class="screen-bar"><span>学習・演習 · 1 問ずつ(step)</span><span class="readout">デスクトップ</span></div>
-      <div class="screen-body">
-        <p class="label"><span class="readout">第 3 問 / 20</span> · 正答 <span class="readout">2</span> · 連続 <span class="readout">2</span></p>
-        <h3>電圧 <span class="readout">5 V</span> の回路に抵抗 <span class="readout">250 Ω</span> をつないだとき、流れる電流はどれか。</h3>
-        <fieldset class="choices">
-          <legend>答えを選ぶ</legend>
-          <label class="choice"><input type="radio" name="type-quiz" value="a"><span class="readout">a</span> <span class="readout">10 mA</span></label>
-          <label class="choice"><input type="radio" name="type-quiz" value="b"><span class="readout">b</span> <span class="readout">20 mA</span></label>
-          <label class="choice"><input type="radio" name="type-quiz" value="c"><span class="readout">c</span> <span class="readout">50 mA</span></label>
-        </fieldset>
-        <p class="alert alert-ok">正解です。<span class="readout">I = V / R = 5 / 250 = 0.02 A</span> なので、<span class="readout">20 mA</span> です。</p>
+    <div class="flex flex-wrap items-center gap-gutter-sm">
+      <button type="button" class="btn btn-main">主操作</button>
+      <button type="button" class="btn">副操作</button>
+      <button type="button" class="btn" disabled>押せない</button>
+      <button type="button" class="btn-link">リンクの形の操作</button>
+    </div>
+
+    <div class="flex flex-col gap-gutter-xs">
+      <div class="tabs" role="tablist" aria-label="タブの見本">
+        <button type="button" class="tab" role="tab" aria-selected="true">[1] 前</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" tabindex="-1">[2] 当日</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" tabindex="-1">[3] 後</button>
       </div>
+      <div class="pane p-gutter-md" role="tabpanel">タブの中身は、平坦なペインに置く。</div>
     </div>
-    <div class="screen phone">
-      <div class="screen-bar"><span>学習・演習</span><span class="readout">スマートフォン</span></div>
-      <div class="screen-body">
-        <p class="label"><span class="readout">第 3 問 / 20</span></p>
-        <h3>電圧 <span class="readout">5 V</span>、抵抗 <span class="readout">250 Ω</span> のとき、電流は。</h3>
-        <fieldset class="choices">
-          <legend>答えを選ぶ</legend>
-          <label class="choice"><input type="radio" name="type-quiz-phone" value="a"><span class="readout">a</span> <span class="readout">10 mA</span></label>
-          <label class="choice"><input type="radio" name="type-quiz-phone" value="b"><span class="readout">b</span> <span class="readout">20 mA</span></label>
-        </fieldset>
-        <p class="alert alert-ng">不正解です。もう一度、<span class="readout">I = V / R</span> から。</p>
-      </div>
+
+    <div class="pane overflow-x-auto">
+      <table class="w-full border-collapse text-left text-body-md">
+        <thead><tr class="bg-light-surface-container-low dark:bg-dark-surface-container"><th class="cell font-mono text-label-md">項目</th><th class="cell font-mono text-label-md">状態</th><th class="cell text-right font-mono text-label-md">期限</th></tr></thead>
+        <tbody class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+          <tr><td class="cell">更新手続きの確認</td><td class="cell font-mono text-mono-md text-light-tertiary dark:text-dark-tertiary">[!!] 要対応</td><td class="cell text-right font-mono text-mono-md tabular-nums">11/30</td></tr>
+          <tr><td class="cell">フィルタの反映</td><td class="cell font-mono text-mono-md text-light-secondary dark:text-dark-secondary">[OK] 済み</td><td class="cell text-right font-mono text-mono-md tabular-nums">—</td></tr>
+          <tr><td class="cell">書式の誤り</td><td class="cell font-mono text-mono-md text-light-error dark:text-dark-error">[NG] 誤り</td><td class="cell text-right font-mono text-mono-md tabular-nums">12/05</td></tr>
+        </tbody>
+      </table>
     </div>
-  </div>
 
-  <div class="screens">
-    <div class="screen">
-      <div class="screen-bar"><span>ダッシュボード · 状態を一覧で見る</span><span class="readout">デスクトップ</span></div>
-      <div class="screen-body">
-        <ul class="kpis">
-          <li class="kpi"><span class="kpi-name">未裁定</span><span class="kpi-value readout">7</span></li>
-          <li class="kpi"><span class="kpi-name">今日の期限</span><span class="kpi-value readout">2</span></li>
-          <li class="kpi"><span class="kpi-name">保存の失敗</span><span class="kpi-value readout">0</span></li>
-        </ul>
-        <p class="alert alert-warn">期限が近い項目が <span class="readout">2</span> 件あります。</p>
-        <table class="table-cards">
-          <thead>
-            <tr><th>項目</th><th>状態</th><th>期限</th></tr>
-          </thead>
-          <tbody>
-            <tr><td data-label="項目">更新手続きの確認</td><td data-label="状態">要対応</td><td data-label="期限" class="readout">11/30</td></tr>
-            <tr><td data-label="項目">フィルタの反映</td><td data-label="状態">済み</td><td data-label="期限" class="readout">なし</td></tr>
-          </tbody>
-        </table>
-      </div>
+    <div class="flex flex-col gap-gutter-xs">
+      <p><span class="status" role="status" data-state="saving">保存中…</span></p>
+      <p><span class="status" role="status" data-state="saved">保存済み 09:00</span></p>
+      <p><span class="status" role="status" data-state="failed">保存できませんでした</span> <button type="button" class="btn-link">もう一度保存</button></p>
     </div>
-    <div class="screen phone">
-      <div class="screen-bar"><span>ダッシュボード</span><span class="readout">スマートフォン</span></div>
-      <div class="screen-body">
-        <ul class="kpis">
-          <li class="kpi"><span class="kpi-name">未裁定</span><span class="kpi-value readout">7</span></li>
-          <li class="kpi"><span class="kpi-name">今日</span><span class="kpi-value readout">2</span></li>
-          <li class="kpi"><span class="kpi-name">失敗</span><span class="kpi-value readout">0</span></li>
-        </ul>
-        <p class="alert alert-warn">期限が近い項目が <span class="readout">2</span> 件。</p>
-      </div>
+    <div class="alert alert-ok" role="status">うまくいったことの知らせ(緑)。</div>
+    <div class="alert alert-warn" role="status">注意の知らせ(橙)。</div>
+    <div class="alert alert-ng" role="alert">誤りの知らせ(赤)。色だけでなく、文でも伝える。</div>
+    <p class="empty">空の状態。次に何をすればよいかを、1 文で書く。</p>
+  </section>
+
+  <section aria-labelledby="behavior" class="flex flex-col gap-gutter-lg">
+    <h2 id="behavior" class="section-title"><span class="section-no">04</span>振る舞い(behavior.js)</h2>
+    <p class="note">見た目だけでなく、保存の表示・ショートカットのキー・読み込み中/失敗/空の出し分けも、共有の部品として置く(ADR-1703 D2)。下は、<code class="mono">specimen.js</code> が <code class="mono">window.pageBehavior</code> を呼んで動かす見本。失敗は 1 回目だけ起こす。</p>
+
+    <div class="demo">
+      <p class="demo-title">保存の表示(saver)。「保存中…」から、書き込みの成功を確かめて「保存済み」にする。失敗は、項目の横に、再保存の操作と一緒に出す。</p>
+      <p><span class="status" id="demo-save-status" role="status">まだ保存していない</span></p>
+      <p class="flex flex-wrap gap-gutter-sm">
+        <button type="button" class="btn" id="demo-save-ok">保存する(成功)</button>
+        <button type="button" class="btn" id="demo-save-fail">保存する(1 回目は失敗)</button>
+      </p>
     </div>
-  </div>
 
-  <div class="section-head" id="colors"><span class="section-no readout">03</span><h2>色の役割</h2></div>
-  <p class="note">面ごとのテーマが上書きしてよいのは、accent の 4 つ(accent・on-accent・accent-text・focus)だけ。<code class="mono">--marker</code>(安全黄)は「いま」の印の専用色で、単独では明るい背景と 3:1 に届かないので、必ず <code class="mono">--text</code> の輪郭と対にし、その上に文字を載せない。</p>
-  <ul class="grid">
-    <li class="swatch" data-role="bg"><span class="chip"></span><span class="mono">--bg</span></li>
-    <li class="swatch" data-role="surface"><span class="chip"></span><span class="mono">--surface</span></li>
-    <li class="swatch" data-role="text"><span class="chip"></span><span class="mono">--text</span></li>
-    <li class="swatch" data-role="text-muted"><span class="chip"></span><span class="mono">--text-muted</span></li>
-    <li class="swatch" data-role="border"><span class="chip"></span><span class="mono">--border</span></li>
-    <li class="swatch" data-role="border-subtle"><span class="chip"></span><span class="mono">--border-subtle</span></li>
-    <li class="swatch" data-role="accent"><span class="chip"></span><span class="mono">--accent</span></li>
-    <li class="swatch" data-role="on-accent"><span class="chip"></span><span class="mono">--on-accent</span></li>
-    <li class="swatch" data-role="accent-text"><span class="chip"></span><span class="mono">--accent-text</span></li>
-    <li class="swatch" data-role="focus"><span class="chip"></span><span class="mono">--focus</span></li>
-    <li class="swatch" data-role="marker"><span class="chip"></span><span class="mono">--marker</span></li>
-    <li class="swatch" data-role="ok"><span class="chip"></span><span class="mono">--ok</span></li>
-    <li class="swatch" data-role="ok-bg"><span class="chip"></span><span class="mono">--ok-bg</span></li>
-    <li class="swatch" data-role="ng"><span class="chip"></span><span class="mono">--ng</span></li>
-    <li class="swatch" data-role="ng-bg"><span class="chip"></span><span class="mono">--ng-bg</span></li>
-    <li class="swatch" data-role="warn"><span class="chip"></span><span class="mono">--warn</span></li>
-    <li class="swatch" data-role="warn-bg"><span class="chip"></span><span class="mono">--warn-bg</span></li>
-  </ul>
-
-  <div class="section-head" id="scale"><span class="section-no readout">04</span><h2>文字・余白・角丸</h2></div>
-  <p class="t-small">小(--fs-small) 本文の補足・状態の表示</p>
-  <p class="t-body">本文(--fs-body) 1 行は和文で 40 字ほどに収める</p>
-  <p class="t-lead">リード(--fs-lead) 節の導入</p>
-  <p class="t-h3">見出し 3(--fs-h3)</p>
-  <p class="t-h2">見出し 2(--fs-h2)</p>
-  <p class="t-h1">見出し 1(--fs-h1)</p>
-  <ul class="bars" aria-label="余白の尺度 1 から 6">
-    <li class="bar" data-space="1"></li>
-    <li class="bar" data-space="2"></li>
-    <li class="bar" data-space="3"></li>
-    <li class="bar" data-space="4"></li>
-    <li class="bar" data-space="5"></li>
-    <li class="bar" data-space="6"></li>
-  </ul>
-  <p class="note">左から --space-1 から --space-6。</p>
-  <ul class="bars" aria-label="角丸の尺度 小・中・大">
-    <li class="corner" data-radius="s"></li>
-    <li class="corner" data-radius="m"></li>
-    <li class="corner" data-radius="l"></li>
-  </ul>
-  <p class="note">左から --radius-s・--radius-m・--radius-l。</p>
-
-  <div class="section-head" id="components"><span class="section-no readout">05</span><h2>部品</h2></div>
-
-  <div class="demo">
-    <p class="demo-title">ボタンと置き方(.btn・.actions)。HTML では主な操作を先に書く。PC は「戻る」を左端、「次へ」を右端。スマートフォンは縦に積み、「次へ」を上に置く。</p>
-    <div class="actions">
-      <button type="button" class="btn btn-main">次へ</button>
-      <button type="button" class="btn btn-sub">戻る</button>
+    <div class="demo">
+      <p class="demo-title">ショートカットのキー(keyguard)。1・Space・Enter はショートカット。ボタンにフォーカスしているときは、ショートカットでなく、ボタンが押される(標準のキー操作を奪わない)。</p>
+      <p class="note" id="demo-key-out" role="status">ショートカットは、まだ呼ばれていない</p>
+      <p class="flex flex-wrap items-center gap-gutter-sm">
+        <button type="button" class="btn" id="demo-key-button">ボタン(Enter・Space で押す)</button>
+        <span class="note" id="demo-key-clicks">押された回数: 0</span>
+      </p>
     </div>
-    <p><button type="button" class="btn-link">リンクの見た目のボタン</button></p>
-  </div>
 
-  <div class="demo">
-    <p class="demo-title">選択肢(.choices・.choice)。選んだ行は、太い枠と内側の線で示す(下は、選ぶ前)。既定の選択を置かない。</p>
-    <fieldset class="choices">
-      <legend>どうしますか</legend>
-      <label class="choice"><input type="radio" name="demo-choice" value="a">自分でやる</label>
-      <label class="choice"><input type="radio" name="demo-choice" value="b">おまかせする</label>
-      <label class="choice"><input type="radio" name="demo-choice" value="c">あとで</label>
-    </fieldset>
-  </div>
+    <div class="demo">
+      <p class="demo-title">読み込み中・失敗・空の出し分け(viewstate)。失敗の出し先は、最初から DOM にある。失敗には、再読み込みの操作を出す。</p>
+      <p class="flex flex-wrap gap-gutter-sm">
+        <button type="button" class="btn" id="demo-load-ok">読み込む(中身あり)</button>
+        <button type="button" class="btn" id="demo-load-empty">読み込む(空)</button>
+        <button type="button" class="btn" id="demo-load-fail">読み込む(1 回目は失敗)</button>
+      </p>
+      <div id="demo-view"></div>
+    </div>
 
-  <div class="demo">
-    <p class="demo-title">保存の表示(.status)。「保存済み」は、書き込みの成功を確かめてから出す。失敗は、再保存の操作と一緒に出す。</p>
-    <p><span class="status" role="status" data-state="saving">保存中…</span></p>
-    <p><span class="status" role="status" data-state="saved">保存済み 09:00</span></p>
-    <p><span class="status" role="status" data-state="failed">保存できませんでした</span> <button type="button" class="btn-link">もう一度保存</button></p>
-  </div>
-
-  <div class="demo">
-    <p class="demo-title">警告(.alert-ok・.alert-ng・.alert-warn)。色だけに頼らず、文で伝える。</p>
-    <p class="alert alert-ok">保存しました。</p>
-    <p class="alert alert-ng">読み込めませんでした。通信を確かめて、もう一度開いてください。</p>
-    <p class="alert alert-warn">期限が近い項目があります。</p>
-  </div>
-
-  <div class="demo">
-    <p class="demo-title">空の状態(.empty)。何がないかと、次の一手を 1 つ書く。</p>
-    <p class="empty">まだ項目がありません。上の「次へ」から始めてください。</p>
-  </div>
-
-  <div class="demo">
-    <p class="demo-title">狭い画面で組み替わる表(.table-cards)。幅 40rem 以下で、1 行が 1 枚のカードになり、列を隠さない。</p>
-    <table class="table-cards">
-      <thead>
-        <tr><th>項目</th><th>状態</th><th>期限</th></tr>
-      </thead>
-      <tbody>
-        <tr><td data-label="項目">更新手続きの確認</td><td data-label="状態">要対応</td><td data-label="期限">11/30</td></tr>
-        <tr><td data-label="項目">フィルタの反映</td><td data-label="状態">済み</td><td data-label="期限">なし</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <div class="section-head" id="behavior"><span class="section-no readout">06</span><h2>振る舞い(behavior.js)</h2></div>
-  <p class="note">見た目だけでなく、保存の表示・ショートカットのキー・読み込み中/失敗/空の出し分けも、共有の部品として置く(ADR-1703 D2)。下は、<code class="mono">specimen.js</code> が <code class="mono">window.pageBehavior</code> を呼んで動かす見本。失敗は 1 回目だけ起こす。</p>
-
-  <div class="demo">
-    <p class="demo-title">保存の表示(saver)。「保存中…」から、書き込みの成功を確かめて「保存済み」にする。失敗は、項目の横に、再保存の操作と一緒に出す。</p>
-    <p><span class="status" id="demo-save-status" role="status">まだ保存していない</span></p>
-    <p>
-      <button type="button" class="btn btn-sub" id="demo-save-ok">保存する(成功)</button>
-      <button type="button" class="btn btn-sub" id="demo-save-fail">保存する(1 回目は失敗)</button>
-    </p>
-  </div>
-
-  <div class="demo">
-    <p class="demo-title">ショートカットのキー(keyguard)。1・Space・Enter はショートカット。ボタンにフォーカスしているときは、ショートカットでなく、ボタンが押される(標準のキー操作を奪わない)。</p>
-    <p class="note" id="demo-key-out" role="status">ショートカットは、まだ呼ばれていない</p>
-    <p>
-      <button type="button" class="btn btn-sub" id="demo-key-button">ボタン(Enter・Space で押す)</button>
-      <span class="note" id="demo-key-clicks">押された回数: 0</span>
-    </p>
-  </div>
-
-  <div class="demo">
-    <p class="demo-title">読み込み中・失敗・空の出し分け(viewstate)。失敗の出し先は、最初から DOM にある。失敗には、再読み込みの操作を出す。</p>
-    <p>
-      <button type="button" class="btn btn-sub" id="demo-load-ok">読み込む(中身あり)</button>
-      <button type="button" class="btn btn-sub" id="demo-load-empty">読み込む(空)</button>
-      <button type="button" class="btn btn-sub" id="demo-load-fail">読み込む(1 回目は失敗)</button>
-    </p>
-    <div id="demo-view"></div>
-  </div>
-
-  <div class="demo">
-    <p class="demo-title">確定の合図をセッションへ送る(confirmer)。使えるかを、確定の前に出す。使えないときは、理由と、代わりの手順を出す。失敗には、再送の操作を出す(Artifact のコメントの代わりに、見本の疑似を使う)。</p>
-    <p><span class="status" id="demo-confirm-ok-status" role="status">確認中…</span></p>
-    <p><button type="button" class="btn btn-sub" id="demo-confirm-ok">確定する(送れる)</button></p>
-    <p><span class="status" id="demo-confirm-none-status" role="status">確認中…</span></p>
-    <p><button type="button" class="btn btn-sub" id="demo-confirm-none">確定する(待つセッションが無い)</button></p>
-    <p><span class="status" id="demo-confirm-fail-status" role="status">確認中…</span></p>
-    <p><button type="button" class="btn btn-sub" id="demo-confirm-fail">確定する(1 回目は失敗)</button></p>
-  </div>
-
-  <div class="demo">
-    <p class="demo-title">スキップリンク(.skip-link)。ふだんは画面の外にあり、フォーカスすると現れる(この見本では、見えるように置いている)。</p>
-    <a class="skip-link" href="#main">本文へ</a>
-  </div>
+    <div class="demo">
+      <p class="demo-title">確定の合図をセッションへ送る(confirmer)。使えるかを、確定の前に出す。使えないときは、理由と、代わりの手順を出す。失敗には、再送の操作を出す(Artifact のコメントの代わりに、見本の疑似を使う)。</p>
+      <p><span class="status" id="demo-confirm-ok-status" role="status">確認中…</span></p>
+      <p><button type="button" class="btn" id="demo-confirm-ok">確定する(送れる)</button></p>
+      <p><span class="status" id="demo-confirm-none-status" role="status">確認中…</span></p>
+      <p><button type="button" class="btn" id="demo-confirm-none">確定する(待つセッションが無い)</button></p>
+      <p><span class="status" id="demo-confirm-fail-status" role="status">確認中…</span></p>
+      <p><button type="button" class="btn" id="demo-confirm-fail">確定する(1 回目は失敗)</button></p>
+    </div>
+  </section>
 </main>
-</div>
 </body>
 </html>
