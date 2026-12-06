@@ -8,8 +8,9 @@ Plan モードから抜けるとき、プランは端末内のプレーンテキ
 | 部品 | 役割 |
 |------|------|
 | `crates/plan-view` | hook / CLI を兼ねる 1 本(旧 `--selftest` のケースは `tests/cli.rs`) |
-| `config/claude/assets/plan-view.css` | plan-view 固有の見た目(共通基準の役割を参照する)。pandoc の `--include-in-header` に `<style>` で包んで渡される |
-| `config/web/variables.css`・`components.css` | 共通基準の原色・役割・部品。**バイナリが `include_str!` で埋め込む**(複写しない。下の「共通基準と印刷」) |
+| `config/claude/assets/plan-view.css` | plan-view の見た目(Aero TUI)。**生成物**で、手で編集しない。pandoc の `--include-in-header` に `<style>` で包んで渡される |
+| `config/claude/assets/plan-view.input.css`・`plan-view.roles.css` | 上の生成物の入力。色・書体・寸法(`plan-view.roles.css`)と、枠・部品・本文の要素の規則(下の「見た目と印刷」) |
+| `crates/plan-view/assets/mock.css` | 画面のモックの `iframe` に当てる CSS(生成物。入力は `config/claude/assets/plan-view-mock.input.css`)。バイナリが `include_str!` で埋め込む |
 | `config/web/behavior.js` | 共通基準の振る舞い(ショートカットのキーは `pageBehavior.keyguard`)。バイナリが `include_str!` で埋め込む |
 | `crates/plan-view/assets/plan-view.js` | ページ内の振る舞い(印刷・コピー・目次・キー)。バイナリが `include_str!` で埋め込む |
 | `crates/plan-view/src/summary.rs` | 冒頭の要約・本人の番・対応表・設計判断のカード(下の「構造化」) |
@@ -118,20 +119,26 @@ JS ゼロで出力される。軽量な `cmark-gfm` はトークン単位のハ�
 渡せば単一ファイルになり、pandoc のバージョン差(2.x の `--self-contained` との
 フラグ名の違い)に影響されない。
 
-## 共通基準と印刷
+## 見た目と印刷
 
-### 見た目の正本は `config/web`(単一正本)
+### 見た目は Aero TUI。CSS は、正本の Tailwind の設定から生成する
 
-色と寸法は共通基準(ADR-1677・ADR-1685)の役割(`--bg`・`--surface`・`--text`・`--text-muted`・
-`--border-subtle`・`--accent-text` など)を参照し、`plan-view.css` は独自の配色を持たない。
-`variables.css`(原色と役割。明暗は `light-dark()`)と `components.css`(ボタン・状態の表示)は、
-バイナリが `include_str!` で埋め込み、style 要素の中で `plan-view.css` の前に並べる。`judgment.css`(紙の枠・上部の固定操作行・
-決定状態の 1 行・画面下部の固定帯・要約の格子・本人の番の枠・カード・左の目次・見出し・印刷の土台。class は `judge-` で始まる)も同じ
-配置場所(`config/web/`)から埋め込み、裁定ページ(`docs/agents/verdict-view.md`)と共有する。`plan-view.css` は、プラン本文の要素
-(表・コード・引用・ハイライト)と、設計判断の入力欄・差分・図だけを持つ。決定は ADR「判断を受ける面の共有部品」。ほかの面のように
-複写して pin しないのは、この面の配備物がバイナリ 1 本と CSS 1 枚で、正本をそのまま読めるためである。Nix の
-ビルドでも読めるよう、`flake.nix` の crane の `src` 絞り込みに例外を設けた(`calendar-handshake-reminder` と同じ型)。
-`PLAN_VIEW_CSS`(CSS の差し替え)が差し替えるのは `plan-view.css` だけで、共通基準と `judgment.css` は常に入る。
+見た目の世界は Aero TUI(淡い水色のガラス面と、等幅の端末風の表示)である。閲覧用の画面のため、ガラスのカードにするのは冒頭の要約
+(件数の格子と「本人の番」)と上端の操作帯だけで、本文は Noto Sans JP、見出しは Space Grotesk、コードと差分は等幅の平坦なペインにする。
+左の目次は端末風のペインで、現在の節を主色の左罫線で示す。承認の帯は、画面の下端に固定する。
+
+色・書体・寸法は `plan-view.roles.css` が、正本の Tailwind の設定(`config/web/aero.tailwind.config.cjs`)から `theme()` で引き、
+この画面内だけの名前(`--bg`・`--surface`・`--text`・`--text-muted`・`--border-subtle`・`--accent` など)に対応付ける。規則は
+`plan-view.input.css` が保持し(枠・操作帯・決定状態の 1 行・固定帯・要約・カード・目次・見出し・印刷の土台と、プラン本文の要素)、
+部品の class は `pv-`(枠と部品)と `plan-`(本文の要素)で始まる。`nix/aero-css.nix` が、この 2 つから `plan-view.css` を生成する
+(手順と検査は `config/web/aero/README.md`。生成物が設定と異なると、CI の `Aero CSS` が失敗する)。plan-view のテストが印刷規則を
+CSS のテキストから読み取るため、この画面の生成物は圧縮せずに出力する(`config/web/aero/surfaces.toml` の `minify = false`)。
+
+明暗は OS の設定に従い(`light-dark()`)、切り替え UI は設けない。コードのハイライト色(下の「ライトと印刷」)が、メディアクエリでしか
+切り替えられないためである。Tailwind の土台(preflight)は読み込まない(箇条書きの記号や見出しの余白が消え、Markdown の本文表示が崩れる)。
+規則はカスケードレイヤー(`@layer`)に入れない(pandoc の組み込み CSS はレイヤー外にあり、レイヤー内の規則が上書きされるため)。
+
+`PLAN_VIEW_CSS`(CSS の差し替え)が置き換えるのは、この `plan-view.css` の全体である。
 
 pandoc の組み込み CSS との差が出る所は 1 つ: タスクリスト(`ul.task-list`)のチェック欄に、組み込みが
 `margin-left: -1.6em` を付ける。この表示は箇条書きの記号を持たないので、欄が紙の余白の外へはみ出して欠けた
@@ -155,8 +162,8 @@ pandoc の組み込み CSS との差が出る所は 1 つ: タスクリスト(`u
   `print_rules_are_declared` が、`h2.plan-stage`・`classList.add("plan-stage")`・`h2[id^=` が戻っていないことを検査する。
 - コード・引用は、ページの途中で分割しない(表は行単位で分割する)。外部リンクは、遷移先を括弧書きで添える。
 - 項目のない「本人の番」の枠(「なし(`## 本人の番` の節がありません)」)は、印刷しない。要約枠の「本人の番: なし」が
-  同じ内容を示すためで、枠に class `judge-turn-empty` を付けるのは `turn_block`(`crates/plan-view/src/summary.rs`)である。
-  画面では、節がないことを示す枠として残す。項目のある枠は、印刷時にも出力する。
+  同じ内容を示すためで、枠に class `pv-turn-empty` を付与するのは `turn_block`(`crates/plan-view/src/summary.rs`)である。
+  画面上では、節がないことを示す枠として残す。項目がある枠は、印刷時にも出力する。
 - 「検証のチェックリストだけ印刷」: 見出しに `検証`・`本人の番`・`本人の作業` を含む `## ` の節の、**行頭の項目だけ**
   (`- `・`* `・`1. `。入れ子・続きの行・表・フェンスの中は取らない)を、チェック欄つきの 1 枚にする。Rust(`print_checklist_block`)が
   Markdown の末尾に `<section class="print-checklist">` として足し、画面には出さない。ボタンは、`html[data-print="checklist"]`
@@ -204,7 +211,7 @@ pandoc の組み込み CSS との差が出る所は 1 つ: タスクリスト(`u
 | 要求と段の対応 | `<details>`(閉)。要求ごとに、実装する段へ印(`段1〜3`・`段1・2` を展開)。段の一覧にない番号・棄却タグ・未記載は「その他」の列 | `## 要求インベントリ`、段の見出しと項目 |
 | 設計判断のカード | `<details open>`(閉じられる)。軸・戻せないもののバッジ、本命と対抗馬の横並び、先行例の有無。長い文は切る(全文は本文) | `## 先行例との対比` |
 | 見本のカード | `<details open>`(閉じられる)。見本(`### Sn:`)ごとに、採用する候補(候補があるときだけ。「どれも採らない」を持つ)・OK・NG・保留・メモ・本文の見本へ移るリンク。初めは、どれも選ばない。詳しくは下の「見本」 | `## 見本` |
-| 目次・現在位置 | 幅 1280px 以上で、左に固定(`h2` の一覧)。画面の上の 3 分の 1 に入った節に、黄色の印(`aria-current="location"`) | `h2` |
+| 目次・現在位置 | 幅 1280px 以上で、左に固定(`h2` の一覧)。画面の上の 3 分の 1 に入った節に、主色の左罫(`aria-current="location"`) | `h2` |
 | キー | `j`・`]` で次の節、`k`・`[` で前の節。共通基準の `pageBehavior.keyguard`(ボタンの Enter・Space などを奪わない) | — |
 
 - **読み取りは `agent_session::outline`**(`crates/agent-session/src/outline.rs`)。`plan-scope-gate`・`plan-precedent-gate` も同じ節を
@@ -212,11 +219,11 @@ pandoc の組み込み CSS との差が出る所は 1 つ: タスクリスト(`u
   この段では gate の抽出を共有に寄せていない。寄せるなら、`plan-scope-gate/tests/cmd/*.toml` のメッセージのバイト一致を守ったまま、
   gate 側が `outline` を呼ぶ形にする(別の変更)。plan-view が gate の crate に直接依存しないのは、`repo-structure-check` の依存規則
   (機能 crate は他の機能 crate に依存しない。ライブラリへ寄せる)に従うため。
-- **生成する HTML に `h1`〜`h6` を使わない。** ページ内の JS が、本文の `h2` の数と原文の `## ` の数を突き合わせて、節ごとのコピー
-  ボタンを追加する(合わないときは追加しない)。ラベルは `<p class="judge-block-title">` で書く。
-- **HTML のブロックの中に空行を入れない**(commonmark は、空行で HTML ブロックを閉じ、続きを Markdown として読む)。例外の
-  `<aside class="judge-turn">` は、中の項目を Markdown として描画させるために、空行で挟む。最後のブロックの後ろには空行を 1 つ置く
-  (置かないと、h1 の直後の `## ` の行が HTML ブロックの続きに飲み込まれる。`tests/cli.rs` が検査する)。
+- **生成する HTML に `h1`〜`h6` を使わない。** ページ内の JS が、本文の `h2` の数と原文の `## ` の数を突き合わせ、節ごとのコピー
+  ボタンを追加する(合致しないときは追加しない)。ラベルは `<p class="pv-block-title">` で記述する。
+- **HTML ブロックの中に空行を入れない**(commonmark は、空行で HTML ブロックを終了し、続きを Markdown として解釈する)。例外の
+  `<aside class="pv-turn">` は、内部の項目を Markdown として描画させるため、空行で挟む。最後のブロックの後ろには空行を 1 つ置く
+  (置かないと、h1 の直後にある `## ` の行が HTML ブロックの続きとして取り込まれる。`tests/cli.rs` が検査する)。
 - 書き手側の規約: 本人の操作・判断が要る項目は `## 本人の番` の節に書く(`requirements-inventory` スキル §8)。書かれなければ、枠に出ない。
 - 実測した見た目の不具合(2026-11-30): pandoc の組み込み CSS は `header` に `margin-bottom: 4em; text-align: center` を付ける(題名ブロック用)
   ので、カードの `header` を打ち消した。長い英字の語が、カードの本命・対抗馬の列の片方を押し広げたので、`minmax(0, 1fr)` と
@@ -254,8 +261,8 @@ pandoc の組み込み CSS との差が出る所は 1 つ: タスクリスト(`u
 | 書き方 | 描かれるもの |
 |---|---|
 | ```` ```d2 ```` のフェンス | `d2` で SVG にして、`<img src="data:image/svg+xml;base64,…">` で埋め込む。元のソースは、図の下の `<details>`(図の代替の文字) |
-| ```` ```html mock ```` のフェンス | `sandbox` つきの `iframe`(スクリプトなし)。共通基準の CSS を当てる。CSP `default-src 'none'` で、外への通信を止める。**`html` だけのフェンスは、コードのまま** |
-| ```` ```html mock plain ```` のフェンス | 上と同じ `iframe`(`title` は「見た目のモック」、`figure` に `plan-mock-plain`)で、**共通基準の CSS を当てない**。印刷物・資料・端末の表示のような、画面でない見た目に、`.btn` などの既定を混ぜないため。CSP は同じ |
+| ```` ```html mock ```` のフェンス | `sandbox` つきの `iframe`(スクリプトなし)。モックの CSS(plan-view と同じ色・ボタン・状態の表示。`mock.css`)を当てる。CSP `default-src 'none'` で、外への通信を止める。**`html` だけのフェンスは、コードのまま** |
+| ```` ```html mock plain ```` のフェンス | 上と同じ `iframe`(`title` は「見た目のモック」、`figure` に `plan-mock-plain`)で、**モックの CSS を当てない**。印刷物・資料・端末の表示のような、画面でない見た目に、`.btn` などの既定を混ぜないため。CSP は同じ |
 | `![alt](パス)` のローカルの画像 | `data:` の URI にして埋め込む。許した場所の下の実ファイルだけ |
 | (自動)段の見出し | 段の連鎖図(左から右。2 段以上あるとき。要約の枠の次に `<details open>`) |
 
@@ -295,7 +302,7 @@ pandoc の組み込み CSS との差が出る所は 1 つ: タスクリスト(`u
   `sample-verdict-Sn`(OK・NG・保留)。**初めはどれも選択しない**(未決を OK にしない)。候補の名前は、カードの上ではなくラジオボタンの文言に表示する。
 - **決まっているか**(ページ内 JS の `sampleResolved`): 候補があるときは、候補を選択しており、裁定が OK か未選択である状態を指す。候補がないときは、OK である状態を指す。
   NG・保留・「どれも採らない」 は未決定とする(修正して再提出する)。
-- **承認枠の注意表示**(`.judge-decision-samples`): 承認可能な状態(`awaiting`)で未決定の見本がある場合、「見本 n 件(S1・S2)が、まだ決まっていません。
+- **承認枠の注意表示**(`.pv-decision-samples`): 承認可能な状態(`awaiting`)で未決定の見本がある場合、「見本 n 件(S1・S2)が、まだ決まっていません。
   選んだ候補・NG・保留・メモは、承認では届きません」 と表示する。**承認は妨げない**(確認ダイアログも使用しない。共通基準 F4)。承認操作ではテキストを送信しないため、
   見本への回答は差し戻しで返す。
 - **差し戻し文**: 次の 「フィードバックの文の組み立て」 に、`見本` の節として入る(設計判断の次)。差し戻しの経路は変更していない。
@@ -416,12 +423,11 @@ Bash を 1 回呼び出させて、記録された `permission_mode` を読ん�
   `/state` が `delivered: true` を返す。受け取られないまま 8 秒(`wait_grace`)を過ぎる、または hook が消えると、決定を捨てて `terminal` に直す。
   ページは、`delivered` と分かってから窓を閉じる(渡っていない決定の窓は閉じず、「端末で決めてください」と出す)。
 - **操作は、承認できるときだけ出す**: モードの選択とボタンは、`awaiting` のときだけ表示し、それ以外は状態の 1 行だけを残す(無効化したボタンは並べない)。
-  表示位置は、**画面下部の固定帯**(`.judge-actions`)とする。上部の固定操作行に配置していたときは、承認できる間じゅう、本文の上に約 260px
+  表示位置は、**画面下部の固定帯**(`.pv-actions`)とする。上部の固定操作行に配置していたときは、承認できる間じゅう、本文の上に約 260px
   (幅 390px ではさらに広く)を占有し続けた(2026-12-01 に実 Chrome で測定。帯にすると、上部の行は 137px のままとなる)。帯が本文の末尾に重ならないよう、承認できる間だけ、
-  ページ下部に余白を追加する(JS が `html[data-judge-actions]` を付与する)。印刷では出力しない。`checking` は、gate の検査中のことも、gate に差し戻されて Claude が修正している最中のこともあり、ページからは
+  ページ下部に余白を追加する(JS が `html[data-pv-actions]` を付与する)。印刷では出力しない。`checking` は、gate の検査中のことも、gate に差し戻されて Claude が修正している最中のこともあり、ページからは
   判別できない(`PermissionRequest` は gate をすべて通過したあとにしか発火しないため、deny されると `awaiting` に進まない)。文言は、どちらにも当てはまる
-  「検査中です。通ると、ここで承認・差し戻しできます。差し戻された場合は、直した版でこの画面が更新されます」とした(deny のあとは、端末にも承認の確認が表示されていない
-  ため、以前の「端末でも決められます」は事実と異なっていた)。
+  「検査中です。通ると、ここで承認・差し戻しできます。差し戻された場合は、直した版でこの画面が更新されます」とした(deny のあとは端末にも承認の確認が表示されないため、以前の「端末でも決められます」は事実と異なっていた)。
 - **押したら、窓が閉じる**: 決定が hook に渡ったあと、ページが約 0.7 秒の案内を出し、**`bye` を待受けに届けてから** `window.close()` する。
   `--app` の窓は `window.close()` で閉じる(2026-12-01、Claude Code 2.1.322 の機体の Chrome で実測。渡ってから約 1 秒で窓が消えた)。`bye` を先に届けるのは、
   `pagehide` の合図だけに頼ると、閉じた窓がブラウザの最後の窓のとき、ブラウザが終わって合図が失われ(実測)、待受けが、閉じた窓を最大 75 秒「開いている」とみなして、
@@ -494,7 +500,7 @@ hook の `timeout` は 900 秒(`home/modules/agents.nix`)。コード側の待�
 選べず、メディアクエリでは切り替わらない。そこで:
 
 - 基底 = `breezeDark` を前提にしたダーク配色(hook は `--highlight-style=breezeDark`)
-- `@media (prefers-color-scheme: light), print` で **ハイライト色** を上書き(背景・本文は、共通基準の役割が自分で切り替わる)
+- `@media (prefers-color-scheme: light), print` で **ハイライト色** を上書き(背景・本文は `light-dark()` により自動で切り替わる)
 
 ライト側で `code span.*` を上書きしないと、breezeDark の keyword / operator
 (`#cfcfc2` = ほぼ白)が白背景で完全に読めなくなる。実測した既知の欠陥であり、
@@ -523,7 +529,7 @@ CSS は style 要素の中に埋め込まれる。ブラウザは style 要素�
 このバグは grep ベースの検査では捕まらない(文字列は「存在する」ので全部通る)。
 テストは 2 段で守っている:
 
-- `plan-view.css` と、埋め込む共通基準(`variables.css`・`components.css`)に `</style` の並びがないこと
+- `plan-view.css` と、埋め込むモックの CSS(`mock.css`)に `</style` の並びがないこと
 - 生成 HTML の最後の `</style>` が `<body` より前に来ること(原因が何であれ漏れを検出)
 
 上書きが成立するのは pandoc の `default.html5` の出力順に依存している(pandoc 3.1.3 で
@@ -531,13 +537,12 @@ CSS は style 要素の中に埋め込まれる。ブラウザは style 要素�
 
 ```
 <style> 組み込み CSS + skylighting の色 </style>   ← 先
-$for(header-includes)$ … $endfor$                  ← 後(共通基準 → plan-view.css → JS はここ)
+$for(header-includes)$ … $endfor$                  ← 後(plan-view.css → JS はここ)
 ```
 
 テストはこの順序を、固有マーカーの行番号比較で担保している: skylighting が付ける `/* Keyword */` <
-共通基準の `--ref-white:` < 共通基準の `.btn-main {` < 自前 CSS だけが定義する `--judge-measure:`(共通基準にも
-`--measure:` があるため、目印にはならない)。`code span.kw` を
-目印にすると自前 CSS 側の上書き規則にも合致して空振りするため、そこは戻さないこと。
+自前 CSS だけが定義する `--pv-measure:`(およびボタンの `.btn-main {`)。`code span.kw` を
+目印にすると自前 CSS 側の上書き規則にも合致して空振りするため、戻してはならない。
 順序テストのフィクスチャにはコードブロックを必ず含める — 本文にハイライト対象がないと
 pandoc は skylighting の CSS を一切出力せず、テストが空振りする。
 

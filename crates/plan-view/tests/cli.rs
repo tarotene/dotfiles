@@ -201,13 +201,10 @@ fn css_has_no_style_end_tag_and_overrides_skylighting_base() {
         .to_lowercase()
         .lines()
         .any(|l| l.contains("</ style") || l.contains("</\tstyle")));
-    // skylighting の基底色(`code span` / `div.sourceCode`)をライト側で上書きしている。
+    // skylighting の基底色(`code span` / `div.sourceCode`)をライト側で上書きしている(生成物は、2 つのセレクタを 1 行に出す)。
     assert!(css
         .lines()
-        .any(|l| l.trim_start().starts_with("code span {")));
-    assert!(css
-        .lines()
-        .any(|l| l.trim_start().starts_with("div.sourceCode,")));
+        .any(|l| l.trim_start().starts_with("div.sourceCode, code span {")));
 }
 
 // --- hook 経路 ----------------------------------------------------------
@@ -243,14 +240,13 @@ fn hook_inline_plan() {
     let label = e.dir.path().file_name().unwrap().to_string_lossy();
     assert!(html.contains(&format!("{label} · ")), "ラベル: {label}");
     // 自前 CSS が skylighting より後ろに入る(順序依存の回帰テスト)。目印は、自前 CSS だけが
-    // 定義する `--judge-measure:`(共通基準の `--measure:` は別物で、順序の目印にならない)。
+    // 定義する `--pv-measure:`。
     let hl = line_of(&html, "/* Keyword */").expect("skylighting");
-    let own = line_of(&html, "--judge-measure:").expect("own css");
+    let own = line_of(&html, "--pv-measure:").expect("own css");
     assert!(own > hl, "hl={hl} own={own}");
-    // 共通基準(原色と役割・部品)が、skylighting の後ろ、自前 CSS の前に入る(自前 CSS が役割を参照できる)。
-    let tokens = line_of(&html, "--ref-white:").expect("web tokens");
-    let components = line_of(&html, ".btn-main {").expect("web components");
-    assert!(hl < tokens && tokens < components && components < own);
+    // ボタンの規則も、同じ生成物の中にあって、skylighting の後ろに入る。
+    let buttons = line_of(&html, ".btn-main {").expect("buttons");
+    assert!(hl < buttons, "hl={hl} buttons={buttons}");
     // 印刷・コピーの操作と、ページ内の JS が読む原文が入る。
     assert!(html.contains("data-act=\"print\""));
     assert!(html.contains("data-act=\"copy-plan\""));
@@ -617,7 +613,7 @@ fn cli_script_dir_adjacent_css() {
     assert!(out.status.success(), "{out:?}");
     assert!(fs::read_to_string(&out_html)
         .unwrap()
-        .contains("--judge-measure:"));
+        .contains("--pv-measure:"));
 }
 
 // --- 印刷・コピー(段1) -------------------------------------------------
@@ -718,15 +714,15 @@ fn structured_summary_is_rendered_without_swallowing_the_body() {
     let e = Env::new();
     let html = render_cli(&e, STRUCTURED_PLAN);
     // 要約・本人の番(中身は Markdown として描かれる)・対応表・カード。
-    assert!(html.contains("class=\"judge-summary\""), "要約");
+    assert!(html.contains("class=\"pv-summary\""), "要約");
     assert!(html.contains("<dt>要求</dt><dd>2 件"), "要求の内訳");
     assert!(
-        html.contains("<aside class=\"judge-turn\"")
+        html.contains("<aside class=\"pv-turn\"")
             && html.contains("<code>claude</code> を 1 回抜ける"),
         "本人の番(Markdown の `code` が描かれる)"
     );
     assert!(html.contains("class=\"plan-matrix\""), "対応表");
-    assert!(html.contains("class=\"judge-card\""), "カード");
+    assert!(html.contains("class=\"pv-card\""), "カード");
     assert!(html.contains("軸: 表現不可能"), "軸のバッジ");
     // h1 の直後に空行がなくても、本文の見出しが HTML ブロックに飲み込まれない。
     assert!(html.contains("<h2 id=\"context\">Context</h2>"), "{html}");
@@ -968,8 +964,8 @@ fn stage_chain_is_drawn_in_the_summary() {
     let e = Env::new();
     let html = render_cli(&e, STRUCTURED_PLAN);
     let chain = html.find("class=\"plan-chain\"").expect("段の連鎖");
-    let grid = html.find("class=\"judge-summary\"").unwrap();
-    let turn = html.find("class=\"judge-turn\"").unwrap();
+    let grid = html.find("class=\"pv-summary\"").unwrap();
+    let turn = html.find("class=\"pv-turn\"").unwrap();
     assert!(grid < chain && chain < turn, "要約の枠の次、本人の番の前");
     assert!(html.contains("alt=\"段の連鎖: 段1 → 段2\""));
     // 段が 1 つしかないプランには、連鎖図を出さない。
@@ -992,7 +988,7 @@ fn html_mock_is_a_sandboxed_iframe_and_plain_html_is_code() {
         "{html}"
     );
     assert!(html.contains("default-src 'none'"), "外への通信を止める");
-    // 共通基準の CSS(`.btn-main`)が、モックの中に入っている。
+    // モックの CSS(`.btn-main`)が、モックの中に入っている。
     assert!(html.matches(".btn-main").count() >= 2);
     // `html` だけのフェンスは、コードとして描かれる。
     // (pandoc は、HTML のコードを構文ごとに `<span>` で割るので、文字列の全体では探さない。)
@@ -1033,11 +1029,11 @@ fn samples_get_review_cards_and_a_plain_mock_has_no_shared_css() {
     let list = &html[html.find("class=\"plan-samples\"").unwrap()..];
     let list = &list[..list.find("</details>").unwrap()];
     assert!(!list.contains("checked"), "初めは、どれも選ばない: {list}");
-    // 本文の埋め込みは、これまでどおり描かれる(画面のモック 2 つと、共通基準の CSS を当てないモック 1 つ)。
+    // 本文の埋め込みは、これまでどおり描かれる(画面のモック 2 つと、モックの CSS を当てないモック 1 つ)。
     assert_eq!(html.matches("<iframe").count(), 3, "{html}");
     assert!(html.contains("title=\"見た目のモック\""), "{html}");
     // 承認の枠に、「まだ決まっていない見本」の注意の置き場がある(中身はページ内の JS が出す)。
-    assert!(html.contains("class=\"judge-decision-samples\""), "{html}");
+    assert!(html.contains("class=\"pv-decision-samples\""), "{html}");
     // 見本のないプランには、カードも、一覧も出ない。
     let none = render_cli(&e, "# 見本なし\n\n## 設計\n\n本文\n");
     // (CSS と JS の中には、クラス名が出る。要素の属性の形で見る。)
@@ -1142,7 +1138,7 @@ fn hook_serves_the_page_and_opens_its_url_and_a_newer_version_supersedes_it() {
     )
     .unwrap();
     assert_eq!(c, 200);
-    assert!(body.contains("class=\"judge-decision\""), "承認の枠");
+    assert!(body.contains("class=\"pv-decision\""), "承認の枠");
     assert!(body.contains("data-act=\"approve\"") && body.contains("data-act=\"reject\""));
     assert!(body.contains("古い行"));
     // 状態ファイルは、0600 で、`serve/<session>.json` にある。
@@ -1247,9 +1243,9 @@ fn plain_plan_has_no_summary() {
     let e = Env::new();
     let html = render_cli(&e, "# ただのメモ\n\n本文だけ。\n");
     for needle in [
-        "class=\"judge-summary\"",
-        "class=\"judge-turn\"",
-        "class=\"judge-card\"",
+        "class=\"pv-summary\"",
+        "class=\"pv-turn\"",
+        "class=\"pv-card\"",
         "class=\"plan-matrix\"",
     ] {
         assert!(!html.contains(needle), "{needle}");
@@ -1328,7 +1324,7 @@ fn approval_actions_start_hidden_and_buttons_are_not_pre_disabled() {
     let e = Env::new();
     let html = render_cli(&e, "# t\n");
     assert!(
-        html.contains("<div class=\"judge-actions\" hidden>"),
+        html.contains("<div class=\"pv-actions\" hidden>"),
         "操作は、承認できるまで隠れている"
     );
     // ボタンの開きタグそのもの(ページ内の JS にも `data-act="approve"` の文字があるので、タグの形で探す)。
@@ -1345,8 +1341,8 @@ fn approval_actions_start_hidden_and_buttons_are_not_pre_disabled() {
 }
 
 /// `@media print { … }` の中の規則を、(セレクタ, 宣言)の組にする(コメントを落とし、空白をそろえる。pandoc は、埋め込んだ
-/// CSS を字下げするので、文字列のまま比べると壊れる)。印刷の節は 2 つある: 共有の `judgment.css`(紙の土台)と、`plan-view.css`
-/// (プランの本文の要素)。どちらも、中に入れ子の規則はない(`@page` は、その前にある)ので、各節を、対応する `}` まで読む。
+/// CSS を字下げするので、文字列のまま比べると壊れる)。印刷の節は複数ある(色の固定・紙の土台・
+/// プランの本文の要素)。どちらも、中に入れ子の規則はない(`@page` は、その前にある)ので、各節を、対応する `}` まで読む。
 fn print_rules(html: &str) -> Vec<(String, String)> {
     const OPEN: &str = "@media print {";
     let squash = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -1409,7 +1405,7 @@ fn print_layout_rules_for_the_summary_blocks_stay_declared() {
         assert!(in_list(class, "display: none;"), "{class} は紙に出さない");
     }
     // 項目のない「本人の番」の枠も、紙に出さない(要約の枠の「本人の番: なし」が同じことを言う)。
-    assert!(in_list(".judge-turn-empty", "display: none;"));
+    assert!(in_list(".pv-turn-empty", "display: none;"));
     // 紙の幅いっぱいで刷る。右の書き込みの余白(135mm に絞る)は、やめた。段落と箇条書きの幅の上限も外す。
     assert!(body_of("body").contains("max-width: none;"), "{rules:?}");
     assert!(body_of("p, li").contains("max-width: none;"), "{rules:?}");

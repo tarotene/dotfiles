@@ -1,0 +1,1424 @@
+/* plan-view.input.css — pandoc が吐くプラン HTML の見た目(Aero TUI)。生成物は plan-view.css。
+ *
+ * 設計と根拠: docs/agents/plan-view.md。生成と検査: config/web/aero/README.md(nix/aero-css.nix)。
+ *
+ * ============================================================================
+ * 色と寸法
+ * ============================================================================
+ *
+ * 色・書体・寸法は plan-view.roles.css が、正本の Tailwind の設定から引いて、この面の中だけの名前(--bg・--surface・--text・
+ * --text-muted・--border-subtle・--accent など)に写す。ここでは、その名前だけを参照し、16 進の原色は書かない。例外は 2 つ:
+ * 印刷(紙は明色に固定する)と、ライト用のシンタックスハイライト(skylighting が固定色を出すので、色名ごとに上書きするしかない)。
+ * 明暗は OS の設定に追従するだけで、切り替えの UI は持たない。
+ *
+ * Tailwind の土台(preflight)は読まない: 箇条書きの記号や見出しの余白を消すので、Markdown の本文が崩れる。規則は、層(@layer)に
+ * 入れない: pandoc の組み込み CSS は層の外にあり、層の中の規則は、それに負ける。
+ *
+ * ============================================================================
+ * 順序依存(壊すと配色が全部無効になる)
+ * ============================================================================
+ *
+ * 生成物は pandoc の `--include-in-header` に style 要素で包んで渡される。pandoc の default.html5 テンプレートは
+ *
+ *     1. style 要素(組み込み CSS + skylighting のハイライト色)
+ *     2. $for(header-includes)$ … $endfor$      ← 生成物はここ
+ *
+ * の順に出すので、生成物は常に最後に来て両方を上書きできる。`--css=` で link 要素として渡しても同じ位置に入るが、それだと
+ * 単一ファイルにならないので --include-in-header を使っている。
+ *
+ * **このファイルに HTML の style 要素の終了タグを書いてはいけない。** ブラウザは style 要素の中では CSS のコメント構文を解釈せず、
+ * その並びを見た時点で要素を閉じる。テストがこの並びの不在を検査している。
+ *
+ * 上書きが必要な pandoc 組み込みの指定(3.x で実測):
+ *   html { color: #1a1a1a; background-color: #fdfdfd; }
+ *   body { max-width: 36em; padding: 50px; }
+ *   a, a:visited { color: #1a1a1a; }
+ *
+ * ============================================================================
+ * ダークが基底、ライト(と印刷)が上書き
+ * ============================================================================
+ *
+ * skylighting のハイライト色は pandoc が固定で吐く(`--highlight-style` は 1 つしか選べず、メディアクエリでは切り替わらない)。
+ * そこで、基底 = breezeDark を前提にしたダークの配色(hook は breezeDark で呼ぶ)とし、
+ * @media (prefers-color-scheme: light), print で **ハイライト色** を上書きする。ライト側の `code span.*` 群を削ると、
+ * breezeDark の keyword/operator(ほぼ白)が白背景で読めなくなる。
+ */
+@import "tailwindcss/theme.css";
+@import "../../web/aero/fonts.css";
+@import "./plan-view.roles.css";
+@config "../../web/aero.tailwind.config.cjs";
+
+/* ---------------------------------------------------------------------------
+ * 土台 — 空色の地の上に、本文の 1 列を置く(紙の枠は持たない)
+ * ------------------------------------------------------------------------ */
+
+html {
+  color: var(--text);
+  background: var(--bg) linear-gradient(180deg, var(--bg-2), var(--bg) 28rem) no-repeat;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  max-width: var(--pv-measure);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-5) var(--space-6);
+  background: none;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  /* 組み込みの hyphens/overflow-wrap は英語前提。日本語では不要。 */
+  hyphens: manual;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 600px) {
+  body {
+    padding: var(--space-4) var(--space-4) var(--space-6);
+    font-size: 0.9375rem;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 操作(印刷・コピー)と決定の状態 — 上端に固定の、ガラスの帯。紙には刷らない
+ * ------------------------------------------------------------------------ */
+
+.pv-tools {
+  position: sticky;
+  top: var(--space-2);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-l);
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.pv-tools .btn {
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+}
+
+.pv-tools .status {
+  margin-left: var(--space-2);
+}
+
+.pv-hint {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+/* 小さな見出し代わりのラベル。ページの見出し(h1〜h6)は、ページ内の JS が数えるので、生成物には使わない。 */
+.pv-block-title {
+  max-width: none;
+  margin: 0 0 var(--space-2);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-label);
+  letter-spacing: var(--ls-label);
+}
+
+/* 決定の状態の 1 行。操作の帯の中の、2 行目。ページが手元の待受けにつながっているときだけ、JS が `hidden` を外す。 */
+.pv-decision {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.pv-decision-state {
+  display: flex;
+  flex: 1 1 100%;
+  gap: var(--space-2);
+  max-width: none;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.pv-decision-state::before {
+  content: "[--]";
+  flex: none;
+  color: var(--text-muted);
+}
+
+/* 決められる(待っている相手がいる)ときは、行の頭の印を `[>>]` にして、枠を主色にする。 */
+.pv-decision[data-phase="awaiting"] .pv-decision-state {
+  border-color: var(--accent);
+}
+
+.pv-decision[data-phase="awaiting"] .pv-decision-state::before {
+  content: "[>>]";
+  color: var(--accent);
+}
+
+/* 操作(ボタンと、面ごとの選択)。決められるときだけ、JS が `hidden` を外す。画面の下に固定の帯として出す(上の帯に入れると、
+ * 決められる間じゅう、本文の上の高さを取り続ける)。 */
+.pv-actions {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-3);
+  max-height: 45vh;
+  padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border-top: 1px solid var(--accent);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* 帯が本文の末尾に重ならないよう、帯が出ている間だけ、ページの下に帯の分の余白を足す(JS が `data-pv-actions` を付ける)。 */
+html[data-pv-actions="on"] body {
+  padding-bottom: 9rem;
+}
+
+/* ---------------------------------------------------------------------------
+ * 構造化した要約 — 冒頭の 1 画面。生成元は crates/plan-view/src/summary.rs。ここだけ、ガラスのカードにする
+ * ------------------------------------------------------------------------ */
+
+.pv-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+
+.pv-summary dl > div {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-l);
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+}
+
+.pv-summary dt {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-label);
+  letter-spacing: var(--ls-label);
+}
+
+.pv-summary dd {
+  margin: 0;
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-tight);
+}
+
+/* 本人の番。主色の枠と淡い輪の、ガラスのカード。 */
+.pv-turn {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-l);
+  background: var(--glass);
+  box-shadow:
+    0 0 0 4px var(--ring),
+    var(--glass-shadow);
+}
+
+.pv-turn p,
+.pv-turn li {
+  max-width: none;
+}
+
+.pv-turn p:first-child {
+  margin: var(--space-2) 0;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-label);
+}
+
+.pv-turn ul {
+  margin: var(--space-2) 0;
+}
+
+/* 設計判断のカード(平坦なペイン)。 */
+.pv-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.pv-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+  background-color: var(--surface);
+}
+
+/* pandoc の組み込み CSS は header に `margin-bottom: 4em; text-align: center` を付ける(題名ブロック用)。 */
+.pv-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  text-align: left;
+}
+
+.pv-card-id {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-weight: var(--fw-label);
+}
+
+.pv-badge {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+/* 色だけでなく、枠と文言(「戻せない: …」)でも伝える。 */
+.pv-badge-warn {
+  border-color: var(--warn);
+  background-color: var(--warn-bg);
+  color: var(--warn);
+  font-weight: var(--fw-strong);
+}
+
+.pv-card-summary {
+  max-width: none;
+  margin: 0;
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+
+/* 目次。広い画面(本文の左に余白ができる幅)だけ、左に固定の、端末風のペインで出す。いまの節は、主色の左罫で示す。 */
+.pv-toc {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .pv-toc {
+    display: block;
+    position: fixed;
+    top: var(--space-5);
+    left: var(--space-3);
+    width: 12.5rem;
+    max-height: calc(100vh - 4rem);
+    padding: var(--space-2) 0;
+    overflow-y: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-m);
+    background: var(--surface);
+    font-size: var(--fs-small);
+  }
+
+  .pv-toc .pv-block-title {
+    margin: 0 var(--space-3) var(--space-1);
+  }
+
+  .pv-toc ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pv-toc li {
+    max-width: none;
+    margin: 0;
+  }
+
+  .pv-toc a,
+  .pv-toc a:visited {
+    display: block;
+    padding: var(--space-1) var(--space-3);
+    border-left: var(--frame) solid transparent;
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+
+  .pv-toc a[aria-current="location"] {
+    border-left-color: var(--accent);
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: var(--fw-strong);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 見出し — Space Grotesk。h1 は主色の罫、h2 は細い罫。h3 以下はウェイトとサイズだけで階層を出す
+ * ------------------------------------------------------------------------ */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--text);
+  font-family: var(--font-display);
+  line-height: var(--lh-tight);
+  font-weight: var(--fw-strong);
+  /* 見出しの直前は広く、直後は狭く。段落との結合を視覚的に示す。 */
+  margin: 2.4em 0 0.8em;
+}
+
+h1 {
+  font-size: var(--fs-h1);
+  margin-top: 0;
+  padding-bottom: 0.4em;
+  border-bottom: 2px solid var(--accent);
+  letter-spacing: -0.01em;
+}
+
+/* 狭い画面では、題名が 2rem だと 5 行に割れる。h1 の規則より後ろに置く(同じ詳細度では後ろが勝つ)。 */
+@media (max-width: 600px) {
+  h1 {
+    font-size: var(--fs-h2);
+  }
+}
+
+h2 {
+  font-size: var(--fs-h2);
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+h3 {
+  font-size: var(--fs-h3);
+}
+
+h4,
+h5,
+h6 {
+  font-size: var(--fs-body);
+}
+
+/* ---------------------------------------------------------------------------
+ * 印刷の土台 — 紙は明色に固定し、平坦にする(ダークの設定の機体でも、白い紙に黒い字)
+ * ------------------------------------------------------------------------ */
+
+@page {
+  size: A4;
+  margin: 14mm;
+
+  @bottom-center {
+    content: counter(page) " / " counter(pages);
+    font-size: 8pt;
+    color: #555555;
+  }
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+
+  body {
+    /* 紙の幅いっぱいで刷る。 */
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    font-size: 10pt;
+    line-height: 1.65;
+  }
+
+  /* 紙には出さない: 操作の帯・固定の帯・目次。 */
+  .pv-tools,
+  .pv-actions,
+  .pv-toc {
+    display: none;
+  }
+
+  /* 項目のない「本人の番」の枠。要約の枠の「本人の番: なし」が同じことを言うので、紙では刷らない。項目のある枠は刷る。 */
+  .pv-turn-empty {
+    display: none;
+  }
+
+  .pv-turn,
+  .pv-summary dl > div {
+    break-inside: avoid;
+    border-color: #999999;
+    border-radius: 0;
+    background: #ffffff;
+    box-shadow: none;
+  }
+
+  .pv-turn {
+    border-color: #000000;
+  }
+
+  .pv-turn p:first-child {
+    color: #000000;
+  }
+
+  h1 {
+    font-size: 17pt;
+    border-bottom-color: #000000;
+  }
+
+  h2 {
+    font-size: 13pt;
+    break-after: avoid;
+  }
+
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+}
+
+
+/* 節ごとのコピー。見出しの直下の右端に小さく置く。 */
+.section-tools {
+  margin: calc(-1 * var(--space-3)) 0 var(--space-2);
+  text-align: right;
+  font-size: var(--fs-small);
+}
+
+.section-tools .btn-link {
+  min-height: var(--target-min);
+}
+
+/* コードブロックのコピー。ブロックの上の行に、右寄せで置く(コードの文字に重ねない)。 */
+.copy-code {
+  display: block;
+  min-height: var(--target-min);
+  margin: 0 0 var(--space-1) auto;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+  background-color: var(--surface);
+  color: var(--accent-text);
+  font-size: var(--fs-small);
+  text-decoration: none;
+}
+
+/* クリップボードへ書く代替経路の textarea。画面の外に置く。 */
+.copy-buffer {
+  position: fixed;
+  top: 0;
+  left: -9999px;
+}
+
+/* 検証のチェックリスト(印刷専用)。画面には出さない。 */
+.print-checklist {
+  display: none;
+}
+
+
+
+/* 要求と段の対応(閉じておく)と、設計判断の一覧(開いておく)。開くと、表は自分の枠の中でスクロールする。 */
+.plan-matrix,
+.plan-decisions,
+.plan-diff,
+.plan-chain,
+.plan-review {
+  margin: 0 0 var(--space-4);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+  background-color: var(--surface);
+}
+
+.plan-decisions .pv-cards {
+  padding-bottom: var(--space-3);
+}
+
+.plan-matrix > summary,
+.plan-decisions > summary,
+.plan-diff > summary,
+.plan-chain > summary,
+.plan-review > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  font-weight: var(--fw-strong);
+  cursor: pointer;
+}
+
+.plan-matrix-scroll {
+  overflow-x: auto;
+  padding-bottom: var(--space-3);
+}
+
+.plan-matrix table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.plan-matrix th[scope="row"] {
+  min-width: 13rem;
+  background: none;
+  font-weight: normal;
+  white-space: normal;
+}
+
+.plan-matrix td {
+  min-width: 2.5rem;
+  text-align: center;
+}
+
+
+.plan-card-vs dt {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-label);
+  letter-spacing: var(--ls-label);
+}
+
+/* minmax(0, 1fr) と overflow-wrap: anywhere は、長い英字の語(`Plannotator(PermissionRequest` など)が
+ * 片方の列を押し広げ、もう片方を縦に割るのを防ぐ。 */
+.plan-card-vs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.plan-card-vs dd {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
+}
+
+
+.plan-card-src {
+  max-width: none;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+/* 折りたたみの見出し(summary)は flex にしたので、開閉の三角形の印が消える。開いていること・閉じていることが見た目で分かるよう、
+ * 印を足す(`▸` 閉・`▾` 開)。 */
+.plan-matrix > summary::before,
+.plan-decisions > summary::before,
+.plan-diff > summary::before,
+.plan-chain > summary::before,
+.plan-review > summary::before,
+.plan-figure-src > summary::before {
+  content: "▸";
+  flex: none;
+  width: 1.2em;
+}
+
+.plan-matrix[open] > summary::before,
+.plan-decisions[open] > summary::before,
+.plan-diff[open] > summary::before,
+.plan-chain[open] > summary::before,
+.plan-review[open] > summary::before,
+.plan-figure-src[open] > summary::before {
+  content: "▾";
+}
+
+/* 前の版との差分(段3)。生成元は crates/plan-view/src/diff.rs。行の頭の `+`・`-` が、色に頼らない手がかりになる。 */
+.plan-diff-pick,
+.plan-diff-stat,
+.plan-diff-note {
+  max-width: none;
+  margin: var(--space-2) 0;
+}
+
+/* 入力欄の文字は 16px 以上(iOS Safari が、フォーカスでページを拡大して戻さない。共通基準 C17)。 */
+.plan-diff-pick select {
+  min-height: var(--target);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background-color: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.plan-diff-section {
+  margin: var(--space-3) 0;
+}
+
+.plan-diff-title {
+  max-width: none;
+  margin: 0 0 var(--space-1);
+  font-weight: var(--fw-strong);
+}
+
+.plan-diff-count {
+  margin-left: var(--space-2);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: normal;
+}
+
+.plan-diff-lines {
+  margin: 0;
+  padding: var(--space-2) 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  line-height: 1.55;
+}
+
+.plan-diff-lines > span {
+  display: block;
+  padding: 0 var(--space-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.plan-diff-add {
+  background-color: var(--ok-bg);
+}
+
+.plan-diff-del {
+  background-color: var(--ng-bg);
+}
+
+.plan-diff-eq,
+.plan-diff-gap {
+  color: var(--text-muted);
+}
+
+.plan-diff-gap {
+  text-align: center;
+}
+
+/* 見出しに付く、「追加」「変更」の印(ページ内の JS が、選んだ版との差分で付け替える)。 */
+.plan-changed {
+  margin-left: var(--space-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-small);
+  font-weight: normal;
+  vertical-align: middle;
+}
+
+
+.plan-approval-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.plan-approval-mode > span {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+/* 自動モードの注意書き。ラジオの下に、1 行で。 */
+.plan-approval-mode > .plan-approval-note {
+  flex: 1 1 100%;
+}
+
+.plan-approval-mode label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target);
+  font-size: var(--fs-small);
+}
+
+.plan-approval-mode input[type="radio"] {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* フィードバックの文の組み立て(段5。コピーするだけで、送信はしない)。入力欄の文字は 16px 以上(共通基準 C17)。 */
+.plan-card-review,
+.plan-sample-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  border: 0;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+/* legend は、スクリーンリーダーにだけ読ませる(見た目は、ラジオの文言で足りる)。 */
+.plan-card-review > legend,
+.plan-sample-review > legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.plan-card-review label,
+.plan-sample-review label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target);
+  font-weight: var(--fw-strong);
+}
+
+.plan-card-review input[type="radio"],
+.plan-sample-review input[type="radio"] {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* 見本の入力欄の、組の見出し(「採用する候補」「裁定」)。ラジオの文言と並べる小さな見出し。 */
+.plan-sample-label {
+  flex: 1 1 100%;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+/* 承認の枠の、「まだ決まっていない見本がある」の注意。承認は止めない(確認のダイアログも使わない)が、常に見える位置に出す。 */
+.pv-decision-samples {
+  flex: 1 1 100%;
+  max-width: none;
+  margin: 0;
+  padding-left: var(--space-2);
+  border-left: var(--frame) solid var(--warn);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.plan-card-memo,
+.plan-note-memo,
+.plan-review-overall-text,
+.plan-review-preview {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background-color: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.plan-card-memo {
+  flex: 1 1 100%;
+  min-height: var(--target);
+}
+
+.plan-review-help,
+.plan-review-overall,
+.plan-review-actions {
+  max-width: none;
+}
+
+.plan-notes {
+  margin: var(--space-2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-note {
+  display: grid;
+  gap: var(--space-1);
+  max-width: none;
+  margin: var(--space-3) 0;
+}
+
+.plan-note-quote {
+  margin: 0;
+  padding: 0 0 0 var(--space-3);
+  border-left: 3px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.plan-review-overall label {
+  display: block;
+  font-weight: var(--fw-strong);
+}
+
+.plan-review-overall-text {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+.plan-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.plan-review-preview {
+  margin-top: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+}
+
+/* 図と画像(段4)。生成元は crates/plan-view/src/figures.rs。図は d2 の SVG を img で読み込ませたもの(中のスクリプトは動かない)。 */
+.plan-figure {
+  margin: var(--space-4) 0;
+  padding: 0;
+}
+
+.plan-figure > img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+}
+
+.plan-figure-src {
+  margin-top: var(--space-2);
+  font-size: var(--fs-small);
+}
+
+.plan-figure-src > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.plan-figure-src pre {
+  margin: var(--space-2) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 段の連鎖。広い図は、枠の中で横にスクロールさせる(縮めると、文字が読めない)。 */
+.plan-chain .plan-figure {
+  margin: 0 0 var(--space-3);
+  overflow-x: auto;
+}
+
+.plan-chain .plan-figure > img {
+  max-width: none;
+  margin: 0;
+}
+
+/* 画面のモック。共通基準の CSS を当てた、スクリプトなし・外への通信なしの iframe。縦だけ、手で広げられる。 */
+.plan-mock iframe {
+  display: block;
+  width: 100%;
+  height: 26rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background-color: var(--bg);
+  resize: vertical;
+}
+
+/* 図を描けなかったときの、理由の 1 行。色だけでなく、左の太い罫と文言(「図を描けませんでした」)でも伝える。 */
+.plan-figure-error {
+  max-width: none;
+  margin: var(--space-3) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--warn);
+  border-left-width: var(--frame);
+  background-color: var(--warn-bg);
+  color: var(--text);
+}
+
+
+
+/* h1 直下に差し込まれるメタ行(リポジトリ名 · 時刻)。等幅のラベル。 */
+.plan-view-meta {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  letter-spacing: var(--ls-label);
+}
+
+/* ---------------------------------------------------------------------------
+ * 本文要素
+ * ------------------------------------------------------------------------ */
+
+p {
+  max-width: var(--measure);
+  margin: 1em 0;
+}
+
+a,
+a:visited {
+  color: var(--accent-text);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+strong {
+  color: var(--text);
+  font-weight: var(--fw-strong);
+}
+
+ul,
+ol {
+  padding-left: 1.6em;
+  margin: 1em 0;
+}
+
+li {
+  max-width: var(--measure);
+  margin: 0.35em 0;
+}
+
+li > p {
+  margin: 0.35em 0;
+}
+
+/* GFM のタスクリスト。pandoc は <ul class="task-list"> を出す。pandoc の組み込み CSS は、チェック欄に
+ * `margin-left: -1.6em` を付けて箇条書きの記号の位置へ出す。この表示では記号を持たないので、左の
+ * はみ出しをなくす(紙では、はみ出した欄が余白の外へ出て、欄と 1 文字目が欠けた)。 */
+ul.task-list {
+  list-style: none;
+  padding-left: 0.4em;
+}
+
+ul.task-list > li > input[type="checkbox"],
+ul.task-list > li > label > input[type="checkbox"] {
+  margin: 0 0.5em 0 0;
+}
+
+blockquote {
+  margin: 1.2em 0;
+  padding: 0.2em 0 0.2em 1.1em;
+  border-left: 3px solid var(--border);
+  color: var(--text-muted);
+}
+
+hr {
+  height: 1px;
+  margin: 2.5em 0;
+  border: 0;
+  background-color: var(--border-subtle);
+}
+
+img {
+  max-width: 100%;
+}
+
+/* ---------------------------------------------------------------------------
+ * コード — 横スクロールはブロックの内側で起こす。ページ本体は横に伸ばさない
+ * ------------------------------------------------------------------------ */
+
+code {
+  font-family: var(--font-mono), "Noto Sans Mono CJK JP", monospace;
+  font-size: 0.875em;
+}
+
+/* インラインコード。pre の中の code には効かせない。 */
+:not(pre) > code {
+  padding: 0.15em 0.4em;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-s);
+  background-color: var(--surface-2);
+  color: var(--text);
+  /* `path/to/file.sh:12` の類が行末で割れると読めない。 */
+  word-break: keep-all;
+  white-space: nowrap;
+}
+
+/* 狭い画面では、行内コードも折り返す。折り返さないと、長いコマンド 1 つで横スクロールが出る(共通基準 C4:
+ * 幅 390px で横スクロールが出ない。2026-11-30 に、390px で 508px の行内コードを実測)。 */
+@media (max-width: 600px) {
+  :not(pre) > code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+pre {
+  margin: 1.2em 0;
+  padding: 0.9em 1.1em;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-m);
+  background-color: var(--surface);
+  /* 折り返さずに、このブロックの内側だけでスクロールさせる。 */
+  overflow-x: auto;
+  line-height: 1.6;
+}
+
+pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  white-space: pre;
+}
+
+/* pandoc はハイライト対象のブロックを div.sourceCode で包む。二重枠を避ける。 */
+div.sourceCode {
+  margin: 1.2em 0;
+  background: none;
+  border: 0;
+  overflow: visible;
+}
+
+/* pandoc の組み込み CSS は `pre.sourceCode` の overflow を visible にする。上の `pre` の規則より詳細度が高いので、
+ * ここで戻す(戻さないと、長い行のコードが、幅 390px でページごと横に伸びる。2026-12-06 に 762px を実測)。 */
+div.sourceCode > pre {
+  margin: 0;
+  overflow-x: auto;
+}
+
+/* ---------------------------------------------------------------------------
+ * 表 — 幅の広い表もブロックの内側でスクロールさせる
+ * width: max-content + max-width: 100% + display: block がスクロール可能な表の定石。
+ * ------------------------------------------------------------------------ */
+
+table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 1.4em 0;
+  border-collapse: collapse;
+  font-size: 0.94em;
+}
+
+th,
+td {
+  padding: 0.45em 0.85em;
+  border: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background-color: var(--surface-2);
+  color: var(--text);
+  font-weight: var(--fw-strong);
+  white-space: nowrap;
+}
+
+caption {
+  margin-bottom: 0.5em;
+  color: var(--text-muted);
+  font-size: 0.9em;
+  text-align: left;
+}
+
+/* ---------------------------------------------------------------------------
+ * ライトテーマと印刷 — ハイライト色を上書きする(配色は役割が自分で切り替わる)
+ * ------------------------------------------------------------------------ */
+
+@media (prefers-color-scheme: light), print {
+  /* breezeDark の色をライト背景で読める値に差し替える。役割ごとにまとめて指定し、
+   * skylighting の全クラスを漏らさず覆う(al an at bn bu cf ch cn co cv do dt dv
+   * er ex fl fu im in kw op ot pp re sc ss st va vs wa)。
+   * 特に kw / op は breezeDark で #cfcfc2 なので、ここがないと白背景で消える。 */
+
+  /* まず基底色。skylighting は個別クラスのほかに
+   *   code span { color: #cfcfc2; }            (Normal — クラスの付かない span)
+   *   div.sourceCode { color: #cfcfc2; }       (span の付かない素のテキスト)
+   * の 2 つを出す。どちらもほぼ白なので、ここを削除すると `--arg c` の `c` や nix の
+   * `pkgs` のような素のトークンが白背景で消える(実測した欠陥)。
+   * 下の個別クラスはクラスセレクタの分だけ詳細度が高いので、この規則に潰されない。 */
+  div.sourceCode,
+  code span {
+    color: var(--text);
+  }
+
+  /* キーワード・制御構文・プリプロセッサ */
+  code span.kw,
+  code span.cf,
+  code span.im,
+  code span.ot,
+  code span.pp {
+    color: #b3143c;
+  }
+
+  /* 演算子・区切り */
+  code span.op,
+  code span.sc {
+    color: #2b3038;
+  }
+
+  /* 文字列・文字・補間 */
+  code span.st,
+  code span.ch,
+  code span.vs,
+  code span.ss,
+  code span.re {
+    color: #0a5c36;
+  }
+
+  /* 数値 */
+  code span.dv,
+  code span.bn,
+  code span.fl,
+  code span.cn {
+    color: #0b5aa6;
+  }
+
+  /* 型・属性・変数 */
+  code span.dt,
+  code span.at,
+  code span.va,
+  code span.in {
+    color: #6929c4;
+  }
+
+  /* 関数・組み込み・外部 */
+  code span.fu,
+  code span.bu,
+  code span.ex {
+    color: #7d4cdb;
+  }
+
+  /* コメント・ドキュメント・注釈 */
+  code span.co,
+  code span.do,
+  code span.an,
+  code span.cv {
+    color: #6b7280;
+    font-style: italic;
+  }
+
+  /* 警告・エラー — breezeDark は暗い背景色を持つので背景ごと差し替える */
+  code span.al,
+  code span.er,
+  code span.wa {
+    color: #96122f;
+    background-color: #fdecef;
+    font-weight: 600;
+  }
+
+  /* 行番号のアンカー */
+  pre > code.sourceCode > span > a:first-child::before {
+    color: #9aa1ad;
+  }
+}
+
+
+/* ---------------------------------------------------------------------------
+ * 印刷 — 紙で読む / 検証のチェックリストだけを刷る
+ *
+ * 紙の土台(`@page`・明色への固定・見出し・操作の帯と目次を刷らない)は、このファイルの前半にある。ここには、
+ * プランの本文の要素だけを書く。
+ * ------------------------------------------------------------------------ */
+
+@media print {
+  /* 段落と箇条書きの幅の上限(`--measure` = 40em)は、画面で行を読みやすくするためのもの。紙では、本文の幅が決めるので外す
+   * (外さないと、段落だけが約 141mm で止まり、紙の幅いっぱいの表とそろわない)。 */
+  p,
+  li {
+    max-width: none;
+  }
+
+  /* 紙には出さない。設計判断のカードは、同じ内容の全文が「先行例との対比」の節にある。段の連鎖図は、順序のほかに伝えるものがなく
+   * (順序は、段の見出しと「要求と段の対応」の列が持つ)、8 段を紙の幅に縮めると文字が読めない(2026-12-02、実 Chrome の PDF で確認)。 */
+  .section-tools,
+  .copy-code,
+  .plan-diff-pick,
+  .plan-review,
+  .plan-decisions,
+  .plan-chain {
+    display: none;
+  }
+
+  .plan-diff-add,
+  .plan-diff-del {
+    background: #eeeeee;
+  }
+
+  .plan-figure > img,
+  .plan-mock iframe {
+    break-inside: avoid;
+  }
+
+  .plan-figure-src {
+    display: none;
+  }
+
+
+  /* 要約の枠(要求と段の対応・差分)。紙では、枠線と開閉の記号を外し、ページの下で枠ごと割れて大きな空白を残さないよう、
+   * 中身を流す。閉じた `details` の中身は、JS が刷る前に開く(`beforeprint`)。 */
+  .plan-matrix,
+  .plan-diff {
+    padding: 0;
+    border: 0;
+    break-inside: auto;
+  }
+
+  :is(.plan-matrix, .plan-diff) > summary {
+    min-height: 0;
+    margin: 1em 0 0.4em;
+    break-after: avoid;
+  }
+
+  /* 要求と段の対応の表は、紙では小さい字・狭い列で刷る。画面の幅(行ラベルが 13rem、段の列が 2.5rem)のままだと、行ラベルが
+   * 4 行に折れて、要求の文が `…` で切れる表が、1 ページ半を占めた(2026-12-02、15 ページになるプランで確認)。「その他」の列の
+   * 語(`Blocked-Upstream` など)は、文字の途中で折らない(列の幅は、その語に合わせて広がる)。 */
+  .plan-matrix table {
+    font-size: 8pt;
+  }
+
+  .plan-matrix th[scope="row"] {
+    min-width: 0;
+  }
+
+  .plan-matrix th,
+  .plan-matrix td {
+    padding: 0.3em;
+  }
+
+  .plan-matrix td {
+    width: 1.7em;
+    min-width: 0;
+  }
+
+  .plan-matrix td:last-child {
+    width: 4em;
+    overflow-wrap: normal;
+  }
+
+  :is(.plan-matrix, .plan-diff) > summary::before,
+  :is(.plan-matrix, .plan-diff)[open] > summary::before {
+    content: none;
+  }
+
+  .plan-matrix-scroll {
+    overflow: visible;
+  }
+
+  /* 差分の行(`+`・`-`)は、ページをまたいで流す(`pre` の `break-inside: avoid` では、長い差分が次のページへ飛んで空白を残す)。 */
+  .plan-diff-lines {
+    break-inside: auto;
+    overflow: visible;
+  }
+
+  /* リンクは、紙では辿れない。行き先を括弧で添える。 */
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+    word-break: break-all;
+  }
+
+  pre,
+  blockquote {
+    break-inside: avoid;
+  }
+
+  /* 表は、行の単位で割る。`table` 全体に `break-inside: avoid` を掛けると、1 ページ近い表が丸ごと次のページへ送られ、
+   * 直前のページに見出しと 1 文だけが残って、ほぼ白紙のページができた(2026-12-02、15 ページになるプランの 5 ページ目)。
+   * 見出し行(`thead`)は、割れた各ページの上に、ブラウザの既定で繰り返される。 */
+  table {
+    break-inside: auto;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+
+  pre {
+    white-space: pre-wrap;
+    word-break: break-all;
+    border-color: #999999;
+    background: #ffffff;
+  }
+
+  pre code {
+    white-space: pre-wrap;
+  }
+
+  table {
+    display: table;
+    width: 100%;
+    overflow: visible;
+    font-size: 9pt;
+  }
+
+  th {
+    background: #eeeeee;
+  }
+
+  th,
+  td {
+    border-color: #999999;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :not(pre) > code {
+    background: #f3f3f3;
+    border-color: #cccccc;
+    color: #000000;
+    white-space: normal;
+    word-break: break-all;
+  }
+
+  /* 通常の印刷では、検証のチェックリストは刷らない(本文に同じ節がある)。 */
+  html:not([data-print]) .print-checklist {
+    display: none;
+  }
+
+  /* チェックリストだけを刷るとき。本文を隠し、チェックリストと書き込みの欄だけを残す。 */
+  html[data-print="checklist"] body > :not(.print-checklist) {
+    display: none;
+  }
+
+  html[data-print="checklist"] .print-checklist {
+    display: block;
+  }
+
+  .print-checklist ul.task-list {
+    padding-left: 0;
+  }
+
+  .print-checklist ul.task-list > li {
+    max-width: none;
+    margin: 0;
+    padding: 0.55em 0;
+    border-bottom: 1px dotted #777777;
+    break-inside: avoid;
+  }
+
+  .print-checklist ul.task-list > li > label > input[type="checkbox"] {
+    width: 1.1em;
+    height: 1.1em;
+    margin: 0 0.6em 0 0;
+    vertical-align: -0.15em;
+  }
+
+  .print-checklist::after {
+    content: "メモ";
+    display: block;
+    min-height: 40mm;
+    margin-top: 1.6em;
+    padding-top: 0.3em;
+    border-top: 1px solid #000000;
+    font-size: 9pt;
+    color: #555555;
+  }
+}

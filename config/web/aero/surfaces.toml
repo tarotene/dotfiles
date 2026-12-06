@@ -4,6 +4,7 @@
 #   input   Tailwind の入力(その面のための CSS。`@config` で正本の設定を読み、`@source` で面のマークアップを指す)
 #   output  生成物(コミットする。手で編集しない)
 #   sources `@source` と `@import` が読むファイル(生成の入力に数えるために挙げる)
+#   minify  省くと true(詰めて出す)。false は、規則を 1 行ずつ出す
 
 [[surface]]
 id = "sample"
@@ -18,3 +19,20 @@ id = "verdict-page"
 input = "config/agents/skills/inbox-adjudication/reference/verdict-page/aero.input.css"
 output = "config/agents/skills/inbox-adjudication/reference/verdict-page/aero.css"
 sources = []
+
+# プランの表示(plan-view)。pandoc が出す HTML に当てるので、入力の CSS が要素と名前付きの規則を持つ(`@source` なし)。
+# 生成物は、home-manager が `~/.claude/hooks/plan-view.css` に置く。
+[[surface]]
+id = "plan-view"
+input = "config/claude/assets/plan-view.input.css"
+output = "config/claude/assets/plan-view.css"
+sources = ["config/claude/assets/plan-view.roles.css"]
+# plan-view のテスト(crates/plan-view/tests/cli.rs)が、印刷の規則を CSS の文字から読むので、詰めずに出す。
+minify = false
+
+# プランの中の画面のモック(iframe)に当てる CSS。plan-view が `include_str!` で持つ。
+[[surface]]
+id = "plan-view-mock"
+input = "config/claude/assets/plan-view-mock.input.css"
+output = "crates/plan-view/assets/mock.css"
+sources = ["config/claude/assets/plan-view.roles.css"]
