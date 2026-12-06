@@ -1,17 +1,15 @@
-//! Web の資産の不変条件: このリポジトリが持つ HTML・CSS は、第三者から書体・スタイル・スクリプトを読み込まない。
+//! Web の資産の不変条件: このリポジトリが持つ HTML・CSS は、第三者からスクリプト・非フォント外部スタイルシートを読み込まない。
 //!
-//! 表示のたびに第三者(Google Fonts など)へ要求が飛ぶと、開いた事実と IP アドレスがその第三者に渡る。
-//! 書体は機体のものを既定にし、自分のサイトから配信できる画面だけが Web フォントを選ぶ(ADR-1677)。
-//! スクリプトも同じ(ADR-1703 D4。ADR-1677 D6 の文言には含まれていなかったが、要件 C9 が最初から含めていた)。
-//! 外部のスクリプトが必要なときは、同梱して自分のサイトから配り、`sha256` を pin する。
+//! フォント CDN(`fonts.googleapis.com`・`fonts.gstatic.com`・`fonts.bunny.net`・`use.typekit.net`)と
+//! `@font-face` の外部書体読み込みは許可する(ADR-0000)。
+//! スクリプトは引き続き禁止する(ADR-1703 D4)。外部のスクリプトが必要なときは、同梱して自分のサイトから配り、`sha256` を pin する。
 //!
 //! 読む対象は、追跡され得る `*.html`・`*.htm`・`*.css`(`.` で始まる名前、`target/`、`node_modules/` を除く)。
 //! 次の形を違反とする。コメントの中も読む(コメントに書いた参照を、あとで外し忘れる形を避けるため)。
 //!
-//! - 書体の配信元のホスト(`fonts.googleapis.com`・`fonts.gstatic.com`)への参照
-//! - `<link>` の `rel` が `stylesheet`・`preconnect`・`dns-prefetch`・`preload`・`modulepreload` で、`href` が外部(`http://`・`https://`・`//`)
-//! - `@import` の先が外部
-//! - `@font-face` の中の `url(...)` が外部
+//! - `<link>` の `rel` が `modulepreload` で、`href` が外部(`http://`・`https://`・`//`)
+//! - `<link>` の `rel` が `stylesheet`・`preconnect`・`dns-prefetch`・`preload` で、`href` がフォント CDN 以外の外部 URL
+//! - `@import` の先がフォント CDN 以外の外部 URL
 //! - `<script>` の `src` が外部
 //! - スクリプトの `import("…")`・`from "…"` の先が外部
 //!
@@ -31,8 +29,13 @@ pub struct WebFile {
     pub text: String,
 }
 
-/// 書体を配る第三者のホスト。
-const FONT_HOSTS: [&str; 2] = ["fonts.googleapis.com", "fonts.gstatic.com"];
+/// 許可するフォント CDN のホスト。
+const FONT_CDN_HOSTS: [&str; 4] = [
+    "fonts.googleapis.com",
+    "fonts.gstatic.com",
+    "fonts.bunny.net",
+    "use.typekit.net",
+];
 
 /// 外部の資源を読む `<link rel>` の値。
 const LOADING_RELS: [&str; 5] = [
@@ -54,6 +57,23 @@ fn violation(subject: &str, line: usize, detail: &str) -> Violation {
 fn is_remote(url: &str) -> bool {
     let u = url.trim().to_ascii_lowercase();
     u.starts_with("http://") || u.starts_with("https://") || u.starts_with("//")
+}
+
+/// `url` のホスト名が許可されたフォント CDN のホストと厳密一致するか。
+fn is_font_cdn(url: &str) -> bool {
+    let u = url.trim().to_ascii_lowercase();
+    let rest = if let Some(r) = u.strip_prefix("https://") {
+        r
+    } else if let Some(r) = u.strip_prefix("http://") {
+        r
+    } else if let Some(r) = u.strip_prefix("//") {
+        r
+    } else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = authority.split(':').next().unwrap_or("");
+    FONT_CDN_HOSTS.contains(&host)
 }
 
 /// `text` の先頭から数えた、バイト位置 `pos` の行(1 から)。
@@ -100,17 +120,18 @@ fn link_violations(file: &WebFile, out: &mut Vec<(usize, Violation)>) {
             .map_or(file.text.len(), |e| start + e + 1);
         let tag = &file.text[start..end];
         let rel = attr(tag, "rel").unwrap_or_default().to_ascii_lowercase();
+        let has_modulepreload = rel.split_whitespace().any(|r| r == "modulepreload");
         let loads = rel.split_whitespace().any(|r| LOADING_RELS.contains(&r));
         if loads {
             if let Some(href) = attr(tag, "href") {
-                if is_remote(&href) {
+                if is_remote(&href) && (has_modulepreload || !is_font_cdn(&href)) {
                     let line = line_of(&file.text, start);
                     out.push((
                         line,
                         violation(
                             &file.path,
                             line,
-                            &format!("`<link rel=\"{rel}\">` が外部 `{href}` を読む。書体・スタイルは自分のサイトから配信するか、機体のものを使う"),
+                            &format!("`<link rel=\"{rel}\">` が外部 `{href}` を読む。非フォント外部スタイル・スクリプトは自分のサイトから配信する"),
                         ),
                     ));
                 }
@@ -133,53 +154,22 @@ fn import_violations(file: &WebFile, out: &mut Vec<(usize, Violation)>) {
         let stmt = file.text[after..stmt_end]
             .trim_start()
             .trim_start_matches("url(")
-            .trim_start_matches(['"', '\'']);
-        if is_remote(stmt) {
+            .trim_start_matches(['"', '\''])
+            .split(['"', '\'', ')', ' ', '\t', '\r', '\n'])
+            .next()
+            .unwrap_or("");
+        if is_remote(stmt) && !is_font_cdn(stmt) {
             let line = line_of(&file.text, start);
             out.push((
                 line,
                 violation(
                     &file.path,
                     line,
-                    "`@import` が外部のスタイルを読む。書体・スタイルは自分のサイトから配信するか、機体のものを使う",
+                    "`@import` が外部のスタイルを読む。非フォント外部スタイルは自分のサイトから配信する",
                 ),
             ));
         }
         from = stmt_end;
-    }
-}
-
-/// `@font-face` の中の `url(...)` が外部のものを探す。
-fn font_face_violations(file: &WebFile, out: &mut Vec<(usize, Violation)>) {
-    let lower = file.text.to_ascii_lowercase();
-    let mut from = 0;
-    while let Some(pos) = lower[from..].find("@font-face") {
-        let start = from + pos;
-        let block_end = file.text[start..]
-            .find('}')
-            .map_or(file.text.len(), |e| start + e);
-        let block = &file.text[start..block_end];
-        let block_lower = &lower[start..block_end];
-        let mut u_from = 0;
-        while let Some(u) = block_lower[u_from..].find("url(") {
-            let arg_start = u_from + u + "url(".len();
-            let arg = block[arg_start..]
-                .trim_start()
-                .trim_start_matches(['"', '\'']);
-            if is_remote(arg) {
-                let line = line_of(&file.text, start + arg_start);
-                out.push((
-                    line,
-                    violation(
-                        &file.path,
-                        line,
-                        "`@font-face` の `url(...)` が外部の書体を読む。書体は自分のサイトから配信するか、機体のものを使う",
-                    ),
-                ));
-            }
-            u_from = arg_start;
-        }
-        from = block_end;
     }
 }
 
@@ -242,45 +232,15 @@ fn script_import_violations(file: &WebFile, out: &mut Vec<(usize, Violation)>) {
     }
 }
 
-/// 書体の配信元のホストへの参照を探す(上の形に当たらない書き方の取りこぼしを拾う)。
-fn host_violations(file: &WebFile, out: &mut Vec<(usize, Violation)>) {
-    let lower = file.text.to_ascii_lowercase();
-    for host in FONT_HOSTS {
-        let mut from = 0;
-        while let Some(pos) = lower[from..].find(host) {
-            let start = from + pos;
-            let line = line_of(&file.text, start);
-            out.push((
-                line,
-                violation(
-                    &file.path,
-                    line,
-                    &format!("書体の配信元 `{host}` を参照している。書体は自分のサイトから配信するか、機体のものを使う"),
-                ),
-            ));
-            from = start + host.len();
-        }
-    }
-}
-
 /// Web の資産の不変条件を検査する。
 pub fn check_web_assets(files: &[WebFile]) -> Vec<Violation> {
     let mut out = Vec::new();
     for f in files {
-        // 具体的な形を先に出し、同じ行の host の参照は重ねて出さない。
         let mut found: Vec<(usize, Violation)> = Vec::new();
         link_violations(f, &mut found);
         import_violations(f, &mut found);
-        font_face_violations(f, &mut found);
         script_violations(f, &mut found);
         script_import_violations(f, &mut found);
-        let mut hosts: Vec<(usize, Violation)> = Vec::new();
-        host_violations(f, &mut hosts);
-        for (line, v) in hosts {
-            if !found.iter().any(|(l, _)| *l == line) {
-                found.push((line, v));
-            }
-        }
         found.sort_by_key(|(line, _)| *line);
         out.extend(found.into_iter().map(|(_, v)| v));
     }
@@ -394,29 +354,33 @@ mod tests {
     }
 
     #[test]
-    fn the_google_fonts_hosts_are_reported_once_per_line() {
+    fn font_cdn_links_imports_and_font_face_are_allowed() {
         let page = file(
             "a.html",
             "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">\n\
              <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>\n\
-             <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=X\">",
+             <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=X\">\n\
+             <link rel=\"stylesheet\" href=\"https://fonts.bunny.net/css?family=inter:400\">\n\
+             <link rel=\"stylesheet\" href=\"https://use.typekit.net/abc123.css\">",
         );
-        let v = details(&[page]);
-        assert_eq!(v.len(), 3, "{v:?}");
+        let css = file(
+            "a.css",
+            "@import url(\"https://fonts.googleapis.com/css2?family=X\");\n\
+             @font-face { font-family: X; src: url(https://cdn.example.com/x.woff2) format(\"woff2\"); }\n",
+        );
+        assert_eq!(details(&[page, css]), Vec::<String>::new());
     }
 
     #[test]
-    fn a_host_in_a_form_the_other_rules_miss_is_still_reported() {
+    fn spoofed_font_cdn_url_and_scripts_from_font_cdn_are_still_reported() {
         let page = file(
-            "a.css",
-            ".a { font-family: x; }\n/* see fonts.gstatic.com */\n",
+            "a.html",
+            "<link rel=\"stylesheet\" href=\"https://evil.example/fonts.googleapis.com/x.css\">\n\
+             <script src=\"https://fonts.googleapis.com/x.js\"></script>\n\
+             <link rel=\"modulepreload\" href=\"https://fonts.googleapis.com/x.js\">",
         );
         let v = details(&[page]);
-        assert_eq!(v.len(), 1, "{v:?}");
-        assert!(
-            v[0].starts_with("a.css: 2 行目:") && v[0].contains("fonts.gstatic.com"),
-            "{v:?}"
-        );
+        assert_eq!(v.len(), 3, "{v:?}");
     }
 
     #[test]
@@ -432,21 +396,6 @@ mod tests {
         let v = details(&[css]);
         assert_eq!(v.len(), 3, "{v:?}");
         assert!(v.iter().all(|m| m.contains("`@import`")), "{v:?}");
-    }
-
-    #[test]
-    fn a_remote_url_inside_font_face_is_reported() {
-        let css = file(
-            "a.css",
-            "@font-face {\n  font-family: X;\n  src: local(X), url(https://cdn.example.com/x.woff2) format(\"woff2\");\n}\n\
-             @font-face { font-family: Y; src: url(y.woff2); }\n",
-        );
-        let v = details(&[css]);
-        assert_eq!(v.len(), 1, "{v:?}");
-        assert!(
-            v[0].starts_with("a.css: 3 行目:") && v[0].contains("`@font-face`"),
-            "{v:?}"
-        );
     }
 
     #[test]
