@@ -8,9 +8,9 @@
 #
 #   [[file]]
 #   commit = "<40 桁の小文字 16 進>"
-#   name   = "variables.css"          # 正本の config/web/ の下の名前
+#   name   = "aero.tailwind.config.cjs"          # 正本の config/web/ の下の名前
 #   sha256 = "<64 桁の小文字 16 進>"
-#   path   = "web/variables.css"      # 呼び出し側のリポジトリにある複写
+#   path   = "web/aero.tailwind.config.cjs"      # 呼び出し側のリポジトリにある複写
 #
 # 1 枚だけの HTML(Artifact の雛形)は、正本を別のファイルとして置けない。その複写は、HTML の中の印を付けた区間に置き、
 # `begin`・`end` で区間を指す(両方か、どちらも書かない)。区間は、`begin` を含む行の次の行から、`end` を含む行の前の行まで。
@@ -18,11 +18,11 @@
 #
 #   [[file]]
 #   commit = "<40 桁の小文字 16 進>"
-#   name   = "variables.css"
+#   name   = "aero.tailwind.config.cjs"
 #   sha256 = "<64 桁の小文字 16 進>"
 #   path   = "src/page.html"
-#   begin  = "design-pin:begin variables.css"   # この語を含む行が 1 行だけ
-#   end    = "design-pin:end variables.css"     # この語を含む行が 1 行だけ(begin より後)
+#   begin  = "design-pin:begin aero.tailwind.config.cjs"   # この語を含む行が 1 行だけ
+#   end    = "design-pin:end aero.tailwind.config.cjs"     # この語を含む行が 1 行だけ(begin より後)
 #
 # 検査は 3 つ。
 #   1. commit が 40 桁の 16 進で、name が config/web/ の下の 1 つのファイル名であること。
@@ -284,9 +284,9 @@ selftest() {
   trap 'rm -rf "$dir"' RETURN
   pushd "$dir" > /dev/null
   mkdir web
-  printf ':root { --bg: #ffffff; }\n' > web/variables.css
+  printf ':root { --bg: #ffffff; }\n' > web/aero.tailwind.config.cjs
   local h c out code
-  h="$(sha256sum web/variables.css | cut -d' ' -f1)"
+  h="$(sha256sum web/aero.tailwind.config.cjs | cut -d' ' -f1)"
   c='0123456789abcdef0123456789abcdef01234567'
   mk() { printf '[[file]]\ncommit = "%s"\nname   = "%s"\nsha256 = "%s"\npath   = "%s"\n' "$1" "$2" "$3" "$4" > case.toml; }
   expect() { # 名前 期待する終了コード 出力に含まれるべき語
@@ -303,32 +303,32 @@ selftest() {
       bad=$((bad + 1))
     fi
   }
-  mk "$c" "variables.css" "$h" "web/variables.css"
+  mk "$c" "aero.tailwind.config.cjs" "$h" "web/aero.tailwind.config.cjs"
   expect "複写と pin が一致する" 0 ""
-  cp web/variables.css web/tampered.css
+  cp web/aero.tailwind.config.cjs web/tampered.css
   printf '/* 手で直した */\n' >> web/tampered.css
-  mk "$c" "variables.css" "$h" "web/tampered.css"
+  mk "$c" "aero.tailwind.config.cjs" "$h" "web/tampered.css"
   expect "複写が手で直されている" 1 "sha256 が pin と違う"
-  mk "main" "variables.css" "$h" "web/variables.css"
+  mk "main" "aero.tailwind.config.cjs" "$h" "web/aero.tailwind.config.cjs"
   expect "main への浮動した参照" 1 "浮動した参照は書けない"
-  mk "${c:0:39}" "variables.css" "$h" "web/variables.css"
+  mk "${c:0:39}" "aero.tailwind.config.cjs" "$h" "web/aero.tailwind.config.cjs"
   expect "commit が 40 桁でない" 1 "40 桁の小文字 16 進でない"
-  mk "$c" "../README.md" "$h" "web/variables.css"
+  mk "$c" "../README.md" "$h" "web/aero.tailwind.config.cjs"
   expect "config/web/ の外を指す name" 1 "1 つのファイル名でない"
-  mk "$c" ".hidden" "$h" "web/variables.css"
+  mk "$c" ".hidden" "$h" "web/aero.tailwind.config.cjs"
   expect "隠しファイルの name" 1 "1 つのファイル名でない"
-  mk "$c" "variables.css" "ABC" "web/variables.css"
+  mk "$c" "aero.tailwind.config.cjs" "ABC" "web/aero.tailwind.config.cjs"
   expect "sha256 の形が違う" 1 "64 桁の小文字 16 進でない"
-  mk "$c" "variables.css" "$h" "web/missing.css"
+  mk "$c" "aero.tailwind.config.cjs" "$h" "web/missing.css"
   expect "複写がない" 1 "複写 web/missing.css がない"
   printf 'title = "x"\n' > case.toml
   expect "[[file]] が 1 つもない" 1 "[[file]] が 1 つもない"
-  printf '[[file]]\ncommit = "%s"\nname = "variables.css"\n' "$c" > case.toml
+  printf '[[file]]\ncommit = "%s"\nname = "aero.tailwind.config.cjs"\n' "$c" > case.toml
   expect "欄が揃っていない" 1 "commit・name・sha256・path が揃っていない"
   # 1 枚だけの HTML の中の区間(begin・end)
-  mkr() { printf '[[file]]\ncommit = "%s"\nname   = "variables.css"\nsha256 = "%s"\npath   = "%s"\nbegin  = "%s"\nend    = "%s"\n' "$c" "$h" "$1" "$2" "$3" > case.toml; }
-  b='design-pin:begin variables.css'
-  e='design-pin:end variables.css'
+  mkr() { printf '[[file]]\ncommit = "%s"\nname   = "aero.tailwind.config.cjs"\nsha256 = "%s"\npath   = "%s"\nbegin  = "%s"\nend    = "%s"\n' "$c" "$h" "$1" "$2" "$3" > case.toml; }
+  b='design-pin:begin aero.tailwind.config.cjs'
+  e='design-pin:end aero.tailwind.config.cjs'
   printf '<style>\n/* %s */\n:root { --bg: #ffffff; }\n/* %s */\n</style>\n' "$b" "$e" > web/page.html
   mkr "web/page.html" "$b" "$e"
   expect "区間が正本と一致する" 0 ""
@@ -338,7 +338,7 @@ selftest() {
   printf '<style>\n/* %s */\n:root { --bg: #ffffff; }\n/* %s */\n:root { --x: 1; }\n</style>\n' "$b" "$e" > web/page-outside.html
   mkr "web/page-outside.html" "$b" "$e"
   expect "区間の外の変更は、区間の固定に触れない" 0 ""
-  printf '[[file]]\ncommit = "%s"\nname = "variables.css"\nsha256 = "%s"\npath = "web/page.html"\nbegin = "%s"\n' "$c" "$h" "$b" > case.toml
+  printf '[[file]]\ncommit = "%s"\nname = "aero.tailwind.config.cjs"\nsha256 = "%s"\npath = "web/page.html"\nbegin = "%s"\n' "$c" "$h" "$b" > case.toml
   expect "begin だけで end がない" 1 "両方書くか、どちらも書かない"
   printf '<style>\n:root { --bg: #ffffff; }\n/* %s */\n</style>\n' "$e" > web/page-nobegin.html
   mkr "web/page-nobegin.html" "$b" "$e"
@@ -383,21 +383,21 @@ sync_selftest() {
   git config user.name t
   git config commit.gpgsign false
   mkdir -p src/web out
-  printf ':root { --bg: #ffffff; }\n' > src/web/variables.css
-  printf 'a { color: red; }\n' > src/web/components.css
+  printf ':root { --bg: #ffffff; }\n' > src/web/aero.tailwind.config.cjs
+  printf 'a { color: red; }\n' > src/web/behavior.js
   git add -A
   git commit -q -m one
   local c1 b e
   c1="$(git rev-parse HEAD)"
-  b='design-pin:begin variables.css'
-  e='design-pin:end variables.css'
+  b='design-pin:begin aero.tailwind.config.cjs'
+  e='design-pin:end aero.tailwind.config.cjs'
   printf '<style>\n/* %s */\n:root { --bg: #000000; }\n/* %s */\n:root { --x: 1; }\n</style>\n' "$b" "$e" > out/page.html
-  printf 'old\n' > out/components.css
+  printf 'old\n' > out/behavior.js
   cat > pin.toml <<TOML
 # コメントは残る
 [[file]]
 commit = "0123456789abcdef0123456789abcdef01234567"
-name   = "variables.css"
+name   = "aero.tailwind.config.cjs"
 sha256 = "$(printf 'x' | sha256sum | cut -d' ' -f1)"
 path   = "out/page.html"
 begin  = "$b"
@@ -405,9 +405,9 @@ end    = "$e"
 
 [[file]]
 commit = "0123456789abcdef0123456789abcdef01234567"
-name   = "components.css"
+name   = "behavior.js"
 sha256 = "$(printf 'y' | sha256sum | cut -d' ' -f1)"
-path   = "out/components.css"
+path   = "out/behavior.js"
 TOML
   sexpect() { # 名前 期待する終了コード 出力に含まれるべき語 コマンド...
     local name="$1" want="$2" needle="$3"
@@ -427,7 +427,7 @@ TOML
   sexpect "sync: 古い複写と pin を、正本に合わせる" 0 "2 件を書き換えた" sync --pin pin.toml --source-dir src/web
   sexpect "sync: 書いた後の check が通る" 0 "" check example/source pin.toml false
   sync_total=$((sync_total + 1))
-  if grep -q '^# コメントは残る' pin.toml && grep -q "commit = \"$c1\"" pin.toml && grep -q '^name   = "variables.css"' pin.toml; then
+  if grep -q '^# コメントは残る' pin.toml && grep -q "commit = \"$c1\"" pin.toml && grep -q '^name   = "aero.tailwind.config.cjs"' pin.toml; then
     echo "ok   sync: pin のコメントと桁揃えが残り、commit が上がる"
   else
     echo "FAIL sync: pin のコメント・桁揃え・commit が崩れた" >&2
@@ -445,23 +445,23 @@ TOML
   sexpect "sync: 一致していれば何も書かない(冪等)" 0 "0 件を書き換えた" sync --pin pin.toml --source-dir src/web
   sync_total=$((sync_total + 1))
   if cmp -s pin.toml pin.before && cmp -s out/page.html page.before; then echo "ok   sync: 2 回目はファイルが変わらない"; else echo "FAIL sync: 2 回目でファイルが変わった" >&2; sync_bad=$((sync_bad + 1)); fi
-  printf ':root { --bg: #123456; }\n' > src/web/variables.css
+  printf ':root { --bg: #123456; }\n' > src/web/aero.tailwind.config.cjs
   sexpect "sync: 正本が未コミットなら失敗する" 1 "commit していない変更がある" sync --pin pin.toml --source-dir src/web
   git add -A
   git commit -q -m two
   local c2
   c2="$(git rev-parse HEAD)"
-  sexpect "sync: name を渡すと、その項目だけ同期する" 0 "1 件を書き換えた" sync --pin pin.toml --source-dir src/web variables.css
+  sexpect "sync: name を渡すと、その項目だけ同期する" 0 "1 件を書き換えた" sync --pin pin.toml --source-dir src/web aero.tailwind.config.cjs
   sync_total=$((sync_total + 1))
   if grep -q "commit = \"$c2\"" pin.toml && grep -q "commit = \"$c1\"" pin.toml; then echo "ok   sync: 同期した項目だけ commit が上がる"; else echo "FAIL sync: commit の上がり方が違う" >&2; sync_bad=$((sync_bad + 1)); fi
   sexpect "sync: ない name は失敗する" 1 "の [[file]] がない" sync --pin pin.toml --source-dir src/web nope.css
-  sexpect "sync: --commit が正本と違う内容なら失敗する" 1 "いまの正本と違う内容" sync --pin pin.toml --source-dir src/web --commit "$c1" variables.css
+  sexpect "sync: --commit が正本と違う内容なら失敗する" 1 "いまの正本と違う内容" sync --pin pin.toml --source-dir src/web --commit "$c1" aero.tailwind.config.cjs
   rm -f out/page.html.orig
   printf '<style>\n:root { --bg: #000000; }\n</style>\n' > out/page.html
-  printf ':root { --bg: #abcdef; }\n' > src/web/variables.css
+  printf ':root { --bg: #abcdef; }\n' > src/web/aero.tailwind.config.cjs
   git add -A
   git commit -q -m three
-  sexpect "sync: 区間の印がない複写は失敗する" 1 "印の行が、それぞれ 1 行ずつない" sync --pin pin.toml --source-dir src/web variables.css
+  sexpect "sync: 区間の印がない複写は失敗する" 1 "印の行が、それぞれ 1 行ずつない" sync --pin pin.toml --source-dir src/web aero.tailwind.config.cjs
   popd > /dev/null
   rm -rf "$dir"
 }

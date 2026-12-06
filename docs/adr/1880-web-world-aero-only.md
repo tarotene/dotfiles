@@ -66,6 +66,8 @@ Space Grotesk と IBM Plex Mono の Latin の woff2 を `config/web/aero/fonts/`
 - `nix/aero-css.nix`
 - `config/web/aero/surfaces.toml`
 - `.github/workflows/ci.yml`
+- `crates/repo-structure-check/src/lib.rs`
+- `config/web/page-types.toml`
 
 ## Verification
 
