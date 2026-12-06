@@ -71,7 +71,7 @@ check = "visual"
 
 [[type.requirement]]
 id = "C9"
-text = "第三者からのスクリプト・非フォント外部スタイル・画像を読み込まない(フォント CDN の書体読み込みは許可。ADR-0000 D1)。"
+text = "第三者からのスクリプト・非フォント外部スタイル・画像を読み込まない(フォント CDN の書体読み込みは許可。ADR-1888 D1)。"
 principles = ["allow-font-cdn", "adr-1703-d4"]
 check = "audit"
 audit = "third-party"

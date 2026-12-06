@@ -29,7 +29,7 @@ pub const MAX_REQUEST: usize = 192 * 1024;
 pub const MAX_CONNS: usize = 16;
 
 /// ページに付ける CSP。ページの外への通信を止める(中身を、どこにも送らない)。フォント CDN(Google Fonts・Bunny Fonts・Typekit)からの
-/// スタイルシートと書体読み込みは許可する(ADR-0000 D1)。iframe(モック)は、自分の CSP と `sandbox` を持つ。`connect-src 'self'` は、この待受けへの fetch だけ。
+/// スタイルシートと書体読み込みは許可する(ADR-1888 D1)。iframe(モック)は、自分の CSP と `sandbox` を持つ。`connect-src 'self'` は、この待受けへの fetch だけ。
 pub const PAGE_CSP: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com https://fonts.bunny.net https://use.typekit.net; img-src data:; font-src data: https://fonts.gstatic.com https://fonts.bunny.net https://use.typekit.net; frame-src about: data:; connect-src 'self'; base-uri 'none'; form-action 'none'";
 
 // ── HTTP(最小) ───────────────────────────────────────────────────────────────

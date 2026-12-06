@@ -324,10 +324,10 @@ quote = "Gamification misuse is a phenomenon that occurs when users become too f
 
 [[principle]]
 id = "allow-font-cdn"
-title = "ADR-0000 D1: フォント CDN は許可し、スクリプト・非フォント外部スタイル・画像の第三者読み込みは禁止する"
+title = "ADR-1888 D1: フォント CDN は許可し、スクリプト・非フォント外部スタイル・画像の第三者読み込みは禁止する"
 kind = "decision"
 scope = "general"
-source = "docs/adr/0000-allow-font-cdn-and-per-surface-fonts.md"
+source = "docs/adr/1888-allow-font-cdn-and-per-surface-fonts.md"
 retrieved = "2026-12-07"
 quote = "フォント CDN からの書体読み込みは全 Web 面で許可し、第三者からのスクリプト・非フォント外部スタイルシート・画像の読み込みは引き続き禁止する。"
 

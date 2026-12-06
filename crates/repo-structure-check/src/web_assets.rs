@@ -1,7 +1,7 @@
 //! Web の資産の不変条件: このリポジトリが持つ HTML・CSS は、第三者からスクリプト・非フォント外部スタイルシートを読み込まない。
 //!
 //! フォント CDN(`fonts.googleapis.com`・`fonts.gstatic.com`・`fonts.bunny.net`・`use.typekit.net`)と
-//! `@font-face` の外部書体読み込みは許可する(ADR-0000)。
+//! `@font-face` の外部書体読み込みは許可する(ADR-1888)。
 //! スクリプトは引き続き禁止する(ADR-1703 D4)。外部のスクリプトが必要なときは、同梱して自分のサイトから配り、`sha256` を pin する。
 //!
 //! 読む対象は、追跡され得る `*.html`・`*.htm`・`*.css`(`.` で始まる名前、`target/`、`node_modules/` を除く)。
