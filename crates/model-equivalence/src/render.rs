@@ -25,6 +25,8 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 
 const PAGE: &str = include_str!("../page.html");
+/// ページの見た目(Aero TUI)。正本の Tailwind の設定から生成した CSS(`page.input.css`。`config/web/aero/README.md`)。
+const PAGE_CSS: &str = include_str!("../page.css");
 
 /// 役の既定の許容幅に対する「広め」(突き合わせと地図の 2 通り目)。能力だけを 2 倍にする(刻みは
 /// 0.5pt の倍数のまま)。速さは変えない。役の既定が分解能に合わせて広がった(#1150)ので、能力と
@@ -333,7 +335,9 @@ pub fn render_fragment(data: &Value) -> String {
     let json = serde_json::to_string(data)
         .expect("Value は文字列に直せる")
         .replace("</", "<\\/");
-    PAGE.replace("__DATA__", &json)
+    // 見た目の CSS を先に入れる(データの文字列に差し込み点の語があっても、書き換わらない)。
+    PAGE.replace("__PAGE_CSS__", PAGE_CSS.trim_end())
+        .replace("__DATA__", &json)
         .replace("__OBSERVATIONS__", &render_observations(None))
 }
 

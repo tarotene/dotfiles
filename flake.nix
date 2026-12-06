@@ -316,7 +316,7 @@
             filter =
               path: type:
               (craneLib.filterCargoSources path type)
-              || (builtins.match ".*/crates/model-equivalence/page\\.html" path != null)
+              || (builtins.match ".*/crates/model-equivalence/page\\.(html|css)" path != null)
               # worklog が include_str! で読む、未裁定のメール項目の語彙の正本(docs/agents/mail-lifecycle.md)。
               || (builtins.match ".*/config/agents/mail-lifecycle/vocabulary\\.json" path != null)
               # worklog が include_str! で読む、作業の枠の語彙の正本(docs/agents/task-slot.md)。

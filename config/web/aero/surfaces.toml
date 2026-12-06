@@ -45,3 +45,11 @@ id = "visual-diff-page"
 input = "config/agents/skills/pr-description/scripts/visual_diff.page.input.css"
 output = "config/agents/skills/pr-description/scripts/visual_diff.page.css"
 sources = []
+
+# モデル同等性マップ。マークアップはスクリプトが組み立てるので、入力の CSS が名前付きの規則だけを持つ(`@source` なし)。
+# model-equivalence が `include_str!` で持ち、page.html の差し込み点に入れる。
+[[surface]]
+id = "model-equivalence"
+input = "crates/model-equivalence/page.input.css"
+output = "crates/model-equivalence/page.css"
+sources = []
