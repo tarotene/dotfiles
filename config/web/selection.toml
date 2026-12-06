@@ -12,6 +12,8 @@
 #   platform     ブラウザ標準の要素で済ませる。`use` に使う要素、`baseline` に Baseline の状態を書く。
 #                `baseline` は `widely`(Widely available)だけ書ける。newly の機能は、この行にできない。
 #   shared       `config/web/` の共有の部品を使う。`files` に、使う共有のファイル(実在が検査される)。
+#                振る舞いは behavior.js を複写して固定する。見た目(Aero TUI)は、見本の入力 specimen.input.css にある
+#                組み合わせを、面の入力の CSS に写して使う(面をまたいで共有しない。config/web/aero/README.md)。
 #   external     外部のライブラリを使う。`pin`(版)と `sha256`(同梱するファイルの値)が必要。
 #                読み込みは、同梱して自分のサイトから配る(第三者から読み込まない。ADR-1677 D6)。
 #   package      npm のパッケージを使う(app の面。ADR-1778)。`package`(名前)・`pin`(完全な版。範囲は書けない)・
@@ -52,22 +54,22 @@ note = "Baseline widely(high_date 2018-01-29)。https://api.webstatus.dev/v1/fea
 id = "buttons"
 title = "ボタンと操作の並べ方"
 way = "shared"
-use = "`.btn`・`.btn-main`・`.btn-sub`・`.btn-link`・`.actions`(ADR-1687 D2 の置き方)"
-files = ["config/web/components.css"]
+use = "`.btn`・`.btn-main`・`.btn-link`(主操作の `.btn-main` は、1 画面に 1 つ。ADR-1687 D2 の置き方)"
+files = ["config/web/specimen.input.css"]
 
 [[task]]
 id = "choices"
 title = "選択肢の行"
 way = "shared"
-use = "`.choices`・`.choice`(ネイティブの `input` の上に、見た目だけを載せる)"
-files = ["config/web/components.css"]
+use = "`.choice-row`(キーの札つきの行。ボタンか、ネイティブの `input` の上に、見た目だけを載せる)"
+files = ["config/web/specimen.input.css"]
 
 [[task]]
 id = "save-status"
 title = "保存の表示"
 way = "shared"
 use = "見た目は `.status`(`data-state` は `saving`・`saved`・`failed`)、状態の切り替えは `pageBehavior.saver`(書き込みの成功を確かめてから「保存済み」にし、失敗は再保存の操作つきで出す)"
-files = ["config/web/components.css", "config/web/behavior.js"]
+files = ["config/web/specimen.input.css", "config/web/behavior.js"]
 
 [[task]]
 id = "shortcut-keys"
@@ -81,35 +83,35 @@ id = "load-states"
 title = "読み込み中・失敗・空の出し分け"
 way = "shared"
 use = "`pageBehavior.viewstate`(失敗の出し先は最初から DOM にあり、失敗には再読み込みの操作を出す)"
-files = ["config/web/components.css", "config/web/behavior.js"]
+files = ["config/web/specimen.input.css", "config/web/behavior.js"]
 
 [[task]]
 id = "confirm-resume"
 title = "確定でセッションを再開する"
 way = "shared"
 use = "`pageBehavior.confirmer`(確定の合図を、待っているセッションへ Artifact のコメントで送る。送れるかを確定の前に出し、失敗には再送の操作を出す)"
-files = ["config/web/components.css", "config/web/behavior.js"]
+files = ["config/web/specimen.input.css", "config/web/behavior.js"]
 
 [[task]]
 id = "alert"
 title = "警告・エラーの文"
 way = "shared"
 use = "`.alert`・`.alert-ok`・`.alert-ng`・`.alert-warn`"
-files = ["config/web/components.css"]
+files = ["config/web/specimen.input.css"]
 
 [[task]]
 id = "empty-state"
 title = "空の状態"
 way = "shared"
 use = "`.empty`"
-files = ["config/web/components.css"]
+files = ["config/web/specimen.input.css"]
 
 [[task]]
 id = "table-reflow"
 title = "狭い画面の表"
 way = "shared"
-use = "`.table-cards`(表の要素のまま、1 行 1 枚に組み替える)"
-files = ["config/web/components.css"]
+use = "`.pane` の中の表(枠の中で横にスクロールさせる)。1 行 1 枚への組み替えは、表の要素のまま、面の入力の CSS に書く(各欄の名前は `data-label` から出す)"
+files = ["config/web/specimen.input.css"]
 
 [[task]]
 id = "tabs"
@@ -136,10 +138,9 @@ note = "保存の結果は項目の横に出す(F3)。通知を増やさない(D
 [[task]]
 id = "theme-toggle"
 title = "テーマ切替(明暗の切替の操作)"
-way = "not-used"
-reason = "requirement"
-req = ["C8"]
-note = "暗色は OS の設定に追従するだけで、切り替えの操作を持たない"
+way = "handwritten"
+reason = "few-surfaces"
+note = "既定は OS の設定(CSS が拾う)。切り替えは、`<html>` の class(dark・light)への書き込みと選択の保存を、面ごとに数行で書く(見本は specimen.js。要件 C8)"
 
 [[task]]
 id = "confirm-dialog"

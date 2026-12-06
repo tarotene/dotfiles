@@ -1,50 +1,55 @@
 ---
-name: Web の面のデザインシステム(機体のマーキング)
-description: 鋼色の灰色と墨色の地に、安全黄の枠が「いま」を示し、決めたことが検査札として残る。
+name: Web の面のデザインシステム(Aero TUI)
+description: 淡い水色のガラスの面に、等幅の端末風の表示を重ねる。外側はガラスのカード、内側は平坦なペイン。
 colors:
-  panel-grey: "#e9ecee"
-  sheet-white: "#ffffff"
-  ink: "#1b1f23"
-  steel: "#5b6670"
-  steel-light: "#c3c9ce"
-  safety-yellow: "#f2c200"
-  go-green: "#197a4b"
-  go-wash: "#e6f5ec"
-  fault-red: "#ce0000"
-  fault-wash: "#fdeeee"
-  caution-orange: "#ac3e00"
-  caution-wash: "#ffeee2"
+  sky-ground: "#F5FAFD"
+  sky-ground-deep: "#DCE3EE"
+  sheet: "#FFFFFF"
+  ink: "#171C1F"
+  ink-soft: "#404750"
+  outline: "#717881"
+  outline-soft: "#C0C7D1"
+  primary: "#005182"
+  on-primary: "#FFFFFF"
+  go-green: "#006C4C"
+  caution-orange: "#773F00"
+  fault-red: "#BA1A1A"
+  fault-wash: "#FFDAD6"
+  night-ground: "#0F1416"
+  night-sheet: "#171C1F"
+  night-ink: "#DEE3E6"
+  night-primary: "#98CBFF"
 typography:
   headline:
-    fontFamily: "Noto Sans JP, Noto Sans CJK JP, Hiragino Sans, Yu Gothic, system-ui, sans-serif"
-    fontSize: "2rem"
-    fontWeight: 700
-    lineHeight: 1.4
-  title:
-    fontFamily: "Noto Sans JP, Noto Sans CJK JP, Hiragino Sans, Yu Gothic, system-ui, sans-serif"
-    fontSize: "1.25rem"
-    fontWeight: 700
-    lineHeight: 1.4
-  body:
-    fontFamily: "Noto Sans JP, Noto Sans CJK JP, Hiragino Sans, Yu Gothic, system-ui, sans-serif"
-    fontSize: "1rem"
-    fontWeight: 400
-    lineHeight: 1.7
-  label:
-    fontFamily: "Noto Sans JP, Noto Sans CJK JP, Hiragino Sans, Yu Gothic, system-ui, sans-serif"
-    fontSize: "0.875rem"
-    fontWeight: 800
-    letterSpacing: "0.08em"
-  readout:
-    fontFamily: "Noto Sans Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
-    fontSize: "1em"
+    fontFamily: "Space Grotesk, Noto Sans JP, sans-serif"
+    fontSize: "28px"
     fontWeight: 600
-    letterSpacing: "0em"
+    lineHeight: "34px"
+    letterSpacing: "-0.5px"
+  title:
+    fontFamily: "Noto Sans JP, sans-serif"
+    fontSize: "18px"
+    fontWeight: 600
+    lineHeight: "26px"
+  body:
+    fontFamily: "Noto Sans JP, sans-serif"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: "24px"
+  label:
+    fontFamily: "IBM Plex Mono, monospace"
+    fontSize: "12px"
+    fontWeight: 500
+    letterSpacing: "0.25px"
+  readout:
+    fontFamily: "IBM Plex Mono, monospace"
+    fontSize: "13px"
+    fontWeight: 400
     fontFeature: "tnum"
 rounded:
-  sm: "2px"
-  md: "4px"
-  lg: "6px"
+  sm: "4px"
+  md: "8px"
+  lg: "16px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -53,138 +58,133 @@ spacing:
   xl: "24px"
   xxl: "32px"
 components:
-  button-main:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.sheet-white}"
+  glass-card:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.lg}"
+    padding: "16px"
+  pane:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.md}"
-    padding: "8px 24px"
+  button-main:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    rounded: "{rounded.md}"
+    padding: "0 16px"
     height: "44px"
   button-sub:
-    backgroundColor: "{colors.sheet-white}"
-    textColor: "{colors.ink}"
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.primary}"
     rounded: "{rounded.md}"
-    padding: "8px 24px"
+    padding: "0 16px"
     height: "44px"
-  choice:
-    backgroundColor: "{colors.sheet-white}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "8px 12px"
-    height: "44px"
-  step-done:
-    backgroundColor: "{colors.sheet-white}"
-    textColor: "{colors.ink}"
+  key-chip:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.primary}"
     rounded: "{rounded.sm}"
-  step-current:
-    backgroundColor: "{colors.sheet-white}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
+    height: "24px"
 ---
 
-# Design System: Web の面のデザインシステム(機体のマーキング)
+# Design System: Web の面のデザインシステム(Aero TUI)
+
+値の正本は `aero.tailwind.config.cjs`(Tailwind の設定)であり、本文書はその読み方をまとめたものである。上記の値は設定から主なものを抜粋した解説であり、相違がある場合は設定を正とする。実物は見本ページ `specimen.html` を参照のこと。
 
 ## Overview
 
-**Creative North Star: "The Walkaround"(出発前の機体点検)**
+**Creative North Star: 空の下の端末**
 
-飛ぶ前の機体を 1 周して、点検した場所に札を付けていく。この世界では、決めたことは消えずに札として残り、いまの 1 件だけが黄色の枠で囲まれ、残りは破線で一段下に退く。借りているのは、外板のステンシル文字の太さ・歩行ラインの黄色・検査札の形だけで、画面の構成と操作は標準のまま(世界は、書体の使い方・配色・密度・署名の動き 1 つを貸す)。
+淡い水色の空を背景とし、その上にすりガラスのカードを浮かべる。カードの内部は端末画面のように平坦で、1px の罫線で区切り、数字と状態を等幅フォントで表示する。やわらかな外側と整然とした内側の対比が、本デザインの特徴である。
 
-地は鋼色の灰色、面は白、文字は墨色。色の主役は安全黄の 1 色で、「いま」の印にしか使わない。状態の色(成功・誤り・注意)は、この世界とは別に、意味を変えずに保つ。暗の設定では、鋼色の暗い地に明るい鋼色の文字、黄色はそのまま。
-
-本人が避けたいと明示した見た目(2026-11-26): 事務的で味気ない / 面ごとに別物に見える / AI が作った感じ。
+見た目の世界は、この 1 つである。面ごとに変えてよいのは、構造(面の目的・利用場面・導線から決める)と、ガラスや端末風の表現の濃淡である。本人のみが操作する面は、そのまま使う。外部の人が読む面(ブログ、文書、紹介ページ)は、色・書体・カードに絞り、端末風の表現を薄くする。
 
 **Key Characteristics:**
-- 「いま」は黄色の枠、「済み」は札、「まだ」は破線(状態を形と色の両方で伝える)。
-- 数字・時刻・符号は等幅の読み出しで、桁が動かない。
-- 位置と大きさがぶれない: 同じ行の件は同じ高さ、選択肢は固定の格子。
-- 骨格(役割の名前・状態の色の意味・WCAG 2.2 AA)は共通で、面の個性は主色(accent の 4 つ)で出す。
+- 外側はガラス調カード(角丸 16px)、内側は平坦なペイン(角丸 8px、1px の罫線)。ガラス調要素は 1 画面につき 1〜2 枚にとどめる。
+- 数字・時刻・件数・状態表示は等幅とし、桁位置を固定する。状態表示は角括弧で表記する(`[OK]`・`[!!]`・`[NG]`・`[>>]`)。
+- キー案内は角括弧表記のラベル(`[a]`・`[j/k]`・`[Ctrl+Enter]`)、進捗状況はテキストによるインジケーター(`[###-----] 3/8`)とする。
+- ダークモードおよび印刷時はカードも平坦にする(透過・ぼかし・影を適用しない)。
 
 ## Colors
 
-鋼色の灰色と墨色が骨格で、安全黄だけが世界の色。
+色は、設定の語(`light-primary`・`dark-surface-container-low` など。Material 3 の役割の名前に明・暗の接頭辞を付けたもの)で指定する。16進の値を面に直接書かない。
 
 ### Primary
-- **Ink**(#1b1f23): 文字、主な操作の塗り(`--accent` の既定)、フォーカスの輪。暗では明るい鋼色(#e9ecee)に反転する。
 
-### Secondary
-- **Safety Yellow**(#f2c200): 「いまの件」「いまのステップ」の枠だけ(`--marker`)。明るい背景とのコントラストが 3:1 に届かないので、単独では使わず、必ず墨色(`--text`)の輪郭と対にし、その上に文字を載せない。
+空色の青(`primary`)。現在の件の枠、主操作、リンク、キーの札、選択行。
+
+### Secondary / Tertiary
+
+ミントの緑(`secondary`)と橙(`tertiary`)。装飾には使わず、状態の色としてのみ使う。
 
 ### Neutral
-- **Panel Grey**(#e9ecee): 画面の地(`--bg`)。暗では #1b1f23。
-- **Sheet White**(#ffffff): 面・札・選択肢の塗り(`--surface`)。暗では #252b31。
-- **Steel**(#5b6670): 弱い文字と境界(`--text-muted`・`--border`)。暗では #9aa4ad。
-- **Steel Light**(#c3c9ce): 区切りの細い線(`--border-subtle`)。暗では #3d464e。
 
-### Status(世界とは別。意味を変えない)
-- **Go Green**(#197a4b / 背景 #e6f5ec)、**Fault Red**(#ce0000 / #fdeeee)、**Caution Orange**(#ac3e00 / #ffeee2)。DADS の semantic の緑・赤・橙のまま。色だけに頼らず、文でも伝える。
+氷色の地(`background`・`surface-variant`)、白い面(`surface-container-lowest`)、墨の文字(`on-surface`)、薄い文字(`on-surface-variant`)、罫線(`outline-variant`・`outline`)。
+
+### Status(意味を変えない)
+
+緑(`secondary`)= 完了・成功、橙(`tertiary`)= 注意、赤(`error`)= エラー。色だけで伝えず、記号(`[OK]`・`[!!]`・`[NG]`)と文を添える。
 
 ### Named Rules
-**The One Marker Rule.** 黄色は「いま」の 1 か所にだけ現れる。装飾に使わない。
-**The Outline Pair Rule.** `--marker` を使う規則は、同じ規則の中で `--text` の輪郭を持つ(`web_components` が検査する)。
+
+- **主色で塗った面の上の文字は `on-primary`。** 固定の白を指定しない(暗い画面では、淡い主色の上の白が読めない)。
+- **薄い文字は `on-surface-variant` まで。** `outline` を文字の色にしない(小さい文字でコントラストが不足する)。
 
 ## Typography
 
-**Display / Body Font:** Noto Sans JP(Noto Sans CJK JP・Hiragino Sans・Yu Gothic・system-ui の順に降りる)。機体の書体だけを使い、第三者の配信元から読み込まない。
-**Readout Font:** Noto Sans Mono(ui-monospace・SFMono-Regular・Menlo に降りる)。
-
-**Character:** 本文は静かな標準の書体、短いラベルと符号は太く(800)間を空けて、ステンシル文字のように読ませる。数字だけが等幅で、桁がそろう。
+見出しは Space Grotesk、本文と題は Noto Sans JP、数字・ラベル・状態は IBM Plex Mono。サイトは自分のオリジンから配り、1 枚だけの HTML は、欧文の 2 種を CSS に埋め込んで、和文は端末の書体へ落とす(`aero/README.md`)。第三者の配信元からは読まない。
 
 ### Hierarchy
-- **Headline**(700、2rem、行高 1.4): 1 画面に 1 つの見出し。
-- **Title**(700、1.25rem、行高 1.4): 件の見出し・節の見出し。
-- **Body**(400、1rem、行高 1.7): 本文。1 行は和文で 40 字ほど(`--measure` 40em)。
-- **Label**(800、0.875rem、字間 0.08em): 件のラベル・KPI の名前などの短い文字。
-- **Readout**(600、等幅、`tabular-nums`): 数字・時刻・符号・選択肢の記号。
+
+display 40 / headline 28・22 / title 18・15 / body 15・14・12 / label 13・12・11 / mono 13・12(単位は px。設定の `fontSize`)。
 
 ### Named Rules
-**The Readout Only Rule.** 等幅の読み出しは、数字・時刻・符号にだけ使う。段落を等幅にしない。
+
+- **入力欄の文字は 16px 以上とする。** 小さいと、iOS が入力のたびに画面を拡大する。
+- **補足の文字を 12px 未満にしない。**
 
 ## Layout
 
-骨格は、固定の枠と固定の格子。1 件ずつ進む面は、画面の高さに収め、動くのは本文の領域だけ。選択肢は 3 列 x 2 行の同じ大きさ(狭い幅は縦に積む)で、位置が件ごとに変わらない。戻るは左端、次へは右端(狭い幅は縦に積み、次へが上)。全件のステップの列は、狭い幅で 6 列、広い幅で 11 列。余白は 4・8・12・16・24・32px の 6 段。本文幅は 40em。
+間隔は 4・8・12・16・24・32px(設定の `spacing`)とする。本文の 1 列は、閲覧画面で 40em 前後、操作画面で 56rem 前後とする。幅 390px で横スクロールを発生させない。
 
 ## Elevation & Depth
 
-ほぼ平らで、段は色と枠で示す。例外は「いまの件」だけで、黄色の枠のまま 4px 持ち上がり、墨色を 40% 混ぜた柔らかい影(`0 8px 12px -4px`)を落とす。ほかの面に影を使わない。
+奥行きは 2 段階のみとする。背景の上のガラス調カード(淡い影と上端の白い 1px のハイライト)と、その中のフラットなペインで構成する。ペインには影を付けない。カードの中にカードを入れない。
 
 ### Named Rules
-**The One Lifted Rule.** 持ち上がるのは「いまの件」だけ。
+
+- **ガラス調の表現は外側にのみ使う。** 内側の表・一覧・コードは、フラットなペインに配置する。
+- **画像が主役の画面ではガラス調の表現を使わない。** 画像の配色を損なうためである。
 
 ## Shapes
 
-角は小さく(2px・4px・6px)、ステンシルの札のように角ばらせる。済みの札は、左上の角だけ 6px で、穴(丸)が 1 つ空く。破線は「まだ」、実線は「済み」、太い黄色の枠は「いま」。
+角丸は、バッジが 4px、ペインとボタンが 8px、カードが 16px とする。角を完全に丸めたバッジ(`full`)は、状態を示す小さな表示にのみ使う。
 
 ## Components
 
+見本ページ `specimen.html` とその入力ファイル `specimen.input.css` が、組み合わせの見本を保持する。各画面では、必要な組み合わせを自身の CSS に命名して定義する(画面間で共有しない)。
+
 ### Buttons
-- **Shape:** 4px の角、高さ 44px 以上(押す領域)。
-- **Primary:** 墨色の塗り、白の文字、太字(800)、字間 0.08em。
-- **Secondary:** 白の塗り、墨色の文字と枠。
-- **Focus:** 3px の輪(墨色。暗では明るい鋼色)、2px 離す。
+
+等幅のラベル、8px の角丸、1px の罫、高さ 44px。主操作だけを主色で塗り、1 画面に 1 つにする。
 
 ### Choices
-- 白の塗り、2px の鋼色の枠、4px の角。選ぶと枠が墨色になり、内側にもう 2px の線が入る。既定の選択を置かない。
 
-### Steps(署名の部品)
-- **Done:** 白い札。左上に穴、番号の下に選んだ記号(墨色の四角に白の等幅)。消えずに残る。
-- **Current:** 黄色の太い枠(6px)+墨色の細い輪郭、白の塗り、4px 浮く。
-- **Pending:** 破線の枠、弱い文字。
-- **Due:** 橙の丸と「!」を右上に重ねる。色だけで伝えない。
+キーの札付きの行。選んだ行は主色で塗る。キーで選べるものは、同じ操作を押せる行としても置く。
 
 ### Status / Alerts / Empty / Table
-- 保存の表示は、成功を確かめてから「保存済み」。警告は、背景色+枠+文の 3 つで伝える。空の状態は、何がないかと次の一手を 1 つ書く。表は、狭い幅で 1 行 1 枚のカードに組み替わる。
+
+状態は等幅で項目の横に出す。知らせは罫の色と文で伝える。空の状態は破線の枠に、次に何をすればよいかを 1 文で書く。表はペインの中に置き、見出しの行を等幅のラベルにする。
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** 決めた件は札として残し、消さない。
-- **Do** 「いま」の印に黄色を使うときは、墨色の輪郭と対にする(`--marker` + `--text`)。
-- **Do** 数字・時刻・符号は等幅の読み出しにそろえる。
-- **Do** 同じ行の件は同じ高さに、選択肢は同じ大きさ・同じ位置にする。
+
+- 外側をやわらかく、内側をきっちり。
+- 数字と状態を、等幅でそろえる。
+- 暗い画面と印刷で、平坦にする。
 
 ### Don't:
-- **Don't** 黄色を装飾や大きな塗りに使わない(「工事中」の見た目に寄る)。
-- **Don't** 黄色の上に文字を載せない(明暗ともコントラストが足りない)。
-- **Don't** 状態の色(成功・誤り・注意)の意味を、この世界の色で変えない。
-- **Don't** 第三者の書体・スタイルを読み込まない。段落を等幅にしない。
-- **Don't** グラデーション・ガラス・生成りの地と飾り書体にしない(避けたい見た目)。
+
+- ガラスのカードを重ねない。画面を埋めない。
+- 状態の色(緑・橙・赤)を、飾りに使わない。
+- 第三者の配信元から、書体・スタイル・スクリプトを読み込まない。

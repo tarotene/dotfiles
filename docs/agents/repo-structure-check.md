@@ -149,46 +149,6 @@ typed な option にして、identity のファイル(`home/identities/**`)と h
 ADR-1677 の範囲外)。空のツリーを読んで通ってしまわないよう、`tests/tree.rs` が、裁定ページの `template.html`・`plan-view.css`・
 `model-equivalence` の `page.html` を読んでいることを確かめる。
 
-### デザイントークン(`web_variables::check_tree`、ADR-1685)
-
-正本 `config/web/variables.css` を読む。値は、16 進(`#rgb`・`#rrggbb`)・`var(--名前)`・`light-dark(明, 暗)` だけを解釈する。コメントは
-読まない(説明のコメントに、規則の綴りを書いてよい)。
-
-| 検査 | 内容 |
-|---|---|
-| 層 | 原色(`--ref-*`)は 16 進の値だけを持つ。役割・尺度の層が 16 進を直書きしたら失敗する(原色を `var()` で指す) |
-| 役割の集合 | `REQUIRED_ROLES` の 17 の役割(`--bg`・`--surface`・`--text`・`--text-muted`・`--border`・`--border-subtle`・`--accent`・`--on-accent`・`--accent-text`・`--focus`・`--marker`・`--ok`・`--ok-bg`・`--ng`・`--ng-bg`・`--warn`・`--warn-bg`)が、明暗の両方で色に解けること。欠けても、解けなくても(`oklch()` など)失敗する。読めない色を、通してしまわない |
-| コントラスト | `PAIRS` の 21 の組を、明暗の両方で WCAG 2.2 の式で計算する。文字は 4.5:1(本文・弱い文字・リンク・強調色の上の文字・成功/誤り/注意の文字)、図形は 3:1(境界・フォーカスの輪・強調色) |
-| 規則の形 | `color-scheme: light dark`、Artifact のホストの契約 `:root[data-theme="light"]`・`:root[data-theme="dark"]`、`prefers-reduced-motion` の規則が必要。`@media (prefers-color-scheme)` の規則(明暗の二重書き)は失敗する |
-
-例外はない。検査の範囲は正本 1 ファイルの値と形式であり、各画面が独自のテーマで上書きした値は対象外である(各画面を正本に従わせる段階で、同じ組を画面のテーマに適用する。未実装、意図あり)。各画面が持つ複写の検査は `.github/actions/design-pin` で行う(CI が `check.sh --selftest` を実行する)。
-空のツリーを読み込んで通過してしまわないよう、`tests/tree.rs` が、17 の役割(`REQUIRED_ROLES` のすべて)と尺度の主な名前の宣言が正本に存在することを確認する。
-
-### 共有の部品(`web_components::check_tree`、ADR-1687)
-
-`config/web/components.css` を正本 `config/web/variables.css` の宣言と照合して読み込む。コメントは無視する。
-
-| 検査 | 内容 |
-|---|---|
-| 色 | 宣言の値(最初の `:` より後)に、16 進の色(`#rgb`・`#rrggbb` など)の直書きがあれば失敗する。セレクタの `#add` のような id は、色と取り違えない |
-| 変数 | `var(--名前)` の名前が、正本に宣言されていなければ失敗する |
-| 必須の部品 | `.btn-main`・`.btn-sub`・`.btn-link`・`.actions`・`.choice`・`.status`・`.alert-ng`・`.empty`・`.skip-link`・`.table-cards`・`:focus-visible` のどれかが欠ければ失敗する |
-| 操作部の大きさ | `.btn` が `min-height: var(--target);` を先頭に持たなければ失敗する |
-| 置き方 | `.actions` が `flex-direction: row-reverse;` と `justify-content: space-between;`(主な操作を右端、副の操作を左端)を持たなければ失敗する |
-| 二重書き | `@media (prefers-color-scheme)` の規則があれば失敗する |
-
-例外はない。この検査が対象にするのは、部品の CSS 1 ファイルのみである。各画面が部品を使う HTML の検査は、`未実装(意図あり)` である。
-
-### 生成した値(`web_variables::check_tokens_json_tree`、ADR-1700)
-
-`variables.json` は CSS から生成した派生物。見本ページ `config/web/specimen.html` の検査(役割と部品の網羅)は、見本を Aero TUI の見本に作り替えたときに外した(見本の CSS は生成物であり、設定との一致は `Aero CSS` の検査で確かめる。`config/web/aero/README.md`)。
-
-| 検査 | 失敗する条件 |
-|---|---|
-| `variables.json` | 正本の CSS から生成した内容と違う(再生成: `cargo run -q -p repo-structure-check --example web_variables_json > config/web/variables.json`) |
-
-例外はない。見本は、面ごとのテーマの上書き(accent の 4 つ)を持たない。
-
 ### 振る舞いの共有部品(`web_behavior::check_tree`、ADR-1703 D2)
 
 `config/web/behavior.js`(共有の部品)と `config/web/specimen.js`(それを呼ぶ動く見本)を読む。コメントは読まず、文字列の中は読む。
@@ -328,8 +288,6 @@ ADR-1529 の置き場 4)。例外を解消すると鮮度の検査が失敗す�
 - crates/repo-structure-check/src/process_env.rs
 - crates/repo-structure-check/src/civil_time.rs
 - crates/repo-structure-check/src/deps.rs
-- crates/repo-structure-check/src/web_variables.rs
-- crates/repo-structure-check/src/web_components.rs
 - crates/repo-structure-check/src/web_selection.rs
 - crates/repo-structure-check/src/web_principles.rs
 - crates/repo-structure-check/src/web_structures.rs

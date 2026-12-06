@@ -3,7 +3,7 @@ description: >-
   各画面(Web のサイト・Artifact の雛形)が持つ、デザイン正本(config/web/)の複写の固定を検査する共通部品
   (ADR-1685。先行例は、裁定ページの保存先 Schema を commit で固定した URL と sha256 で固定する、個人の記録のリポジトリの型)。
 
-  各画面は、正本(variables.css など)を自分のリポジトリに複写し、複写の出所を `design-pin.toml` に書く。
+  各画面は、正本(aero.tailwind.config.cjs など)を自分のリポジトリに複写し、複写の出所を `design-pin.toml` に書く。
   この action は、その固定が嘘でないことを確かめる。複写が正本から勝手にずれる(手で直した、別の版を貼った)
   のを、CI が失敗させる。
 
@@ -13,9 +13,9 @@ description: >-
 
       [[file]]
       commit = "<40 桁の小文字 16 進>"
-      name   = "variables.css"
+      name   = "aero.tailwind.config.cjs"
       sha256 = "<64 桁の小文字 16 進>"
-      path   = "web/variables.css"
+      path   = "web/aero.tailwind.config.cjs"
 
   1 枚だけの HTML(Artifact の雛形)は、正本を別のファイルとして置けない。その複写は HTML の中の印を付けた区間に置き、
   `begin`・`end`(その語を含む行が、それぞれ 1 行だけ)で区間を指す。区間の内容の sha256 を、`sha256` と照合する。

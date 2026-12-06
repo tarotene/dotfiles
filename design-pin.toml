@@ -8,9 +8,9 @@
 # 振る舞いの共有部品(config/web/behavior.js。ADR-1703 D2)。ショートカットのキーが `keyguard` を使う。
 # JavaScript の区間は、<script> の中に `/* design-pin:begin behavior.js */` と `/* design-pin:end behavior.js */` の行で挟む。
 [[file]]
-commit = "6813096eae2a623860d58f4b29a5b889755a87d3"
+commit = "31cce20d8def234832d9806a2179501eafa5ed9d"
 name   = "behavior.js"
-sha256 = "08411865aa7af3c0e394399074f5fc2ba0bd1e8a7346e21303874ecd7b77239d"
+sha256 = "315dd54adaef60c21e5cc80580c9c64aae2fd010f3ee11a95f7868bce6e2bafa"
 path   = "config/agents/skills/inbox-adjudication/reference/verdict-page/template.html"
 begin  = "design-pin:begin behavior.js"
 end    = "design-pin:end behavior.js"

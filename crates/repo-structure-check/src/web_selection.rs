@@ -393,7 +393,7 @@ id = "buttons"
 title = "ボタン"
 way = "shared"
 use = "`.btn`"
-files = ["config/web/components.css"]
+files = ["config/web/specimen.input.css"]
 
 [[task]]
 id = "chart-lib"
@@ -438,7 +438,7 @@ reason = "no-surface"
 
     fn details(text: &str) -> String {
         check_selection(SELECTION_PATH, text, &ids(), &|p| {
-            p == "config/web/components.css"
+            p == "config/web/specimen.input.css"
         })
         .iter()
         .map(|v| v.detail.clone())
@@ -485,9 +485,10 @@ reason = "no-surface"
 
     #[test]
     fn a_shared_row_must_name_an_existing_file_under_config_web() {
-        let missing = details(&GOOD.replace("config/web/components.css", "config/web/gone.css"));
+        let missing =
+            details(&GOOD.replace("config/web/specimen.input.css", "config/web/gone.css"));
         assert!(missing.contains("が実在しない"), "{missing}");
-        let outside = details(&GOOD.replace("config/web/components.css", "docs/a.css"));
+        let outside = details(&GOOD.replace("config/web/specimen.input.css", "docs/a.css"));
         assert!(
             outside.contains("`config/web/` の下のファイルでない"),
             "{outside}"
@@ -555,7 +556,7 @@ reason = "no-surface"
         );
         let files = details(&GOOD.replace(
             "pin = \"9.8.3\"",
-            "pin = \"9.8.3\"\nfiles = [\"config/web/components.css\"]",
+            "pin = \"9.8.3\"\nfiles = [\"config/web/specimen.input.css\"]",
         ));
         assert!(
             files.contains("`files` は、`way = \"package\"` の行には書けない"),
@@ -622,7 +623,7 @@ reason = "no-surface"
     fn a_key_the_way_does_not_allow_is_reported() {
         let d = details(&GOOD.replace(
             "baseline = \"widely\"",
-            "baseline = \"widely\"\nfiles = [\"config/web/components.css\"]",
+            "baseline = \"widely\"\nfiles = [\"config/web/specimen.input.css\"]",
         ));
         assert!(
             d.contains("`files` は、`way = \"platform\"` の行には書けない"),

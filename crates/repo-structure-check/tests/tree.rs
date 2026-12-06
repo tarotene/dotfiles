@@ -13,11 +13,9 @@ use repo_structure_check::process_env::{self, HELPER_EXCEPTIONS, XDG_EXCEPTIONS}
 use repo_structure_check::side_symmetry;
 use repo_structure_check::web_assets;
 use repo_structure_check::web_behavior;
-use repo_structure_check::web_components;
 use repo_structure_check::web_principles;
 use repo_structure_check::web_selection;
 use repo_structure_check::web_structures;
-use repo_structure_check::web_variables;
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -261,56 +259,6 @@ fn the_web_assets_check_reads_what_it_is_about() {
     }
 }
 
-/// デザイントークンの正本は、役割の集合が閉じていて、明暗の両方でコントラストの基準を満たす(ADR-1685)。
-#[test]
-fn the_design_tokens_satisfy_the_contrast_and_shape_invariants() {
-    let violations = web_variables::check_tree(&repo_root()).expect("read the design tokens");
-    let report: Vec<String> = violations.iter().map(ToString::to_string).collect();
-    assert!(
-        violations.is_empty(),
-        "デザイントークンの正本が不変条件を満たさない:\n{}",
-        report.join("\n")
-    );
-}
-
-/// 正本を読めずに「違反なし」で通ってしまわないための番兵。役割と尺度の主な名前が、実際に読まれている。
-#[test]
-fn the_design_tokens_check_reads_what_it_is_about() {
-    let text = std::fs::read_to_string(repo_root().join(web_variables::VARIABLES_PATH))
-        .expect("read the design tokens");
-    for role in web_variables::REQUIRED_ROLES {
-        assert!(
-            text.contains(&format!("{role}:")),
-            "{role} の宣言が読まれていない"
-        );
-    }
-    for scale in ["--font-sans:", "--fs-body:", "--target:", "--dur:"] {
-        assert!(text.contains(scale), "{scale} が読まれていない");
-    }
-}
-
-/// 共有の部品は、正本の役割と尺度だけを参照し、操作部の大きさと置き方の裁定を守る(ADR-1687)。
-#[test]
-fn the_shared_components_use_only_the_design_variables() {
-    let violations = web_components::check_tree(&repo_root()).expect("read the components");
-    let report: Vec<String> = violations.iter().map(ToString::to_string).collect();
-    assert!(
-        violations.is_empty(),
-        "共有の部品が不変条件を満たさない:\n{}",
-        report.join("\n")
-    );
-}
-
-/// 部品を読めずに「違反なし」で通ってしまわないための番兵。
-#[test]
-fn the_components_check_reads_what_it_is_about() {
-    let css = std::fs::read_to_string(repo_root().join(web_components::COMPONENTS_PATH))
-        .expect("read the components");
-    for needle in [".btn-main", ".actions", "var(--target)", "var(--accent)"] {
-        assert!(css.contains(needle), "{needle} が読まれていない");
-    }
-}
-
 /// 振る舞いの共有部品とその見本のスクリプトは、外部の URL・style の注入・HTML の注入・モジュールの構文・失敗の握りつぶしを持たず、
 /// 4 つの関数を公開して呼ぶ(ADR-1703 D2)。
 #[test]
@@ -466,29 +414,6 @@ fn the_structures_check_reads_what_it_is_about() {
             f.text.contains("name=\"page-structure\""),
             "{known} が構造を宣言していない"
         );
-    }
-}
-
-/// 生成した `variables.json` は、正本の CSS から作った内容と一致する(手で書かない。ADR-1700)。
-#[test]
-fn the_generated_tokens_json_matches_the_css() {
-    let violations =
-        web_variables::check_tokens_json_tree(&repo_root()).expect("read the generated tokens");
-    let report: Vec<String> = violations.iter().map(ToString::to_string).collect();
-    assert!(
-        violations.is_empty(),
-        "variables.json が正本とずれている:\n{}",
-        report.join("\n")
-    );
-}
-
-/// `variables.json` を読めずに通ってしまわないための番兵。役割が、明暗の 16 進で実際に載っている。
-#[test]
-fn the_generated_tokens_json_carries_resolved_colors() {
-    let json = std::fs::read_to_string(repo_root().join(web_variables::VARIABLES_JSON_PATH))
-        .expect("read the generated tokens");
-    for needle in ["\"light\": \"#", "\"dark\": \"#", "\"name\": \"accent\""] {
-        assert!(json.contains(needle), "{needle} が読まれていない");
     }
 }
 
