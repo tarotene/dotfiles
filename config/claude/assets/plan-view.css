@@ -71,9 +71,9 @@
   @supports (color: color-mix(in lab, red, red)) {
     --ring: color-mix(in srgb, var(--accent) 18%, transparent);
   }
-  --font-sans: "Noto Sans JP";
-  --font-display: "Space Grotesk", "Noto Sans JP";
-  --font-mono: "IBM Plex Mono";
+  --font-sans: "Noto Sans JP", "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --font-display: "Space Grotesk", var(--font-sans);
+  --font-mono: "IBM Plex Mono", ui-monospace, "Noto Sans Mono CJK JP", monospace;
   --fs-small: 0.875rem;
   --fs-body: 1rem;
   --fs-h3: 1.25rem;

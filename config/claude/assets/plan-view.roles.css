@@ -30,9 +30,10 @@
   --glass-shadow: light-dark(0 12px 32px -16px rgb(0 51 84 / 0.28), 0 0 0 0 transparent);
   --ring: color-mix(in srgb, var(--accent) 18%, transparent);
 
-  --font-sans: theme(fontFamily.body);
-  --font-display: theme(fontFamily.headline), theme(fontFamily.body);
-  --font-mono: theme(fontFamily.mono);
+  /* theme() は、書体の並びの先頭の 1 つだけを返す。端末の書体と総称を、ここで後ろに並べる(先頭の書体が無い端末で、既定の明朝に落ちない)。 */
+  --font-sans: theme(fontFamily.body), "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --font-display: theme(fontFamily.headline), var(--font-sans);
+  --font-mono: theme(fontFamily.mono), ui-monospace, "Noto Sans Mono CJK JP", monospace;
 
   --fs-small: 0.875rem;
   --fs-body: 1rem;
