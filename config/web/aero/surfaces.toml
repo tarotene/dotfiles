@@ -37,3 +37,11 @@ id = "plan-view-mock"
 input = "config/claude/assets/plan-view-mock.input.css"
 output = "crates/plan-view/assets/mock.css"
 sources = ["config/claude/assets/plan-view.roles.css"]
+
+# 見た目の Before / After / Diff を並べるページ(visual_diff.py page)。画像が主役なので、地は平坦で、書体も埋め込まない。
+# visual_diff.py が、生成物を隣のファイルから読んで、ページの style 要素に入れる。
+[[surface]]
+id = "visual-diff-page"
+input = "config/agents/skills/pr-description/scripts/visual_diff.page.input.css"
+output = "config/agents/skills/pr-description/scripts/visual_diff.page.css"
+sources = []

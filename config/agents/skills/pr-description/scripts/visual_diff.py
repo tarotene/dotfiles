@@ -721,7 +721,7 @@ def triptych(b2, a2, mask):
     sheet = Image.new("RGB", (w * 3 + gap * 4, h + label_h + gap * 2), (238, 238, 238))
     font = ImageFont.load_default(size=18)
     draw = ImageDraw.Draw(sheet)
-    for i, (label, img) in enumerate((("Before", b2), ("After", a2), ("Diff", diff_img))):
+    for i, (label, img) in enumerate((("[BEFORE]", b2), ("[AFTER]", a2), ("[DIFF]", diff_img))):
         x = gap + i * (w + gap)
         draw.text((x, gap // 2), label, fill=(30, 30, 30), font=font)
         sheet.paste(img, (x, label_h + gap))
@@ -808,19 +808,13 @@ def summarize(report: dict) -> str:
 
 # ── 並べたページ ──────────────────────────────────────────────────────────────
 
-PAGE_CSS = """
-:root { color-scheme: light dark; --bg:#fbfbfa; --fg:#1b1d1f; --muted:#5b6066; --line:#d6d8da; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#16181a; --fg:#eceeef; --muted:#a3a8ad; --line:#3a3e42; } }
-:root[data-theme="dark"] { --bg:#16181a; --fg:#eceeef; --muted:#a3a8ad; --line:#3a3e42; color-scheme: dark; }
-:root[data-theme="light"] { color-scheme: light; }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.7 system-ui, "Noto Sans JP", sans-serif; }
-main { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
-h1 { font-size: 1.5rem; } h2 { font-size: 1.1rem; margin-top: 2.5rem; } .meta { color: var(--muted); font-size: .9rem; }
-.cell { border-top: 1px solid var(--line); padding-top: 1rem; margin-top: 1.5rem; }
-.cell img { max-width: 100%; height: auto; display: block; border: 1px solid var(--line); }
-table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); }
-"""
+# 並べたページの見た目(Aero TUI。画像が主役なので、地は平坦)。正本の Tailwind の設定から生成した CSS を、隣のファイルから読む
+# (入力は visual_diff.page.input.css。生成と一致の検査は config/web/aero/README.md)。
+# 生成物の先頭の注記(Tailwind の版と URL のコメント)は、ページには入れない: ページは、どこの URL も書かない
+# (第三者を読み込まないことを、文字の検査で確かめられる形に保つ)。注記は、リポジトリの生成物のファイルに残る。
+PAGE_CSS = re.sub(
+    r"\A/\*!.*?\*/\s*", "", Path(__file__).with_name("visual_diff.page.css").read_text(encoding="utf-8"), flags=re.S
+)
 
 
 def build_page(report: dict, title: str, urls: dict[str, str] | None = None, ref_note: str = "") -> str:

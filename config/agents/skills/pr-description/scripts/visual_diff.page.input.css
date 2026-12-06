@@ -1,0 +1,125 @@
+/* 見た目の Before / After / Diff を並べるページ(visual_diff.py page)の見た目。生成物は visual_diff.page.css
+   (nix/aero-css.nix。手順は config/web/aero/README.md)。visual_diff.py が、ページの style 要素に入れる。
+   画像が主役なので、地は平坦にして、ガラスを使わない(画像の色の邪魔をしない)。書体は埋め込まない(画像を並べるだけのページを、軽く保つ)。
+   値は、正本の Tailwind の設定から引く。明暗は OS の設定に従う。 */
+@import "tailwindcss/theme.css";
+@config "../../../../web/aero.tailwind.config.cjs";
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(theme(colors.light-background), theme(colors.dark-background));
+  --surface: light-dark(theme(colors.light-surface-container-lowest), theme(colors.dark-surface-container-low));
+  --fg: light-dark(theme(colors.light-on-surface), theme(colors.dark-on-surface));
+  --muted: light-dark(theme(colors.light-on-surface-variant), theme(colors.dark-on-surface-variant));
+  --line: light-dark(theme(colors.light-outline-variant), theme(colors.dark-outline-variant));
+  --primary: light-dark(theme(colors.light-primary), theme(colors.dark-primary));
+  /* theme() は、書体の並びの先頭の 1 つだけを返す。書体を埋め込まないページなので、端末の書体と総称を、ここで後ろに並べる。 */
+  --font-body: theme(fontFamily.body), "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  --font-head: theme(fontFamily.headline), var(--font-body);
+  --font-mono: theme(fontFamily.mono), ui-monospace, "Noto Sans Mono CJK JP", monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.6 var(--font-body);
+}
+
+main {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 4rem;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-head);
+  line-height: 1.3;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  margin-top: 2.5rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.125rem;
+}
+
+/* セルの名前(面--状態--明暗--幅)は、等幅で出す。 */
+h3,
+summary,
+td:first-child {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+h3::before {
+  content: "[CELL] ";
+  color: var(--primary);
+}
+
+.meta {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell {
+  margin-top: 1.5rem;
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: theme(borderRadius.DEFAULT);
+  background: var(--surface);
+}
+
+.cell h3 {
+  margin: 0;
+}
+
+figure {
+  margin: 0.75rem 0 0;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+}
+
+summary {
+  display: flex;
+  align-items: center;
+  min-height: 1.5rem;
+  cursor: pointer;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+th {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
