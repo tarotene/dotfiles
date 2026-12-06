@@ -1,0 +1,3 @@
+/* 和文は、端末にある書体を「Noto Sans JP」の名前で引く(ファイルは配らない)。上から、Noto Sans JP、Linux の Noto Sans CJK JP、Apple の Hiragino Sans、Windows の Yu Gothic。 */
+@font-face{font-family:"Noto Sans JP";font-style:normal;font-weight:100 499;src:local("Noto Sans JP"),local("NotoSansJP-Regular"),local("Noto Sans CJK JP"),local("Noto Sans CJK JP Regular"),local("NotoSansCJKjp-Regular"),local("Hiragino Sans W3"),local("HiraginoSans-W3"),local("Yu Gothic Medium"),local("Yu Gothic")}
+@font-face{font-family:"Noto Sans JP";font-style:normal;font-weight:500 900;src:local("Noto Sans JP Bold"),local("NotoSansJP-Bold"),local("Noto Sans CJK JP Bold"),local("NotoSansCJKjp-Bold"),local("Hiragino Sans W6"),local("HiraginoSans-W6"),local("Yu Gothic Bold")}

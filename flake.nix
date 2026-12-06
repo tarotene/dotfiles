@@ -619,6 +619,14 @@
           # closure に入らない。CI の `Nix flake check` が、CLI の定義か flake が変わった
           # PR と main への push で、名前を指して build する(.github/workflows/ci.yml)。
           obsidian-livesync-cli = pkgsFor.${system}.obsidian-livesync-cli;
+          # コミットした Aero TUI の CSS が、正本の Tailwind の設定から作り直したものと一致すること
+          # (nix/aero-css.nix)。CI の `Aero CSS` ジョブが、面・設定・flake が変わった PR と
+          # main への push で、名前を指して build する。
+          aero-css =
+            (import ./nix/aero-css.nix {
+              pkgs = pkgsFor.${system};
+              inherit lib;
+            }).check;
           # 握手の仕様のモデル検査(config/agents/calendar-handshake/spec)。Apalache のサーバーが
           # ポート 8822 を使うので、derivation ごとの sandbox に分けられる Linux だけで回す。
           calendar-handshake-spec = import ./home/tests/calendar-handshake-spec.nix {
@@ -683,6 +691,13 @@
       packages = forAllSystems (system: {
         herdr = pkgsFor.${system}.herdr;
         dotfiles-tools = pkgsFor.${system}.dotfiles-tools;
+        # Aero TUI の CSS の生成物(1 枚だけの HTML の面が埋め込む。nix/aero-css.nix)。
+        # 手元で生成し直すときに、名前で build する(config/web/aero/README.md)。
+        aero-css =
+          (import ./nix/aero-css.nix {
+            pkgs = pkgsFor.${system};
+            inherit lib;
+          }).generated;
       });
 
       # `nix develop`: the toolchain for crates/ (ADR-0024). ci.yml's rust
