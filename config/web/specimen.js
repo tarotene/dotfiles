@@ -24,6 +24,23 @@
     return ("0" + n).slice(-2);
   };
 
+  // 明暗: 既定は OS の設定(CSS が拾う)。切り替えたら、<html> の class に書き、その選択を保存して、次に開いたときも使う。
+  var root = document.documentElement;
+  var setTheme = function (theme) {
+    root.classList.toggle("dark", theme === "dark");
+    root.classList.toggle("light", theme === "light");
+  };
+  var savedTheme = window.localStorage.getItem("aero-theme");
+  if (savedTheme === "dark" || savedTheme === "light") {
+    setTheme(savedTheme);
+  }
+  byId("theme-toggle").addEventListener("click", function () {
+    var dark = root.classList.contains("dark") || (!root.classList.contains("light") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    var next = dark ? "light" : "dark";
+    setTheme(next);
+    window.localStorage.setItem("aero-theme", next);
+  });
+
   // 保存の表示
   var failNextSave = false;
   var save = b.saver(

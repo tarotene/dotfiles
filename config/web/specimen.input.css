@@ -1,0 +1,190 @@
+/* 見本ページ(specimen.html)の入力。生成物は specimen.css(nix/aero-css.nix。手順は aero/README.md)。
+   1 枚だけの HTML の面を作るときの見本を兼ねる: 先頭の 4 行を写し、@source をその面のマークアップに向ける。 */
+@import "tailwindcss" source(none);
+@import "./aero/fonts.css";
+@config "./aero.tailwind.config.cjs";
+@source "./specimen.html";
+
+/* 明暗: 既定は OS の設定(媒体の条件)。本人が切り替えたら、<html> の class(dark・light)が勝つ。
+   `dark:` の変種を、この 2 つの条件に付け替える(設定の `darkMode: 'class'` だけだと、OS の設定を拾うのにスクリプトが要る)。 */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not(.light), :root:not(.light) *) {
+      @slot;
+    }
+  }
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+}
+
+/* 面の中で繰り返す組み合わせは、その面の入力に名前を付けて置く(面をまたいで共有しない)。 */
+@layer components {
+  /* 外側のガラスのカード。暗い画面は平坦にする(ぼかしも影も持たない)。 */
+  .glass {
+    @apply rounded-lg border border-light-outline-variant bg-light-surface-container-lowest/85 backdrop-blur-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:backdrop-blur-none;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      0 12px 32px -16px rgb(0 51 84 / 0.28);
+  }
+  .glass {
+    @variant dark {
+      box-shadow: none;
+    }
+  }
+  /* 上端に固定する、ガラスの帯。 */
+  .glass-bar {
+    @apply border-b border-light-outline-variant bg-light-surface-container-lowest/80 backdrop-blur-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:backdrop-blur-none;
+  }
+  /* 内側の端末風のペイン。 */
+  .pane {
+    @apply rounded border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container-low;
+  }
+  /* キー案内の札と、キー案内の行。 */
+  .key {
+    @apply inline-flex min-h-6 min-w-6 items-center justify-center rounded-sm border border-light-outline px-gutter-xs font-mono text-mono-md text-light-primary dark:border-dark-outline dark:text-dark-primary;
+  }
+  .keys {
+    @apply flex flex-wrap gap-x-gutter-md gap-y-gutter-xs font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant;
+  }
+  .keys kbd {
+    @apply font-mono text-light-primary dark:text-dark-primary;
+  }
+  .keys kbd::before {
+    content: "[";
+  }
+  .keys kbd::after {
+    content: "]";
+  }
+  /* 選択肢の行。押す領域は 44px。選んだ行は、主色で塗る。 */
+  .choice-row {
+    @apply grid min-h-11 w-full cursor-pointer items-center gap-gutter-md px-gutter-md py-gutter-sm text-left text-body-md;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .choice-row[aria-pressed="true"] {
+    @apply bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary;
+  }
+  .choice-row[aria-pressed="true"] .key {
+    @apply border-light-on-primary text-light-on-primary dark:border-dark-on-primary dark:text-dark-on-primary;
+  }
+
+  .btn {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded border border-light-outline bg-light-surface-container-lowest px-gutter-lg font-mono text-label-lg text-light-primary dark:border-dark-outline dark:bg-dark-surface-container-low dark:text-dark-primary;
+  }
+  .btn:disabled {
+    @apply cursor-not-allowed text-light-on-surface-variant dark:text-dark-on-surface-variant;
+  }
+  .btn-main {
+    @apply border-light-primary bg-light-primary text-light-on-primary dark:border-dark-primary dark:bg-dark-primary dark:text-dark-on-primary;
+  }
+  .btn-link {
+    @apply min-h-6 cursor-pointer px-gutter-xs font-mono text-mono-md text-light-primary underline dark:text-dark-primary;
+  }
+  .navlink {
+    @apply inline-flex min-h-6 min-w-6 items-center justify-center px-gutter-xs text-light-primary underline dark:text-dark-primary;
+  }
+
+  /* タブ。選んだタブは、主色の下罫。 */
+  .tabs {
+    @apply flex flex-wrap gap-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant;
+  }
+  .tab {
+    @apply min-h-11 cursor-pointer border-b-2 border-transparent px-gutter-md font-mono text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant;
+  }
+  .tab[aria-selected="true"] {
+    @apply border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary;
+  }
+  .cell {
+    @apply px-gutter-md py-gutter-sm;
+  }
+
+  /* 状態の表示。色だけに頼らず、文でも伝える。 */
+  .status {
+    @apply font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant;
+  }
+  .status[data-state="saved"] {
+    @apply text-light-secondary dark:text-dark-secondary;
+  }
+  .status[data-state="failed"],
+  .status[data-state="unavailable"] {
+    @apply font-medium text-light-tertiary dark:text-dark-tertiary;
+  }
+  .alert {
+    @apply rounded border border-light-outline px-gutter-lg py-gutter-md text-body-md dark:border-dark-outline;
+  }
+  .alert-ok {
+    @apply border-light-secondary text-light-secondary dark:border-dark-secondary dark:text-dark-secondary;
+  }
+  .alert-warn {
+    @apply border-light-tertiary text-light-tertiary dark:border-dark-tertiary dark:text-dark-tertiary;
+  }
+  .alert-ng {
+    @apply border-light-error bg-light-error-container text-light-on-error-container dark:border-dark-error dark:bg-dark-error-container dark:text-dark-on-error-container;
+  }
+  .empty {
+    @apply rounded border border-dashed border-light-outline-variant p-gutter-xl text-center text-body-md text-light-on-surface-variant dark:border-dark-outline-variant dark:text-dark-on-surface-variant;
+  }
+
+  /* 見本のページだけの部品。 */
+  .section-title {
+    @apply flex items-baseline gap-gutter-md border-b border-light-outline-variant pb-gutter-xs font-headline text-headline-md dark:border-dark-outline-variant;
+  }
+  .section-no {
+    @apply font-mono text-mono-md text-light-primary dark:text-dark-primary;
+  }
+  .note {
+    @apply text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant;
+  }
+  .mono {
+    @apply font-mono text-mono-sm;
+  }
+  .swatch {
+    @apply flex min-w-0 items-center gap-gutter-sm;
+    overflow-wrap: anywhere;
+  }
+  .chip {
+    @apply h-8 w-8 flex-none rounded border border-light-outline dark:border-dark-outline;
+  }
+  .corner {
+    @apply block h-12 w-12 border border-light-outline bg-light-surface-container dark:border-dark-outline dark:bg-dark-surface-container;
+  }
+  .bar {
+    @apply block h-3 flex-none bg-light-primary dark:bg-dark-primary;
+  }
+  .demo {
+    @apply flex flex-col gap-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-low;
+  }
+  .demo-title {
+    @apply text-body-md font-medium;
+  }
+  /* スキップリンク。ふだんは画面の外にあり、フォーカスすると現れる。 */
+  .skip-link {
+    @apply absolute left-gutter-sm z-20 rounded border border-light-primary bg-light-surface-container-lowest px-gutter-lg py-gutter-sm text-light-primary dark:border-dark-primary dark:bg-dark-surface-container-low dark:text-dark-primary;
+    top: -4rem;
+  }
+  .skip-link:focus {
+    top: 0.5rem;
+  }
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid theme(colors.light-primary);
+    outline-offset: 2px;
+  }
+  :focus-visible {
+    @variant dark {
+      outline-color: theme(colors.dark-primary);
+    }
+  }
+}
+
+/* 印刷は平坦にする。 */
+@media print {
+  .glass,
+  .glass-bar {
+    @apply bg-white backdrop-blur-none;
+    position: static;
+    box-shadow: none;
+  }
+}
