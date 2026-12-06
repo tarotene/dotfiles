@@ -11,7 +11,7 @@
 //! 読み取りは `agent_session::outline`(gate とは別の、寛容な読み)。
 //!
 //! 出力は、Markdown の中に差し込む raw HTML。**HTML のブロックの中に空行を入れない**(空行で、
-//! commonmark の HTML ブロックが終わり、続きが Markdown として読まれる)。例外は `<aside class="judge-turn">`
+//! commonmark の HTML ブロックが終わり、続きが Markdown として読まれる)。例外は `<aside class="pv-turn">`
 //! で、中身を Markdown として描かせるために、わざと空行で挟む(項目に `code` やリンクがあるため)。
 //! 生成する HTML に `h1`〜`h6` は使わない(ページ内の JS が、本文の `h2` と原文の `## ` を数で突き合わせるため)。
 
@@ -55,8 +55,7 @@ fn grid(
     stages: &[Stage],
     turn: &[String],
 ) -> String {
-    let mut s =
-        String::from("<section class=\"judge-summary\" aria-label=\"プランの要約\">\n<dl>\n");
+    let mut s = String::from("<section class=\"pv-summary\" aria-label=\"プランの要約\">\n<dl>\n");
     if !stages.is_empty() {
         s.push_str(&dt_dd("段", &format!("{} 段", stages.len())));
     }
@@ -109,14 +108,14 @@ fn grid(
 
 /// 本人の番。中身は Markdown として描かせる(空行で挟む)。
 ///
-/// 項目がないとき(「なし」と書く枠)は、class `judge-turn-empty` を足す。画面では、節がないことを言う枠として残すが、
+/// 項目がないとき(「なし」と書く枠)は、class `pv-turn-empty` を足す。画面では、節がないことを言う枠として残すが、
 /// 紙では、要約の枠の「本人の番: なし」が同じことを言うので、CSS が刷らない(2026-12-02、実 Chrome の PDF で、
 /// 太い枠が 1 ページ目に刷られるのを確認した)。
 fn turn_block(turn: &[String]) -> String {
     let class = if turn.is_empty() {
-        "judge-turn judge-turn-empty"
+        "pv-turn pv-turn-empty"
     } else {
-        "judge-turn"
+        "pv-turn"
     };
     let mut s = format!("<aside class=\"{class}\" aria-label=\"本人の番\">\n\n**本人の番**\n\n");
     if turn.is_empty() {
@@ -186,29 +185,29 @@ fn matrix(reqs: &[Requirement], stages: &[Stage]) -> Option<String> {
 }
 
 fn card(d: &Decision) -> String {
-    let mut s = String::from("<article class=\"judge-card\">\n<header>");
+    let mut s = String::from("<article class=\"pv-card\">\n<header>");
     s.push_str(&format!(
-        "<span class=\"judge-card-id\">{}</span>",
+        "<span class=\"pv-card-id\">{}</span>",
         html_escape(&d.id)
     ));
     if let Some(axis) = d.field("軸") {
         let a = head_of(axis);
         if !a.is_empty() {
             s.push_str(&format!(
-                "<span class=\"judge-badge\">軸: {}</span>",
+                "<span class=\"pv-badge\">軸: {}</span>",
                 html_escape(&plain(a, 12))
             ));
         }
     }
     if let Some(irr) = d.field("戻せない") {
         s.push_str(&format!(
-            "<span class=\"judge-badge judge-badge-warn\">戻せない: {}</span>",
+            "<span class=\"pv-badge pv-badge-warn\">戻せない: {}</span>",
             html_escape(&plain(head_of(irr), 12))
         ));
     }
     s.push_str("</header>\n");
     s.push_str(&format!(
-        "<p class=\"judge-card-summary\">{}</p>\n",
+        "<p class=\"pv-card-summary\">{}</p>\n",
         html_escape(&plain(&d.summary, CARD_SUMMARY_CHARS))
     ));
     let (honmei, taikoba) = (d.field("本命"), d.field("対抗馬"));
@@ -259,7 +258,7 @@ pub fn review_panel() -> String {
 /// 設計判断のカードの一覧。開いた状態の `<details>`(高いので、閉じられるようにする)。
 fn cards(decs: &[Decision]) -> String {
     let mut s = format!(
-        "<details class=\"plan-decisions\" open>\n<summary>設計判断の一覧({} 件。全文は「先行例との対比」の節)</summary>\n<div class=\"judge-cards\">\n",
+        "<details class=\"plan-decisions\" open>\n<summary>設計判断の一覧({} 件。全文は「先行例との対比」の節)</summary>\n<div class=\"pv-cards\">\n",
         decs.len()
     );
     for d in decs {
@@ -308,7 +307,7 @@ fn sample_review_fieldset(s: &Sample) -> String {
 fn sample_card(s: &Sample) -> String {
     let id = html_escape(&s.id);
     let mut c = format!(
-        "<article class=\"judge-card plan-sample\" data-sample=\"{id}\">\n<header><span class=\"judge-card-id\">{id}</span></header>\n<p class=\"judge-card-summary\">{}</p>\n",
+        "<article class=\"pv-card plan-sample\" data-sample=\"{id}\">\n<header><span class=\"pv-card-id\">{id}</span></header>\n<p class=\"pv-card-summary\">{}</p>\n",
         html_escape(&plain(&s.title, CARD_SUMMARY_CHARS))
     );
     // 候補の名前は、下の「採用する候補」のラジオが持つ(ここに並べると、同じ文が 2 度出る)。
@@ -323,7 +322,7 @@ fn sample_card(s: &Sample) -> String {
 /// 見本のカードの一覧。設計判断のカードと同じ型の、開いた状態の `<details>`。
 fn sample_cards(samples: &[Sample]) -> String {
     let mut s = format!(
-        "<details class=\"plan-samples\" open>\n<summary>見本の一覧({} 件。見本は本文の「見本」の節)</summary>\n<div class=\"judge-cards\">\n",
+        "<details class=\"plan-samples\" open>\n<summary>見本の一覧({} 件。見本は本文の「見本」の節)</summary>\n<div class=\"pv-cards\">\n",
         samples.len()
     );
     for sample in samples {
@@ -398,7 +397,7 @@ mod tests {
     #[test]
     fn turn_is_markdown_and_empty_is_said() {
         let b = summary_blocks(PLAN).unwrap();
-        assert!(b.contains("<aside class=\"judge-turn\" aria-label=\"本人の番\">\n\n**本人の番**\n\n- 1 回抜ける `claude`\n\n</aside>"), "{b}");
+        assert!(b.contains("<aside class=\"pv-turn\" aria-label=\"本人の番\">\n\n**本人の番**\n\n- 1 回抜ける `claude`\n\n</aside>"), "{b}");
         let none = summary_blocks("# t\n\n## 要求インベントリ\n\n- R1: x — 段1\n").unwrap();
         assert!(
             none.contains("なし(`## 本人の番` の節がありません)"),
@@ -406,10 +405,10 @@ mod tests {
         );
         // 空の枠にだけ、紙で隠す印が付く。項目のある枠には付かない(紙に刷る)。
         assert!(
-            none.contains("<aside class=\"judge-turn judge-turn-empty\" aria-label=\"本人の番\">"),
+            none.contains("<aside class=\"pv-turn pv-turn-empty\" aria-label=\"本人の番\">"),
             "{none}"
         );
-        assert!(!b.contains("judge-turn-empty"), "{b}");
+        assert!(!b.contains("pv-turn-empty"), "{b}");
         assert!(none.contains("<dt>本人の番</dt><dd>なし</dd>"), "{none}");
     }
 
@@ -442,16 +441,16 @@ mod tests {
     #[test]
     fn cards_show_axis_pair_and_irreversible() {
         let b = summary_blocks(PLAN).unwrap();
-        assert!(b.contains("<span class=\"judge-card-id\">D1</span><span class=\"judge-badge\">軸: 表現不可能</span></header>"), "{b}");
+        assert!(b.contains("<span class=\"pv-card-id\">D1</span><span class=\"pv-badge\">軸: 表現不可能</span></header>"), "{b}");
         assert!(b.contains("<dl class=\"plan-card-vs\">\n<div><dt>本命</dt><dd>なし — 延長</dd></div>\n<div><dt>対抗馬</dt><dd>Lua フィルタ</dd></div>\n</dl>"), "{b}");
         assert!(b.contains("先行例あり(差分: 一致)"), "{b}");
         assert!(
-            b.contains("<span class=\"judge-badge judge-badge-warn\">戻せない: 人手</span>"),
+            b.contains("<span class=\"pv-badge pv-badge-warn\">戻せない: 人手</span>"),
             "{b}"
         );
         assert!(b.contains("先行例なし</p>"), "{b}");
         // 本命・対抗馬のないカードに、空の対を出さない。
-        let d2 = &b[b.find("<span class=\"judge-card-id\">D2</span>").unwrap()..];
+        let d2 = &b[b.find("<span class=\"pv-card-id\">D2</span>").unwrap()..];
         assert!(!d2.contains("plan-card-vs"), "{d2}");
     }
 

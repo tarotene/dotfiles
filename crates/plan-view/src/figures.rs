@@ -5,7 +5,7 @@
 //!    SVG を文書として直接開かないのと同じ理由)。元の d2 のソースは、画像の下の `<details>` に残す(図の代替の文字)。
 //! 2. `![alt](パス)` の、ローカルのファイル → `data:` の URI にして埋め込む。**許した場所の下の実ファイルだけ**
 //!    (プランのあるディレクトリ・cwd・`/tmp/claude-<uid>`)。拡張子は画像だけ、5MB まで。
-//! 3. ```` ```html mock ```` のフェンス → `sandbox` つきの `iframe`(スクリプトなし・外への通信なし)に、共通基準の CSS を
+//! 3. ```` ```html mock ```` のフェンス → `sandbox` つきの `iframe`(スクリプトなし・外への通信なし)に、モックの CSS を
 //!    当てて描く。**`html` だけのフェンスは、コードのまま**(HTML の断片をコードとして見せるプランを、勝手に描かない)。
 //!
 //! 置き換えは、Markdown の中の raw HTML で行う。**HTML のブロックの中に空行を入れない**(`summary.rs` と同じ規則。
@@ -32,7 +32,7 @@ pub struct Env {
     pub roots: Vec<PathBuf>,
     /// 図を描く時間を使い切る時刻。
     pub deadline: Instant,
-    /// モックに当てる共通基準の CSS(原色・役割・部品)。
+    /// モックに当てる CSS(plan-view と同じ色・ボタン・状態の表示)。
     pub mock_css: String,
 }
 
@@ -302,7 +302,7 @@ pub fn stage_chain_block(stages: &[Stage], env: &Env) -> Option<String> {
 
 /// モックの `iframe`。スクリプトなし(`sandbox`)・外への通信なし(CSP)。
 ///
-/// `plain` でなければ、共通基準の CSS を当てる(画面のモック)。`plain`(```` ```html mock plain ````)は、当てない。
+/// `plain` でなければ、モックの CSS を当てる(画面のモック)。`plain`(```` ```html mock plain ````)は、当てない。
 /// 印刷物・資料・端末の表示のような、画面でない見た目に、`.btn` などの既定が混ざらないようにする。
 fn mock_html(source: &str, env: &Env, plain: bool) -> String {
     let css = if plain { "" } else { env.mock_css.as_str() };
@@ -431,7 +431,7 @@ fn rewrite_images(line: &str, env: &Env) -> String {
 enum Kind {
     D2,
     Mock,
-    /// ```` ```html mock plain ````。共通基準の CSS を当てないモック。
+    /// ```` ```html mock plain ````。モックの CSS を当てないモック。
     MockPlain,
     Other,
 }
@@ -687,7 +687,7 @@ mod tests {
             out.contains("<iframe sandbox title=\"画面のモック\" srcdoc=\""),
             "{out}"
         );
-        // 外への通信を止める CSP と、共通基準の CSS(ここでは、偽の CSS)が入る。
+        // 外への通信を止める CSP と、モックの CSS(ここでは、偽の CSS)が入る。
         assert!(out.contains("default-src 'none'"), "{out}");
         assert!(out.contains("body{margin:0}"), "{out}");
         // 属性の中の `<`・`"`・改行は、逃がす(生の `<script>` が、ページの HTML に出ない)。
@@ -711,10 +711,10 @@ mod tests {
             "{out}"
         );
         assert!(out.contains("plan-mock-plain"), "{out}");
-        // 共通基準の CSS(ここでは、偽の CSS)は入らず、外への通信を止める CSP は同じ。
+        // モックの CSS(ここでは、偽の CSS)は入らず、外への通信を止める CSP は同じ。
         assert!(!out.contains("body{margin:0}"), "{out}");
         assert!(out.contains("default-src 'none'"), "{out}");
-        // `plain` のない mock は、これまでどおり共通基準の CSS が入る。3 つ目の語が別なら、画面のモック。
+        // `plain` のない mock は、これまでどおりモックの CSS が入る。3 つ目の語が別なら、画面のモック。
         let screen = transform("```html mock\n<p>x</p>\n```\n", &e);
         assert!(screen.contains("body{margin:0}"), "{screen}");
         assert!(!screen.contains("plan-mock-plain"), "{screen}");

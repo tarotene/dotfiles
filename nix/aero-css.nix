@@ -72,7 +72,10 @@ let
 
         ${lib.concatMapStrings (s: ''
           mkdir -p "$out/$(dirname ${lib.escapeShellArg s.output})"
-          tailwindcss --input ${lib.escapeShellArg s.input} --output "$out/"${lib.escapeShellArg s.output} --minify
+          tailwindcss --input ${lib.escapeShellArg s.input} --output "$out/"${lib.escapeShellArg s.output} ${
+            # 既定は、詰めて出す。`minify = false` の面は、規則を 1 行ずつ出す(テストが CSS を文字で読む面)。
+            lib.optionalString (s.minify or true) "--minify"
+          }
         '') surfaces}
       '';
 

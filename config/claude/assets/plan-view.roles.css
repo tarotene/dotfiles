@@ -1,0 +1,156 @@
+/* plan-view の色・書体・寸法(Aero TUI)。plan-view.input.css と plan-view-mock.input.css が読む。
+ *
+ * 色は、正本の Tailwind の設定(config/web/aero.tailwind.config.cjs)から theme() で引き、この面の中だけの名前に写す。
+ * 16 進の値は書かない。明暗は OS の設定に従う(light-dark())。印刷は、明に固定する(下の @media print)。
+ * 切り替えの UI は持たない: コードのハイライト色(skylighting)が、媒体の条件でしか切り替えられないため。 */
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(theme(colors.light-background), theme(colors.dark-background));
+  --bg-2: light-dark(theme(colors.light-surface-variant), theme(colors.dark-surface));
+  --surface: light-dark(theme(colors.light-surface-container-lowest), theme(colors.dark-surface-container-low));
+  --surface-2: light-dark(theme(colors.light-surface-container-low), theme(colors.dark-surface-container));
+  --text: light-dark(theme(colors.light-on-surface), theme(colors.dark-on-surface));
+  --text-muted: light-dark(theme(colors.light-on-surface-variant), theme(colors.dark-on-surface-variant));
+  --border: light-dark(theme(colors.light-outline), theme(colors.dark-outline));
+  --border-subtle: light-dark(theme(colors.light-outline-variant), theme(colors.dark-outline-variant));
+  --accent: light-dark(theme(colors.light-primary), theme(colors.dark-primary));
+  --on-accent: light-dark(theme(colors.light-on-primary), theme(colors.dark-on-primary));
+  --accent-text: var(--accent);
+  --focus: var(--accent);
+  --ok: light-dark(theme(colors.light-secondary), theme(colors.dark-secondary));
+  --ng: light-dark(theme(colors.light-error), theme(colors.dark-error));
+  --warn: light-dark(theme(colors.light-tertiary), theme(colors.dark-tertiary));
+  /* 状態の地。文字の色(--text)が読める薄さに、面の色と混ぜる。 */
+  --ok-bg: color-mix(in srgb, var(--ok) 14%, var(--surface));
+  --ng-bg: color-mix(in srgb, var(--ng) 14%, var(--surface));
+  --warn-bg: color-mix(in srgb, var(--warn) 14%, var(--surface));
+  /* ガラスのカード。暗い画面は平坦にする(透かしも、ぼかしも、影も持たない)。 */
+  --glass: light-dark(color-mix(in srgb, theme(colors.light-surface-container-lowest) 85%, transparent), theme(colors.dark-surface-container-low));
+  --glass-shadow: light-dark(0 12px 32px -16px rgb(0 51 84 / 0.28), 0 0 0 0 transparent);
+  --ring: color-mix(in srgb, var(--accent) 18%, transparent);
+
+  --font-sans: theme(fontFamily.body);
+  --font-display: theme(fontFamily.headline), theme(fontFamily.body);
+  --font-mono: theme(fontFamily.mono);
+
+  --fs-small: 0.875rem;
+  --fs-body: 1rem;
+  --fs-h3: 1.25rem;
+  --fs-h2: 1.5rem;
+  --fs-h1: 2rem;
+  --lh-body: 1.7;
+  --lh-tight: 1.4;
+  /* 段落の幅(和文で約 40 字)。表とコードは、本文の幅(--pv-measure)まで使う。 */
+  --measure: 40em;
+  --pv-measure: 52rem;
+  --fw-strong: 600;
+  --fw-label: 500;
+  --ls-label: 0.02em;
+
+  --radius-s: theme(borderRadius.sm);
+  --radius-m: theme(borderRadius.DEFAULT);
+  --radius-l: theme(borderRadius.lg);
+  --frame: 0.1875rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  --target-min: 1.5rem;
+  --target: 2.75rem;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ボタン。等幅のラベル、8px の角丸、1px の罫。主操作だけを塗る。 */
+.btn {
+  min-height: var(--target);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--accent-text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-label);
+  cursor: pointer;
+}
+
+.btn-main {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.btn-link {
+  min-height: var(--target);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.status {
+  display: inline-block;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.status[data-state="saved"] {
+  color: var(--ok);
+}
+
+.status[data-state="failed"] {
+  color: var(--ng);
+}
+
+.alert {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+}
+
+.alert-ok {
+  border-color: var(--ok);
+  background: var(--ok-bg);
+}
+
+.alert-ng {
+  border-color: var(--ng);
+  background: var(--ng-bg);
+}
+
+.alert-warn {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}

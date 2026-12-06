@@ -332,10 +332,9 @@
               || (builtins.match ".*/config/agents/calendar-handshake/vocabulary\\.json" path != null)
               # pkexec-guard のテストが include_str! で読む、全文を出す polkit action の正本(docs/agents/pkexec-guard.md)。
               || (builtins.match ".*/config/polkit/agent-root\\.policy" path != null)
-              # plan-view が include_str! で読む、共通基準の原色・役割・部品・振る舞いの正本と、ページ内の JS(docs/agents/plan-view.md)。
-              || (builtins.match ".*/config/web/(variables|components|judgment)\\.css" path != null)
+              # plan-view が include_str! で読む、共通基準の振る舞いの正本と、ページ内の JS・画面のモックの CSS(docs/agents/plan-view.md)。
               || (builtins.match ".*/config/web/behavior\\.js" path != null)
-              || (builtins.match ".*/crates/plan-view/assets/plan-view\\.js" path != null);
+              || (builtins.match ".*/crates/plan-view/assets/(plan-view\\.js|mock\\.css)" path != null);
             name = "source";
           };
           commonArgs = {

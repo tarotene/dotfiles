@@ -285,7 +285,7 @@
     var list = panel.querySelector(".plan-notes");
     var overall = panel.querySelector(".plan-review-overall-text");
     var preview = panel.querySelector(".plan-review-preview");
-    var noteBtn = document.querySelector('.judge-tools [data-act="note"]');
+    var noteBtn = document.querySelector('.pv-tools [data-act="note"]');
     var panelNotify = notifier(panel.querySelector(".status"));
     var key = "plan-view-review:" + window.location.pathname;
     var lastSel = "";
@@ -423,7 +423,7 @@
       if (!text) return;
       var n = sel.anchorNode;
       var el = n && (n.nodeType === 1 ? n : n.parentElement);
-      if (el && el.closest && el.closest(".plan-review, .judge-tools, .judge-toc, .plan-card-review, .plan-sample-review")) return;
+      if (el && el.closest && el.closest(".plan-review, .pv-tools, .pv-toc, .plan-card-review, .plan-sample-review")) return;
       lastSel = text;
       if (noteBtn) noteBtn.disabled = false;
     });
@@ -512,12 +512,12 @@
    * 決定は `/decide` に送る。待受けは、決定を hook に渡し、hook が Claude Code に返す。端末で先に決めると、状態が `terminal` になる。
    */
   function addApproval(review) {
-    var box = document.querySelector(".judge-decision");
+    var box = document.querySelector(".pv-decision");
     if (!box || window.location.protocol !== "http:") return;
     var base = window.location.pathname.replace(/[^/]*$/, "");
-    var stateEl = box.querySelector(".judge-decision-state");
-    var samplesNote = box.querySelector(".judge-decision-samples");
-    var actions = box.querySelector(".judge-actions");
+    var stateEl = box.querySelector(".pv-decision-state");
+    var samplesNote = box.querySelector(".pv-decision-samples");
+    var actions = box.querySelector(".pv-actions");
     var approve = box.querySelector('[data-act="approve"]');
     var reject = box.querySelector('[data-act="reject"]');
     var failures = 0;
@@ -563,7 +563,7 @@
       approve.disabled = !on;
       reject.disabled = !on;
       // 画面の下の帯が、本文の末尾に重ならないよう、余白を足す(CSS が、この属性を見る)。
-      document.documentElement.setAttribute("data-judge-actions", on ? "on" : "off");
+      document.documentElement.setAttribute("data-pv-actions", on ? "on" : "off");
     }
     function pollSoon() {
       if (timer) clearTimeout(timer);
@@ -718,9 +718,9 @@
    */
   function addToc(heads) {
     if (heads.length < 3) return;
-    var nav = make("nav", "judge-toc");
+    var nav = make("nav", "pv-toc");
     nav.setAttribute("aria-label", "目次");
-    nav.appendChild(make("p", "judge-block-title", "目次"));
+    nav.appendChild(make("p", "pv-block-title", "目次"));
     var ol = make("ol");
     var links = {};
     heads.forEach(function (h) {
@@ -807,7 +807,7 @@
       heads.forEach(function (h) {
         var t = normTitle(h.textContent);
         var kind = m.added.indexOf(t) >= 0 ? "追加" : m.changed.indexOf(t) >= 0 ? "変更" : null;
-        if (kind) h.appendChild(make("span", "judge-badge plan-changed", kind + "(v" + from + " から)"));
+        if (kind) h.appendChild(make("span", "pv-badge plan-changed", kind + "(v" + from + " から)"));
       });
     }
     sel.addEventListener("change", apply);
@@ -873,7 +873,7 @@
   }
 
   ready(function () {
-    var tools = document.querySelector(".judge-tools");
+    var tools = document.querySelector(".pv-tools");
     var notify = notifier(tools ? tools.querySelector(".status") : null);
     var src = planSource();
 

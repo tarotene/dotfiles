@@ -179,21 +179,6 @@ ADR-1677 の範囲外)。空のツリーを読んで通ってしまわないよ�
 
 例外はない。この検査が対象にするのは、部品の CSS 1 ファイルのみである。各画面が部品を使う HTML の検査は、`未実装(意図あり)` である。
 
-### 判断を受ける面の共有部品(`web_judgment::check_tree`、ADR「判断を受ける面の共有部品」)
-
-`config/web/judgment.css`(紙の枠・操作の行・決定の状態・固定の帯・カード・目次・見出し・印刷の土台。`plan-view` と裁定ページが共有する)を、正本 `config/web/variables.css` の宣言と照合して読み込む。コメントは無視する。
-
-| 検査 | 内容 |
-|---|---|
-| 色 | 画面の規則に、16 進の色の直書きがあれば失敗する。**印刷の節(`@page` と `@media print`)だけは許す**(紙は明色に固定する) |
-| 変数 | `var(--名前)` の名前が、正本に宣言されていなければ失敗する(この部品が `:root` で自分で宣言する `--judge-…` を除く) |
-| 印 | `var(--marker)` を持つ規則が、`var(--text)` の輪郭と対になっていなければ失敗する(`web_components` と同じ規則) |
-| 必須の部品 | `.judge-tools`・`.judge-decision`・`.judge-actions`・`.judge-summary`・`.judge-turn`・`.judge-card`・`.judge-toc` のどれかが欠ければ失敗する |
-| 二重書き・終了タグ | `@media (prefers-color-scheme)` の規則、`style` 要素の終了タグの並び(コメントの中でも)があれば失敗する |
-| 取り込み | 取り込む面(`crates/plan-view/src/lib.rs`)が、`config/web/judgment.css` を読み込んでいなければ失敗する。見た目の複写を持たせない |
-
-例外はない。取り込む面は `CONSUMERS` が持つ。具体的には `plan-view`(`include_str!`)と、裁定ページの雛形(固定の区間 `design-pin:begin judgment.css`。複写の一致は CI の `design-pin` が確認する)である。
-
 ### 見本ページと生成した値(`web_specimen::check_tree`・`web_variables::check_tokens_json_tree`、ADR-1700)
 
 見本ページ `config/web/specimen.html` は、正本を複写せず実際に読み込み、役割と部品のすべてを並べる。`variables.json` は、CSS から生成した派生物。
@@ -352,7 +337,6 @@ ADR-1529 の置き場 4)。例外を解消すると鮮度の検査が失敗す�
 - crates/repo-structure-check/src/deps.rs
 - crates/repo-structure-check/src/web_variables.rs
 - crates/repo-structure-check/src/web_components.rs
-- crates/repo-structure-check/src/web_judgment.rs
 - crates/repo-structure-check/src/web_specimen.rs
 - crates/repo-structure-check/src/web_selection.rs
 - crates/repo-structure-check/src/web_principles.rs
