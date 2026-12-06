@@ -38,7 +38,7 @@ __AERO_CSS__
  *
  * - 依存なし。外部の URL を持たない。`import`・`export` を書かない(区間 pin で、インラインの `<script>` に複写できる)。
  * - CSP `style-src 'self'` の下で動く: `.style`・`setAttribute("style")`・`cssText` を書かない。出し入れは `hidden` 属性と
- *   クラス(`components.css` の `.status`・`.alert`・`.empty`・`.btn-link`)で行う。`innerHTML` も使わない(`textContent` だけ)。
+ *   クラス(`.status`・`.alert`・`.empty`・`.btn-link`。見た目は、面の CSS が持つ)で行う。`innerHTML` も使わない(`textContent` だけ)。
  * - 失敗を握りつぶさない: 失敗は画面に出し、`save-failed`・`view-failed` のイベントにも載せる。
  *
  * `window.pageBehavior` に、次の 4 つを置く。
