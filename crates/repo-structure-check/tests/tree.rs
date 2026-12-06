@@ -353,7 +353,7 @@ fn the_principles_check_reads_what_it_is_about() {
         "kind = \"principle\"",
         "kind = \"decision\"",
         "scope = \"structure\"",
-        "id = \"adr-1677-d6\"",
+        "id = \"allow-font-cdn\"",
     ] {
         assert!(principles.contains(needle), "{needle} が読まれていない");
     }

@@ -142,6 +142,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1870](adr/1870-retire-plan-visual-format-gates.md) — 見た目に触れる計画に `構造:`・`見本:` の行を要求する検査と、それを必須にする指示を撤去する
 - [ADR-1873](adr/1873-web-world-aero-tui.md) — Web の面の世界に、外部のデザインツールで作った Aero TUI を足す
 - [ADR-1880](adr/1880-web-world-aero-only.md) — 見た目の世界を Aero TUI の 1 つにし、「機体のマーキング」を撤去する
+- [ADR-1888](adr/1888-allow-font-cdn-and-per-surface-fonts.md) — Web 面のフォント CDN 読み込みを許可し、書体の固定を撤廃する
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)

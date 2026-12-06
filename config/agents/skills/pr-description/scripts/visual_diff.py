@@ -57,6 +57,7 @@ THEMES = ("light", "dark")
 WIDTHS = (390, 1280)
 HOST = "http://visual.test"
 DEFAULT_CLOCK = "2026-01-01T09:00:00+09:00"
+FONT_CDN_HOSTS = frozenset({"fonts.googleapis.com", "fonts.gstatic.com", "fonts.bunny.net", "use.typekit.net"})
 PAD_FILL = (255, 0, 255)  # 高さが違うとき、短い側を埋める色(ページの内容と取り違えない色)
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 PAGE_KEYS = {"id", "root", "entry", "prepare", "stub", "host", "clock", "state", "types"}
@@ -552,7 +553,9 @@ def cell_findings(cell: dict, host: str, audits: set[str], structures: dict[str,
     if cell.get("width") == 390 and cell.get("overflow_x"):
         add("overflow", "幅 390px で横スクロールが出る")
     if cell.get("blocked"):
-        add("third-party", f"第三者への要求 {len(cell['blocked'])} 件(例: {cell['blocked'][0]})")
+        non_font_blocked = [u for u in cell["blocked"] if (urlparse(u).hostname or "").lower() not in FONT_CDN_HOSTS]
+        if non_font_blocked:
+            add("third-party", f"第三者への要求 {len(non_font_blocked)} 件(例: {non_font_blocked[0]})")
     if m.get("mainButtons", 0) > 1:
         add("main-button", f"主操作(`.btn-main`)が {m['mainButtons']} 個")
     if cell.get("state") == "initial" and m.get("checkedRadios"):
