@@ -1,1048 +1,32 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="verdict-page-format" content="__FORMAT_VERSION__"><meta name="page-structure" content="single-column"><meta name="page-structure-deviation" content="本人が 2026-12-02 に、裁定ページを Plan モードのページ(plan-view)と同じ縦 1 枚にすると選んだ。2026-11-25 に練習用の画面で選んだ step を覆す(ADR-1710 D1 の Amendment)。軸の値は step に合う。"><meta name="page-axes" content="independence=independent;comparison=none;repetition=daily;information=large;reversibility=undoable;volume=many;order=fixed"><title>メール裁定</title><link rel="icon" href="data:,">
 <style>
-/* 構造: 縦 1 枚(全件のカードを 1 列に並べ、画面の下に確定の帯を固定する。Plan モードのページ plan-view と同じ形。選ぶと次のカードへ進む)。
-   見た目は、共有の judgment.css(判断を受ける面の枠と部品)と、共通基準の variables.css・components.css(FORMAT.md「ページの並べ方」)。 */
-/* design-pin:begin variables.css */
-/*
- * Web の面(GitHub Pages・Cloudflare Workers のサイト・claude.ai の Artifact の雛形)が共有する、
- * デザイントークンの正本。基準は ADR-1677、配り方は ADR-1685(docs/adr/)。
- *
- * 層は 2 つ。
- *   1. 原色(`--ref-*`): 16 進の値だけを持つ。このファイルでだけ 16 進を書く。
- *   2. 役割(`--bg` など): 原色を `var()` で指し、明暗は `light-dark()` で 1 回だけ書く。
- * 面ごとのテーマは、このファイルの後に、役割(`--accent`・`--on-accent`・`--accent-text`・`--focus`)の
- * 値だけを上書きする。役割の集合と、状態の色(`--ok`・`--ng`・`--warn`)の意味は変えない。
- *
- * 明暗の切り替えは、OS の設定に追従するだけにする(切り替えの UI を持たない)。claude.ai の Artifact は、
- * ホストが root に `data-theme="light"`・`data-theme="dark"` を付けることがあるので、その契約に
- * `color-scheme` で応える(下の 2 つの規則)。`@media (prefers-color-scheme)` の二重書きは不要。
- *
- * このファイルの 16 進の値と寸法は、デジタル庁デザインシステム(DADS)のデザイントークンを出発点にした。
- *   出典: https://github.com/digital-go-jp/design-tokens (examples/tokens.css、commit 9891ff60f0b35917eebec66d83094ff43ae24626、
- *         2026-10-20。取得 2026-11-24)
- *   ライセンス: MIT。著作権表示と許諾文は licenses/digital-agency-design-system.MIT に残す。
- * 加工した旨(DADS の「利用上の注意事項」が求める記載): このファイルは、DADS のトークンを編集・加工したもので、
- * デジタル庁が作成したものではない。デジタル庁のロゴ・キーカラーの規定は使わない。
- *
- * DADS から変えた点(理由つき):
- *   - 明暗の役割で書き直した。DADS のトークンは明の画面だけを定める。暗の値は、同じ原色の階調から、
- *     WCAG 2.2 AA(文字 4.5:1、図形 3:1)を満たす階調を選んだ(`crates/repo-structure-check` の `web_variables` が検査する)。
- *   - `--ref-gray-850`(#262626)は DADS にない。暗の `--surface` を、背景(gray-900)から区別するために追加した。
- *   - 警告の文字は、DADS の semantic の orange-800 でなく orange-900 にした。明の面(#ffffff・#f2f2f2)の上で、
- *     余裕を持って 4.5:1 を超えるため。
- *   - 書体は、機体の書体を既定にする(ADR-1677 D6)。Linux の和文の書体名 `Noto Sans CJK JP` を追加した。
- *     第三者からの書体の読み込みは禁止(`web_assets` が検査する)。
- *
- * 見た目の世界: 「機体のマーキング」(航空機の外板のステンシル文字・歩行ライン・検査札)。全面に通す世界で、
- * 借りるのは、書体の使い方・配色・密度・1 つの特徴的な動き(いまの件を囲む黄色の枠と、決めた件に付く検査札)だけ。
- * 骨格(役割の名前・状態の色の意味・コントラストの検査)は変えていない。DADS のグレーと青を、鋼色(steel)の
- * 灰色と墨色に置き換えた(DADS の semantic の緑・赤・橙は、そのまま使う)。
- *   - `--accent` の既定は墨色(濃い鋼色)。面ごとのテーマが、自分の主色で上書きする。
- *   - `--marker`(安全黄)は、「いまの件」「いまのステップ」の印の専用色。役割を 1 つ追加した(役割の集合は 17)。
- *     明るい背景とのコントラストが 3:1 に届かないので、単独では図形の条件を満たさない。必ず `--text` の輪郭と対にし、
- *     その上に文字を載せない(`web_components` が、`var(--marker)` を持つ規則に `var(--text)` を求める)。
- *     状態の色(`--ok`・`--ng`・`--warn`)とは別に保ち、意味を変えない。
- */
-
-:root {
-  /* ── 層 1: 原色(鋼色の階調と、DADS の semantic の階調) ───────────── */
-  --ref-white: #ffffff;
-  --ref-steel-50: #f6f7f8;
-  --ref-steel-100: #e9ecee;
-  --ref-steel-300: #c3c9ce;
-  --ref-steel-400: #9aa4ad;
-  --ref-steel-600: #5b6670;
-  --ref-steel-700: #3d464e;
-  --ref-steel-800: #252b31;
-  --ref-steel-900: #1b1f23;
-  --ref-yellow-400: #f2c200;
-  --ref-green-50: #e6f5ec;
-  --ref-green-300: #71c598;
-  --ref-green-800: #197a4b;
-  --ref-green-1100: #08351f;
-  --ref-red-50: #fdeeee;
-  --ref-red-300: #ff9696;
-  --ref-red-900: #ce0000;
-  --ref-red-1200: #620000;
-  --ref-orange-50: #ffeee2;
-  --ref-orange-300: #ffa66d;
-  --ref-orange-900: #ac3e00;
-  --ref-orange-1200: #541e00;
-
-  /* ── 層 2: 役割(明, 暗)。面ごとのテーマが上書きしてよいのは、accent の 4 つだけ ── */
-  --bg: light-dark(var(--ref-steel-100), var(--ref-steel-900));
-  --surface: light-dark(var(--ref-white), var(--ref-steel-800));
-  --text: light-dark(var(--ref-steel-900), var(--ref-steel-100));
-  --text-muted: light-dark(var(--ref-steel-600), var(--ref-steel-400));
-  --border: light-dark(var(--ref-steel-600), var(--ref-steel-400));
-  --border-subtle: light-dark(var(--ref-steel-300), var(--ref-steel-700));
-  --accent: light-dark(var(--ref-steel-900), var(--ref-steel-100));
-  --on-accent: light-dark(var(--ref-white), var(--ref-steel-900));
-  --accent-text: light-dark(var(--ref-steel-900), var(--ref-steel-100));
-  --focus: light-dark(var(--ref-steel-900), var(--ref-steel-100));
-  --marker: light-dark(var(--ref-yellow-400), var(--ref-yellow-400));
-  --ok: light-dark(var(--ref-green-800), var(--ref-green-300));
-  --ok-bg: light-dark(var(--ref-green-50), var(--ref-green-1100));
-  --ng: light-dark(var(--ref-red-900), var(--ref-red-300));
-  --ng-bg: light-dark(var(--ref-red-50), var(--ref-red-1200));
-  --warn: light-dark(var(--ref-orange-900), var(--ref-orange-300));
-  --warn-bg: light-dark(var(--ref-orange-50), var(--ref-orange-1200));
-
-  /* ── 尺度 ──────────────────────────────────────────────────────── */
-  --font-sans: "Noto Sans JP", "Noto Sans CJK JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
-  --font-mono: "Noto Sans Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --fs-small: 0.875rem;
-  --fs-body: 1rem;
-  --fs-lead: 1.125rem;
-  --fs-h3: 1.25rem;
-  --fs-h2: 1.5rem;
-  --fs-h1: 2rem;
-  --lh-body: 1.7;
-  --lh-tight: 1.4;
-  --measure: 40em;
-  --fw-strong: 700;
-  --fw-label: 800;
-  --ls-label: 0.08em;
-  --radius-s: 0.125rem;
-  --radius-m: 0.25rem;
-  --radius-l: 0.375rem;
-  --frame: 0.375rem;
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.5rem;
-  --space-6: 2rem;
-  --target-min: 1.5rem;
-  --target: 2.75rem;
-  --dur-fast: 100ms;
-  --dur: 200ms;
-  --dur-slow: 400ms;
-
-  color-scheme: light dark;
-}
-
-/* claude.ai の Artifact は、ホストが root に data-theme を付けることがある。 */
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --dur-fast: 0ms;
-    --dur: 0ms;
-    --dur-slow: 0ms;
-  }
-}
-/* design-pin:end variables.css */
-/* このページのテーマ: 主色(accent の 4 つ)だけを、この面の値にする(ADR-1677 D3)。ほかの役割と状態の色は、正本のまま。 */
-:root {
-  --accent: light-dark(#1f6f78, #5fb7bf);
-  --on-accent: light-dark(#ffffff, #0c1719);
-  --accent-text: light-dark(#1f6f78, #5fb7bf);
-  --focus: light-dark(#1f6f78, #5fb7bf);
-  --chosen: color-mix(in srgb, var(--accent) 5%, var(--bg));
-}
-/* design-pin:begin components.css */
-/*
- * 共有の部品(ADR-1687)。variables.css の役割と尺度だけを参照する(16 進・原色を直書きしない)。
- * 面ごとのテーマは variables.css の役割を上書きするので、部品は書き換えずに主色が変わる。
- *
- * 置き方の裁定(2026-11-24): 主な操作(次へ)と副の操作(戻る)は、HTML では主を先に書く。
- * PC(幅 40rem 以上)は「戻る」を左端、「次へ」を右端に離して置き、スマートフォンは縦に積んで
- * 「次へ」を上にする(DADS の置き方)。画面の下端に固定する帯は、基準に入れない。
- *
- *   <div class="actions">
- *     <button type="button" class="btn btn-main">次へ</button>
- *     <button type="button" class="btn btn-sub">戻る</button>
- *   </div>
- *
- * 保存の表示は、書き込みの成功を確かめてから data-state を saved にする(UX の型 P1)。
- *
- *   <span class="status" role="status" data-state="saving">保存中…</span>
- */
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-sans);
-  font-size: var(--fs-body);
-  line-height: var(--lh-body);
-}
-
-:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
-
-/* `.status` などは display を持つので、`hidden` 属性が効かなくなる。共有の振る舞い(behavior.js)が出し入れに使う。 */
-[hidden] {
-  display: none !important;
-}
-
-.skip-link {
-  position: absolute;
-  top: -4rem;
-  left: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--bg);
-  color: var(--accent-text);
-  border: 2px solid var(--accent);
-  border-radius: var(--radius-m);
-}
-
-.skip-link:focus {
-  top: var(--space-2);
-}
-
-.btn {
-  min-height: var(--target);
-  padding: var(--space-2) var(--space-5);
-  border: 2px solid var(--accent);
-  border-radius: var(--radius-m);
-  font: inherit;
-  font-weight: var(--fw-label);
-  letter-spacing: var(--ls-label);
-  cursor: pointer;
-  transition: background var(--dur) ease;
-}
-
-.btn-main {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.btn-sub {
-  background: var(--surface);
-  color: var(--accent-text);
-}
-
-.btn-link {
-  min-height: var(--target);
-  padding: 0 var(--space-2);
-  border: 0;
-  background: none;
-  color: var(--accent-text);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-@media (min-width: 40rem) {
-  .actions {
-    flex-direction: row-reverse;
-    justify-content: space-between;
-    align-items: center;
-  }
-}
-
-.choices {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.choice {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--target);
-  padding: var(--space-2) var(--space-3);
-  border: 2px solid var(--border);
-  border-radius: var(--radius-m);
-  background: var(--surface);
-  font-weight: var(--fw-strong);
-}
-
-.choice:has(input:checked) {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
-.status {
-  display: inline-block;
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-
-.status[data-state="saved"] {
-  color: var(--ok);
-}
-
-.status[data-state="failed"] {
-  color: var(--ng);
-}
-
-.alert {
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-m);
-}
-
-.alert-ok {
-  background: var(--ok-bg);
-  color: var(--ok);
-  border-color: var(--ok);
-}
-
-.alert-ng {
-  background: var(--ng-bg);
-  color: var(--ng);
-  border-color: var(--ng);
-}
-
-.alert-warn {
-  background: var(--warn-bg);
-  color: var(--warn);
-  border-color: var(--warn);
-}
-
-.empty {
-  padding: var(--space-6) var(--space-4);
-  color: var(--text-muted);
-  text-align: center;
-}
-
-/* 世界「機体のマーキング」の部品。数字・時刻・符号は、桁が動かない等幅の読み出しにそろえる。 */
-.readout {
-  font-family: var(--font-mono);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
-}
-
-/*
- * 全件の概観(ステップの列)。署名の動き: 決めた件には検査札が付いて残り(消えない)、いまの件は黄色の枠で囲まれて
- * 一段浮き、残りは破線で一段下に退く。期限の近い件は、橙の丸と「!」(色だけで伝えない)。
- * `--marker` は単独で 3:1 に届かないので、必ず `--text` の輪郭と対にする(`web_components` が検査する)。
- *
- *   <ol class="steps">
- *     <li><button type="button" class="step" data-state="done"><span class="step-no readout">1</span><span class="step-letter readout">a</span></button></li>
- *     <li><button type="button" class="step" data-state="current" aria-current="step"><span class="step-no readout">4</span></button></li>
- *     <li><button type="button" class="step" data-state="due" aria-label="7 件目 期限が近い"><span class="step-no readout">7</span></button></li>
- *   </ol>
- */
-.steps {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-2) 0 0;
-  list-style: none;
-}
-
-@media (min-width: 40rem) {
-  .steps {
-    grid-template-columns: repeat(11, minmax(0, 1fr));
-  }
-}
-
-/* 同じ行の件は、状態にかかわらず同じ高さにそろえる(位置と大きさがぶれない)。 */
-.steps > li {
-  display: grid;
-}
-
-.step {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  min-height: var(--target);
-  padding: 0;
-  border: 2px dashed var(--border);
-  border-radius: var(--radius-s);
-  background: none;
-  color: var(--text-muted);
-  font: inherit;
-  font-weight: var(--fw-label);
-  cursor: pointer;
-}
-
-@media (min-width: 40rem) {
-  .step {
-    min-height: 5rem;
-  }
-}
-
-.step-no {
-  font-size: var(--fs-h3);
-  line-height: 1;
-}
-
-.step-letter {
-  display: grid;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: var(--radius-s);
-  background: var(--text);
-  color: var(--bg);
-  font-size: var(--fs-small);
-}
-
-/* 決めた件の検査札。番号の下に符号を縦に置く(11 列に並べても、札が列からはみ出さない)。 */
-.step[data-state="done"] {
-  align-content: center;
-  gap: var(--space-1);
-  min-height: 4.25rem;
-  padding: var(--space-3) var(--space-1) var(--space-1);
-  border: 2px solid var(--border);
-  border-radius: var(--radius-l) var(--radius-s) var(--radius-s) var(--radius-s);
-  background: var(--surface);
-  color: var(--text);
-}
-
-/* 検査札の穴 */
-.step[data-state="done"]::before {
-  content: "";
-  position: absolute;
-  top: var(--space-1);
-  left: var(--space-1);
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--bg);
-  box-shadow: inset 0 0 0 2px var(--border);
-}
-
-
-.step[data-state="current"] {
-  border: var(--frame) solid var(--marker);
-  outline: 1px solid var(--text);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 0.5rem 0.75rem -0.25rem color-mix(in srgb, var(--text) 40%, transparent);
-  transform: translateY(-0.25rem);
-}
-
-.step[data-state="due"]::after {
-  content: "!";
-  position: absolute;
-  top: -0.375rem;
-  right: -0.375rem;
-  display: grid;
-  place-items: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--bg);
-  background: var(--warn);
-  color: var(--bg);
-  font-size: var(--fs-small);
-  font-weight: var(--fw-label);
-  line-height: 1;
-}
-
-/* 表を、狭い画面で 1 行 1 枚に組み替える(列を隠さない)。各欄の名前は data-label から出す。 */
-@media (max-width: 40rem) {
-  .table-cards thead {
-    position: absolute;
-    left: -100vw;
-  }
-
-  .table-cards tr {
-    display: block;
-    margin-bottom: var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-m);
-  }
-
-  .table-cards td {
-    display: flex;
-    gap: var(--space-3);
-    padding: var(--space-1) 0;
-  }
-
-  .table-cards td::before {
-    content: attr(data-label);
-    min-width: 6rem;
-    color: var(--text-muted);
-  }
-}
-/* design-pin:end components.css */
-/* design-pin:begin judgment.css */
-/* judgment.css — 判断を受ける面(plan-view のプランのページ・裁定ページ)が共有する、画面の枠と部品。
- *
- * 設計と根拠: docs/adr/ の「判断を受ける面の共有部品」(ADR-1710 D2 の保留「2 つ目の面が出たら裁定する」を、ここで裁定した)、
- * docs/agents/plan-view.md、docs/agents/verdict-view.md。
- *
- * ============================================================================
- * 何を持つか
- * ============================================================================
- *
- * 紙の 1 枚(地の上の `--surface`)・上の固定の操作の行(`.judge-tools`)・決定の状態の 1 行(`.judge-decision`)・画面の下の固定の帯
- * (`.judge-actions`)・要約の格子(`.judge-summary`)・本人の番の枠(`.judge-turn`)・カード(`.judge-card`)・目次(`.judge-toc`)・見出し・
- * 印刷の土台。持たないもの: プランの本文の要素(表・コード・引用・ハイライト)・設計判断の入力欄・差分・図。それは plan-view.css が持つ。
- *
- * ============================================================================
- * 色と寸法は、共通基準(config/web)の役割を使う
- * ============================================================================
- *
- * このファイルは、config/web/variables.css(原色と役割)と config/web/components.css(ボタン・状態の表示)の後ろ、面ごとの CSS の前に並べる。
- * 役割(--bg・--surface・--text・--text-muted・--border-subtle・--marker など)だけを参照し、16 進の原色は書かない。例外は印刷
- * (`@page` と `@media print`。紙は明色に固定する)だけで、`repo-structure-check` の `web_judgment` が検査する。
- * 明暗は OS の設定に追従するだけで、切り替えの UI は持たない。
- *
- * **このファイルに HTML の style 要素の終了タグを書いてはいけない。** ブラウザは style 要素の中では CSS のコメント構文を解釈せず、
- * その並びを見た時点で要素を閉じる(plan-view.css と同じ。テストが検査する)。
- */
-
-:root {
-  /* 本文の幅。段落だけは共通基準の --measure(和文で約 40 字)に絞る。表とコードは、この幅まで使う。 */
-  --judge-measure: 52rem;
-}
-
-/* ---------------------------------------------------------------------------
- * 土台 — 地(--bg)の上に、紙の 1 枚(--surface)として置く
- * ------------------------------------------------------------------------ */
-
-html {
-  color: var(--text);
-  background-color: var(--bg);
-  -webkit-text-size-adjust: 100%;
-}
-
-body {
-  max-width: var(--judge-measure);
-  margin: var(--space-6) auto;
-  padding: var(--space-6) var(--space-6) var(--space-6);
-  background-color: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-l);
-  /* 組み込みの hyphens/overflow-wrap は英語前提。日本語では不要。 */
-  hyphens: manual;
-  overflow-wrap: break-word;
-}
-
-@media (max-width: 600px) {
-  body {
-    margin: 0;
-    padding: var(--space-5) var(--space-4);
-    border-radius: 0;
-    border-width: 0;
-    font-size: 0.9375rem;
-  }
-}
-
-/* ---------------------------------------------------------------------------
- * 操作(印刷・コピー) — 本文の上に 1 行。紙には刷らない
- * ------------------------------------------------------------------------ */
-
-.judge-tools {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-4);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--border-subtle);
-  background-color: var(--surface);
-}
-
-.judge-tools .btn {
-  min-height: 2.25rem;
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--fs-small);
-}
-
-.judge-tools .status {
-  margin-left: var(--space-2);
-}
-
-/* ---------------------------------------------------------------------------
- * 構造化した要約(段2) — 冒頭の 1 画面。生成元は crates/plan-view/src/summary.rs
- * ------------------------------------------------------------------------ */
-
-.judge-hint {
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-}
-
-/* 小さな見出し代わりのラベル。ページの見出し(h1〜h6)は、ページ内の JS が数えるので、生成物には使わない。 */
-.judge-block-title {
-  max-width: none;
-  margin: 0 0 var(--space-2);
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-  font-weight: var(--fw-label);
-  letter-spacing: var(--ls-label);
-}
-
-.judge-summary dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-  gap: var(--space-2);
-  margin: 0 0 var(--space-4);
-}
-
-.judge-summary dl > div {
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-m);
-  background-color: var(--bg);
-}
-
-.judge-summary dt {
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-  font-weight: var(--fw-label);
-  letter-spacing: var(--ls-label);
-}
-
-.judge-summary dd {
-  margin: 0;
-  font-weight: var(--fw-strong);
-  line-height: var(--lh-tight);
-}
-
-/* 本人の番。検査札のように、太い枠で囲む。 */
-.judge-turn {
-  margin: 0 0 var(--space-4);
-  padding: var(--space-2) var(--space-4);
-  border: 2px solid var(--text);
-  border-radius: var(--radius-m);
-}
-
-.judge-turn p,
-.judge-turn li {
-  max-width: none;
-}
-
-.judge-turn p:first-child {
-  margin: var(--space-2) 0;
-  font-weight: var(--fw-label);
-  letter-spacing: var(--ls-label);
-}
-
-.judge-turn ul {
-  margin: var(--space-2) 0;
-}
-
-/* 設計判断のカード。 */
-.judge-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
-  gap: var(--space-3);
-  margin: 0;
-}
-
-.judge-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-m);
-  background-color: var(--surface);
-}
-
-/* pandoc の組み込み CSS は header に `margin-bottom: 4em; text-align: center` を付ける(題名ブロック用)。 */
-.judge-card header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  text-align: left;
-}
-
-.judge-card-id {
-  font-family: var(--font-mono);
-  font-weight: var(--fw-label);
-  letter-spacing: var(--ls-label);
-}
-
-.judge-badge {
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  font-size: var(--fs-small);
-}
-
-/* 色だけでなく、枠と文言(「戻せない: …」)でも伝える。 */
-.judge-badge-warn {
-  border-color: var(--warn);
-  background-color: var(--warn-bg);
-  color: var(--warn);
-  font-weight: var(--fw-strong);
-}
-
-.judge-card-summary {
-  max-width: none;
-  margin: 0;
-  font-weight: var(--fw-strong);
-  line-height: var(--lh-tight);
-}
-
-.judge-card-summary {
-  overflow-wrap: anywhere;
-}
-
-/* 決定の状態の 1 行。固定の操作の行(.judge-tools)の中の、2 行目。ページが手元の待受けにつながっているときだけ、JS が `hidden` を外す
- * (`[hidden]` は、共通基準の components.css が `display: none !important` で効かせる)。 */
-.judge-decision {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding-top: var(--space-2);
-  border-top: 1px dashed var(--border-subtle);
-}
-
-.judge-decision-state {
-  flex: 1 1 100%;
-  max-width: none;
-  margin: 0;
-  padding-left: var(--space-2);
-  border-left: var(--frame) solid var(--border-subtle);
-  font-size: var(--fs-small);
-  font-weight: var(--fw-strong);
-}
-
-/* 決められる(待っている相手がいる)ときは、「いま」の黄色の印と、墨の輪郭(共通基準の「印には輪郭を対にする」)。 */
-.judge-decision[data-phase="awaiting"] .judge-decision-state {
-  border-left-color: var(--marker);
-  outline: 1px solid var(--text);
-}
-
-/* 操作(ボタンと、面ごとの選択)。決められるときだけ、JS が `hidden` を外す。画面の下に固定の帯として出す: 上の固定の操作の行に入れると、
- * 決められる間じゅう、本文の上に約 260px(幅 390px ではもっと)を取り続けた(2026-12-01 に実 Chrome で測った)。上の行には、状態の 1 行だけが残る。 */
-.judge-actions {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1) var(--space-3);
-  max-height: 45vh;
-  padding: var(--space-2) var(--space-4);
-  overflow-y: auto;
-  border-top: 1px solid var(--text);
-  background-color: var(--surface);
-}
-
-/* 帯が本文の末尾に重ならないよう、帯が出ている間だけ、ページの下に帯の分の余白を足す(JS が `data-judge-actions` を付ける)。 */
-html[data-judge-actions="on"] body {
-  padding-bottom: 9rem;
-}
-
-/* 目次。広い画面(本文の左に余白ができる幅)だけ、左に固定で出す。いまの節に、黄色の印(「いま」の印)を付ける。 */
-.judge-toc {
-  display: none;
-}
-
-@media (min-width: 1280px) {
-  .judge-toc {
-    display: block;
-    position: fixed;
-    top: var(--space-6);
-    left: var(--space-4);
-    width: 12.5rem;
-    max-height: calc(100vh - 4rem);
-    overflow-y: auto;
-    font-size: var(--fs-small);
-  }
-
-  .judge-toc ol {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .judge-toc li {
-    max-width: none;
-    margin: 0;
-  }
-
-  .judge-toc a,
-  .judge-toc a:visited {
-    display: block;
-    padding: var(--space-1) var(--space-2);
-    border-left: var(--frame) solid transparent;
-    color: var(--text-muted);
-    text-decoration: none;
-  }
-
-  .judge-toc a[aria-current="location"] {
-    border-left-color: var(--marker);
-    outline: 1px solid var(--text);
-    color: var(--text);
-    font-weight: var(--fw-strong);
-  }
-}
-
-/* ---------------------------------------------------------------------------
- * 見出し — h1 は太い罫、h2 は細い罫。h3 以下はウェイトとサイズだけで階層を出す
- * ------------------------------------------------------------------------ */
-
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  color: var(--text);
-  line-height: var(--lh-tight);
-  font-weight: var(--fw-strong);
-  /* 見出しの直前は広く、直後は狭く。段落との結合を視覚的に示す。 */
-  margin: 2.4em 0 0.8em;
-}
-
-h1 {
-  font-size: var(--fs-h1);
-  margin-top: 0;
-  padding-bottom: 0.4em;
-  border-bottom: 3px solid var(--text);
-}
-
-/* 狭い画面では、題名が 2rem だと 5 行に割れる。h1 の規則より後ろに置く(同じ詳細度では後ろが勝つ)。 */
-@media (max-width: 600px) {
-  h1 {
-    font-size: var(--fs-h2);
-  }
-}
-
-h2 {
-  font-size: var(--fs-h2);
-  padding-bottom: 0.3em;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-h3 {
-  font-size: var(--fs-h3);
-}
-
-h4,
-h5,
-h6 {
-  font-size: var(--fs-body);
-}
-
-/* ---------------------------------------------------------------------------
- * 印刷 — 紙は明色に固定する(ダークの設定の機体でも、白い紙に黒い字)
- * ------------------------------------------------------------------------ */
-
-@page {
-  size: A4;
-  margin: 14mm;
-
-  @bottom-center {
-    content: counter(page) " / " counter(pages);
-    font-size: 8pt;
-    color: #555555;
-  }
-}
-
-@media print {
-  :root {
-    color-scheme: light;
-  }
-
-  html,
-  body {
-    background: #ffffff;
-    color: #000000;
-  }
-
-  body {
-    /* 紙の幅いっぱいで刷る。右の書き込みの余白(本文を 135mm に絞って約 45mm を空ける設計)は、2026-12-02 にやめた
-     * (docs/agents/plan-view.md「印刷」)。 */
-    max-width: none;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    font-size: 10pt;
-    line-height: 1.65;
-  }
-
-  /* 紙には出さない: 操作の行・固定の帯・目次。 */
-  .judge-tools,
-  .judge-actions,
-  .judge-toc {
-    display: none;
-  }
-
-  /* 項目のない「本人の番」の枠。要約の枠の「本人の番: なし」が同じことを言うので、紙では刷らない。項目のある枠は刷る。 */
-  .judge-turn-empty {
-    display: none;
-  }
-
-  .judge-turn,
-  .judge-summary dl > div {
-    break-inside: avoid;
-    border-color: #999999;
-    background: #ffffff;
-  }
-
-  .judge-turn {
-    border-color: #000000;
-  }
-
-  h1 {
-    font-size: 17pt;
-    border-bottom-color: #000000;
-  }
-
-  h2 {
-    font-size: 13pt;
-    break-after: avoid;
-  }
-
-  h3,
-  h4 {
-    break-after: avoid;
-  }
-}
-/* design-pin:end judgment.css */
-/* ここから、このページだけの規則。色・寸法は、正本の役割と尺度(`var(--…)`)から引く。画面の枠・操作の行・決定の状態・固定の帯・要約・カード・目次・見出し・
-   印刷の土台は、共有の judgment.css(上の区間)。 */
-main { display: block; }
-.judge-meta { margin: calc(-1 * var(--space-2)) 0 var(--space-4); color: var(--text-muted); font-family: var(--font-mono); font-size: var(--fs-small); letter-spacing: var(--ls-label); }
-h3 { font-size: var(--fs-body); }
-.sub { color: var(--text-muted); font-size: var(--fs-small); max-width: none; }
-.mono { font-family: var(--font-mono); }
-button { font: inherit; color: inherit; }
-button:disabled { cursor: not-allowed; }
-#dbstatus { font-size: var(--fs-small); margin-left: var(--space-2); }
-.status.bad { color: var(--warn); }
-.judge-tools .btn { font-size: var(--fs-small); }
-#alert { margin: 0 0 var(--space-4); padding: var(--space-2) var(--space-3); }
-#alert p { max-width: none; font-size: var(--fs-small); margin: var(--space-1) 0 0; }
-#actions .btn { min-height: var(--target); }
-#actions .count { font-size: var(--fs-small); color: var(--text-muted); }
-#actions .status { font-size: var(--fs-small); }
-/* 縦 1 枚: 全件を 1 列に並べる(plan-view の設計判断のカードと同じ枠)。固定の操作の行と帯の分、位置を合わせるとき、カードが隠れないようにする。 */
-#cards.judge-cards { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); margin: 0 0 var(--space-5); }
-.judge-card { scroll-margin-top: 6.5rem; scroll-margin-bottom: 9rem; min-width: 0; }
-.judge-card[data-d="1"] { background: var(--chosen); }
-.judge-card[aria-current="true"] { outline: 3px solid var(--focus); outline-offset: 2px; }
-.judge-card h2 { margin: 0; padding: 0; border: 0; font-size: var(--fs-body); line-height: var(--lh-tight); text-wrap: balance; max-width: none; }
-.judge-card p { margin: 0; }
-.judge-card h2[tabindex]:focus { outline: none; }
-.when { font-family: var(--font-mono); font-size: var(--fs-small); padding: 1px var(--space-2); border-radius: var(--radius-s); border: 1px solid var(--border-subtle); }
-.when.urgent { background: var(--ng-bg); color: var(--ng); border-color: transparent; }
-.when.near { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
-.from { font-family: var(--font-mono); font-size: var(--fs-small); color: var(--text-muted); overflow-wrap: anywhere; }
-.rec { max-width: none; }
-.rec b { color: var(--accent-text); }
-/* 決まった件は、地が薄い色になる。主色の文字は、その上で 4.5:1 に届かないので、墨に戻す(C2)。 */
-.judge-card[data-d="1"] .rec b { color: var(--text); }
-.why { font-size: var(--fs-small); color: var(--text-muted); overflow-wrap: anywhere; white-space: pre-line; max-width: none; }
-.badge { font-family: var(--font-mono); font-size: var(--fs-small); padding: 1px var(--space-2); border-radius: var(--radius-s); border: 1px solid var(--border-subtle); color: var(--text-muted); }
-.badge.stale { background: var(--warn-bg); color: var(--warn); border-color: transparent; font-weight: 700; }
-/* 選択肢: 内容の選択肢(2〜5 個)は固定の格子(幅 390px は 2 列、40rem 以上は 3 列)。全ボタンが同じ幅・同じ高さ。 */
-.opts { display: grid; gap: var(--space-2); }
-.opts.main { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; }
-.opts.aside { grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px dashed var(--border-subtle); padding-top: var(--space-2); }
-@media (min-width: 40rem) { .opts.main { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.opts button { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2); text-align: left; width: 100%; min-height: 56px; padding: 6px 10px; line-height: 1.3; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-m); font-size: var(--fs-small); cursor: pointer; }
-.opts.aside button { min-height: var(--target); border-style: dashed; }
-.opts .lab { overflow-wrap: anywhere; }
-.opts button .code { font-family: var(--font-mono); font-size: var(--fs-small); padding: 0 5px; border: 1px solid var(--border-subtle); border-radius: var(--radius-s); }
-.opts button[aria-checked="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.opts button[aria-checked="true"] .code { border-color: var(--on-accent); }
-.opts button[data-rec="1"]:not([aria-checked="true"]) { border-color: var(--accent); }
-/* 「推奨」の印は、ボタンの右上の角に重ねる(ラベルの幅も、ボタンの高さも変えない) */
-.opts button .tag { position: absolute; top: -8px; right: 8px; display: block; font-size: 0.68rem; line-height: 1; padding: 2px 6px; border: 1px solid var(--accent); border-radius: 999px; background: var(--bg); color: var(--accent-text); }
-.opts button[aria-checked="true"] .tag { background: var(--on-accent); color: var(--accent); }
-@media (hover: hover) { .opts button:hover { border-color: var(--accent); } }
-.after { background: var(--bg); border-radius: var(--radius-s); padding: var(--space-2) var(--space-3); display: grid; gap: 2px; font-size: var(--fs-small); }
-.after dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px var(--space-3); }
-.after dt { color: var(--text-muted); font-family: var(--font-mono); }
-.after dd { margin: 0; overflow-wrap: anywhere; }
-.after .arow { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; }
-.after.hint { color: var(--text-muted); }
-textarea, input[type="text"], input:not([type]) { font: inherit; font-size: var(--fs-body); min-height: var(--target); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-s); padding: var(--space-2) var(--space-3); width: 100%; box-sizing: border-box; line-height: 1.6; }
-textarea { min-height: 3.2em; resize: vertical; }
-label.note { font-size: var(--fs-small); color: var(--text-muted); display: grid; gap: var(--space-1); }
-label.note.must { color: var(--text); }
-label.note.must textarea { border-color: var(--accent); border-width: 2px; }
-label.note .warn { color: var(--warn); }
-.saved { font-size: var(--fs-small); color: var(--text-muted); font-family: var(--font-mono); }
-.saved[data-s="failed"] { color: var(--warn); font-weight: 700; }
-.handoff { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-m); padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); }
-.handoff h3 { margin: 0; }
-.handoff .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--space-2) var(--space-4); }
-.handoff .col { min-width: 0; display: grid; gap: 2px; align-content: start; }
-.handoff .col h4 { margin: 0; font-size: var(--fs-small); color: var(--text-muted); font-weight: 500; }
-.handoff .col ul { margin: 0; padding-left: 1.1em; font-size: var(--fs-small); }
-.handoff .col li { overflow-wrap: anywhere; max-width: none; }
-.guidance { background: var(--surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-m); padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-2); margin: 0 0 var(--space-4); }
-.guidance h3 { margin: 0; }
-.guidance p { max-width: none; margin: 0; }
-.runcheck { display: grid; gap: var(--space-1); font-size: var(--fs-small); margin: 0 0 var(--space-4); }
-.runcheck label { display: flex; align-items: center; min-height: var(--target-min); }
-.runcheck input { font-family: var(--font-mono); }
-.draft { background: var(--bg); border: 1px dashed var(--border-subtle); border-radius: var(--radius-m); padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-2); min-width: 0; }
-.draft .title { font-weight: 700; overflow-wrap: anywhere; }
-.draft .asks { margin: 0; padding-left: 1.2em; font-size: var(--fs-small); display: grid; gap: var(--space-1); overflow-wrap: anywhere; }
-.draft .asks li { max-width: none; margin: 0; }
-.draft pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-sans); background: var(--surface); border-radius: var(--radius-s); padding: var(--space-3); border: 0; }
-.bar { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
-#summary { margin: var(--space-3) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface); border: 1px solid var(--border-subtle); border-radius: var(--radius-m); padding: var(--space-3); font-size: var(--fs-small); }
-details summary { cursor: pointer; min-height: var(--target-min); display: flex; align-items: center; }
-details ul { margin: var(--space-2) 0 0; padding-left: 1.2em; font-size: var(--fs-small); overflow-wrap: anywhere; }
-#done { margin: 0 0 var(--space-4); }
-#done h2 { margin-top: 0; }
-body[data-done="1"] .opts button, body[data-done="1"] textarea { pointer-events: none; }
-/* 目次の各件。印(✓ あとで !)を、番号のあとに出す。色だけに頼らない。 */
-.judge-toc a .mk { margin-left: var(--space-1); color: var(--text-muted); }
-.judge-toc a[data-s="chosen"] { font-weight: var(--fw-strong); }
-@media print {
-  .opts.aside, .opts button:not([aria-checked="true"]), .after .bar, .judge-card textarea:placeholder-shown, #tail .bar, #act-feedback { display: none; }
-  .judge-card { break-inside: avoid; background: var(--surface); }
-  .judge-card[aria-current="true"] { outline: 0; }
-}
+/* 見た目は Aero TUI。build.sh が、次の行の差し込み点に aero.css(aero.input.css から生成。config/web/aero/README.md)を入れる。
+   構造: 縦 1 枚(上端に固定の状態バー、全件のカードを 1 列、下端に固定の確定の帯。選ぶと次のカードへ進む。FORMAT.md「ページの並べ方」)。 */
+__AERO_CSS__
 </style>
 </head><body>
-<main>
-  <div class="judge-tools">
-    <button type="button" class="btn btn-sub" id="act-print">印刷</button>
-    <button type="button" class="btn btn-sub" id="act-copy">結果をコピー</button>
-    <button type="button" class="btn btn-sub" id="act-feedback">フィードバックへ</button>
-    <span class="status bad" id="dbstatus" hidden></span>
-    <div class="judge-decision" id="decision" data-phase="idle"><p class="judge-decision-state" id="statusbar" role="status" aria-live="polite"><span id="sb-last"></span></p></div>
+<header class="vp-top">
+  <div class="vp-row">
+    <h1>メール裁定</h1>
+    <span class="vp-run" id="run-label"></span>
+    <span class="vp-meter" id="meter" role="img" aria-label=""></span>
+    <span class="vp-tools">
+      <button type="button" class="btn" id="act-print">印刷</button>
+      <button type="button" class="btn" id="act-copy">結果をコピー</button>
+      <button type="button" class="btn" id="act-feedback">フィードバックへ</button>
+      <button type="button" class="btn" id="act-theme">明暗</button>
+    </span>
   </div>
-  <h1>メール裁定</h1>
-  <p class="judge-meta" id="run-label"></p>
-  <section id="done" tabindex="-1" hidden></section>
-  <section class="alert alert-ng" id="alert" aria-label="注意" hidden></section>
-  <section class="judge-summary" id="summary-block" aria-label="件数"><dl><div><dt>全件</dt><dd></dd></div><div><dt>選んだ</dt><dd></dd></div><div><dt>あとで</dt><dd></dd></div><div><dt>未選択</dt><dd></dd></div></dl></section>
-  <div id="handoff-box"></div>
+  <div class="judge-decision" id="decision" data-phase="idle"><p class="judge-decision-state" id="statusbar" role="status" aria-live="polite"><span id="sb-last"></span></p></div>
+  <span class="status bad" id="dbstatus" hidden></span>
   <nav class="judge-toc" aria-label="件の一覧(押すと、その件へ移ります)"><ol id="toc"></ol></nav>
+</header>
+<main>
+  <section id="done" tabindex="-1" hidden></section>
+  <section class="alert" id="alert" aria-label="注意" hidden></section>
+  <section class="judge-summary" id="summary-block" aria-label="件数"><dl><div><dt>全件</dt><dd></dd></div><div><dt>選んだ</dt><dd></dd></div><div><dt>あとで</dt><dd></dd></div><div><dt>未選択</dt><dd></dd></div></dl></section>
   <div class="judge-cards" id="cards"></div>
+  <div id="handoff-box"></div>
   <div id="tail-box"></div>
 </main>
 <div class="judge-actions" id="actions" role="group" aria-label="確定"></div>
@@ -1638,6 +622,8 @@ const ORPHAN_DRAFTS = DRAFTS.filter(d => !ITEMS.some(it => it.key === d.key));
 /* ---- 画面の組み立て(縦 1 枚: 全件のカードを 1 列に並べる) ---- */
 function cardNode(it, i) {
   const card = el("article", "judge-card"); card.id = "it-" + it.id; card.dataset.i = String(i);
+  /* 決まった件を畳んだときの 1 行(印と、選んだ答え)。中身は paintCard が入れる。 */
+  const line = el("p", "card-line"); line.id = "l-" + it.id;
   const head = el("header");
   const w = el("span", "when", it.when);
   if (it.when_class === "urgent" || it.when_class === "near") w.classList.add(it.when_class);
@@ -1673,9 +659,11 @@ function cardNode(it, i) {
   const wn = el("span", "warn", ""); wn.id = "w-" + it.id;
   nl.append(nt, ta, wn);
   const mine = DRAFTS.filter(d => d.key === it.key);
-  card.append(head, h, from, rec, why, ...mine.map(draftNode), groupMain, groupAside, after, nl);
+  card.append(line, head, h, from, rec, why, ...mine.map(draftNode), groupMain, groupAside, after, nl);
   card.addEventListener("focusin", () => { if (cur !== i) setCur(i, false); });
-  card.addEventListener("click", () => { if (cur !== i) setCur(i, false); });
+  /* カードを押すと、その件が「いまの件」になる。選択肢のボタンは除く: ボタンは自分で選んで次の件へ進むので、ここで元の件へ戻さない
+     (戻すと、クリックで選んだときだけ、次の件へ進まなかった)。 */
+  card.addEventListener("click", e => { if (e.target.closest(".opts button")) return; if (cur !== i) setCur(i, false); });
   return card;
 }
 function handoffNode() {
@@ -1817,6 +805,11 @@ function paintSummary() {
   const dds = document.querySelectorAll("#summary-block dd");
   const vals = [p.total + " 件", p.chosen + " 件", p.later + " 件", p.remaining + " 件" + (p.waiting ? "(うち指示が空 " + p.waiting + ")" : "")];
   dds.forEach((d, i) => { if (d.textContent !== vals[i]) d.textContent = vals[i]; });
+  /* 状態バーのメーター: 済み(選んだ + あとで)/ 全件。20 件を超える回は、20 マスに縮める(1 件でも済めば 1 マス、全件が済むまで満杯にしない)。 */
+  const done = p.total - p.remaining, cells = Math.min(p.total, 20);
+  const fill = !p.total || !done ? 0 : done === p.total ? cells : Math.max(1, Math.min(cells - 1, Math.floor(cells * done / p.total)));
+  const mt = document.getElementById("meter"), mtx = "[" + "#".repeat(fill) + "-".repeat(cells - fill) + "] " + done + "/" + p.total;
+  if (mt.textContent !== mtx) { mt.textContent = mtx; mt.setAttribute("aria-label", "済み " + done + " 件 / 全 " + p.total + " 件"); }
   const bc = document.getElementById("bar-count");
   if (bc) bc.textContent = "選んだ " + p.chosen + " / あとで " + p.later + " / 未選択 " + p.remaining;
 }
@@ -1836,6 +829,10 @@ function paintCard(id) {
   const it = ITEM[id], s = state[id], card = document.getElementById("it-" + id); if (!card) return;
   const o = optionOf(it, s);
   card.dataset.d = settled(s) ? "1" : "";
+  /* 1 件の状態(cellState)を、カードにも付ける。選んだ件・あとでの件は、いまの件でないあいだ、1 行に畳む(見た目の規則は aero.input.css)。 */
+  const cs = cellState(it, s); card.dataset.s = cs;
+  const line = document.getElementById("l-" + id); line.textContent = "";
+  if (o && (cs === "chosen" || cs === "later")) line.append(el("span", "mk", cs === "chosen" ? "[OK]" : "[--]"), el("span", null, "№ " + (ORDER.indexOf(id) + 1)), el("span", "t", it.title), el("span", "ans", "→ " + o.label));
   for (const b of card.querySelectorAll(".opts button")) b.setAttribute("aria-checked", String(!!o && b.dataset.o === o.id));
   const after = document.getElementById("a-" + id);
   after.textContent = "";
@@ -1870,7 +867,7 @@ function paint(id) { paintCard(id); paintSummary(); paintToc(); paintHandoff(); 
 
 function typingTarget(t) { return !!t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT" || t.isContentEditable === true); }
 /* 決定の状態の行: 普段は直前の結果だけ(読み上げの対象はここだけ)。キーが止まったときだけ、理由を出す。毎回、状態から導く(固定の文は持たない)。
-   受付中のあいだは、共有の `data-phase="awaiting"`(「いま」の黄色の印と墨の輪郭)を付ける。 */
+   受付中のあいだは `data-phase="awaiting"` を付ける(行の頭の印が `[>>]` になり、枠が主色になる)。 */
 function paintStatus() {
   const a = document.activeElement;
   const typing = !typingTarget(a) ? null : (a.tagName === "TEXTAREA" && /^n-/.test(a.id || "")) ? "memo" : "field";
@@ -1879,6 +876,17 @@ function paintStatus() {
   const last = document.getElementById("sb-last");
   const line = ks.on ? (lastResult || "№ " + (cur + 1) + " を見ています(符号で選ぶ・j/k で件を移る・Ctrl+Enter で確定)") : "キー ○ " + ks.text;
   if (last.textContent !== line) last.textContent = line;
+  paintKeys();
+}
+/* 下端のキー案内: いまの件で押せるキーを、その件の選択肢(hintsOf)から導いて出す。件の移動・メモ・確定のキーは、どの件でも同じ。 */
+function paintKeys() {
+  const kg = document.getElementById("keys"); if (!kg) return;
+  const sig = view + ":" + cur; if (kg.dataset.sig === sig) return;
+  kg.dataset.sig = sig; kg.textContent = "";
+  const it = ITEM[ORDER[cur]]; if (view !== "step" || !it) return;
+  const add = (k, t) => { const sp = el("span"); sp.append(el("kbd", null, k), " " + t); kg.append(sp); };
+  for (const h of hintsOf(it)) add(h.key, h.label);
+  add("j/k", "件を移る"); add("Esc", "メモを出る"); add("Ctrl+Enter", "確定");
 }
 for (const [t, ev] of [[window, "focus"], [window, "blur"], [document, "focusin"], [document, "focusout"]]) t.addEventListener(ev, () => setTimeout(paintStatus, 0));
 function emptyOthers() {
@@ -2065,6 +1073,10 @@ async function summarize(pre, st) {
   catch (e) { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); st.textContent = "コピーできませんでした。選択したので、手でコピーしてください"; }
 }
 
+/* 明暗: 既定は OS の設定(CSS の prefers-color-scheme)。本人が切り替えたら、その選択を保存して、次に開いたときも使う。 */
+function applyTheme(t) { const r = document.documentElement; r.classList.toggle("dark", t === "dark"); r.classList.toggle("light", t === "light"); }
+try { const t = localStorage.getItem("aero-theme"); if (t === "dark" || t === "light") applyTheme(t); } catch (e) { /* 保存先が使えない: OS の設定に従う */ }
+
 /* 起動 */
 document.getElementById("run-label").textContent = DATA.run_label || "";
 if (DATA.alert && DATA.alert.title) {
@@ -2083,9 +1095,18 @@ if (DATA.alert && DATA.alert.title) {
   const prevB = el("button", "btn btn-sub", "← 前の件"); prevB.type = "button"; prevB.id = "nav-prev"; prevB.addEventListener("click", () => setCur(cur - 1, true));
   const nextB = el("button", "btn btn-sub", "次の件 →"); nextB.type = "button"; nextB.id = "nav-next"; nextB.addEventListener("click", () => setCur(cur + 1, true));
   const ok = el("button", "btn btn-main", "確定する(Ctrl+Enter)"); ok.type = "button"; ok.id = "nav-confirm"; ok.addEventListener("click", confirmAll);
-  bar.append(note, count, prevB, nextB, ok);
+  const keys = el("div", "keys"); keys.id = "keys"; keys.setAttribute("aria-hidden", "true");
+  const info = el("div", "row"); info.append(note, count);
+  const row = el("div", "row nav"); row.append(prevB, nextB, ok);
+  bar.append(keys, info, row);
   document.documentElement.dataset.judgeActions = "on";
   document.getElementById("act-print").addEventListener("click", () => window.print());
+  document.getElementById("act-theme").addEventListener("click", () => {
+    const r = document.documentElement;
+    const dark = r.classList.contains("dark") || (!r.classList.contains("light") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    const t = dark ? "light" : "dark"; applyTheme(t);
+    try { localStorage.setItem("aero-theme", t); } catch (e) { /* 保存できなくても、表示は切り替わる */ }
+  });
   document.getElementById("act-copy").addEventListener("click", () => { const pre = document.getElementById("summary"), st = document.getElementById("sumstatus"); summarize(pre, st); });
   document.getElementById("act-feedback").addEventListener("click", () => { const g = document.getElementById("feedback"); if (g) { g.scrollIntoView({ block: "center" }); document.getElementById("g-text").focus(); } });
 }

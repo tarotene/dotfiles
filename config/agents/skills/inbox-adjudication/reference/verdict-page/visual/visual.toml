@@ -21,6 +21,11 @@ name = "initial"
 name = "chosen-saved"
 steps = [ { click = "[id^='b-a1-']" }, { wait = 300 }, { press = "Backspace" }, { wait = 200 } ]
 
+# 1 件目を選んで 2 件目へ進んだところ。決まった 1 件目は 1 行に畳まれ、2 件目が「いまの件」になる。
+[[page.state]]
+name = "chosen-next"
+steps = [ { click = "[id^='b-a1-']" }, { wait = 300 } ]
+
 [[page.state]]
 name = "chosen-failed"
 globals = { mode = "fail" }
