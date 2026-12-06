@@ -10,3 +10,11 @@ id = "sample"
 input = "config/web/aero/sample/input.css"
 output = "config/web/aero/sample/aero.css"
 sources = ["config/web/aero/sample/page.html"]
+
+# 裁定ページ。マークアップはスクリプトが組み立てるので、入力の CSS が名前付きの規則だけを持つ(`@source` なし)。
+# build.sh が、生成物を template.html の差し込み点に入れる。
+[[surface]]
+id = "verdict-page"
+input = "config/agents/skills/inbox-adjudication/reference/verdict-page/aero.input.css"
+output = "config/agents/skills/inbox-adjudication/reference/verdict-page/aero.css"
+sources = []

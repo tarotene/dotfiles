@@ -1,34 +1,9 @@
 # このリポジトリ自身の面が取り込んだ、Web のデザイン正本(config/web/)の固定(ADR-1677・ADR-1685・ADR-1700)。
-# 裁定ページの雛形は、Artifact の 1 枚だけの HTML で、CSS・JavaScript を HTML の中に持つので、正本を、HTML の中の印を付けた
+# 裁定ページの雛形は、Artifact の 1 枚だけの HTML で、JavaScript を HTML の中に持つので、正本を、HTML の中の印を付けた
 # 区間に複写する(design-pin:begin と design-pin:end の行の間。区間の内容の sha256 が、正本のファイルの sha256 と一致する)。
 # 検査は CI の `design-pin`(このリポジトリの `.github/actions/design-pin`)。正本を変えたら、複写・commit・sha256 を同じ変更で上げる。
-# 主色は、区間の外の、この面のテーマ(`--accent`・`--on-accent`・`--accent-text`・`--focus` の上書き)に残す。
-
-[[file]]
-commit = "6813096eae2a623860d58f4b29a5b889755a87d3"
-name   = "variables.css"
-sha256 = "8b6d00c318de9a97b276bda25bfd41970841b4b8b45052a98ba58b110e02f323"
-path   = "config/agents/skills/inbox-adjudication/reference/verdict-page/template.html"
-begin  = "design-pin:begin variables.css"
-end    = "design-pin:end variables.css"
-
-[[file]]
-commit = "6813096eae2a623860d58f4b29a5b889755a87d3"
-name   = "components.css"
-sha256 = "fb3bff1d5e5f2fa6ab27eac073e437e840384f57e127d66ae5aa058124ac9449"
-path   = "config/agents/skills/inbox-adjudication/reference/verdict-page/template.html"
-begin  = "design-pin:begin components.css"
-end    = "design-pin:end components.css"
-
-# 判断を受ける面の共有部品(config/web/judgment.css。ADR「判断を受ける面の共有部品」)。plan-view と共有する紙の枠・操作の行・決定の状態・固定の帯・
-# カード・目次・見出し・印刷の土台。裁定ページを、縦 1 枚の同じ見た目にする。
-[[file]]
-commit = "2f55549801a0976363b50a94707b4bd80478f041"
-name   = "judgment.css"
-sha256 = "fc8574628131ad0ebbe25abc523b803da2d04acf0d0c5355e62c1708c2eb5d8b"
-path   = "config/agents/skills/inbox-adjudication/reference/verdict-page/template.html"
-begin  = "design-pin:begin judgment.css"
-end    = "design-pin:end judgment.css"
+# 見た目(Aero TUI)は、ここでは固定しない。正本の Tailwind の設定から生成した CSS をコミットし、設定との一致を
+# `Aero CSS` の検査が確かめる(config/web/aero/README.md)。
 
 # 振る舞いの共有部品(config/web/behavior.js。ADR-1703 D2)。ショートカットのキーが `keyguard` を使う。
 # JavaScript の区間は、<script> の中に `/* design-pin:begin behavior.js */` と `/* design-pin:end behavior.js */` の行で挟む。

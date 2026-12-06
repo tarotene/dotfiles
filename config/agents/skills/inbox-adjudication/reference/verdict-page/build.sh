@@ -28,6 +28,8 @@ TEMPLATE="$HERE/template.html"
 ITEMS_SCHEMA="$HERE/items.schema.json"
 VERDICTS_SCHEMA="$HERE/verdicts.schema.json"
 OPTIONS_FILE="$HERE/options.json"
+# 見た目(Aero TUI)の生成物。aero.input.css から nix/aero-css.nix が作る(config/web/aero/README.md)。
+AERO_CSS="$HERE/aero.css"
 VALIDATOR="$HERE/schema-validate.jq"
 
 die() { echo "error: $*" >&2; exit 2; }
@@ -70,10 +72,10 @@ practice_banner() {
   rows=$(state_table)
   [ -n "$rows" ] || { echo "error: FORMAT.md に「画面・状態」の表が見つかりません(練習用の状態表を作れません)" >&2; return 1; }
   cat <<HTML
-<details id="practice" open style="margin:8px;padding:8px 12px;border:2px solid #b8860b;border-radius:6px;font-size:13px;line-height:1.5">
+<details id="practice" class="practice" open>
 <summary><strong>練習用のページです。</strong>本番の裁定ではありません(下の表のとおりに、実際に触れて確かめてください)</summary>
 <p>確かめること: 日本語入力(IME)がオンのままでもキーが効くか、メモ欄の出入り(Esc)、選び直し、確定の前後の表示。保存は、このページを開いた先の保存の仕組みに依存します。</p>
-<table style="border-collapse:collapse"><tbody>
+<table><tbody>
 $rows
 </tbody></table>
 </details>
@@ -149,16 +151,19 @@ build() {
   # drafts[] の各下書きは、reply-coverage の検査に合格した最終稿でなければならない(#1577)。
   verify_drafts "$data" || return 1
   # 差し込み点は 1 か所ずつ(コメントなどに同じ語が残ると、置換が別の場所に当たる)。
-  for ph in __DATA__ __OPTIONS__ __FORMAT_VERSION__; do
+  for ph in __DATA__ __OPTIONS__ __FORMAT_VERSION__ __AERO_CSS__; do
     n=$(grep -o "$ph" "$TEMPLATE" | wc -l || true)
     [ "$n" -eq 1 ] || die "template.html に $ph が $n 個ある(1 個でなければならない)"
   done
   # 版、選択肢、データの順に置き換える: データ側の文字列に差し込み点の語があっても、書き換わらない。
-  jq -nj --rawfile tpl "$TEMPLATE" --slurpfile d "$data" --slurpfile o "$OPTIONS_FILE" '
+  [ -s "$AERO_CSS" ] || die "aero.css がありません(config/web/aero/README.md の手順で生成する)"
+  jq -nj --rawfile tpl "$TEMPLATE" --rawfile css "$AERO_CSS" --slurpfile d "$data" --slurpfile o "$OPTIONS_FILE" '
     # 原文の全文(items[].source.text)は、紙と機体ローカルの PDF だけに載せる。HTML の DATA を作る前に除外する(FORMAT.md)。
     ($d[0] | (.items |= map(if has("source") then .source |= del(.text) else . end)) | tojson | gsub("<"; "\\u003c")) as $json
     | ($o[0] | del(.description) | tojson | gsub("<"; "\\u003c")) as $opts
-    | $tpl
+    # 見た目の CSS は、最初に入れる(差し込み点の語は CSS に現れない。版・選択肢・データは、そのあと)。
+    | ($tpl | split("__AERO_CSS__")) as $parts
+    | ($parts[0] + ($css | rtrimstr("\n")) + $parts[1])
     | sub("__FORMAT_VERSION__"; ($d[0].format_version | tostring))
     | sub("__OPTIONS__"; $opts)
     | sub("__DATA__"; $json)'
@@ -441,8 +446,8 @@ EOF
   if grep -qF 'window.pageBehavior.confirmer(' "$TEMPLATE" && grep -qF 'confirmUi().c.check();' "$TEMPLATE" && grep -qF 'confirmUi().c.send();' <<<"$confirm_body" && ! grep -qF 'await' <<<"$confirm_body"; then ok "テンプレート: 確定の合図は、共有の confirmer で、確認画面で可否を出し、確定の操作と同じ tick で送る"; else ng "テンプレート: 確定の合図が confirmer を通っていない、確認画面で可否を出していない、または confirmAll の中に await がある"; fi
   # 画面の構造の宣言(ステップ型)。語彙と軸の整合は repo-structure-check の web_structures が、描画との一致は visual_diff.py audit の F10 が見る(ここでは、宣言が在ることだけを見る)。
   if grep -qF '<meta name="page-structure" content="single-column">' "$TEMPLATE" && grep -qF '<meta name="page-structure-deviation" content="' "$TEMPLATE" && grep -qF '<meta name="page-axes" content="' "$TEMPLATE"; then ok "テンプレート: 画面の構造(single-column)と、step から外れる理由と、課題の性質の軸が宣言されている"; else ng "テンプレート: 画面の構造の宣言(page-structure・page-structure-deviation・page-axes)がない"; fi
-  # 判断を受ける面の共有部品(judgment.css)を、固定の区間で取り込み、2 つの経路(手元の待受けと Artifact)の保存と確定の先を持つ(FORMAT.md「2 つの経路」)。
-  if grep -qF '/* design-pin:begin judgment.css */' "$TEMPLATE" && grep -qF 'class="judge-tools"' "$TEMPLATE" && grep -qF 'class="judge-actions"' "$TEMPLATE" && grep -qF 'name="verdict-transport"' "$TEMPLATE" && grep -qF 'post("save"' "$TEMPLATE" && grep -qF 'post("confirm"' "$TEMPLATE"; then ok "テンプレート: 共有の judgment.css の上の縦 1 枚で、手元の経路(/save・/confirm)を持つ"; else ng "テンプレート: judgment.css の固定の区間・judge- の部品・手元の経路のどれかがない"; fi
+  # 見た目(Aero TUI)の差し込み点と、上端の状態バー・下端の確定の帯を持ち、2 つの経路(手元の待受けと Artifact)の保存と確定の先を持つ(FORMAT.md「2 つの経路」)。
+  if grep -qF '__AERO''_CSS__' "$TEMPLATE" && grep -qF 'class="vp-top"' "$TEMPLATE" && grep -qF 'class="vp-actions"' "$TEMPLATE" && grep -qF 'name="verdict-transport"' "$TEMPLATE" && grep -qF 'post("save"' "$TEMPLATE" && grep -qF 'post("confirm"' "$TEMPLATE"; then ok "テンプレート: Aero の見た目の差し込み点と縦 1 枚の枠、手元の経路(/save・/confirm)を持つ"; else ng "テンプレート: 見た目の差し込み点・状態バー・確定の帯・手元の経路のどれかがない"; fi
   if grep -qF 'gEdited' "$TEMPLATE"; then ok "テンプレート: 古いフィードバックを回答に含めない"; else ng "テンプレート: 古いフィードバックを回答に含める"; fi
 
   # 5. 選択肢の正本(options.json)が、画面・保存先の形・項目の kind と食い違わないこと

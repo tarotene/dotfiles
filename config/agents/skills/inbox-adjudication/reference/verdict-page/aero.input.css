@@ -1,0 +1,343 @@
+/* 裁定ページの見た目(Aero TUI)。生成物は aero.css(nix/aero-css.nix。手順は config/web/aero/README.md)。
+   build.sh が、template.html の差し込み点に aero.css を入れる。
+   マークアップはスクリプトが組み立てるので、Tailwind にクラスを探させない(@source なし)。値は、すべて正本の設定から引く。 */
+@import "tailwindcss" source(none);
+@import "../../../../../web/aero/fonts.css";
+@config "../../../../../web/aero.tailwind.config.cjs";
+
+/* 設定の色を、この面の中だけの短い名前に写す(明と暗)。16 進の値は書かない。 */
+@layer base {
+  :root {
+    color-scheme: light;
+    --bg: theme(colors.light-background);
+    --bg-2: theme(colors.light-surface-variant);
+    --lowest: theme(colors.light-surface-container-lowest);
+    --low: theme(colors.light-surface-container-low);
+    --mid: theme(colors.light-surface-container);
+    --high: theme(colors.light-surface-container-high);
+    --on: theme(colors.light-on-surface);
+    --muted: theme(colors.light-on-surface-variant);
+    --line: theme(colors.light-outline-variant);
+    --line-strong: theme(colors.light-outline);
+    --primary: theme(colors.light-primary);
+    --on-primary: theme(colors.light-on-primary);
+    --ok: theme(colors.light-secondary);
+    --warn: theme(colors.light-tertiary);
+    --ng: theme(colors.light-error);
+    --ng-bg: theme(colors.light-error-container);
+    --on-ng-bg: theme(colors.light-on-error-container);
+    --glass: color-mix(in srgb, theme(colors.light-surface-container-lowest) 85%, transparent);
+    --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 12px 32px -16px rgb(0 51 84 / 0.28);
+    --ring: color-mix(in srgb, theme(colors.light-primary) 16%, transparent);
+    --blur: blur(12px);
+  }
+  /* 暗い画面: OS の設定が暗く、本人が明を選んでいないとき。または、本人が暗を選んだとき(同じ値を 2 か所に書く。CSS は、媒体の条件とクラスを 1 つの規則にまとめられない)。 */
+  @media (prefers-color-scheme: dark) {
+    :root:not(.light) {
+      color-scheme: dark;
+      --bg: theme(colors.dark-background);
+      --bg-2: theme(colors.dark-surface);
+      --lowest: theme(colors.dark-surface-container-low);
+      --low: theme(colors.dark-surface-container);
+      --mid: theme(colors.dark-surface-container-high);
+      --high: theme(colors.dark-surface-container-highest);
+      --on: theme(colors.dark-on-surface);
+      --muted: theme(colors.dark-on-surface-variant);
+      --line: theme(colors.dark-outline-variant);
+      --line-strong: theme(colors.dark-outline);
+      --primary: theme(colors.dark-primary);
+      --on-primary: theme(colors.dark-on-primary);
+      --ok: theme(colors.dark-secondary);
+      --warn: theme(colors.dark-tertiary);
+      --ng: theme(colors.dark-error);
+      --ng-bg: theme(colors.dark-error-container);
+      --on-ng-bg: theme(colors.dark-on-error-container);
+      --glass: theme(colors.dark-surface-container-low);
+      --glass-shadow: none;
+      --blur: none;
+      --ring: color-mix(in srgb, theme(colors.dark-primary) 22%, transparent);
+    }
+  }
+  .dark {
+    color-scheme: dark;
+    --bg: theme(colors.dark-background);
+    --bg-2: theme(colors.dark-surface);
+    --lowest: theme(colors.dark-surface-container-low);
+    --low: theme(colors.dark-surface-container);
+    --mid: theme(colors.dark-surface-container-high);
+    --high: theme(colors.dark-surface-container-highest);
+    --on: theme(colors.dark-on-surface);
+    --muted: theme(colors.dark-on-surface-variant);
+    --line: theme(colors.dark-outline-variant);
+    --line-strong: theme(colors.dark-outline);
+    --primary: theme(colors.dark-primary);
+    --on-primary: theme(colors.dark-on-primary);
+    --ok: theme(colors.dark-secondary);
+    --warn: theme(colors.dark-tertiary);
+    --ng: theme(colors.dark-error);
+    --ng-bg: theme(colors.dark-error-container);
+    --on-ng-bg: theme(colors.dark-on-error-container);
+    --glass: theme(colors.dark-surface-container-low);
+    --glass-shadow: none;
+    --blur: none;
+    --ring: color-mix(in srgb, theme(colors.dark-primary) 22%, transparent);
+  }
+
+  html { scroll-padding-top: 9rem; scroll-padding-bottom: 9rem; }
+  body {
+    @apply font-body text-body-lg;
+    margin: 0;
+    min-height: 100vh;
+    color: var(--on);
+    background: linear-gradient(180deg, var(--bg-2), var(--bg) 28rem) fixed;
+    overflow-wrap: anywhere;
+  }
+  h1, h2, h3, h4, p { margin: 0; }
+  h3 { @apply font-title text-title-md; }
+  h4 { @apply font-mono text-label-md; color: var(--muted); }
+  a { color: var(--primary); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  textarea, input[type="text"], input:not([type]) {
+    @apply rounded font-body;
+    /* 入力欄の文字は 16px 以上(小さいと、iOS が入力のたびに画面を拡大する)。 */
+    font-size: 16px; line-height: 24px;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    color: var(--on);
+    background: var(--lowest);
+    border: 1px solid var(--line-strong);
+  }
+  textarea { min-height: 3.4em; resize: vertical; }
+  pre { margin: 0; }
+}
+
+@layer components {
+  /* ---- 上端の状態バー(固定) ---- */
+  .vp-top {
+    position: sticky; top: 0; z-index: 20;
+    display: grid; gap: 6px;
+    padding: 8px max(16px, calc((100vw - 56rem) / 2));
+    background: var(--glass);
+    border-bottom: 1px solid var(--line);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  }
+  .vp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
+  .vp-top h1 { @apply font-headline text-title-lg; }
+  .vp-run { @apply font-mono text-mono-sm; color: var(--muted); }
+  .vp-meter { @apply font-mono text-mono-md; color: var(--primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .vp-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+
+  /* 決定の状態の行: 直前の結果(受付中)か、キーが止まっている理由。幅が狭いときは折り返す(切らない)。 */
+  .vp-decision { min-width: 0; }
+  .vp-decision-state {
+    @apply rounded font-mono text-mono-md;
+    display: flex; gap: 8px; align-items: baseline;
+    padding: 4px 10px;
+    color: var(--warn);
+    background: var(--lowest);
+    border: 1px solid var(--line);
+  }
+  .vp-decision-state::before { content: "[--]"; flex: none; }
+  .vp-decision[data-phase="awaiting"] .vp-decision-state { color: var(--on); border-color: var(--primary); }
+  .vp-decision[data-phase="awaiting"] .vp-decision-state::before { content: "[>>]"; color: var(--primary); }
+
+  /* 件の一覧(目次)。番号の札を横に並べる。狭い画面では出さない(状態バーのメーターが代わり)。 */
+  .vp-toc { display: none; }
+  @media (min-width: 40rem) { .vp-toc { display: block; } }
+  .vp-toc ol { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  .vp-toc a {
+    @apply rounded-sm font-mono text-mono-sm;
+    display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+    min-width: 40px; min-height: 24px; padding: 0 6px;
+    color: var(--muted); text-decoration: none;
+    border: 1px solid var(--line);
+  }
+  .vp-toc a[data-s="chosen"] { color: var(--ok); }
+  .vp-toc a[data-s="later"] { color: var(--muted); border-style: dashed; }
+  .vp-toc a[data-s="waiting"] { color: var(--warn); border-color: var(--warn); }
+  .vp-toc a[aria-current] { color: var(--on-primary); background: var(--primary); border-color: var(--primary); }
+
+  /* ---- 本文 ---- */
+  main { display: grid; gap: 16px; max-width: 56rem; margin: 0 auto; padding: 16px 16px 11rem; }
+  .sub { @apply text-body-md; color: var(--muted); }
+  .mono { @apply font-mono; }
+  .status { @apply font-mono text-mono-md; color: var(--muted); }
+  .status.bad, .status[data-state="failed"], .status[data-state="unavailable"] { color: var(--warn); font-weight: 500; }
+  .status[data-state="saved"] { color: var(--ok); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+
+  .btn {
+    @apply rounded font-mono text-label-lg;
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 32px; padding: 0 12px;
+    color: var(--primary); background: var(--lowest);
+    border: 1px solid var(--line-strong);
+  }
+  .btn-main { min-height: 44px; padding: 0 16px; color: var(--on-primary); background: var(--primary); border-color: var(--primary); font-weight: 500; }
+  .btn-link { @apply font-mono text-mono-md; min-height: 24px; padding: 0 2px; color: var(--primary); background: none; border: 0; text-decoration: underline; }
+  @media (hover: hover) { .btn:hover { border-color: var(--primary); } }
+
+  .alert { @apply rounded; padding: 10px 14px; color: var(--on-ng-bg); background: var(--ng-bg); border: 1px solid var(--ng); }
+  .alert p { @apply text-body-md; margin-top: 2px; }
+
+  /* 件数。状態バーのメーターと同じ数を、言葉で 1 行に出す。 */
+  .vp-summary dl { @apply font-mono text-mono-md; display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0; color: var(--muted); }
+  .vp-summary dl > div { display: flex; gap: 6px; }
+  .vp-summary dd { margin: 0; color: var(--on); font-variant-numeric: tabular-nums; }
+
+  /* ---- カード ---- */
+  .vp-cards { display: grid; gap: 10px; }
+  .vp-card {
+    @apply rounded;
+    display: grid; gap: 10px; min-width: 0;
+    padding: 12px 14px;
+    background: var(--lowest);
+    border: 1px solid var(--line);
+    scroll-margin-top: 9rem; scroll-margin-bottom: 9rem;
+  }
+  .vp-card > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .vp-card-id { @apply font-mono text-mono-md; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .vp-card h2 { @apply font-title text-title-lg; text-wrap: balance; }
+  .vp-card h2[tabindex]:focus { outline: none; }
+  /* いまの件: ガラスのカードに、主色の枠と淡い輪。 */
+  .vp-card[aria-current="true"] {
+    @apply rounded-lg;
+    padding: 16px 18px;
+    background: var(--glass);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 5px var(--ring), var(--glass-shadow);
+  }
+  /* 畳んだときの 1 行。 */
+  .card-line { @apply font-mono text-mono-md; display: none; gap: 8px; align-items: baseline; min-height: 24px; color: var(--muted); cursor: pointer; }
+  .card-line .mk { flex: none; color: var(--ok); }
+  .card-line .t { color: var(--on); }
+  .card-line .ans { color: var(--ok); }
+  .vp-card[data-s="later"] .card-line .mk, .vp-card[data-s="later"] .card-line .ans { color: var(--muted); }
+
+  .when, .badge { @apply rounded-sm font-mono text-mono-sm; padding: 1px 8px; color: var(--muted); border: 1px solid var(--line); }
+  .when.urgent { color: var(--on-ng-bg); background: var(--ng-bg); border-color: var(--ng); }
+  .when.near, .badge.stale { color: var(--warn); border-color: var(--warn); font-weight: 500; }
+  .from { @apply font-mono text-mono-sm; color: var(--muted); }
+  .rec b { color: var(--primary); }
+  .why { @apply text-body-md; color: var(--muted); white-space: pre-line; }
+
+  /* 選択肢: キーの札つきの行。内容の選択肢は 1 列(40rem 以上は 2 列)、「あとで」「その他」は下の 2 マス。 */
+  .opts { display: grid; gap: 6px; }
+  .opts.main { grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 40rem) { .opts.main { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .opts.aside { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 8px; border-top: 1px dashed var(--line); }
+  .opts button {
+    @apply rounded text-body-md;
+    position: relative;
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+    width: 100%; min-height: 44px; padding: 6px 10px;
+    text-align: left;
+    background: var(--lowest);
+    border: 1px solid var(--line-strong);
+  }
+  .opts.aside button { border-style: dashed; color: var(--muted); }
+  .opts button .code {
+    @apply rounded-sm font-mono text-mono-md;
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 24px; min-height: 24px; padding: 0 4px;
+    color: var(--primary);
+    border: 1px solid var(--line-strong);
+  }
+  .opts button .tag { @apply font-mono text-label-sm; color: var(--primary); }
+  .opts button .tag::before { content: "["; }
+  .opts button .tag::after { content: "]"; }
+  .opts button[data-rec="1"] { border-color: var(--primary); }
+  .opts button[aria-checked="true"] { color: var(--on-primary); background: var(--primary); border-color: var(--primary); border-style: solid; }
+  .opts button[aria-checked="true"] .code, .opts button[aria-checked="true"] .tag { color: var(--on-primary); border-color: var(--on-primary); }
+  @media (hover: hover) { .opts button:hover { border-color: var(--primary); } }
+
+  .after { @apply rounded text-body-md; display: grid; gap: 2px; padding: 8px 12px; background: var(--low); }
+  .after.hint { color: var(--muted); }
+  .after dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+  .after dt { @apply font-mono text-mono-md; color: var(--muted); }
+  .after dd { margin: 0; }
+  .after .arow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  .saved { @apply font-mono text-mono-md; color: var(--muted); }
+  .saved[data-s="saved"] { color: var(--ok); }
+  .saved[data-s="failed"] { color: var(--warn); font-weight: 500; }
+
+  label.note { @apply text-body-md; display: grid; gap: 4px; color: var(--muted); }
+  label.note.must { color: var(--on); }
+  label.note.must textarea { border-color: var(--primary); border-width: 2px; }
+  label.note .warn { color: var(--warn); }
+
+  /* まだ見ていない件・決まった件は、静かに出す。決まった件は 1 行に畳む(押すか、j・k で移ると開く)。 */
+  @media screen {
+    .vp-card:not([aria-current="true"]) { background: color-mix(in srgb, var(--lowest) 70%, transparent); }
+    .vp-card[data-s="chosen"]:not([aria-current="true"]),
+    .vp-card[data-s="later"]:not([aria-current="true"]) { padding: 6px 14px; cursor: pointer; }
+    .vp-card[data-s="chosen"]:not([aria-current="true"]) > *,
+    .vp-card[data-s="later"]:not([aria-current="true"]) > * { display: none; }
+    .vp-card[data-s="chosen"]:not([aria-current="true"]) > .card-line,
+    .vp-card[data-s="later"]:not([aria-current="true"]) > .card-line { display: flex; }
+  }
+
+  /* ---- 分担・フィードバック・下書き ---- */
+  .handoff, .guidance { @apply rounded; display: grid; gap: 8px; padding: 12px 14px; background: var(--lowest); border: 1px solid var(--line); }
+  .handoff .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 16px; }
+  .handoff .col { display: grid; gap: 2px; align-content: start; min-width: 0; }
+  .handoff .col ul { @apply text-body-md; margin: 0; padding-left: 1.1em; }
+  .runcheck { @apply text-body-md; display: grid; gap: 4px; }
+  .runcheck label { display: flex; align-items: center; min-height: 24px; }
+  .runcheck input { @apply font-mono; }
+  .draft { @apply rounded; display: grid; gap: 8px; min-width: 0; padding: 10px 12px; background: var(--low); border: 1px dashed var(--line-strong); }
+  .draft .title { font-weight: 600; }
+  .draft .asks { @apply text-body-md; display: grid; gap: 4px; margin: 0; padding-left: 1.2em; }
+  .draft pre { @apply rounded font-body text-body-lg; padding: 10px 12px; white-space: pre-wrap; background: var(--lowest); border: 1px solid var(--line); }
+  #summary { @apply rounded font-mono text-mono-md; padding: 10px 12px; white-space: pre-wrap; background: var(--lowest); border: 1px solid var(--line); }
+  details summary { display: flex; align-items: center; min-height: 24px; cursor: pointer; }
+  details ul { @apply text-body-md; margin: 8px 0 0; padding-left: 1.2em; }
+  #done { display: grid; gap: 8px; }
+  #done h2 { @apply font-headline text-headline-md; color: var(--ok); }
+  #done h2::before { content: "[OK] "; @apply font-mono text-mono-md; }
+  body[data-done="1"] .opts button, body[data-done="1"] textarea { pointer-events: none; }
+
+  /* ---- 下端の帯(固定): キー案内と、件数・前へ・次へ・確定 ---- */
+  .vp-actions {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    display: grid; gap: 6px;
+    padding: 8px max(16px, calc((100vw - 56rem) / 2)) calc(8px + env(safe-area-inset-bottom));
+    background: var(--glass);
+    border-top: 1px solid var(--line);
+    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  }
+  .vp-actions[hidden] { display: none; }
+  .vp-actions .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .vp-actions .count { @apply font-mono text-mono-md; margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .vp-actions .row.nav { justify-content: flex-end; }
+  .vp-actions .btn { min-height: 44px; }
+  @media (max-width: 40rem) { .vp-actions .btn-main { flex: 1; } }
+  /* キー案内。いまの件で押せるキーを、その件の選択肢から導いて出す。キーボードのない画面(狭い画面)では出さない。 */
+  .keys { @apply font-mono text-mono-sm; display: none; flex-wrap: wrap; gap: 2px 12px; color: var(--muted); }
+  @media (min-width: 40rem) and (hover: hover) { .keys { display: flex; } }
+  .keys kbd { @apply font-mono; color: var(--primary); }
+  .keys kbd::before { content: "["; }
+  .keys kbd::after { content: "]"; }
+
+  /* 練習用のページの説明(build.sh --practice が先頭に差し込む)。 */
+  .practice { @apply rounded text-body-md; max-width: 56rem; margin: 12px auto; padding: 8px 14px; background: var(--lowest); border: 1px solid var(--warn); }
+  .practice summary { color: var(--warn); }
+  .practice table { border-collapse: collapse; }
+  .practice th, .practice td { padding: 3px 8px; text-align: left; vertical-align: top; border: 1px solid var(--line); }
+  .practice code { @apply font-mono text-mono-sm; }
+}
+
+/* 印刷は平坦にする。操作は出さず、選んだ答えだけを残す。 */
+@media print {
+  body { background: none; }
+  .vp-top { position: static; background: none; box-shadow: none; border: 0; backdrop-filter: none; }
+  .vp-tools, .vp-toc, .vp-actions, .keys, .card-line { display: none; }
+  main { max-width: none; padding: 0; }
+  .vp-card, .vp-card[aria-current="true"] { break-inside: avoid; background: none; box-shadow: none; border-color: var(--line); }
+  .opts.aside, .opts button:not([aria-checked="true"]), .after .bar, .vp-card textarea:placeholder-shown, #tail-box .bar { display: none; }
+}
