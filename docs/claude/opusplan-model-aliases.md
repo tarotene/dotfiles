@@ -211,8 +211,107 @@ claude --settings /tmp/s.json --permission-mode plan -p --model opusplan \
 下 2 行が `fable/opus` モードの実測で、Plan/実行の分離を保ったまま実行側だけが
 Opus になっていることを示す。
 
-Plan 側に `[1m]` が付くのは Opus Plan Mode 自身の挙動で、こちらで指定したもので
-はない。Plan 中は 1M context で読める。
+Plan 側に `[1m]` が付くのは Opus Plan Mode 自身の挙動であり、こちらで指定したものではない。Plan 中は 1M context で読める。ただし、会話が 20 万トークンを超えると、Plan 中でも実行側のモデルが応答する(次の節)。
+
+## Plan 中でも、20 万トークンを超えると実行側のモデルになる(実測 2026-12-06)
+
+`opusplan` で Plan の途中から Sonnet が応答することがある。過負荷などのサーバー側のフォールバックではなく、Claude Code 自身の判定である。claude 2.1.322 の実装(バイナリから抽出):
+
+```js
+function ptt(e){let{permissionMode:n,mainLoopModel:r,exceeds200kTokens:s=!1}=e;
+  if(n!=="plan")return{model:r,clampWarning:null};
+  let h=e.setting===void 0?yS():e.setting,y=Kpe(h);
+  if(y===null||y==="opus"&&s)return{model:r,clampWarning:null}; …}
+function Kpe(e){if(e==="opusplan"||e==="opusplan[1m]")return"opus";if(e==="haiku")return"sonnet";return null}
+function Oce(e){let r=e.findLast((h)=>h.type==="assistant");if(!r)return!1;let s=JN(r);return s?$O(s)>200000:!1}
+```
+
+- Plan 中で、設定が `opusplan`(`opusplan[1m]` も同じ分類)であり、かつ直前の assistant 応答の usage の合計が 200,000 を超えると、`mainLoopModel`(実行側。`sonnet` エイリアスの解決先)をそのまま要求する。警告(`clampWarning`)は `null` であり、画面には何も表示されない。
+- 単一モデルの設定では `Kpe` が `null` を返し、この分岐でモデルは変わらない。単一モデルで発生しないのはこのためである。
+- 公式ドキュメント(Anthropic, "Model configuration", <https://code.claude.com/docs/en/model-config.md>、取得 2026-12-06)に、この条件の記述はない。upstream では未解決の不具合として報告されている(anthropics/claude-code#95206、open、取得 2026-12-06。Anthropic 所属者の返答はない)。条件の意図を述べた一次情報は見つかっていない(未確認)。
+
+### この機体の記録での規模
+
+`~/.claude/projects/*/*.jsonl` の主スレッド(直近 30 日の 241 ファイル、応答 43,313 件、claude 2.1.285 と 2.1.322、集計 2026-12-06)。文脈量は、応答ごとの input + cache_read + cache_creation + output の合計である。応答は `message.id` で重複を除き、Plan 中かどうかは `permission-mode` 行と `plan_mode` 系の attachment で追った。
+
+- 直前の応答が 20 万未満なら次は Plan 側のモデル、20 万以上なら Sonnet。境界は 199,969 と 200,001 の間。
+  `requestedModel` と応答したモデルの不一致は 0 件で、切り替え直前に過負荷・利用上限・コンパクションの行は 0 件。
+- Plan 中の応答 5,655 件のうち、Sonnet が 1,859 件(33%)。
+- 境界の近くでは往復する。Sonnet は同じ会話を約 4% 少なく数えるため、Sonnet に切り替わると 20 万を下回って
+  Plan 側に戻り、再び超える。
+
+| | 件数 | p10 | p25 | 中央値 | p75 | p90 | 20 万超 |
+|---|---|---|---|---|---|---|---|
+| 承認された `ExitPlanMode` の時点 | 191 | 15.5 万 | 19.0 万 | 22.8 万 | 27.6 万 | 34.5 万 | 127 件(66%) |
+| 差し戻された `ExitPlanMode` の時点 | 80 | 16.9 万 | 20.2 万 | 22.8 万 | 28.5 万 | 37.1 万 | 62 件(78%) |
+| Plan の開始時(セッション最初の Plan) | 183 | 9.8 万 | 10.2 万 | 10.8 万 | 11.6 万 | 12.3 万 | 0 件 |
+| Plan 中の増加量 | 191 | 3.9 万 | 7.7 万 | 11.2 万 | 15.7 万 | 21.0 万 | — |
+
+- 承認された `ExitPlanMode` の呼び出しの 64%、計画ファイルへの最後の書き込みの 61% が Sonnet だった。
+- 途中で 20 万を超えた 123 件の Plan では、超えるのは応答の 53% 目(中央値)で、以後の応答(中央値 12 件)は
+  ほぼ Sonnet だった。調査の前半は Plan 側のモデル、計画の本文を書く後半は Sonnet、という形が半分以上を占める。
+- 再 Plan(8 件)は、開始時の中央値が 63 万で、すべて最初から Sonnet だった。
+
+### 開始時の約 10.8 万の内訳
+
+20 万までの余地は約 9.2 万で、Plan 中の増加量の中央値(11.2 万)より小さい。開始量が今のままなら、
+半分以上の計画が境界を超える。最初のリクエストの内訳(`api-request-shape` 行と、最初の応答より前の
+attachment の文字数。Plan で始まった 198 セッションの中央値。合計は約 21.5 万文字):
+
+| 部分 | 文字数 | 割合 |
+|---|---|---|
+| ツール定義(22 個) | 64,016 | 30% |
+| 指示ファイル(共有の AGENTS.md、Claude Code の CLAUDE.md、各リポジトリの AGENTS.md) | 63,266 | 29% |
+| skill の一覧 | 24,501 | 11% |
+| システムプロンプト本体 | 13,031 | 6% |
+| スラッシュコマンドの本文(ある場合) | 12,444 | 6% |
+| サブエージェントの一覧 | 12,306 | 6% |
+| sandbox の説明 | 7,520 | 3% |
+| 遅延ツールの一覧 | 6,128 | 3% |
+| SessionStart hook の注入 | 5,707 | 3% |
+| Plan mode の説明 | 4,938 | 2% |
+| MCP サーバの説明 | 4,888 | 2% |
+
+指示ファイルと追加のツールが少ないセッション(23 件)は、3.4 万〜4.0 万で始まっていた。週ごとの中央値は、
+9.5 万(2026-11-02 の週)から 11.4 万(2026-11-30 の週)へ増えている。
+
+### 避ける手の実測(claude 2.1.322、2026-12-06)
+
+一時ディレクトリで、ユーザー設定を読み込まない設定(`--setting-sources project` と `--settings <一時ファイル>`)の
+`claude -p --model opusplan` を使った。ダミーテキストで約 30.4 万トークンの会話を実行モードで 1 回作成し、
+それを `--resume <id> --fork-session --permission-mode plan` で分岐して、次の応答のモデルを記録から確認した。
+Plan 側は Fable 5.2(親セッションの env が入れ子に渡る)、実行側は Sonnet 5.5。
+
+| 条件 | Plan 中・約 30 万での応答 |
+|---|---|
+| 設定なし | Sonnet 5.5(条件の再現) |
+| `ANTHROPIC_DEFAULT_SONNET_MODEL` を Opus にする(`fable/opus` モード) | Opus 5.5 |
+| mod の `turn.step` hook で `e.model` を Plan 側のモデルに書き換える | Fable 5.2 |
+| `autoCompactWindow: 190000`(全モデル) | 1 手目は Sonnet。2 手目の前に自動コンパクション(306,160 → 4,895)が走り、Fable 5.2 に戻る |
+| `modelSettings.<Plan 側のモデル>.autoCompactWindow: 190000` | 2 手とも Sonnet。コンパクションは走らない |
+
+読み方:
+
+- 切り替え先は「実行側のエイリアスの解決先」である。`fable/opus` モードでは、20 万を超えた Plan を Opus が引き継ぐ。
+- mod の `turn.step` は `model` を書き換えられる(型定義の記述どおり)。条件そのものを打ち消せる、確認できた唯一の手段である。
+  PoC は、主ループで Sonnet に解決された手をすべて Fable に書き換えるだけのもので、Plan 中かどうかを hook から読む手段は
+  確かめていない(未確認)。常用の mod にはしていない。
+- コンパクションの窓は、全モデルに置けば、超えたあとに Plan 側へ戻せる。ただし、実行(Sonnet)の窓も 19 万になる。
+  Plan 側のモデルにだけ置いた窓は、超えたあとには効かない(その時点で応答しているのは Sonnet で、Sonnet の窓は既定のまま)。
+  超える前に Plan 側のモデルの窓で先に圧縮されるかは、確かめていない(未実測)。
+- この機体の実際のセッションでは、コンパクション直後の文脈量が 11 万〜21 万ある(13 件。開始時の約 10.8 万が
+  そのまま戻るため)。19 万の窓は、圧縮しても境界のすぐ下に戻るだけになる。窓で解決するなら、先に開始量を減らす必要がある。
+  上の実測は開始量が約 2 万の環境なので、この点は再現していない。
+
+### 計画の承認時に文脈を消す選択肢
+
+計画の承認画面には、文脈を消して計画だけで実装を始める選択肢(`Yes, clear context and …`)がある。2.1.81 で
+既定では非表示となり、`"showClearContextOnPlanAccept": true` で戻せる(Anthropic, "Settings reference",
+<https://code.claude.com/docs/en/settings-reference.md>、取得 2026-12-06)。この機体の記録に、使った痕跡はない
+(承認直後の文脈量は、191 件すべてで直前の 0.9〜1.1 倍)。
+
+- 効く範囲: 実装側の文脈(承認時の中央値 22.8 万をそのまま引き継いでいる)と、再 Plan。
+- 効かない範囲: 最初の Plan の途中で 20 万を超える分。こちらは、上の表の手か、開始量を減らすことでしか避けられない。
 
 ## Fable のリミットが枯れたときの手順
 
@@ -243,6 +342,9 @@ fallback は動かない。
 
 したがって `fallbackModel` が守っているのは「一過性の overload」であり、
 「リミット枯渇」は人間が `claude-plan-model` で倒す。役割は重複しない。
+
+Plan の途中で Sonnet が応答する事象も、`fallbackModel` の働きではない。20 万トークンの条件による
+クライアント側の選択であり、通知は出ない(上の「Plan 中でも、20 万トークンを超えると実行側のモデルになる」)。
 
 なお `fallback_3p` を使う似た経路(`if(n.family==="fable")return
 a.ANTHROPIC_DEFAULT_OPUS_MODEL??…`)はバイナリ内に存在するが、これは first party
