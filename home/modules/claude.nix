@@ -179,6 +179,11 @@ let
     auto_mode_classify_all_shell = true;
     # Claude Code の `env`(宣言したキーだけを合わせる)。option の `env` を参照。
     inherit (cfg) env;
+    # 計画の承認の画面に「文脈を消して実装を始める」選択肢を出す(2.1.81 から既定では非表示。
+    # Anthropic, "Settings reference" の `showClearContextOnPlanAccept`、取得 2026-12-06)。Plan で
+    # 使った文脈(承認時の中央値 22.8 万トークン)を実装へ持ち越さないための選択肢で、選ぶかどうかは
+    # 承認のたびに本人が決める。docs/claude/opusplan-model-aliases.md。
+    show_clear_context_on_plan_accept = true;
     # 分類器への例外(`autoMode.allow`、自然言語)。`Bash(git switch *)` などの allow ルールは、
     # `classifyAllShell` が有効なあいだ停止されるので効かない。自分の worktree でのブランチ作成が
     # 「共有資源の変更」(`[Modify Shared Resources]`)として拒否された(#939、2026-10-22 に 1 回)。

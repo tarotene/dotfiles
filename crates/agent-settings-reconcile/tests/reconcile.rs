@@ -312,6 +312,31 @@ fn claude_allow_removed_from_the_declaration_is_removed_from_settings() {
 }
 
 #[test]
+fn show_clear_context_on_plan_accept_is_written_only_when_declared() {
+    // 計画の承認の画面の「文脈を消す」選択肢。宣言したときだけ書き、ほかのキーには触れない。
+    let (_d, f) = tmp_file(Some(r#"{"model":"opusplan"}"#));
+    let spec = r#"{"show_clear_context_on_plan_accept":true}"#;
+    assert!(run(&strs(&["claude-permissions", spec]), &f)
+        .status
+        .success());
+    assert_eq!(read_json(&f)["showClearContextOnPlanAccept"], true);
+    assert_eq!(read_json(&f)["model"], "opusplan");
+    // 冪等。
+    let before = std::fs::read_to_string(&f).unwrap();
+    assert!(run(&strs(&["claude-permissions", spec]), &f)
+        .status
+        .success());
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), before);
+
+    // 宣言がなければ、本人が書いた値を変えない。
+    let (_d2, g) = tmp_file(Some(r#"{"showClearContextOnPlanAccept":false}"#));
+    assert!(run(&strs(&["claude-permissions", "{}"]), &g)
+        .status
+        .success());
+    assert_eq!(read_json(&g)["showClearContextOnPlanAccept"], false);
+}
+
+#[test]
 fn auto_mode_allow_keeps_defaults_first_and_the_owners_entries() {
     // #939: 分類器への例外は `autoMode.allow` に書く。`"$defaults"` がないと既定の一覧が丸ごと
     // 消えるので、必ず先頭に置く。本人が追加した要素は残す。

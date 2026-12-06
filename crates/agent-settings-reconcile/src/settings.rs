@@ -40,6 +40,11 @@ pub struct PermissionsSpec {
     /// (Anthropic, "Settings reference" の `env`、取得 2026-11-05)ので、絶対パスで書く。
     #[serde(default)]
     pub env: std::collections::BTreeMap<String, String>,
+    /// `showClearContextOnPlanAccept`(計画の承認の画面に、文脈を消して実装を始める選択肢を出す)。
+    /// 宣言があるときだけ書く(set-if-different)。権限の設定ではないが、同じ「宣言したキーだけを
+    /// 合わせる」適用に載せる(docs/claude/opusplan-model-aliases.md)。
+    #[serde(default)]
+    pub show_clear_context_on_plan_accept: Option<bool>,
     /// 所有の記録のファイル。あれば、前回書いたが今回の宣言にない `allow` を消し、今回の
     /// 宣言を記録する(#1161。`mcp_allow` から除外した許可が残り続けた)。なければ従来どおり
     /// `retire_allow` の完全一致だけで消す。
@@ -196,6 +201,9 @@ pub fn permissions(
                 env.insert(key.clone(), J::str(value));
             }
         }
+    }
+    if let Some(show) = spec.show_clear_context_on_plan_accept {
+        set_bool(top, "showClearContextOnPlanAccept", show);
     }
     Ok(())
 }

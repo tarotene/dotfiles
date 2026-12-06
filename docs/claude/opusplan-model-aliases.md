@@ -310,6 +310,9 @@ Plan 側は Fable 5.2(親セッションの env が入れ子に渡る)、実行�
 <https://code.claude.com/docs/en/settings-reference.md>、取得 2026-12-06)。この機体の記録に、使った痕跡はない
 (承認直後の文脈量は、191 件すべてで直前の 0.9〜1.1 倍)。
 
+この設定は宣言で有効にしてある(`home/modules/claude.nix` の `show_clear_context_on_plan_accept`。
+`agent-settings-reconcile claude-permissions` が settings.json に書き込む)。選ぶかどうかは、承認のたびに本人が決める。
+
 - 効く範囲: 実装側の文脈(承認時の中央値 22.8 万をそのまま引き継いでいる)と、再 Plan。
 - 効かない範囲: 最初の Plan の途中で 20 万を超える分。こちらは、上の表の手か、開始量を減らすことでしか避けられない。
 
