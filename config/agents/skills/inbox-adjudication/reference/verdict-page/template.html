@@ -17,19 +17,19 @@ __AERO_CSS__
       <button type="button" class="btn" id="act-theme">明暗</button>
     </span>
   </div>
-  <div class="judge-decision" id="decision" data-phase="idle"><p class="judge-decision-state" id="statusbar" role="status" aria-live="polite"><span id="sb-last"></span></p></div>
+  <div class="vp-decision" id="decision" data-phase="idle"><p class="vp-decision-state" id="statusbar" role="status" aria-live="polite"><span id="sb-last"></span></p></div>
   <span class="status bad" id="dbstatus" hidden></span>
-  <nav class="judge-toc" aria-label="件の一覧(押すと、その件へ移ります)"><ol id="toc"></ol></nav>
+  <nav class="vp-toc" aria-label="件の一覧(押すと、その件へ移ります)"><ol id="toc"></ol></nav>
 </header>
 <main>
   <section id="done" tabindex="-1" hidden></section>
   <section class="alert" id="alert" aria-label="注意" hidden></section>
-  <section class="judge-summary" id="summary-block" aria-label="件数"><dl><div><dt>全件</dt><dd></dd></div><div><dt>選んだ</dt><dd></dd></div><div><dt>あとで</dt><dd></dd></div><div><dt>未選択</dt><dd></dd></div></dl></section>
-  <div class="judge-cards" id="cards"></div>
+  <section class="vp-summary" id="summary-block" aria-label="件数"><dl><div><dt>全件</dt><dd></dd></div><div><dt>選んだ</dt><dd></dd></div><div><dt>あとで</dt><dd></dd></div><div><dt>未選択</dt><dd></dd></div></dl></section>
+  <div class="vp-cards" id="cards"></div>
   <div id="handoff-box"></div>
   <div id="tail-box"></div>
 </main>
-<div class="judge-actions" id="actions" role="group" aria-label="確定"></div>
+<div class="vp-actions" id="actions" role="group" aria-label="確定"></div>
 <script>
 /* design-pin:begin behavior.js */
 /*
@@ -621,13 +621,13 @@ const ORPHAN_DRAFTS = DRAFTS.filter(d => !ITEMS.some(it => it.key === d.key));
 
 /* ---- 画面の組み立て(縦 1 枚: 全件のカードを 1 列に並べる) ---- */
 function cardNode(it, i) {
-  const card = el("article", "judge-card"); card.id = "it-" + it.id; card.dataset.i = String(i);
+  const card = el("article", "vp-card"); card.id = "it-" + it.id; card.dataset.i = String(i);
   /* 決まった件を畳んだときの 1 行(印と、選んだ答え)。中身は paintCard が入れる。 */
   const line = el("p", "card-line"); line.id = "l-" + it.id;
   const head = el("header");
   const w = el("span", "when", it.when);
   if (it.when_class === "urgent" || it.when_class === "near") w.classList.add(it.when_class);
-  head.append(el("span", "judge-card-id", "№ " + (i + 1) + " / " + ORDER.length), w);
+  head.append(el("span", "vp-card-id", "№ " + (i + 1) + " / " + ORDER.length), w);
   if (it.stale) head.append(el("span", "badge stale", "紙の版と違います"));
   if (it.rev) head.append(el("span", "badge", "版 " + it.rev));
   const h = el("h2", null, it.title);
@@ -783,7 +783,6 @@ function renderDone() {
     box.append(fl);
   }
   document.body.dataset.done = "1";
-  document.documentElement.removeAttribute("data-judge-actions");
   document.getElementById("actions").hidden = true;
   paintAll();
   window.scrollTo(0, 0); h.focus({ preventScroll: true });
@@ -792,7 +791,7 @@ function renderDone() {
 /* ---- 描く ---- */
 function setCur(i, scroll) {
   cur = Math.max(0, Math.min(ORDER.length - 1, i));
-  for (const c of document.querySelectorAll("#cards .judge-card")) { if (Number(c.dataset.i) === cur) c.setAttribute("aria-current", "true"); else c.removeAttribute("aria-current"); }
+  for (const c of document.querySelectorAll("#cards .vp-card")) { if (Number(c.dataset.i) === cur) c.setAttribute("aria-current", "true"); else c.removeAttribute("aria-current"); }
   paintToc(); paintStatus();
   if (scroll) { const c = document.getElementById("it-" + ORDER[cur]); if (c) c.scrollIntoView({ block: "center" }); }
 }
@@ -1099,7 +1098,6 @@ if (DATA.alert && DATA.alert.title) {
   const info = el("div", "row"); info.append(note, count);
   const row = el("div", "row nav"); row.append(prevB, nextB, ok);
   bar.append(keys, info, row);
-  document.documentElement.dataset.judgeActions = "on";
   document.getElementById("act-print").addEventListener("click", () => window.print());
   document.getElementById("act-theme").addEventListener("click", () => {
     const r = document.documentElement;

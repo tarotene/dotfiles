@@ -447,7 +447,7 @@ EOF
   # 画面の構造の宣言(ステップ型)。語彙と軸の整合は repo-structure-check の web_structures が、描画との一致は visual_diff.py audit の F10 が見る(ここでは、宣言が在ることだけを見る)。
   if grep -qF '<meta name="page-structure" content="single-column">' "$TEMPLATE" && grep -qF '<meta name="page-structure-deviation" content="' "$TEMPLATE" && grep -qF '<meta name="page-axes" content="' "$TEMPLATE"; then ok "テンプレート: 画面の構造(single-column)と、step から外れる理由と、課題の性質の軸が宣言されている"; else ng "テンプレート: 画面の構造の宣言(page-structure・page-structure-deviation・page-axes)がない"; fi
   # 見た目(Aero TUI)の差し込み点と、上端の状態バー・下端の確定の帯を持ち、2 つの経路(手元の待受けと Artifact)の保存と確定の先を持つ(FORMAT.md「2 つの経路」)。
-  if grep -qF '__AERO''_CSS__' "$TEMPLATE" && grep -qF 'class="vp-top"' "$TEMPLATE" && grep -qF 'class="judge-actions"' "$TEMPLATE" && grep -qF 'name="verdict-transport"' "$TEMPLATE" && grep -qF 'post("save"' "$TEMPLATE" && grep -qF 'post("confirm"' "$TEMPLATE"; then ok "テンプレート: Aero の見た目の差し込み点と縦 1 枚の枠、手元の経路(/save・/confirm)を持つ"; else ng "テンプレート: 見た目の差し込み点・状態バー・確定の帯・手元の経路のどれかがない"; fi
+  if grep -qF '__AERO''_CSS__' "$TEMPLATE" && grep -qF 'class="vp-top"' "$TEMPLATE" && grep -qF 'class="vp-actions"' "$TEMPLATE" && grep -qF 'name="verdict-transport"' "$TEMPLATE" && grep -qF 'post("save"' "$TEMPLATE" && grep -qF 'post("confirm"' "$TEMPLATE"; then ok "テンプレート: Aero の見た目の差し込み点と縦 1 枚の枠、手元の経路(/save・/confirm)を持つ"; else ng "テンプレート: 見た目の差し込み点・状態バー・確定の帯・手元の経路のどれかがない"; fi
   if grep -qF 'gEdited' "$TEMPLATE"; then ok "テンプレート: 古いフィードバックを回答に含めない"; else ng "テンプレート: 古いフィードバックを回答に含める"; fi
 
   # 5. 選択肢の正本(options.json)が、画面・保存先の形・項目の kind と食い違わないこと
