@@ -131,7 +131,7 @@ components:
 
 ## Typography
 
-`aero.tailwind.config.cjs` の3書体(見出しは Space Grotesk、本文と題は Noto Sans JP、数字・ラベル・状態は IBM Plex Mono)は既定の候補であり、強制ではない(ADR-1888 D2)。面の目的やデザインに合わせて自由に書体を選べる。Google Fonts などのフォント CDN からの読み込みも、全 Web 面で許可する(ADR-1888 D1)。
+`aero.tailwind.config.cjs` の 3 書体(見出しは Space Grotesk、本文と題は Noto Sans JP、数字・ラベル・状態は IBM Plex Mono)は既定の候補であり、強制ではない(ADR-1888 D2)。面の目的やデザインに合わせて自由に書体を選べる。Google Fonts などのフォント CDN からの読み込みも、全 Web 面で許可する(ADR-1888 D1)。
 
 ### Hierarchy
 
