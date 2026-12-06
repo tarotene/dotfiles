@@ -1,0 +1,12 @@
+# Aero TUI の CSS を生成する面の一覧(nix/aero-css.nix が読む。手順は README.md)。
+#
+# 1 項目 = 1 つの面。パスはリポジトリのルートからの相対パス。
+#   input   Tailwind の入力(その面のための CSS。`@config` で正本の設定を読み、`@source` で面のマークアップを指す)
+#   output  生成物(コミットする。手で編集しない)
+#   sources `@source` と `@import` が読むファイル(生成の入力に数えるために挙げる)
+
+[[surface]]
+id = "sample"
+input = "config/web/aero/sample/input.css"
+output = "config/web/aero/sample/aero.css"
+sources = ["config/web/aero/sample/page.html"]
