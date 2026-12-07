@@ -16,6 +16,7 @@
 //! agent-settings-reconcile claude-mcp-servers <claude.json>   <servers-json>
 //! agent-settings-reconcile codex-config       <config.toml>   <spec-json>
 //! agent-settings-reconcile antigravity-permissions <settings.json> <spec-json>
+//! agent-settings-reconcile antigravity-title <settings.json> <spec-json>
 //! agent-settings-reconcile antigravity-hooks <hooks.json> <spec-json>
 //! agent-settings-reconcile antigravity-mcp-servers <mcp_config.json> <spec-json>
 //! ```
@@ -69,6 +70,7 @@ usage: agent-settings-reconcile <subcommand> <file> ...
   codex-config <config.toml> <spec-json>
   codex-permissions <config.toml> <{settings: object, mcp_allow: array}>
   antigravity-permissions <settings.json> <spec-json>
+  antigravity-title <settings.json> <spec-json>
   antigravity-hooks <hooks.json> <{name: string, hooks: object}>
   antigravity-mcp-servers <mcp_config.json> <{servers: object, state?: string}>";
 
@@ -82,6 +84,7 @@ pub fn run(args: &[String]) -> Result<(), Failure> {
         "copilot-hooks-spec" => hooks_spec(rest, Flavor::Flat),
         "claude-permissions" => claude_permissions(rest),
         "antigravity-permissions" => antigravity_permissions(rest),
+        "antigravity-title" => with_json_spec(rest, |root, spec| settings::title(root, &spec)),
         "antigravity-mcp-servers" => antigravity_mcp_servers(rest),
         "antigravity-hooks" => with_json_spec(rest, |root, spec: antigravity_hooks::HooksSpec| {
             antigravity_hooks::apply(root, &spec)

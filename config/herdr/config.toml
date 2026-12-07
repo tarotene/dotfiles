@@ -103,7 +103,13 @@ rows = [
 # docs/agents/herdr-sidebar-metadata.md。
 # Copilot ペインは $branch/$model だけ(mode/ctx/cost/effort 相当は確実に取れない)。
 #
-# $oshi(推しマーク絵文字)は 3 エージェントすべての metadata hook が、
+# Antigravity CLI (agy) ペインは Claude と同じ 4 行構成。~/.gemini/antigravity-cli/
+# settings.json の `title` コマンド(herdr-agent-metadata --agent antigravity)が
+# 単一 JSON から mode / model / branch / oshi / ctx / cost / effort を注入し、
+# 同時に conversation_title を端末タイトル(terminal_title_stripped)へ出力する。
+# 組み込みのペイン内ステータスラインは維持する。
+#
+# $oshi(推しマーク絵文字)は 4 エージェントすべての metadata reporter が、
 # worktree ディレクトリ名(worktree-<name>-<hex4>、
 # patches/herdr-worktree-names.patch の hololive タレント名)から
 # config/herdr/oshi-marks.tsv を引いて注入する。未確証タレント・非 worktree
@@ -160,6 +166,25 @@ copilot = [
     { token = "terminal_title_stripped", fg = "#A6ADC8" },
   ],
   [ { token = "$model", fg = "#F5C2E7" } ],
+]
+agy = [
+  ["state_icon", "workspace", { token = "$oshi", fg = "#CDD6F4" }, "tab"],
+  [
+    { token = "$branch", fg = "#A6ADC8" },
+    { token = "terminal_title_stripped", fg = "#A6ADC8" },
+  ],
+  [
+    { token = "$mode_plan", fg = "#89B4FA", bold = true },
+    { token = "$mode_default", fg = "#CBA6F7", bold = true },
+    { token = "$mode_accept", fg = "#A6E3A1", bold = true },
+    { token = "$mode_bypass", fg = "#F38BA8", bold = true },
+    { token = "$model", fg = "#F5C2E7" },
+  ],
+  [
+    { token = "$ctx", fg = "#A6ADC8" },
+    { token = "$cost", fg = "#A6ADC8" },
+    { token = "$effort", fg = "#A6ADC8" },
+  ],
 ]
 
 # マウス中心の操作からキーボード操作へ移行するための未設定バインド有効化。

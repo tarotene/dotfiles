@@ -1819,7 +1819,7 @@ let
   # 待ち時間は足し算になる。
   #
   # 載せないもの(docs/claude/antigravity-hook-parity.md の「agy に同じものがないもの」):
-  # - herdr-agent-metadata: herdr 本体の連携(`herdr integration install antigravity-cli`)が持つ。
+  # - herdr-agent-metadata: hooks.json ではなく settings.json の `title` コマンド(`--agent antigravity`)から呼ぶ(home/modules/antigravity.nix)。
   # - agent-turn-log: UserPromptSubmit が agy にないため、ターンの開始を取れない。
   # - atuin-history: atuin 18.15.2 の `atuin hook` が対象にするのは claude-code・codex・pi だけで、agy はない
   #   (バイナリ内の「Supported agents」、2026-11-27)。PostToolUseFailure も agy にない。

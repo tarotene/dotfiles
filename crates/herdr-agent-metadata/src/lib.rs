@@ -1,4 +1,4 @@
-//! Claude Code / Codex CLI / Copilot CLI の状態を Herdr サイドバーに流す hook
+//! Claude Code / Codex CLI / Copilot CLI / Antigravity CLI の状態を Herdr サイドバーに流す
 //! (#413、ADR-0024 Stage 4d)。
 //!
 //! 移植元(3 本の POSIX sh + python3 heredoc):
@@ -6,6 +6,9 @@
 //! - `config/codex/hooks/herdr-codex-metadata.sh` — model(+ branch/oshi)
 //! - `config/copilot/hooks/herdr-copilot-metadata.sh` — model(settings.json 由来)
 //!   (+ branch/oshi)。action は argv(`report` / `clear`)
+//! - Antigravity CLI (`--agent antigravity`): `settings.json` の `title` コマンド。
+//!   `conversation_title` を標準出力に出しつつ、同じ JSON から mode / model / branch /
+//!   oshi / ctx / cost / effort を `pane.report_metadata` へ流す。
 //!
 //! 入力の差は [`agent_session::Agent`] で選ぶ `plan` の分岐に閉じ込め、socket 送信は
 //! [`herdr_client`] に任せる。送信 JSON は python 版 `json.dumps(request)` と
@@ -16,7 +19,9 @@ pub mod pyjson;
 
 use agent_session::Agent;
 use serde_json::Value;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 /// jq の `(.<key> // "") | tostring`。null / false / 欠落は空文字、文字列は
 /// そのまま、それ以外は compact JSON。
@@ -318,6 +323,186 @@ pub fn copilot_settings_model() -> String {
         .unwrap_or_default()
 }
 
+/// Antigravity CLI の `title` コマンドが同一内容を再送して TTL を更新する間隔(30 分)。
+pub const ANTIGRAVITY_REFRESH_INTERVAL: Duration = Duration::from_secs(1800);
+
+/// `model.display_name` の末尾に ` (<effort>)` が含まれ、`effort` と大文字小文字無視で
+/// 一致する場合は取り除く(サイドバー 4 行目の `$effort` との重複表示を防ぐ)。
+pub fn strip_model_effort_suffix(model: &str, effort: &str) -> String {
+    if effort.is_empty() {
+        return model.to_owned();
+    }
+    if let Some(rest) = model.strip_suffix(')') {
+        if let Some(idx) = rest.rfind(" (") {
+            let inner = &rest[idx + 2..];
+            if inner.eq_ignore_ascii_case(effort) {
+                return rest[..idx].to_owned();
+            }
+        }
+    }
+    model.to_owned()
+}
+
+/// Antigravity CLI の `title` JSON から端末タイトル(`conversation_title`)を取り出す。
+pub fn antigravity_title(payload: &Value) -> String {
+    payload
+        .get("conversation_title")
+        .and_then(Value::as_str)
+        .map(|s| flatten(s.to_owned()).trim().to_owned())
+        .unwrap_or_default()
+}
+
+fn antigravity_cwd(payload: &Value) -> String {
+    let candidates = [
+        payload
+            .get("workspace")
+            .and_then(|w| w.get("current_dir"))
+            .and_then(Value::as_str),
+        payload.get("cwd").and_then(Value::as_str),
+        payload
+            .get("workspace")
+            .and_then(|w| w.get("project_dir"))
+            .and_then(Value::as_str),
+    ];
+    for c in candidates.into_iter().flatten() {
+        let s = flatten(c.to_owned());
+        if !s.trim().is_empty() {
+            return s;
+        }
+    }
+    String::new()
+}
+
+/// トークン配列の決定的な文字列表現(変更検知用フィンガープリント)。
+pub fn tokens_fingerprint(tokens: &[(&str, Option<String>)]) -> String {
+    let mut s = String::from("{");
+    for (i, (k, v)) in tokens.iter().enumerate() {
+        if i > 0 {
+            s.push_str(", ");
+        }
+        pyjson::push_str(&mut s, k);
+        s.push_str(": ");
+        match v {
+            Some(v) => pyjson::push_str(&mut s, v),
+            None => s.push_str("null"),
+        }
+    }
+    s.push('}');
+    s
+}
+
+/// Antigravity CLI: `settings.json` の `title` コマンドが受ける単一 JSON から
+/// Claude 相当のサイドバー全トークンを組み立てる。
+pub fn plan_antigravity(
+    payload: &Value,
+    branch: impl FnOnce(&str) -> String,
+    oshi: impl FnOnce(&str) -> String,
+) -> Plan {
+    let Value::Object(_) = payload else {
+        return Plan::Skip;
+    };
+    let cwd = antigravity_cwd(payload);
+    let (b, o) = if cwd.is_empty() {
+        (String::new(), String::new())
+    } else {
+        (branch(&cwd), oshi(&cwd))
+    };
+
+    let cycle_mode = payload
+        .get("cycle_mode")
+        .and_then(Value::as_str)
+        .map(|s| flatten(s.to_owned()).trim().to_owned())
+        .unwrap_or_default();
+
+    let mut mode_plan: Option<String> = None;
+    let mut mode_default: Option<String> = None;
+    let mut mode_accept: Option<String> = None;
+    match cycle_mode.as_str() {
+        "plan" => mode_plan = Some("\u{25c7} plan".to_owned()),
+        "accept-edits" => mode_accept = Some("\u{2713} accept".to_owned()),
+        "" => mode_default = Some("\u{25c6} default".to_owned()),
+        "auto" => mode_default = Some("\u{25c6} auto".to_owned()),
+        other => mode_default = Some(format!("\u{25c6} {other}")),
+    }
+
+    let model_obj = payload.get("model");
+    let effort = model_obj
+        .and_then(|m| m.get("effort"))
+        .and_then(Value::as_str)
+        .map(|s| flatten(s.to_owned()).trim().to_owned())
+        .unwrap_or_default();
+    let display_name = model_obj
+        .and_then(|m| m.get("display_name"))
+        .and_then(Value::as_str)
+        .map(|s| flatten(s.to_owned()).trim().to_owned())
+        .unwrap_or_default();
+    let model_id = model_obj
+        .and_then(|m| m.get("id"))
+        .and_then(Value::as_str)
+        .map(|s| flatten(s.to_owned()).trim().to_owned())
+        .unwrap_or_default();
+    let raw_model = if !display_name.is_empty() {
+        display_name
+    } else {
+        model_id
+    };
+    let model = strip_model_effort_suffix(&raw_model, &effort);
+
+    let ctx = payload
+        .get("context_window")
+        .and_then(|c| c.get("used_percentage"))
+        .and_then(Value::as_f64)
+        .filter(|x| x.is_finite())
+        .map(|x| format!("{}%", x.round() as i64));
+
+    let cost = payload
+        .get("cost")
+        .and_then(|c| c.get("total_usd"))
+        .and_then(Value::as_f64)
+        .filter(|x| x.is_finite())
+        .map(|x| format!("${x:.2}"));
+
+    let tokens = vec![
+        ("mode_plan", mode_plan),
+        ("mode_default", mode_default),
+        ("mode_accept", mode_accept),
+        ("mode_bypass", None),
+        ("model", opt(model)),
+        ("branch", opt(b)),
+        ("oshi", opt(o)),
+        ("ctx", ctx),
+        ("cost", cost),
+        ("effort", opt(effort)),
+    ];
+    let fp = tokens_fingerprint(&tokens);
+    Plan::Send(Report {
+        source: "antigravity-title",
+        tokens,
+        ttl: true,
+        remember: Some(fp),
+    })
+}
+
+/// 状態ファイルがない・読めない・前回と異なる・30 分以上経過のいずれかなら送信する。
+pub fn should_send_antigravity(state: &Path, fingerprint: &str, now: SystemTime) -> bool {
+    let Ok(meta) = std::fs::metadata(state) else {
+        return true;
+    };
+    let Ok(prev) = std::fs::read_to_string(state) else {
+        return true;
+    };
+    if prev != fingerprint {
+        return true;
+    }
+    let Ok(mtime) = meta.modified() else {
+        return true;
+    };
+    match now.duration_since(mtime) {
+        Ok(age) => age >= ANTIGRAVITY_REFRESH_INTERVAL,
+        Err(_) => false,
+    }
+}
+
 /// python 版 `json.dumps(request)` と同じ 1 行。
 pub fn request_line(r: &Report, pane_id: &str, id: &str, seq: u128) -> String {
     let mut s = String::new();
@@ -349,6 +534,38 @@ pub fn request_line(r: &Report, pane_id: &str, id: &str, seq: u128) -> String {
 
 /// hook 本体。戻り値はなく、常に exit 0(失敗は無音)。
 pub fn run(agent: Agent, action: &str, input: &str) {
+    if agent == Agent::Antigravity {
+        let Some(p) = parse_payload(input) else {
+            return;
+        };
+        let title = antigravity_title(&p);
+        if !title.is_empty() {
+            let mut out = std::io::stdout().lock();
+            let _ = out.write_all(format!("{title}\n").as_bytes());
+            let _ = out.flush();
+        }
+        let Some((socket, pane)) = herdr_client::pane_env() else {
+            return;
+        };
+        let Plan::Send(report) = plan_antigravity(&p, branch_for, oshi_for) else {
+            return;
+        };
+        let sf = herdr_client::pane_state_file("herdr-antigravity-meta", &pane);
+        let fp = report.remember.as_deref().unwrap_or("");
+        if !should_send_antigravity(&sf, fp, SystemTime::now()) {
+            return;
+        }
+        let line = request_line(
+            &report,
+            &pane,
+            &herdr_client::request_id(report.source),
+            herdr_client::seq_ns(),
+        );
+        if herdr_client::send_line(&socket, &line).is_ok() {
+            let _ = std::fs::write(sf, fp);
+        }
+        return;
+    }
     if agent == Agent::Copilot && !matches!(action, "report" | "clear") {
         return;
     }
@@ -396,9 +613,7 @@ pub fn run(agent: Agent, action: &str, input: &str) {
             branch_for,
             oshi_for,
         ),
-        // agy のサイドバーの状態は、herdr 本体の連携(`herdr integration install antigravity-cli`)が
-        // 持つ。この hook は agy に登録しないので、来ても何もしない。
-        Agent::Antigravity => return,
+        Agent::Antigravity => unreachable!("handled above"),
     };
     let Plan::Send(report) = plan else { return };
     let line = request_line(
@@ -532,5 +747,45 @@ mod tests {
             plan_copilot("x", None, String::new, |_| String::new(), |_| String::new()),
             Plan::Skip
         );
+    }
+
+    #[test]
+    fn strip_model_effort_suffix_cases() {
+        assert_eq!(
+            strip_model_effort_suffix("Gemini 4 Neon (High)", "high"),
+            "Gemini 4 Neon"
+        );
+        assert_eq!(
+            strip_model_effort_suffix("Gemini 4 Argon (Medium)", "medium"),
+            "Gemini 4 Argon"
+        );
+        assert_eq!(
+            strip_model_effort_suffix("Orchestrator (Neon)", "medium"),
+            "Orchestrator (Neon)"
+        );
+        assert_eq!(
+            strip_model_effort_suffix("Claude Opus 5.5", ""),
+            "Claude Opus 5.5"
+        );
+    }
+
+    #[test]
+    fn should_send_antigravity_respects_fingerprint_and_ttl() {
+        let d = tempfile::tempdir().unwrap();
+        let sf = d.path().join("state");
+        // ファイルなし → 送信
+        assert!(should_send_antigravity(&sf, "fp1", SystemTime::now()));
+        std::fs::write(&sf, "fp1").unwrap();
+        let mtime = std::fs::metadata(&sf).unwrap().modified().unwrap();
+        // 同一かつ 30 分未満 → スキップ
+        assert!(!should_send_antigravity(&sf, "fp1", mtime));
+        // 変化あり → 即送信
+        assert!(should_send_antigravity(&sf, "fp2", mtime));
+        // 30 分以上経過 → 再送
+        assert!(should_send_antigravity(
+            &sf,
+            "fp1",
+            mtime + ANTIGRAVITY_REFRESH_INTERVAL
+        ));
     }
 }

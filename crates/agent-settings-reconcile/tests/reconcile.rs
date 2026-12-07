@@ -606,3 +606,40 @@ fn antigravity_hooks_own_one_key_and_leave_herdrs_alone() {
     assert!(v.get("dotfiles").is_none());
     assert!(v.get("herdr-agent-state").is_some());
 }
+
+#[test]
+fn antigravity_title_sets_keeps_existing_flags_and_retires() {
+    let (_d, f) = tmp_file(Some(r#"{"model":"Gemini 4 Neon","permissions":{}}"#));
+    let spec = r#"{"desired":"'h' --agent antigravity","retired":[]}"#;
+    assert!(run(&strs(&["antigravity-title", spec]), &f)
+        .status
+        .success());
+    let v = read_json(&f);
+    assert_eq!(v["model"], "Gemini 4 Neon");
+    assert_eq!(v["title"]["type"], "command");
+    assert_eq!(v["title"]["command"], "'h' --agent antigravity");
+
+    // 冪等: ユーザーが /title off で enabled: false にし、CLI が type を落としても上書きしない。
+    let modified = r#"{"model":"Gemini 4 Neon","permissions":{},"title":{"command":"'h' --agent antigravity","enabled":false}}"#;
+    std::fs::write(&f, modified).unwrap();
+    assert!(run(&strs(&["antigravity-title", spec]), &f)
+        .status
+        .success());
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), modified);
+
+    // 旧形式の真偽値はオブジェクト形式へ置き換える。
+    std::fs::write(&f, r#"{"title":false}"#).unwrap();
+    assert!(run(&strs(&["antigravity-title", spec]), &f)
+        .status
+        .success());
+    let v = read_json(&f);
+    assert_eq!(v["title"]["type"], "command");
+    assert_eq!(v["title"]["command"], "'h' --agent antigravity");
+
+    // 退役: retired に一致したときだけキーを削除する。
+    let retire_spec = r#"{"desired":"","retired":["'h' --agent antigravity"]}"#;
+    assert!(run(&strs(&["antigravity-title", retire_spec]), &f)
+        .status
+        .success());
+    assert!(read_json(&f).get("title").is_none());
+}

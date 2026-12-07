@@ -136,10 +136,11 @@ kill でも残骸は 4 時間で消える。SessionEnd がチャネル B を `ap
   リネームされることがあり(実例あり)、`$branch` トークンと違って本トークンは
   worktree 生成時の値を指し続ける必要があるため。
 - **3 reporter すべてが同じ lookup を行う**: `herdr-agent-metadata` /
-  `herdr-agent-metadata --agent codex` / `herdr-agent-metadata --agent copilot` が、それぞれの
-  branch 取得ロジックのすぐ後で `worktree-*-*` パターンにマッチしたときだけ
+  `herdr-agent-metadata --agent codex` / `herdr-agent-metadata --agent copilot` /
+  `herdr-agent-metadata --agent antigravity` が、それぞれの
+  branch 取得ロジックの直後で `worktree-*-*` パターンに一致したときだけ
   `awk` で TSV を引き、`tokens.oshi` として同じ `pane.report_metadata` 送信に
-  同乗させる(SessionEnd/clear では他トークンと同様 null)。
+  含める(SessionEnd/clear では他トークンと同様に null)。
 - **`config.toml`**: `rows_by_agent` の 3 節すべて、1 行目の `workspace` の
   直後に `{ token = "$oshi", fg = "#CDD6F4" }` を追加。`fg` はカラー字形が
   引けなかった場合の保険(次節)。
@@ -414,6 +415,49 @@ Copilot の premium request quota には安定した取得手段がない(2026-0
 legacy 化予定の REST エンドポイントのみ)。tab-bar 拡張は実装していない。調査メモは
 別 Issue(#117)にある。Codex の rate limit は上の「表示の決め方」のとおり、ペインの
 端末タイトル経由で出している。
+
+## Antigravity CLI (agy) ペイン
+
+Antigravity CLI (`agy`) のペインも `config/herdr/config.toml` の
+`[ui.sidebar.agents.rows_by_agent].agy` で Claude と同じ 4 行構成
+(`$oshi` / `$branch` + `terminal_title_stripped` / `$mode_*` + `$model` / `$ctx` + `$cost` + `$effort`)
+を持つ。
+
+### 単一チャネル(`settings.json` の `title`)を採った理由
+
+Claude は `permission_mode` とメトリクスが hook と `statusLine` の 2 チャネルに分かれているが、
+`agy` では `~/.gemini/antigravity-cli/settings.json` の `title` コマンドと `statusLine` コマンドが
+**同一のセッション状態 JSON** を標準入力で受け取る(Google, Antigravity CLI "Terminal title customization"
+https://antigravity.google/docs/cli/title.md および "Status line customization"
+https://antigravity.google/docs/cli/statusline.md、取得 2026-12-07)。
+
+- `hooks.json` には `cycle_mode`・`context_window`・`cost`・`conversation_title` が含まれず、
+  `Shift+Tab` のモード切替時にも実行されないため使わない。
+- `statusLine` ではなく `title` コマンドに `herdr-agent-metadata --agent antigravity` を登録する
+  (`home/modules/antigravity.nix` が `agent-settings-reconcile antigravity-title` で設定する)。
+  これにより、`agy` 組み込みのペイン内ステータスライン(subagents / tasks / sandbox などの表示)を
+  損なわず、余計な行も消費せずに、1 チャネルで端末タイトル(`conversation_title`)とサイドバーの全トークンを
+  同時に供給できる。
+
+### トークン対応と間引き
+
+| 項目 | 取得元 (`title` JSON) | 変換・表示 |
+|---|---|---|
+| `terminal_title_stripped` | `.conversation_title` | 改行を空白化して stdout に出力し、端末タイトル経由で渡す |
+| `$mode_plan` / `$mode_accept` / `$mode_default` | `.cycle_mode` | `plan` → `◇ plan`、`accept-edits` → `✓ accept`、`auto` → `◆ auto`、空 → `◆ default`、未知 → `◆ <実名>`(`$mode_bypass` は公開フィールドがないため常に `null`) |
+| `$model` | `.model.display_name` (欠落時は `.model.id`) | 末尾の ` (<effort>)` が `.model.effort` と大文字小文字無視で一致するときだけ除去し、4 行目の `$effort` との重複を防ぐ |
+| `$effort` | `.model.effort` | そのまま表示 |
+| `$ctx` | `.context_window.used_percentage` | 有限数値なら整数丸め + `%` |
+| `$cost` | `.cost.total_usd` | 有限数値なら `$` + 小数 2 桁 |
+| `$branch` / `$oshi` | `.workspace.current_dir` → `.cwd` → `.workspace.project_dir` | `branch_for` / `oshi_for` で解決 |
+
+`agy` には `SessionEnd` hook がないため、`ttl_ms = 4h` を設定する。状態ファイル
+(`$XDG_RUNTIME_DIR/herdr-antigravity-meta.<pane>`)にトークン列のフィンガープリントを保存し、
+変化があれば待機せずに即座に送信し、同一内容が続く間は 30 分経過するまで送信を間引いて負荷を抑えつつ
+TTL を維持する。
+
+`tab_bar_right` への `agy` クォータ追加は、幅が狭いときに右領域全体が一括非表示になる制約
+(`docs/claude/claude-usage.md`)を踏まえ、今回は見送った。
 
 ## アクティブ行の視認性(`[theme.custom]`)
 

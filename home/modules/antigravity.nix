@@ -19,6 +19,12 @@ let
   settingsReconcile = "${pkgs.dotfiles-tools}/bin/agent-settings-reconcile";
   cfg = config.dotfiles.antigravityPermissions;
   home = config.home.homeDirectory;
+  hooksDir = "${home}/.claude/hooks";
+  titleCmd = "'${hooksDir}/herdr-agent-metadata' --agent antigravity";
+  titleSpec = builtins.toJSON {
+    desired = titleCmd;
+    retired = [ ];
+  };
 
   # --- global rules -------------------------------------------------------------------------
   # agy cuts a rule file at 24,000 bytes and demotes rules beyond a 20,000-token budget to a list
@@ -362,6 +368,12 @@ in
         ${settingsReconcile} antigravity-mcp-servers "$f" ${lib.escapeShellArg mcpSpecForCheck}
         touch $out
       '')
+      (pkgs.runCommand "antigravity-title-spec" { } ''
+        f="$TMPDIR/settings.json"
+        printf '{}\n' > "$f"
+        ${settingsReconcile} antigravity-title "$f" ${lib.escapeShellArg titleSpec}
+        touch $out
+      '')
     ];
 
     xdg.configFile."agent-native/antigravity-permissions.json".text = builtins.toJSON {
@@ -383,6 +395,14 @@ in
               }
             )
           )}
+      ''
+    );
+
+    home.activation.registerAntigravityTitle = lib.mkIf config.dotfiles.antigravity.enable (
+      lib.hm.dag.entryAfter [ "writeBoundary" "reconcileAntigravityPermissions" ] ''
+        # pipeline-node: agent-settings-reconcile
+        run ${settingsReconcile} antigravity-title "$HOME/.gemini/antigravity-cli/settings.json" \
+          ${lib.escapeShellArg titleSpec}
       ''
     );
   };
