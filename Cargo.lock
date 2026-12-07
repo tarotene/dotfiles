@@ -507,6 +507,7 @@ dependencies = [
  "process-env",
  "serde_json",
  "tempfile",
+ "toml",
 ]
 
 [[package]]

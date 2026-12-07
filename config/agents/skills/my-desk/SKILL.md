@@ -1,6 +1,6 @@
 ---
 name: my-desk
-description: 本人が習慣として手で打つ「朝の机」の入口(/my-desk)。その日にさばくべき作業(返信が必要なメール、日程回答、軽い人手タスク、未消費 PR の裁定、受信箱)を、朝のセッションで 1 か所から順に片付ける入口。手順の正本は、機体ごとに別の private なリポジトリ(個人の機体は person-state リポジトリ、会社の機体は会社側のリポジトリ)にあり、このスキルはそこへ解決して従うだけの薄いポインタ。今日の机・机を開く・朝のルーチン・今日さばくこと・今日の分・daily desk・my desk、といった依頼や、SessionStart の「今日の机は未実施」の注入を受けたときに使う。start my day, work through today's inbox and tasks、といった英語の文脈でも使う。
+description: 本人が習慣として手で打つ「朝の机」の入口(/my-desk)。その日にさばくべき作業(返信が必要なメール、日程回答、軽い人手タスク、未消費 PR の裁定、受信箱)を、朝のセッションで 1 か所から順に片付ける入口。手順の正本は、機体ごとに別の private なリポジトリ(個人の機体は person-state リポジトリ、会社の機体は会社側のリポジトリ)にあり、このスキルはそこへ解決して従うだけの薄いポインタ。今日の机・机を開く・朝のルーチン・今日さばくこと・今日の分・daily desk・my desk、といった依頼や、SessionStart の「前回の机から N 日たちました」の注入を受けたときに使う。start my day, work through today's inbox and tasks、といった英語の文脈でも使う。
 ---
 
 `/my-desk` は、本人が習慣として手で打つ入口の 1 つ(もう 1 つは片付けの `/my-cleanup`)である。旧名の
@@ -25,8 +25,9 @@ HUB="$(desk-hub)" || exit 1
 
 ## 2. 実施済みの印
 
-`~/.local/state/claude/desk/` に、JST の日付名の空ファイルを 1 つ作る。これは SessionStart の
-hook(`daily-desk-reminder`)が「今日の机は未実施」を出すかを決める唯一の入力である。
+`~/.local/state/claude/desk/` に、JST の日付名の空ファイルを 1 つ作成する。これは SessionStart の
+hook(`daily-desk-reminder`)が、前回の机からの日数を数える唯一の入力である(何日経ったら知らせるかは、ハブの
+`state/reviews/daily/desk.toml` の `[reminder] interval_days` で宣言する。ファイルがなければ毎日)。
 
 ```
 mkdir -p ~/.local/state/claude/desk
