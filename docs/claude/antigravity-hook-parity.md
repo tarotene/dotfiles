@@ -49,14 +49,18 @@ agy の hook は、Claude の hook と形が違う(camelCase の入力、`decisi
 
 ## herdr のサイドバー・statusline・モデルの固定
 
-- herdr のサイドバー(ペインの状態): herdr 本体の連携を使う。`home/modules/herdr.nix` の
-  `installHerdrAntigravityIntegration` が `herdr integration install antigravity-cli`(`~/.gemini/config/hooks/herdr-agent-state.sh`
-  と、`hooks.json` への登録)を、`registerAntigravityHooks` の後ろで 1 度だけ呼ぶ。`herdr integration status` は、導入前の
-  antigravity-cli を「not installed」と読んだ(2026-11-27)。`herdr-agent-metadata`(Claude・Codex の permission mode などを送る
-  hook)と `claude-statusline`(Claude の statusLine の値を herdr へ送る)は、agy には登録しない。
-  適用後は `current (v4)` で、実機のサイドバーには「agy」の名前が出た(2026-11-27)。herdr の hook(`herdr-agent-state.sh`)は、
-  セッションの報告(再開用)だけを担い、作業中・待ちの状態は herdr 本体の画面検出が持つ(ファイル先頭の記述)ので、状態の表示は
-  こちらの設定では変えられない。
+- herdr のサイドバー(ペインの状態): セッションの報告(再開用)は herdr 本体の連携を使う。
+  `home/modules/herdr.nix` の `installHerdrAntigravityIntegration` が
+  `herdr integration install antigravity-cli`(`~/.gemini/config/hooks/herdr-agent-state.sh` と
+  `hooks.json` への登録)を、`registerAntigravityHooks` の後ろで 1 度だけ呼ぶ。
+  サイドバーのメタデータ(`$mode_*`・`$model`・`$branch`・`$oshi`・`$ctx`・`$cost`・`$effort`)と
+  端末タイトル(`terminal_title_stripped`)は、`hooks.json` ではなく
+  `~/.gemini/antigravity-cli/settings.json` の `title` コマンドから
+  `herdr-agent-metadata --agent antigravity` を呼んで供給する(`home/modules/antigravity.nix`・
+  `docs/agents/herdr-sidebar-metadata.md`)。`agy` 組み込みのペイン内ステータスラインを維持するため
+  `statusLine` は登録せず、`claude-statusline` も登録しない。
+  適用後は `current (v4)` で、実機のサイドバーには「agy」の名前が出た(2026-11-27)。
+  `herdr-agent-state.sh` はセッションの報告だけを担い、作業中・待ちの状態は herdr 本体の画面検出が持つ。
 - モデルの固定(`claude-plan-model sync`): Claude の `opusplan` の別名を具体 ID に引き直す機構。agy の `model` は
   `settings.json` に本人が選んで書く値で、#1726 が「書かないキー」と決めた(宣言しない)。agy に、別名の追従に当たる機構が
   あるかは未確認(`agy models` は認証が必要で、この機体の sandbox からは読めない)。

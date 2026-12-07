@@ -325,16 +325,16 @@ pub struct StatusLineSpec {
     pub retired: Vec<String>,
 }
 
-/// `statusLine` を宣言に合わせる。retired を先に処理し、`.statusLine.command` が
+/// `statusLine` / `title` の共通実装。retired を先に処理し、`.<key>.command` が
 /// retired のいずれかに完全一致したときだけキーを削除する(無条件 del にしない
-/// のは、`/statusline` で本人が設定した値を「宣言なし」の switch で奪わない
-/// ため)。desired が非空なら最後に command が違うときだけ set する。
-pub fn statusline(root: &mut J, spec: &StatusLineSpec) -> Result<(), String> {
+/// のは、`/statusline` や `/title` で本人が設定した値を「宣言なし」の switch で
+/// 奪わないため)。desired が非空なら最後に command が違うときだけ set する。
+fn command_setting(root: &mut J, key: &str, spec: &StatusLineSpec) -> Result<(), String> {
     let top = root
         .as_obj_mut()
         .ok_or("トップレベルが JSON オブジェクトではない")?;
     let mut current = top
-        .get("statusLine")
+        .get(key)
         .and_then(|s| s.as_obj())
         .and_then(|s| s.get("command"))
         .and_then(|c| c.as_str())
@@ -342,17 +342,27 @@ pub fn statusline(root: &mut J, spec: &StatusLineSpec) -> Result<(), String> {
         .to_owned();
     if spec.retired.contains(&current) {
         // null 代入ではなくキーの削除: 「この機能を入れる前の形に戻す」が撤回の
-        // 意味で、/statusline による後からの設定も素直に効く。
-        top.shift_remove("statusLine");
+        // 意味で、/statusline・/title による後からの設定も素直に効く。
+        top.shift_remove(key);
         current.clear();
     }
     if !spec.desired.is_empty() && current != spec.desired {
         let mut sl = IndexMap::new();
         sl.insert("type".to_owned(), J::str("command"));
         sl.insert("command".to_owned(), J::str(&spec.desired));
-        top.insert("statusLine".into(), J::Obj(sl));
+        top.insert(key.to_owned(), J::Obj(sl));
     }
     Ok(())
+}
+
+/// `statusLine` を宣言に合わせる。
+pub fn statusline(root: &mut J, spec: &StatusLineSpec) -> Result<(), String> {
+    command_setting(root, "statusLine", spec)
+}
+
+/// `title`(Antigravity CLI の `settings.json`)を宣言に合わせる。
+pub fn title(root: &mut J, spec: &StatusLineSpec) -> Result<(), String> {
+    command_setting(root, "title", spec)
 }
 
 fn deep_merge(base: &mut J, new: &J) {

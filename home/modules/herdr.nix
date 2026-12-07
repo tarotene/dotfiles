@@ -72,7 +72,7 @@ in
   xdg.configFile."herdr/config.toml".source = ../../config/herdr/config.toml;
 
   # サイドバーの $oshi トークン(推しマーク絵文字)が引く name→mark 表。
-  # 3 エージェントの metadata hook 共通で参照する。docs/agents/herdr-sidebar-metadata.md 参照。
+  # 4 エージェントの metadata reporter 共通で参照する。docs/agents/herdr-sidebar-metadata.md 参照。
   xdg.configFile."herdr/oshi-marks.tsv".source = ../../config/herdr/oshi-marks.tsv;
 
   dotfiles.binaries.".local/bin" = [
@@ -172,12 +172,13 @@ in
         fi
       '';
 
-  # Antigravity CLI(agy)版。herdr 本体の integration(`antigravity-cli`)が、agy のペインの状態を
+  # Antigravity CLI(agy)版。herdr 本体の integration(`antigravity-cli`)が、agy のセッション参照を
   # サイドバーへ報告する hook(~/.gemini/config/hooks/herdr-agent-state.sh)を、agy の hooks.json に追加する。
-  # このリポジトリの `herdr-agent-metadata`(Claude・Codex の permission mode などを送る hook)は、agy には
-  # 登録しない: agy の状態は herdr 本体が持つ。hooks.json は自分の名前のキー(`dotfiles`)だけを
-  # `registerAntigravityHooks`(agents.nix)が所有し、herdr の連携のキーとは共存する。lost-update を避けるため、
-  # 上の claude 版と同じく registrar の後ろに置く。個人の identity だけ(`dotfiles.antigravity.enable`)。
+  # このリポジトリの `herdr-agent-metadata --agent antigravity` は、hooks.json ではなく
+  # ~/.gemini/antigravity-cli/settings.json の `title` コマンドから呼ぶ(home/modules/antigravity.nix)。
+  # hooks.json は自分の名前のキー(`dotfiles`)だけを `registerAntigravityHooks`(agents.nix)が所有し、
+  # herdr の連携のキーとは共存する。lost-update を避けるため、上の claude 版と同じく registrar の後ろに置く。
+  # 個人の identity だけ(`dotfiles.antigravity.enable`)。
   home.activation.installHerdrAntigravityIntegration = lib.mkIf config.dotfiles.antigravity.enable (
     lib.hm.dag.entryAfter [ "writeBoundary" "registerAntigravityHooks" ] ''
       if [ ! -e "$HOME/.gemini/config/hooks/herdr-agent-state.sh" ]; then

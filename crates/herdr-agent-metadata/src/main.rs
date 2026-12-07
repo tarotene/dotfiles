@@ -1,8 +1,10 @@
-//! `herdr-agent-metadata [--agent claude|codex|copilot] [report|clear]`
+//! `herdr-agent-metadata [--agent claude|codex|copilot|antigravity] [report|clear]`
 //!
 //! - `--agent` 省略時は claude。
 //! - Copilot だけは hook input に event 名が乗らないので、位置引数の action
 //!   (`report` / `clear`)で動作を選ぶ。他のエージェントは位置引数を無視する。
+//! - Antigravity CLI (`--agent antigravity`) は `settings.json` の `title` コマンドとして
+//!   起動され、`conversation_title` を標準出力に出しつつサイドバー用トークンを報告する。
 //!
 //! stdin は常に読み切る(書き手を SIGPIPE で落とさないため、bash 版の `cat`
 //! と同じ)。終了コードは常に 0。
