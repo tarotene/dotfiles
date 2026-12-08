@@ -112,6 +112,48 @@ fn partial_set_that_is_green_is_not_ok() {
 }
 
 #[test]
+fn progress_lines_go_to_stderr_and_stdout_keeps_only_the_result() {
+    // 1 回目は required が pending なので、取り直しへ進むときに途中経過を 1 行出す。2 回目で全緑。
+    let fx = Fx::new();
+    let seq = fx.dir().join("seq");
+    let seq = seq.display().to_string();
+    std::fs::write(format!("{seq}.0"), CHECKS_PARTIAL_PENDING).unwrap();
+    std::fs::write(format!("{seq}.1"), CHECKS_REQ_PASS_OTHER_PENDING).unwrap();
+    let envs = with_rules(
+        &fx,
+        RULES_2,
+        &[
+            ("PR_GATE_STUB_CHECKS_SEQ", seq.as_str()),
+            ("PR_GATE_PROGRESS_INTERVAL", "0"),
+        ],
+    );
+    let r = run(&fx, &["37", "--timeout", "30"], &envs);
+    assert_eq!(r.code, 0, "{}", r.all());
+    assert!(
+        r.stderr.contains("progress: PR #37 — 完了 ") && r.stderr.contains(" 件、経過 "),
+        "{}",
+        r.all()
+    );
+    assert!(r.stderr.contains("上限まで "), "{}", r.all());
+    assert!(!r.stdout.contains("progress:"), "{}", r.all());
+    assert!(r.stdout.starts_with("OK: PR #37"), "{}", r.all());
+}
+
+#[test]
+fn no_progress_line_before_the_interval_has_passed() {
+    // 既定の間隔(60 秒)より前に終わる待ちでは、途中経過を出さない。
+    let fx = Fx::new();
+    let seq = fx.dir().join("seq");
+    let seq = seq.display().to_string();
+    std::fs::write(format!("{seq}.0"), CHECKS_PARTIAL_PENDING).unwrap();
+    std::fs::write(format!("{seq}.1"), CHECKS_REQ_PASS_OTHER_PENDING).unwrap();
+    let envs = with_rules(&fx, RULES_2, &[("PR_GATE_STUB_CHECKS_SEQ", seq.as_str())]);
+    let r = run(&fx, &["37", "--timeout", "30"], &envs);
+    assert_eq!(r.code, 0, "{}", r.all());
+    assert!(!r.stderr.contains("progress:"), "{}", r.all());
+}
+
+#[test]
 fn pending_at_timeout_is_exit_8_and_names_required_only() {
     let fx = Fx::new();
     let mut envs = with_rules(&fx, RULES_2, &[]);

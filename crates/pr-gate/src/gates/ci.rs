@@ -422,11 +422,29 @@ pub fn wait(
     default_base: Option<&str>,
     limit: Duration,
 ) -> Waited {
-    wait_cancellable(cfg, nwo, pr_num, base, default_base, limit, None)
+    wait_cancellable(cfg, nwo, pr_num, base, default_base, limit, None, None)
+}
+
+/// 待ちの途中の状態。[`wait_cancellable`] が、判定が決まらずに次の取り直しへ進むたびに、
+/// `on_wait` へ渡す(`pr-checks-wait` の途中経過の行に使う)。
+#[derive(Debug, Clone, Copy)]
+pub struct WaitState<'a> {
+    /// 取り直したチェックの報告(`gh pr checks --json` の生の文字列)。
+    pub reported: &'a str,
+    /// 報告のうち、今の head のチェックの件数。
+    pub count: usize,
+    /// そのうち pending の件数。
+    pub pending: usize,
+    /// required のうち、まだ報告に現れていない件数。
+    pub missing: usize,
+    /// 待ち始めてからの時間。
+    pub elapsed: Duration,
 }
 
 /// [`wait`] に、中断の旗(`cancel`)を足したもの。旗が立ったら、判定を待たずに `Pending` で返す。複数の PR を並列に待つとき、
 /// どれかが赤になったら、残りを待たずに終えるために使う(`pr-checks-wait` の複数指定)。
+/// `on_wait` は、判定が決まらずに次の取り直しへ進むたびに呼ぶ(途中経過を出す側が、間隔を自分で絞る)。
+#[allow(clippy::too_many_arguments)]
 pub fn wait_cancellable(
     cfg: &Config,
     nwo: &str,
@@ -435,6 +453,7 @@ pub fn wait_cancellable(
     default_base: Option<&str>,
     limit: Duration,
     cancel: Option<&AtomicBool>,
+    on_wait: Option<&dyn Fn(&WaitState)>,
 ) -> Waited {
     let Ok((expected, note)) = resolve_expected(nwo, base, default_base) else {
         return Waited {
@@ -557,6 +576,15 @@ pub fn wait_cancellable(
                 }
                 if timed_out {
                     return done(Outcome::of(Status::Pending), reported);
+                }
+                if let Some(f) = on_wait {
+                    f(&WaitState {
+                        reported: &reported,
+                        count: n,
+                        pending,
+                        missing: missing.len(),
+                        elapsed: t.duration_since(start),
+                    });
                 }
             }
         }
