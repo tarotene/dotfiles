@@ -338,6 +338,14 @@ pub static RULES: &[Rule] = &[
         budget: S10,
         run: adr_number::hook_for,
     },
+    // 背景に出した Bash のあとに、進捗の監視(`bg-watch`)を付けるよう知らせる。入力の JSON を読むだけ。
+    Rule {
+        node: "bg-watch-reminder",
+        event: Event::Post,
+        tools: Tools::Bash,
+        budget: S10,
+        run: bg_watch::hook,
+    },
     // Gmail の `get_thread` の応答から、会話の全文を機体ローカルに保存する(エージェントに書き写させない)。
     Rule {
         node: "reply-thread-snapshot",

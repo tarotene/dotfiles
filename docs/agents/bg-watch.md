@@ -65,6 +65,13 @@ Claude Code は、バックグラウンドタスクが終了すると出力フ�
 「背景起動と監視を 1 本にした入口」(処理を `bg-watch <コマンド>` でラップする形式)は採用しなかった。sandbox 外で実行するコマンド(`gh`、署名付き `git`、`nix build` など)は、呼び出し全体が除外パターンに一致しないと sandbox 内に残り、認証・署名・nix が失敗する(`docs/agents/sandbox-compound-guard.md`)。ラップする形式は、所要時間の長い処理の代表である `nix build` や `pr-checks-wait` では使えない。
 出力ファイルを読み込むだけの別コマンドにすれば、処理の呼び出し方は変わらない。
 
+## 付け忘れを減らす注意の注入
+
+`hook-router` の PostToolUse の規則 `bg-watch-reminder`(`crates/bg-watch/src/lib.rs` の `hook`)が、Claude Code の Bash が
+`run_in_background` で呼ばれた直後に、「見込みが 1 分を超えるなら、`Monitor` に `bg-watch` を渡す」 という文を `additionalContext` で 1 回注入する。
+拒否はしない。処理の長さは実行前には分からないため、拒否の条件を書けない。`Monitor` は Claude Code のツールであるため、ほかのエージェントには出さない。
+判定は入力の JSON の `tool_input.run_in_background` だけを読む(PostToolUse の入力にこの欄が含まれることは、反映後の機体で確かめる。未実測)。
+
 ## 限界
 
 - `Monitor` のタイムアウトは最長 30 分。それより長い処理は、期限切れの通知を受けて再実行する。
@@ -74,12 +81,13 @@ Claude Code は、バックグラウンドタスクが終了すると出力フ�
 - 処理自体が出力の末尾に同じ形式の行を書き込むと、完了と誤認する。
 - 進捗を出力しない処理(`cargo test`・`nix build` のデフォルト出力)では、完了見込みは `--expect` または履歴に依存する。
 - サブエージェントの待機は対象外(出力ファイルは全文の記録であり、進捗行がない)。
-- 付け忘れを防ぐ検査はない。規範(共有 AGENTS.md)のみが担う。
+- 付け忘れを拒否する検査はない。上記の注入と、規範(共有 AGENTS.md)が担う。
 
 ## 執行点
 
 - `crates/bg-watch/src/lib.rs`
 - `crates/bg-watch/src/main.rs`
+- `crates/hook-router/src/rules.rs`
 - `home/modules/packages.nix`
 - `home/modules/claude.nix`
 - `config/agents/AGENTS.md`

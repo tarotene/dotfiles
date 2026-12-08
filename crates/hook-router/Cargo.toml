@@ -15,6 +15,7 @@ serde_json.workspace = true
 
 adr-number = { version = "0.1.0", path = "../adr-number" }
 attribution-guard = { version = "0.1.0", path = "../attribution-guard" }
+bg-watch = { version = "0.1.0", path = "../bg-watch" }
 ci-wait-guard = { version = "0.1.0", path = "../ci-wait-guard" }
 sandbox-compound-guard = { version = "0.1.0", path = "../sandbox-compound-guard" }
 cmd-hash-log = { version = "0.1.0", path = "../cmd-hash-log" }
