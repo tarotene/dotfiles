@@ -258,6 +258,10 @@
     # `gh pr checks --watch` の代わりに run_in_background で呼ぶ(config/claude/CLAUDE.md
     # 「待ち方」)。PATH で解決される実行可能ファイルなので ~/.local/bin に置く。
     "pr-checks-wait"
+    # bg-watch: 背景に出した処理の出力ファイルを読み、約 1 分ごとに、経過・進み具合・残り時間の
+    # 見込みを 1 行で出す監視コマンド(crates/bg-watch、docs/agents/bg-watch.md)。エージェントが
+    # Monitor に渡して呼ぶので PATH に置く。読むだけなので sandbox の中で動く(除外には入れない)。
+    "bg-watch"
     # pr-hygiene-check: 自分の open PR の汚れ(衝突・済んだコミットの混入・base の消失・
     # merge commit・遅れ)を見つけるだけの CLI(crates/pr-hygiene-check、
     # docs/agents/pr-hygiene-check.md)。母集団は、この機体の契約の側と同じ側の持ち主だけ

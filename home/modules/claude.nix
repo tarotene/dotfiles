@@ -51,6 +51,10 @@ let
     "Bash(gh pr checks *)"
     "Bash(pr-checks-wait *)"
     "Bash(pr-hygiene-check *)"
+    # bg-watch (crates/bg-watch, docs/agents/bg-watch.md): reads the tail of a background task's
+    # output file and prints one progress line a minute. It writes only its own duration history
+    # under ~/.local/state/claude, so it is allowed without a question.
+    "Bash(bg-watch *)"
     # show-image (crates/show-image, docs/agents/show-image.md): opens one image file in a Chrome
     # window of its own, on the owner's screen. It takes a path only, starts a fixed browser (no
     # environment variable changes it) and opens only an existing file with an image extension, so
