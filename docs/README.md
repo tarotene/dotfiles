@@ -190,6 +190,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [`agents/agent-settings-reconcile.md`](agents/agent-settings-reconcile.md) — agent-settings-reconcile — 宣言を settings 系ファイルへ反映する
 - [`agents/agent-tooling-authoring.md`](agents/agent-tooling-authoring.md) — agent-tooling-authoring スキル
 - [`agents/attribution-guard.md`](agents/attribution-guard.md) — attribution-guard — AI 生成テキストに attribution を強制する PreToolUse hook
+- [`agents/bg-watch.md`](agents/bg-watch.md) — bg-watch — 背景で待つ処理の、1 分ごとの進捗と残り時間の見込み
 - [`agents/browser-login-handoff.md`](agents/browser-login-handoff.md) — browser-login-handoff — ブラウザ未ログイン時のハンドオフ手順を型化した理由
 - [`agents/browser-settings.md`](agents/browser-settings.md) — browser-settings — サービスの設定画面の 1 項目を読み取り・貼り付け・読み戻しする
 - [`agents/calendar-handshake.md`](agents/calendar-handshake.md) — calendar-handshake — 個人と勤務先のカレンダー連携に使う状態マークの語彙

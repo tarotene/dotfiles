@@ -53,6 +53,10 @@ Claude・Codex と同じ検査が、agy の hook として働く(`~/.gemini/conf
 
 - CI の完了は `pr-checks-wait <PR>` を背景で実行して待つ。`gh pr checks --watch` や自作の
   ポーリングで待たない。前景の `sleep` の後にコマンドを続けない。
+- 背景で実行して待つ処理は、目安として 1 分ごとに、経過・進み具合・残り時間の見込みを 1 行で伝える
+  (共有 AGENTS.md「長い処理では…」)。出力をファイルに書き出している処理なら、
+  `bg-watch <出力ファイル> --label '<処理の名前>' --expect <見込みの秒数>` がその 1 行を出力する
+  (`docs/agents/bg-watch.md`。完了の検出は Claude Code の出力ファイルの形式によるため、ほかでは手動で止める)。
 - `cargo test`・`cargo nextest` の出力を `| head` / `| tail` で切らない。絞るなら
   `2>&1 | grep -E 'FAILED|panicked|test result'`、またはファイルに書いて終了コードを別に確かめる。
 - `pkill -f` / `pgrep -f` の検索語は、自分のコマンド行に当たらない形で書く

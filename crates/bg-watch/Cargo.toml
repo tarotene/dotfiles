@@ -1,0 +1,15 @@
+[package]
+name = "bg-watch"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "背景で待つ処理の出力ファイルを読み、約 1 分ごとに、経過・進み具合・残り時間の見込みを 1 行で出す監視コマンド(Monitor に渡す)"
+
+[dependencies]
+civil-time = { version = "0.1.0", path = "../civil-time" }
+process-env = { version = "0.1.0", path = "../process-env" }
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
