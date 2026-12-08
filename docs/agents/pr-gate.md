@@ -826,6 +826,17 @@ pr-checks-wait [<PR>…] [-R OWNER/REPO] [--timeout SECS]   # 既定 1500 秒
 結果は stdout の 1〜数行で、`run_in_background` の完了通知にそのまま載る。エージェントは
 `gh pr checks --watch` や `until` のポーリングでなく、これを背景で実行して完了通知を待つ。
 
+待ちの途中経過は、`PR_GATE_PROGRESS_INTERVAL`(既定 60 秒)ごとに標準エラーへ 1 行出力する(標準出力の結果行は変えない)。
+
+```
+progress: PR #12 — 完了 7/12 件、経過 180 秒、上限まで 1320 秒、pending: build, test
+```
+
+`完了 n/m 件` の `m` は「報告されたチェック + まだ現れていない required」、`n` はそのうち pending でないものである。背景タスクの出力ファイルには
+標準エラーも含まれるため、`bg-watch`(`docs/agents/bg-watch.md`)がこの `n/m` を進捗として読み取り、1 分ごとの行に載せる。CI の残り時間は
+件数から外挿しても当たらないことが多いため、`--timeout` までの残り(`上限まで`)も同じ行に出力する。複数の PR を渡したときは、PR ごとに行を出力する。
+Stop の G_CI は同じ待ち関数を使うが、途中経過は出力しない(`ci::wait` には `on_wait` を渡さない)。
+
 ## 発火範囲
 
 `~/.claude/pr-gate-repos`(1 行 1 nwo)にあるリポジトリだけで判定する。他ホスト・他リポジトリ
@@ -845,6 +856,7 @@ pr-checks-wait [<PR>…] [-R OWNER/REPO] [--timeout SECS]   # 既定 1500 秒
 | `PR_GATE_MAX_BLOCKS` | `6` | escalate までの block 回数(G_link 追加時に 3→4、G_pr 追加時に 4→5、G_stack 追加時に 5→6 に引き上げ。G_visual は G_link と同じ block に合流するので据え置き。下記参照) |
 | `PR_GATE_CI_TIMEOUT` | `300` | Stop で CI の判定を待つ上限(秒)。`pr-checks-wait` は `--timeout`(既定 1500) |
 | `PR_GATE_POLL_INTERVAL` | `10` | 判定のためにチェックを取り直す間隔(秒、小数可) |
+| `PR_GATE_PROGRESS_INTERVAL` | `60` | `pr-checks-wait` が待ちの途中経過の行を標準エラーへ出す間隔(秒、小数可) |
 | `PR_GATE_CHECK_APPEAR_TIMEOUT` | `60` | 期待集合の出現待ち上限(秒) |
 | `PR_GATE_QUIESCE` | `15` | stacked PR で「安定」と見なす無変化時間(秒) |
 | `PR_GATE_CANCEL_GRACE` | `120` | 失敗・取消がすべて取り消された run のものであるとき、置き換える新しい run を待つ猶予(秒) |

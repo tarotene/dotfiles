@@ -193,6 +193,24 @@ fn wait_all(a: &Args, nwo: &str, prs: &[String], cwd: &Path, cfg: &Config) -> (i
     (code, out)
 }
 
+/// 待ちの途中経過の 1 行(`PR_GATE_PROGRESS_INTERVAL` ごとに標準エラーへ出す)。
+///
+/// `完了 n/m 件` は、`m` が「報告されたチェック + まだ現れていない required」、`n` がそのうち pending でないもの。
+/// `bg-watch`(docs/agents/bg-watch.md)が、この `n/m` を進み具合として読む。
+fn progress_line(pr: &str, s: &ci::WaitState, timeout: u64, pending: &[String]) -> String {
+    let total = s.count + s.missing;
+    let done = s.count.saturating_sub(s.pending);
+    let elapsed = s.elapsed.as_secs();
+    let mut line = format!(
+        "progress: PR #{pr} — 完了 {done}/{total} 件、経過 {elapsed} 秒、上限まで {} 秒",
+        timeout.saturating_sub(elapsed)
+    );
+    if !pending.is_empty() {
+        line.push_str(&format!("、pending: {}", join_names(pending)));
+    }
+    line
+}
+
 /// 1 本の PR を待つ。`cancel` が立ったら、判定を待たずに打ち切る(複数の PR を並列に待つとき)。
 fn wait_one(
     a: &Args,
@@ -215,6 +233,16 @@ fn wait_one(
     };
 
     let started = Instant::now();
+    // 途中経過は標準エラーへ出す。標準出力は、完了通知に載る結果の行だけに保つ。
+    let last_progress = std::cell::Cell::new(started);
+    let report = |s: &ci::WaitState| {
+        if last_progress.get().elapsed() < cfg.progress_interval {
+            return;
+        }
+        last_progress.set(Instant::now());
+        let names = ci::pending_names(s.reported, &[]);
+        eprintln!("{}", progress_line(&pr, s, a.timeout, &names));
+    };
     let w = ci::wait_cancellable(
         cfg,
         &nwo,
@@ -223,6 +251,7 @@ fn wait_one(
         default_base.as_deref(),
         Duration::from_secs(a.timeout),
         cancel,
+        Some(&report),
     );
     let secs = started.elapsed().as_secs();
     let n = ci::reported_count(&w.reported);
@@ -313,6 +342,31 @@ mod tests {
 
     fn v(a: &[&str]) -> Vec<String> {
         a.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn progress_line_counts_done_over_reported_plus_missing() {
+        let s = ci::WaitState {
+            reported: "[]",
+            count: 10,
+            pending: 3,
+            missing: 2,
+            elapsed: Duration::from_secs(180),
+        };
+        assert_eq!(
+            progress_line("12", &s, 1500, &v(&["build", "test"])),
+            "progress: PR #12 — 完了 7/12 件、経過 180 秒、上限まで 1320 秒、pending: build, test"
+        );
+        let none = ci::WaitState {
+            count: 0,
+            pending: 0,
+            missing: 2,
+            ..s
+        };
+        assert_eq!(
+            progress_line("12", &none, 100, &[]),
+            "progress: PR #12 — 完了 0/2 件、経過 180 秒、上限まで 0 秒"
+        );
     }
 
     #[test]

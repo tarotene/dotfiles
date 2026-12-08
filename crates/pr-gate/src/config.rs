@@ -14,6 +14,8 @@ pub struct Config {
     pub ci_timeout: Duration,
     /// `PR_GATE_POLL_INTERVAL`(既定 10 秒): 判定のためにチェックを取り直す間隔。
     pub poll: Duration,
+    /// `PR_GATE_PROGRESS_INTERVAL`(既定 60 秒): `pr-checks-wait` が、待ちの途中経過の行を標準エラーへ出す間隔。
+    pub progress_interval: Duration,
     /// `PR_GATE_CHECK_APPEAR_TIMEOUT`(既定 60 秒): チェックの出現待ちの上限。
     pub check_appear_timeout: u64,
     /// `PR_GATE_QUIESCE`(既定 15 秒): quiesce モードで「揃った」とみなす静止時間。
@@ -64,6 +66,7 @@ impl Config {
                 .unwrap_or_else(|| home.join(".claude/pr-gate-repos")),
             ci_timeout: Duration::from_secs(env_num("PR_GATE_CI_TIMEOUT", 300)),
             poll: Duration::from_secs_f64(env_secs("PR_GATE_POLL_INTERVAL", 10.0)),
+            progress_interval: Duration::from_secs_f64(env_secs("PR_GATE_PROGRESS_INTERVAL", 60.0)),
             check_appear_timeout: env_num("PR_GATE_CHECK_APPEAR_TIMEOUT", 60),
             quiesce: env_num("PR_GATE_QUIESCE", 15),
             cancel_grace: env_num("PR_GATE_CANCEL_GRACE", 120),
