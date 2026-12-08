@@ -145,6 +145,29 @@ fn post_event_runs_the_recorders_and_stays_silent_when_there_is_nothing_to_say()
 }
 
 #[test]
+fn post_event_reminds_to_attach_bg_watch_after_a_background_bash_call() {
+    let input = serde_json::json!({
+        "hook_event_name": "PostToolUse",
+        "session_id": "s1",
+        "tool_name": "Bash",
+        "tool_input": {"command": "sleep 200", "run_in_background": true},
+        "cwd": "/tmp",
+    })
+    .to_string();
+    let (out, _h) = run(&["post"], &input);
+    assert!(out.status.success());
+    let context = json(&out)["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
+    assert!(context.contains("bg-watch"), "{context}");
+    // Monitor は Claude Code の道具なので、ほかのエージェントには知らせない。
+    let (out, _h) = run(&["post", "--agent", "codex"], &input);
+    assert!(out.status.success());
+    assert!(out.stdout.is_empty());
+}
+
+#[test]
 fn unknown_subcommand_is_a_usage_error() {
     let (out, _h) = run(&["stop"], "{}");
     assert_eq!(out.status.code(), Some(1));

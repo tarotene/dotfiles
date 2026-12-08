@@ -267,9 +267,53 @@ pub fn history_median(history: &str, label: &str) -> Option<u64> {
     Some(recent[recent.len() / 2])
 }
 
+/// 背景に出した直後に注入する文(PostToolUse の `additionalContext`)。
+pub const REMINDER: &str = "処理を背景に出しました。完了までの見込みが 1 分を超えるなら、続けて `Monitor` に \
+`bg-watch <この結果に出た出力ファイルのパス> --label '<処理の名前>' --expect <見込みの秒数>` を渡し、\
+届いた 1 分ごとの行を本人に 1 行で伝えてください(docs/agents/bg-watch.md)。1 分未満なら不要です。";
+
+/// PostToolUse の規則(`hook-router` が呼ぶ)。Claude Code の Bash が `run_in_background` で
+/// 呼ばれたときに、`bg-watch` の監視を付けるよう 1 回知らせる。拒否はしない(処理の長さは、
+/// 実行前に分からない)。`Monitor` は Claude Code の道具なので、ほかのエージェントには出さない。
+pub fn hook(agent: agent_session::Agent, raw: &str) -> Option<agent_session::Outcome> {
+    if agent != agent_session::Agent::Claude {
+        return None;
+    }
+    let v: Value = serde_json::from_str(raw).ok()?;
+    let background = v.get("tool_name").and_then(Value::as_str) == Some("Bash")
+        && v.pointer("/tool_input/run_in_background")
+            .and_then(Value::as_bool)
+            == Some(true);
+    background.then(|| agent_session::Outcome::Context(REMINDER.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn bash_call(background: Option<bool>) -> String {
+        let mut input = serde_json::json!({ "command": "cargo test --workspace" });
+        if let Some(b) = background {
+            input["run_in_background"] = Value::Bool(b);
+        }
+        serde_json::json!({ "tool_name": "Bash", "tool_input": input }).to_string()
+    }
+
+    #[test]
+    fn hook_reminds_only_after_a_background_bash_call_of_claude() {
+        use agent_session::{Agent, Outcome};
+        assert_eq!(
+            hook(Agent::Claude, &bash_call(Some(true))),
+            Some(Outcome::Context(REMINDER.to_string()))
+        );
+        assert_eq!(hook(Agent::Claude, &bash_call(Some(false))), None);
+        assert_eq!(hook(Agent::Claude, &bash_call(None)), None);
+        assert_eq!(hook(Agent::Codex, &bash_call(Some(true))), None);
+        let monitor =
+            r#"{"tool_name":"Monitor","tool_input":{"command":"x","run_in_background":true}}"#;
+        assert_eq!(hook(Agent::Claude, monitor), None);
+        assert_eq!(hook(Agent::Claude, "not json"), None);
+    }
 
     #[test]
     fn exit_code_reads_the_trailer_only_at_the_end() {
