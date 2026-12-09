@@ -30,8 +30,11 @@ pub const HEARTBEAT_TITLE: &str = "ledger-heartbeat";
 pub const DIGEST_TITLE: &str = "ledger-digest";
 /// 両方の Issue が持つラベル。
 pub const STATUS_LABEL: &str = "ledger-status";
-/// 最新のコメントがこれより古いと、日次の通知が届いていないとみなす(36 時間)。
-pub const DIGEST_STALE_SECS: i64 = 36 * 3600;
+/// 最新のコメントがこれより古いと、日次のジョブの通知が届いていないとみなす(8 日半 = 204 時間)。
+///
+/// 通知は、載せるものがある日と、週 1 回の死活の曜日にだけ届く(ADR-1382 Amendment 2026-12-08)。届く間隔の最長は 7 日なので、
+/// 7 日に、もとの余裕の 36 時間(起動の遅れの上限 28 時間と、1 日の欠けの間)を足す。
+pub const DIGEST_STALE_SECS: i64 = (7 * 24 + 36) * 3600;
 
 // ---------------------------------------------------------------------------
 // 純粋な部分
@@ -127,7 +130,7 @@ pub fn render_body(now_unix: i64, counts: &BTreeMap<String, usize>) -> String {
     lines.join("\n")
 }
 
-/// 最新のコメントが 36 時間より古い(コメントがない=`None` を含む)なら `true`。ちょうど 36 時間は古くない。
+/// 最新のコメントが [`DIGEST_STALE_SECS`] より古い(コメントがない=`None` を含む)なら `true`。ちょうどその長さは古くない。
 /// 未来の時刻(時計のずれ)は古くない。
 pub fn is_digest_stale(latest_comment_unix: Option<i64>, now_unix: i64) -> bool {
     latest_comment_unix.is_none_or(|t| now_unix - t > DIGEST_STALE_SECS)
@@ -141,13 +144,13 @@ fn same_body(existing: &str, new: &str) -> bool {
 /// 通知の題。
 pub const NOTICE_TITLE: &str = "台帳の日次通知が届いていない";
 
-/// 通知の本文。短く、何が起きたか(日次の通知が 36 時間届いていない)と、確かめる場所(台帳の常設 Issue)を書く。
+/// 通知の本文。短く、何が起きたか(通知が 8 日半届いていない)と、確かめる場所(台帳の常設 Issue)を書く。
 /// 台帳のリポジトリ名は実行時に設定から入る(このリポジトリには書かない)。
 pub fn notice_body(repo: &str, digest_issue: Option<u64>) -> String {
     match digest_issue {
-        Some(n) => format!("日次の通知が 36 時間届いていない。台帳の常設 Issue({repo}#{n})を確かめる"),
+        Some(n) => format!("日次のジョブの通知が 8 日半届いていない。台帳の常設 Issue({repo}#{n})を確かめる"),
         None => format!(
-            "日次の通知が 36 時間届いていない。台帳の常設 Issue({DIGEST_TITLE})が見つからない。{repo} を確かめる"
+            "日次のジョブの通知が 8 日半届いていない。台帳の常設 Issue({DIGEST_TITLE})が見つからない。{repo} を確かめる"
         ),
     }
 }
@@ -230,7 +233,7 @@ pub enum Wrote {
 /// 逆向きの確認の結末。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Notified {
-    /// 最新のコメントが 36 時間以内で、通知は不要。
+    /// 最新のコメントが [`DIGEST_STALE_SECS`] 以内で、通知は不要。
     Fresh,
     /// 古いが、今日はもう通知した。
     AlreadyToday,
@@ -539,11 +542,14 @@ mod tests {
     }
 
     #[test]
-    fn stale_means_older_than_36_hours_and_a_missing_comment_is_stale() {
+    fn stale_means_older_than_the_threshold_and_a_missing_comment_is_stale() {
         assert!(!is_digest_stale(Some(NOW - 35 * H), NOW));
-        assert!(!is_digest_stale(Some(NOW - 36 * H), NOW));
-        assert!(is_digest_stale(Some(NOW - 36 * H - 1), NOW));
-        assert!(is_digest_stale(Some(NOW - 37 * H), NOW));
+        // 7 日 + 36 時間 = 204 時間。黙る日が 6 日続いても(最新のコメントが 7 日前)、古いとは数えない。
+        assert!(!is_digest_stale(Some(NOW - 7 * 24 * H), NOW));
+        assert!(!is_digest_stale(Some(NOW - 204 * H), NOW));
+        assert!(is_digest_stale(Some(NOW - 204 * H - 1), NOW));
+        assert!(!is_digest_stale(Some(NOW - 37 * H), NOW));
+        assert!(is_digest_stale(Some(NOW - 205 * H), NOW));
         assert!(is_digest_stale(None, NOW));
         // 時計のずれで未来の時刻になっても、古くはない。
         assert!(!is_digest_stale(Some(NOW + H), NOW));
@@ -552,10 +558,10 @@ mod tests {
     #[test]
     fn the_notice_names_the_symptom_and_where_to_look() {
         let with_issue = notice_body("example/ledger", Some(12));
-        assert!(with_issue.contains("36 時間届いていない"), "{with_issue}");
+        assert!(with_issue.contains("8 日半届いていない"), "{with_issue}");
         assert!(with_issue.contains("example/ledger#12"), "{with_issue}");
         let without = notice_body("example/ledger", None);
-        assert!(without.contains("36 時間届いていない"), "{without}");
+        assert!(without.contains("8 日半届いていない"), "{without}");
         assert!(without.contains("example/ledger"), "{without}");
         assert!(with_issue.chars().count() < 80 && without.chars().count() < 100);
     }
@@ -753,8 +759,8 @@ mod tests {
     }
 
     #[test]
-    fn a_comment_35_hours_old_is_fresh_and_37_hours_old_notifies() {
-        for (age, want_shown) in [(35, false), (37, true)] {
+    fn a_comment_203_hours_old_is_fresh_and_205_hours_old_notifies() {
+        for (age, want_shown) in [(37, false), (203, false), (205, true)] {
             let tmp = tempfile::tempdir().unwrap();
             let gh = FakeGh::new(&list_json("x"), &comment_json(Some(NOW - age * H)));
             let herdr = FakeHerdr::new(SHOWN);
@@ -803,7 +809,7 @@ mod tests {
     fn the_notice_is_shown_at_most_once_a_day_and_again_the_next_day() {
         let tmp = tempfile::tempdir().unwrap();
         let state = tmp.path().join("state/notified");
-        let gh = FakeGh::new(&list_json("x"), &comment_json(Some(NOW - 40 * H)));
+        let gh = FakeGh::new(&list_json("x"), &comment_json(Some(NOW - 240 * H)));
         let herdr = FakeHerdr::new(SHOWN);
         assert_eq!(
             run_with(&gh, &herdr, Some(&counts()), &state).digest,
@@ -833,7 +839,7 @@ mod tests {
     fn a_notice_herdr_did_not_show_is_not_recorded_so_it_is_tried_again() {
         let tmp = tempfile::tempdir().unwrap();
         let state = tmp.path().join("notified");
-        let gh = FakeGh::new(&list_json("x"), &comment_json(Some(NOW - 40 * H)));
+        let gh = FakeGh::new(&list_json("x"), &comment_json(Some(NOW - 240 * H)));
         for response in [
             r#"{"result":{"shown":false,"reason":"not_focused"}}"#,
             r#"{"result":{"shown":false,"reason":"disabled"}}"#,
@@ -882,7 +888,7 @@ mod tests {
         );
 
         // 書き込みが失敗しても、逆向きの確認は行われる。
-        let mut gh = FakeGh::new(&list_json("old"), &comment_json(Some(NOW - 40 * H)));
+        let mut gh = FakeGh::new(&list_json("old"), &comment_json(Some(NOW - 240 * H)));
         gh.edit = Err("gh が失敗した".into());
         let report = run_with(&gh, &herdr, Some(&counts()), &tmp.path().join("n"));
         assert_eq!(

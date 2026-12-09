@@ -1,6 +1,6 @@
 //! 本人の Issue 台帳の生存の記録と逆向きの確認(ADR-1382)の、main.rs のワイヤリングの結合テスト。
 //! 偽の `gh`・`herdr`(固定応答を返し、呼ばれた引数を残すスクリプト)と、一時ディレクトリの設定・vault で動かす。
-//! 判定そのもの(35/37 時間の境、1 日 1 回、書式)は `ledger_heartbeat.rs` の単体テストが検査する。
+//! 判定そのもの(203/205 時間の境、1 日 1 回、書式)は `ledger_heartbeat.rs` の単体テストが検査する。
 //! 台帳のリポジトリは非公開で、ここには書かない。架空の `example/ledger` を使う。
 
 use std::fs;
@@ -161,7 +161,7 @@ fn stderr(o: &Output) -> String {
 
 #[test]
 fn without_the_config_file_nothing_about_the_ledger_is_called() {
-    let w = World::new(Some(48));
+    let w = World::new(Some(240));
     fs::remove_file(w.p("config/ledger-heartbeat/target")).unwrap();
     let out = w.run(false);
     assert!(out.status.success(), "{}", stderr(&out));
@@ -205,7 +205,7 @@ fn the_heartbeat_body_counts_open_findings_per_project_after_the_sweep() {
 
 #[test]
 fn a_dry_run_prints_the_body_and_calls_nothing_about_the_ledger() {
-    let w = World::new(Some(48));
+    let w = World::new(Some(240));
     w.finding("a", "example/a", "open", &days_ago(1));
     let out = w.run(true);
     assert!(out.status.success(), "{}", stderr(&out));
@@ -220,14 +220,14 @@ fn a_dry_run_prints_the_body_and_calls_nothing_about_the_ledger() {
 }
 
 #[test]
-fn a_digest_older_than_36_hours_notifies_once_a_day() {
-    let w = World::new(Some(40));
+fn a_digest_older_than_the_threshold_notifies_once_a_day() {
+    let w = World::new(Some(240));
     let first = w.run(false);
     assert!(first.status.success(), "{}", stderr(&first));
     let log = w.read("herdr.log");
     assert_eq!(log.lines().count(), 1, "{log}");
     assert!(log.contains("notification show"), "{log}");
-    assert!(log.contains("36 時間届いていない"), "{log}");
+    assert!(log.contains("8 日半届いていない"), "{log}");
     assert!(log.contains("example/ledger#12"), "{log}");
     // 同じ日の次の run は、通知を重ねない。
     w.run(false);
@@ -254,7 +254,7 @@ fn herdr_that_shows_nothing(w: &World) {
 
 #[test]
 fn digest_check_only_checks_the_digest_and_writes_nothing_else() {
-    let w = World::new(Some(40));
+    let w = World::new(Some(240));
     w.finding("a", "example/a", "open", &days_ago(1));
     // 別の検出(feedback Issue の再発)があっても、この入口は検出も失効も生存の記録もしない。
     fs::write(
@@ -277,7 +277,7 @@ fn digest_check_only_checks_the_digest_and_writes_nothing_else() {
     assert!(out.status.success(), "{}", stderr(&out));
     let log = w.read("herdr.log");
     assert_eq!(log.lines().count(), 1, "{log}");
-    assert!(log.contains("36 時間届いていない"), "{log}");
+    assert!(log.contains("8 日半届いていない"), "{log}");
     assert!(!w.p("edit-body").exists(), "生存の記録を書いた");
     assert!(!w.p("wrapup.log").exists(), "候補を inbox に流した");
     assert!(
@@ -289,7 +289,7 @@ fn digest_check_only_checks_the_digest_and_writes_nothing_else() {
 
 #[test]
 fn digest_check_retries_the_same_day_when_the_notice_could_not_be_shown() {
-    let w = World::new(Some(40));
+    let w = World::new(Some(240));
     herdr_that_shows_nothing(&w);
     // 日次の実行の時刻に Herdr が通知を出せなかった日。印は書かれない。
     w.run(false);
@@ -316,13 +316,13 @@ fn digest_check_retries_the_same_day_when_the_notice_could_not_be_shown() {
 
 #[test]
 fn digest_check_and_the_daily_run_share_the_once_a_day_mark() {
-    let w = World::new(Some(40));
+    let w = World::new(Some(240));
     w.run(false); // 日次が出す
     assert_eq!(w.read("herdr.log").lines().count(), 1);
     w.digest_check(false); // 同じ日の確認は重ねない
     assert_eq!(w.read("herdr.log").lines().count(), 1);
 
-    let w = World::new(Some(40));
+    let w = World::new(Some(240));
     w.digest_check(false); // 確認が先に出す
     assert_eq!(w.read("herdr.log").lines().count(), 1);
     w.run(false); // 同じ日の日次は重ねない
@@ -335,13 +335,13 @@ fn digest_check_stays_quiet_when_the_digest_is_fresh_or_the_config_is_missing_or
     fresh.digest_check(false);
     assert!(!fresh.p("herdr.log").exists());
 
-    let no_config = World::new(Some(48));
+    let no_config = World::new(Some(240));
     fs::remove_file(no_config.p("config/ledger-heartbeat/target")).unwrap();
     no_config.digest_check(false);
     assert!(!no_config.p("herdr.log").exists());
     assert!(!no_config.p("gh.log").exists() || !no_config.read("gh.log").contains("graphql"));
 
-    let dry = World::new(Some(48));
+    let dry = World::new(Some(240));
     let out = dry.digest_check(true);
     assert!(out.status.success(), "{}", stderr(&out));
     assert!(!dry.p("herdr.log").exists());
@@ -350,7 +350,7 @@ fn digest_check_stays_quiet_when_the_digest_is_fresh_or_the_config_is_missing_or
 
 #[test]
 fn a_failing_gh_stops_nothing_else_in_the_daily_run() {
-    let w = World::new(Some(48));
+    let w = World::new(Some(240));
     fs::write(w.p("fail"), "").unwrap();
     // 台帳が失敗しても、別の検出(feedback Issue の再発)は inbox に流れる。
     fs::write(
@@ -385,7 +385,7 @@ fn a_failing_gh_stops_nothing_else_in_the_daily_run() {
 
 #[test]
 fn a_malformed_config_is_reported_and_skipped() {
-    let w = World::new(Some(48));
+    let w = World::new(Some(240));
     fs::write(w.p("config/ledger-heartbeat/target"), "not a repo\n").unwrap();
     let out = w.run(false);
     assert!(out.status.success(), "{}", stderr(&out));
