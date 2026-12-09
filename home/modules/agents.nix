@@ -2220,23 +2220,23 @@ let
   # sibling and home-directory candidates (scripts/impeccable, "then `impeccable`
   # on PATH"), so the wrapper below is the engine. The wrapper also turns off
   # telemetry, the update check and the Pro engine.
-  impeccableEngineVersion = "0.1.30";
+  impeccableEngineVersion = "0.1.35";
   impeccableEngineAssets = {
     x86_64-linux = {
       asset = "impeccable-linux-x64";
-      sha256 = "7f597329318c8758d05abc9d1bc690123653ee9a78bddeddeeca332cd31abc24";
+      sha256 = "a11f6e63263cb2f8e7500aea6c1f9a46194a7ed305c2c22054f166c019fb8334";
     };
     aarch64-linux = {
       asset = "impeccable-linux-arm64";
-      sha256 = "c7412ea15dff8c73b4af13ddddb7da3990a9c4f6c7999f24766372257c24734b";
+      sha256 = "51a8991b6326c714051179a87319061be06a78cfb1952b6fb09fb6793ae35a09";
     };
     x86_64-darwin = {
       asset = "impeccable-darwin-x64";
-      sha256 = "7c6a555aad9672408790c767f9ea8ff662aaf3a0662bacc53499a9fccac568a4";
+      sha256 = "3bce91eaf57f9a1a6395e745236fe5a3238ba6c122098e5a66bcf2cfd511f7e2";
     };
     aarch64-darwin = {
       asset = "impeccable-darwin-arm64";
-      sha256 = "c6728c2859e36c05f952d0fbce96a40b51c7f5d9996c408daae4e9dc0d4cea29";
+      sha256 = "04bf9aec5d6718aac12c67576d693fee6c7e1b72c6fa98248ab27a69c18d1f34";
     };
   };
   impeccableEngineAsset = impeccableEngineAssets.${pkgs.stdenv.hostPlatform.system};
