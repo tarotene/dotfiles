@@ -1310,8 +1310,12 @@ fn approval_radios_offer_the_measured_modes_and_start_on_default() {
             "{mode}"
         );
     }
-    // 閉語彙の外(`plan`・`bypassPermissions` など)と、モードなし(値が空)のラジオは、出さない。
-    assert_eq!(html.matches("name=\"approval-mode\"").count(), 3);
+    // 閉語彙の外(`plan`・`bypassPermissions` など)と、モードなし(値が空)のラジオは、出さない。4 つ目は「コンテキストをクリアして
+    // 進める」で、モードではない(端末のダイアログを押す。hook がその選択肢を見つけたときだけ、JS が `hidden` を外す)。
+    assert_eq!(html.matches("name=\"approval-mode\"").count(), 4);
+    assert!(html.contains(
+        "<label class=\"plan-approval-clear\" hidden><input type=\"radio\" name=\"approval-mode\" value=\"clear-context\">"
+    ));
     assert!(!html.contains("value=\"\" checked") && !html.contains("Plan に入る前のモード"));
 }
 

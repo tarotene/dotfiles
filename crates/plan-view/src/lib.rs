@@ -501,6 +501,7 @@ pub fn toolbar_html(has_checklist: bool) -> String {
 <label><input type=\"radio\" name=\"approval-mode\" value=\"default\" checked> 確認しながら進める</label>\n\
 <label><input type=\"radio\" name=\"approval-mode\" value=\"acceptEdits\"> 編集を自動で許可する</label>\n\
 <label><input type=\"radio\" name=\"approval-mode\" value=\"auto\"> 自動モード(auto)で進める</label>\n\
+<label class=\"plan-approval-clear\" hidden><input type=\"radio\" name=\"approval-mode\" value=\"clear-context\"> コンテキストをクリアして進める <span class=\"plan-approval-clear-label\"></span></label>\n\
 <span class=\"plan-approval-note\">自動モードは、auto に対応するモデルで選んでください(対応しないモデルでも、選ぶと auto になります)。</span>\n\
 </div>\n\
 <button type=\"button\" class=\"btn btn-main\" data-act=\"approve\">承認する</button>\n\

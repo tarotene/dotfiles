@@ -501,8 +501,9 @@
     checking: "検査中です。通ると、ここで承認・差し戻しできます。差し戻された場合は、直した版でこの画面が更新されます。",
     awaiting: "検査を通りました。画面の下の操作で、承認・差し戻しできます(端末でも決められます)。",
     delivering: "決定を Claude Code に渡しています…",
-    terminal: "端末で決まりました(または、時間切れです)。次の版が出ると、この窓が更新されます(閉じて構いません)。",
-    undelivered: "決定が Claude Code に渡りませんでした(端末で先に決まったか、時間切れです)。端末で決めてください。",
+    terminal: "端末で決まりました。次の版は、新しい窓で開きます(閉じて構いません)。",
+    undelivered: "決定が Claude Code に渡りませんでした(端末で先に決まりました)。端末を確かめてください。",
+    clearFailed: "端末のダイアログで、コンテキストをクリアする選択肢を押せませんでした。端末で選んでください。",
     superseded: "この待受けは終わりました。新しい版は、新しい窓で開きます。",
   };
 
@@ -520,6 +521,9 @@
     var actions = box.querySelector(".pv-actions");
     var approve = box.querySelector('[data-act="approve"]');
     var reject = box.querySelector('[data-act="reject"]');
+    // 「コンテキストをクリアして進める」。hook が端末のダイアログにその選択肢を見つけたとき(`/state` の `clearOption`)だけ出す。
+    var clearRow = box.querySelector(".plan-approval-clear");
+    var clearLabel = box.querySelector(".plan-approval-clear-label");
     var failures = 0;
     var current = "";
     var timer = null;
@@ -569,15 +573,32 @@
       if (timer) clearTimeout(timer);
       timer = setTimeout(poll, 0);
     }
-    // 決定が hook に渡ったあと、窓を閉じる。閉じられない環境(スクリプトが開いた窓でない、など)では、案内に替える。
+    // 端末のダイアログに clear context の選択肢があるときだけ、その選択を出す。なくなったら(版が替わったなど)、隠して、
+    // 選ばれていれば既定(確認しながら進める)に戻す。
+    function updateClearOption(label) {
+      if (!clearRow) return;
+      var on = typeof label === "string" && label !== "";
+      clearRow.hidden = !on;
+      if (clearLabel) clearLabel.textContent = on ? "(端末の「" + label + "」を押します。モードは端末の文言のとおり)" : "";
+      var input = clearRow.querySelector("input");
+      if (!on && input && input.checked) {
+        input.checked = false;
+        var def = box.querySelector('input[name=approval-mode][value="default"]');
+        if (def) def.checked = true;
+      }
+    }
+    var CLOSE_TEXT = {
+      reject: "差し戻しました。この窓を閉じます。新しい版は、新しい窓で開きます。",
+      "clear-context": "端末でコンテキストをクリアして承認しました。この窓を閉じます。",
+      terminal: "端末で決まりました。この窓を閉じます。差し戻した場合、直した版は新しい窓で開きます。",
+    };
+    // 決定が hook に渡ったあと、または端末で決まったあと、窓を閉じる。閉じられない環境(スクリプトが開いた窓でない、など)では、案内に替える。
     function closeAfterDelivery(action) {
       if (closing) return;
       closing = true;
       show(
-        "decided",
-        action === "reject"
-          ? "差し戻しました。この窓を閉じます。新しい版は、新しい窓で開きます。"
-          : "承認しました。この窓を閉じます。端末に戻ってください。"
+        action === "terminal" ? "terminal" : "decided",
+        CLOSE_TEXT[action] || "承認しました。この窓を閉じます。端末に戻ってください。"
       );
       setTimeout(function () {
         // 閉じる前に、`bye` を待受けに届ける(閉じる窓がブラウザの最後の窓だと、ブラウザが終わって、`pagehide` の合図が
@@ -589,10 +610,11 @@
           } catch (_) {
             /* 閉じられなければ、下の案内に進む */
           }
-          // 閉じられていれば、このタイマーは動かない(ページが消える)。動いたなら、窓は残っている。
+          // 閉じられていれば、このタイマーは動かない(ページが消える)。動いたなら、窓は残っている。閉じかけの窓は、もう更新を
+          // 読まない(待受けは、次の版を新しい窓で開く)。
           setTimeout(function () {
             stateEl.textContent =
-              "この窓は自動で閉じられませんでした。Ctrl+W で閉じてください(閉じない場合は、新しい版でこの窓が更新されます)。";
+              "この窓は自動で閉じられませんでした。Ctrl+W で閉じてください(新しい版は、新しい窓で開きます)。";
           }, 500);
         };
         try {
@@ -603,11 +625,14 @@
       }, 700);
     }
     function poll() {
+      // 閉じる手順に入った窓は、もう読まない(待受けは、次の版を新しい窓で開く。閉じかけの窓が版の更新で読み込み直すと、窓が 2 つになる)。
+      if (closing) return;
       fetch(base + "state", { cache: "no-store" })
         .then(function (r) {
           return r.json();
         })
         .then(function (v) {
+          if (closing) return;
           failures = 0;
           // 新しい版が出た(同じ窓で、新しい版を見せる)。前の版への裁定・メモは、新しい版に引き継がない。
           if (myVersion && typeof v.version === "number" && v.version !== myVersion) {
@@ -616,10 +641,18 @@
             window.location.reload();
             return;
           }
+          updateClearOption(v.phase === "awaiting" ? v.clearOption : null);
           if (v.phase === "decided") {
             // 押された(`decided`)だけでは、Claude Code に渡ったとは限らない。渡った(`delivered`)と分かってから閉じる。
             if (v.delivered) closeAfterDelivery(v.action);
             else if (current !== "decided") show("decided", APPROVAL_TEXT.delivering);
+          } else if (v.phase === "terminal" && v.reason === "clear-failed") {
+            // clear context を端末で押せなかった。窓は閉じずに、端末で選ぶよう出す。
+            if (current !== "terminal") show("terminal", APPROVAL_TEXT.clearFailed);
+          } else if (v.phase === "terminal" && (current === "awaiting" || current === "decided")) {
+            // 承認を待っている間(またはブラウザで押した決定の受け渡し待ち)に、端末で決まった。ブラウザで決めたときと同じく、窓を閉じる。
+            // 最初から `terminal` のページ(開き直した窓)は、閉じない。
+            closeAfterDelivery("terminal");
           } else if (v.phase !== current) {
             show(v.phase, v.phase === "terminal" && sent ? APPROVAL_TEXT.undelivered : null);
           }
@@ -676,7 +709,8 @@
         stateEl.textContent = "承認したあとのモードを選んでください。";
         return;
       }
-      send({ action: "approve", mode: m.value });
+      if (m.value === "clear-context") send({ action: "clear-context" });
+      else send({ action: "approve", mode: m.value });
     });
     reject.addEventListener("click", function () {
       var text = review ? review.feedback() : "";

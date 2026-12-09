@@ -36,6 +36,10 @@ fn fast(c: &mut Command) -> &mut Command {
         // ページが `/state` を読んでから、窓が開いているとみなす時間(既定は 75 秒)。
         .env("PLAN_VIEW_PAGE_ALIVE_MS", "600")
         .env_remove("SKIP_PLAN_VIEW")
+        // テストは herdr のペインの中で走ることがある。本物の herdr を呼ばないよう、ペインの外として動かす
+        // (clear context のテストは、偽の herdr とペインの ID を、あとから付ける)。
+        .env_remove("HERDR_PANE_ID")
+        .env_remove("PLAN_VIEW_HERDR")
 }
 
 fn start_server() -> Server {
@@ -186,6 +190,16 @@ impl Server {
     }
 
     fn spawn_decide(&self) -> Child {
+        self.spawn_decide_with(&[])
+    }
+
+    /// `envs` を足して、hook を起動する(clear context のテストが、偽の herdr とペインの ID を渡す)。
+    fn spawn_decide_with(&self, envs: &[(&str, &std::path::Path)]) -> Child {
+        self.spawn_decide_input(&self.hook_input(), envs)
+    }
+
+    /// 入力を替えて、hook を起動する。
+    fn spawn_decide_input(&self, input: &str, envs: &[(&str, &std::path::Path)]) -> Child {
         let mut cmd = Command::new(bin());
         cmd.arg("--decide")
             .env("PLAN_VIEW_DIR", &self.view_dir)
@@ -193,9 +207,12 @@ impl Server {
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
         fast(&mut cmd);
+        for (k, v) in envs {
+            cmd.env(k, v);
+        }
         let mut child = cmd.spawn().unwrap();
         let mut stdin = child.stdin.take().unwrap();
-        stdin.write_all(self.hook_input().as_bytes()).unwrap();
+        stdin.write_all(input.as_bytes()).unwrap();
         drop(stdin);
         child
     }
@@ -688,21 +705,39 @@ fn after_a_decision_the_server_stays_while_a_window_is_open_and_ends_when_it_is_
     srv.wait_exit();
 }
 
-/// 差し戻したあと、窓が開いたままなら、直した版は、同じ待受け・同じ窓で受ける(窓は増えない)。
+/// 差し戻しが渡ったあと、窓は自分で閉じる手順に入る。閉じ終わる(`bye`)前に直した版が来ても、同じ待受けで受け、窓は「ない」と答えて、
+/// 新しい窓を開かせる(閉じかけの窓を「開いている」とみなすと、直した版の窓が開かない。2026-12-09 の実測)。
 #[test]
-fn the_revised_plan_after_a_rejection_goes_to_the_same_server() {
+fn the_revised_plan_after_a_rejection_goes_to_the_same_server_and_a_new_window() {
     let srv = start_server();
     let hook = srv.spawn_decide();
     srv.wait_phase("awaiting", 5);
     let (c, _) = srv.browser(json!({"action": "reject", "message": "D2 は NG"}));
     assert_eq!(c, 200);
     let _ = stdout_of(hook);
-    srv.get("state").unwrap(); // 窓が開いている
+    srv.get("state").unwrap(); // 窓は、まだ閉じ終わっていない
     let (c, v) = srv.replace_with("page2.html", "PAGE-REVISED");
     assert_eq!(c, 200, "{v}");
-    assert_eq!(v["alive"], true, "窓が開いているので、新しい窓は要らない");
+    assert_eq!(v["alive"], false, "閉じかけの窓は使わず、新しい窓で開く");
     assert_eq!(v["version"], 2);
     assert_eq!(srv.phase(), "checking");
+    // 新しい窓が読めば、その窓は「開いている」。次の版(gate の差し戻しなど)は、その窓が自分で更新する。
+    srv.get("state").unwrap();
+    let (_, v) = srv.replace_with("page3.html", "PAGE-3");
+    assert_eq!(v["alive"], true, "{v}");
+}
+
+/// 端末で決まったら(hook がいなくなったら)、窓は閉じる手順に入る。直した版は、新しい窓で開く。
+#[test]
+fn after_a_decision_in_the_terminal_the_revised_plan_opens_a_new_window() {
+    let srv = start_server();
+    let mut hook = srv.spawn_decide();
+    srv.wait_phase("awaiting", 5);
+    hook.kill().unwrap();
+    let _ = hook.wait();
+    srv.wait_phase("terminal", 5); // ページは、ここで窓を閉じる
+    let (_, v) = srv.replace_with("page2.html", "PAGE-REVISED");
+    assert_eq!(v["alive"], false, "{v}");
 }
 
 #[test]
@@ -758,4 +793,214 @@ fn decide_prints_nothing_without_a_server_or_for_other_tools_or_with_the_hatch()
         "checking",
         "逃げ道のとき、hook は待受けに触れない"
     );
+}
+
+// ── clear context(端末のダイアログを、偽の herdr で押す) ─────────────────────────
+
+/// 偽の herdr。`pane read` は、承認ダイアログ(カーソルは `cursor` のファイルの番号)を出し、`pane send-keys` は、キーを `keys` に
+/// 書き足して、`up` でカーソルを上へ(先頭から末尾へ回り込む。2026-12-09 の実測のとおり)、`enter` でダイアログを消す。
+/// `fail-keys` のファイルがあれば、`send-keys` は失敗する。
+struct FakeHerdr {
+    dir: tempfile::TempDir,
+}
+
+impl FakeHerdr {
+    fn new(cursor: u32) -> FakeHerdr {
+        let dir = tempfile::tempdir().unwrap();
+        let d = dir.path();
+        std::fs::write(d.join("cursor"), format!("{cursor}\n")).unwrap();
+        let script = format!(
+            r#"#!/bin/sh
+d='{dir}'
+case "$1 $2" in
+"pane read")
+  if [ -f "$d/gone" ]; then printf '❯ \n  auto mode on\n'; exit 0; fi
+  c=$(cat "$d/cursor")
+  printf ' Claude has written up a plan and is ready to\n execute. Would you like to proceed?\n\n'
+  for i in 1 2 3 4; do
+    m='  '; [ "$i" = "$c" ] && m='❯ '
+    case $i in
+      1) t='Yes, clear context (4% used) and use auto';;
+      2) t='Yes, and use auto mode';;
+      3) t='Yes, manually approve edits';;
+      4) t='Tell Claude what to change';;
+    esac
+    printf ' %s%s. %s\n' "$m" "$i" "$t"
+    [ "$i" = 1 ] && printf '      mode\n'
+  done
+  printf '\n ctrl+g to edit in Vim\n'
+  ;;
+"pane send-keys")
+  [ -f "$d/fail-keys" ] && exit 1
+  shift 3
+  for k in "$@"; do
+    echo "$k" >> "$d/keys"
+    c=$(cat "$d/cursor")
+    case $k in
+      up) c=$((c-1)); [ "$c" -lt 1 ] && c=4; echo "$c" > "$d/cursor";;
+      enter) : > "$d/gone";;
+    esac
+  done
+  ;;
+*) exit 2;;
+esac
+"#,
+            dir = d.display()
+        );
+        let bin = d.join("herdr");
+        std::fs::write(&bin, script).unwrap();
+        std::fs::set_permissions(&bin, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .unwrap();
+        FakeHerdr { dir }
+    }
+
+    fn path(&self, name: &str) -> PathBuf {
+        self.dir.path().join(name)
+    }
+
+    fn keys(&self) -> Vec<String> {
+        std::fs::read_to_string(self.path("keys"))
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_string)
+            .collect()
+    }
+
+    fn spawn(&self, srv: &Server) -> Child {
+        let bin = self.path("herdr");
+        srv.spawn_decide_with(&[
+            ("PLAN_VIEW_HERDR", bin.as_path()),
+            ("HERDR_PANE_ID", std::path::Path::new("w1:p1")),
+        ])
+    }
+}
+
+/// `/state` に `clearOption` が載るまで待つ。
+fn wait_clear_option(srv: &Server) -> Value {
+    let start = Instant::now();
+    loop {
+        let st = state_of(srv);
+        if st.get("clearOption").is_some() {
+            return st;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "clearOption が載らない: {st}"
+        );
+        std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
+#[test]
+fn clear_context_is_offered_with_the_terminal_wording_and_pressed_in_the_terminal() {
+    let mut srv = start_server();
+    let fake = FakeHerdr::new(3);
+    let hook = fake.spawn(&srv);
+    srv.wait_phase("awaiting", 5);
+    let st = wait_clear_option(&srv);
+    // 折り返された文言を、1 行に戻して出す。
+    assert_eq!(
+        st["clearOption"], "Yes, clear context (4% used) and use auto mode",
+        "{st}"
+    );
+    let (c, v) = srv.browser(json!({"action": "clear-context"}));
+    assert_eq!(c, 200, "{v}");
+    // ページのふりをして `/state` を読み続ける(窓が開いている間は、待受けが残る)。押せたと hook が知らせると、渡ったになる。
+    let start = Instant::now();
+    let st = loop {
+        let st = state_of(&srv);
+        if st["delivered"] == true {
+            break st;
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "渡ったにならない: {st}"
+        );
+        std::thread::sleep(Duration::from_millis(30));
+    };
+    assert_eq!(st["phase"], "decided", "{st}");
+    assert_eq!(st["action"], "clear-context", "{st}");
+    let (ok, out) = stdout_of(hook);
+    assert!(ok);
+    // hook は、出力を出さない(clear context は、端末のダイアログで決まる)。
+    assert_eq!(out, "", "{out}");
+    // カーソル(3)から先頭まで上へ 2 回、読み戻してから Enter。
+    assert_eq!(fake.keys(), ["up", "up", "enter"]);
+    srv.wait_exit();
+}
+
+#[test]
+fn clear_context_is_refused_unless_the_terminal_offers_it() {
+    let mut srv = start_server();
+    // herdr の外の hook(ペインの ID がない)。端末の選択肢を読めないので、clear context は出さず、受けもしない。
+    let hook = srv.spawn_decide();
+    srv.wait_phase("awaiting", 5);
+    assert!(state_of(&srv).get("clearOption").is_none());
+    let (c, v) = srv.browser(json!({"action": "clear-context"}));
+    assert_eq!(c, 400, "{v}");
+    assert_eq!(srv.phase(), "awaiting");
+    // 通常の承認は、そのまま通る。
+    let (c, _) = srv.browser(json!({"action": "approve", "mode": "default"}));
+    assert_eq!(c, 200);
+    let (_, out) = stdout_of(hook);
+    assert!(out.contains("\"allow\""), "{out}");
+    srv.wait_exit();
+}
+
+#[test]
+fn when_the_terminal_dialog_cannot_be_pressed_the_page_is_told_to_use_the_terminal() {
+    let mut srv = start_server();
+    let fake = FakeHerdr::new(2);
+    std::fs::write(fake.path("fail-keys"), "").unwrap();
+    let hook = fake.spawn(&srv);
+    srv.wait_phase("awaiting", 5);
+    wait_clear_option(&srv);
+    let (c, _) = srv.browser(json!({"action": "clear-context"}));
+    assert_eq!(c, 200);
+    let (_, out) = stdout_of(hook);
+    assert_eq!(out, "");
+    srv.wait_phase("terminal", 5);
+    let st = state_of(&srv);
+    assert_eq!(st["reason"], "clear-failed", "{st}");
+    assert!(st.get("delivered").is_none(), "{st}");
+    srv.wait_exit();
+}
+
+/// 端末で決めても、hook は止められない(2026-12-09 の実測)。hook は会話記録を見張り、待っている ExitPlanMode の呼び出しに結果が
+/// 書かれたら、端末で決まったとみなして、何も出さずに手を引く。待受けは、すぐ `terminal` にする(ページは、窓を閉じる)。
+#[test]
+fn a_decision_in_the_terminal_is_seen_in_the_transcript_and_the_hook_withdraws() {
+    let mut srv = start_server();
+    let transcript = srv.dir_path().join("t.jsonl");
+    let call = json!({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "toolu_x", "name": "ExitPlanMode", "input": {}}
+    ]}});
+    std::fs::write(&transcript, format!("{call}\n")).unwrap();
+    let mut input: Value = serde_json::from_str(&srv.hook_input()).unwrap();
+    input["transcript_path"] = json!(transcript);
+    let hook = srv.spawn_decide_input(&input.to_string(), &[]);
+    srv.wait_phase("awaiting", 5);
+    // しばらくは、待ち続ける(結果がまだない)。
+    std::thread::sleep(Duration::from_millis(700));
+    assert_eq!(srv.phase(), "awaiting");
+    let result = json!({"type": "user", "message": {"content": [
+        {"type": "tool_result", "tool_use_id": "toolu_x", "content": "User has approved your plan."}
+    ]}});
+    let mut f = std::fs::OpenOptions::new()
+        .append(true)
+        .open(&transcript)
+        .unwrap();
+    writeln!(f, "{result}").unwrap();
+    drop(f);
+    let decided = Instant::now();
+    let (ok, out) = stdout_of(hook);
+    assert!(ok);
+    assert_eq!(out, "", "端末で決まったときは、何も出さない");
+    assert!(
+        decided.elapsed() < Duration::from_secs(2),
+        "次の呼び直し(テストでは 0.3 秒)までに気づく: {:?}",
+        decided.elapsed()
+    );
+    srv.wait_phase("terminal", 3);
+    srv.wait_exit();
 }

@@ -180,6 +180,44 @@ S0 で効くことを確かめたのは、この 2 つだけである。`plan`�
 - `crates/plan-view/tests/approve.rs`
 - `crates/plan-view/tests/cli.rs`
 
+## Amendment 4(2026-12-09): clear context をページで選ぶ・端末で決めたら窓を閉じる・待ちの上限を 1 日にする
+
+依頼(「Clear Context のやつもラジオボタンで選ばせてほしい」「ターミナルで承認・突き返ししたときにもウィンドウ一旦閉じてほしい」「できれば時間切れによる無効化はしてほしくない」)を受けた。
+調査したところ、Amendment 3 が前提としていた「端末で先に決めると、hook は止められる」は、2026-12-09 の実測では成り立たなかった。
+
+- **実測(Claude Code 2.1.322、2026-12-09、使い捨ての herdr のペインと使い捨ての settings)**: 端末のダイアログで承認しても差し戻しても、`PermissionRequest` の hook は停止しなかった
+  (hook のコマンドを `exec` で起動し、plan-view が Claude Code の直接の子になる形でも同様で、ターン終了後も残存した)。停止したのは、clear context を選んだときだけだった
+  (Enter と同一秒に TERM が到達した)。そのため、端末側で決定するとページは承認待ちのまま残り、hook が待機上限(870 秒)でタイムアウトするまで、操作しても反映されないボタンを表示し続けていた。
+  指摘のあった「端末で決めても窓が閉じない」「時間切れになる」は、この 2 つが原因だった。
+- **端末での決定は、会話記録を監視する(D1 の補強)**: `PermissionRequest` の入力には `tool_use_id` が含まれない(2.1.322 の `executePermissionRequestHooks` は、共通項目に `tool_name`・`tool_input`・
+  `permission_suggestions` を追加するのみ)。そこで hook は入力の `transcript_path` を読み、結果が未確定である最後の ExitPlanMode 呼び出し(`tool_use`)の ID を保持し、`/wait` を再呼び出しするたびに追記された行だけを読み取る。
+  該当 ID の `tool_result` が記録されたら、端末で決定されたとみなして何も出力せずに終了する。待受け側は、プロセス終了を検知して直ちに `terminal` とする(Amendment 3 の `pid` 監視をそのまま利用する)。
+- **端末で決定されたらウィンドウを閉じる(Amendment 3 の改訂)**: ページは、`awaiting`(または送信済み決定の引き渡し待ち)から `terminal` へ遷移したら、ブラウザで決定した際と同じ手順(`bye` を通知してから `window.close()`)で閉じる。
+  最初から `terminal` であるページ(開き直したウィンドウ)は閉じない。端末で clear context を選択できなかった場合(後述)は閉じずに「端末で選んでください」と表示する。
+- **閉じかけのウィンドウに次の版を渡さない**: 端末で差し戻すと修正版が約 1 秒で届くため、終了処理中のウィンドウ(案内を 0.7 秒表示してから閉じる)を「開いている」と判定し、新しいウィンドウが開かない事象が発生した(実測による)。
+  待受け側は、ウィンドウが終了処理に入る状態(端末で決定された、またはブラウザの決定を引き渡した)を保持し、その間の `replace` には `alive: false` を返す。終了処理に入ったページは、それ以降 `/state` を読み出さない(再読み込みするとウィンドウが 2 重に開くため)。
+- **clear context は、端末のダイアログへキー入力を送る**: hook の出力では選択できない(`allow` は `updatedInput`・`updatedPermissions` しか持たず、clear context はダイアログの画面処理の中で会話を作り直してプランを再送する)。
+  hook は herdr のペインで動作しているとき、`herdr pane read` でダイアログの 1 番目の選択肢(`Yes, clear context (N% used) and …`)の文言を取得し、待受け側へ渡す(`/clear-option`)。ページは、そのときだけ 4 つ目のラジオボタン
+  「コンテキストをクリアして進める」を端末の文言付きで表示する(モードの決定は Claude Code 側が行う)。選択された場合、hook はカーソル位置を読み取って上矢印キーを必要な回数だけ送信し(`herdr pane send-keys`)、カーソルが先頭に移動したことを確認したうえで、
+  待受け側に「渡った」と通知して Enter を入力する。入力できなければ `/clear-done` に `ok: false` を返し、待受け側は `terminal`(理由: `clear-failed`)とする。キーの送信仕様は実測に基づいて決定した: 数字キーは、カーソルが「Tell Claude what to change」の
+  入力欄にあると文字として入力されてしまう。上矢印キーは先頭から末尾へ循環する。
+- **待機上限を 1 日に変更する(D1 の改訂)**: hook の `timeout` を 900 秒から 86400 秒に、コード側の上限を 870 秒から 86100 秒に引き上げた。実際の上限は、待受け側の生存上限(20 時間)に依存する。hook は 3 秒ごとに `/wait` を
+  呼び出すため、待受け側の 30 分の無操作タイムアウトには抵触しない。`timeout` に上限が設けられていないことは、2.1.322 のバイナリ(`timeout:v().positive()`、実行時は `e.timeout*1000`)の解析で確認した。900 秒を超えて実際に待機させる検証は未実施(未実測)。
+
+軸: 検出のみ — 端末での決定は会話記録で、clear context を押せたかはペイン画面の読み戻しで検知する。どちらも Claude Code の外から状態を観察するだけで、誤った状態(渡らない決定・閉じない窓)の発生を防ぐものではない。
+
+### 執行点
+
+- `crates/plan-view/src/decide.rs`
+- `crates/plan-view/src/serve.rs`
+- `crates/plan-view/src/lib.rs`
+- `crates/plan-view/assets/plan-view.js`
+- `config/claude/assets/plan-view.input.css`
+- `config/claude/assets/plan-view.css`
+- `home/modules/agents.nix`
+- `crates/plan-view/tests/approve.rs`
+- `crates/plan-view/tests/cli.rs`
+
 ## 執行点
 
 - `crates/plan-view/src/serve.rs`

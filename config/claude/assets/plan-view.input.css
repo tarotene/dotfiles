@@ -754,6 +754,16 @@ h6 {
   height: 1.25rem;
 }
 
+/* 「コンテキストをクリアして進める」は、hook が端末のダイアログにその選択肢を見つけたときだけ、JS が `hidden` を外す
+   (上の `display: inline-flex` が `hidden` を打ち消さないように)。端末の文言は、モードが Claude Code 側で決まることを示す。 */
+.plan-approval-mode label[hidden] {
+  display: none;
+}
+
+.plan-approval-clear-label {
+  color: var(--text-muted);
+}
+
 /* フィードバックの文の組み立て(段5。コピーするだけで、送信はしない)。入力欄の文字は 16px 以上(共通基準 C17)。 */
 .plan-card-review,
 .plan-sample-review {

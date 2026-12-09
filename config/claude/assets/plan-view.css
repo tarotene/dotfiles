@@ -697,6 +697,12 @@ h4, h5, h6 {
   width: 1.25rem;
   height: 1.25rem;
 }
+.plan-approval-mode label[hidden] {
+  display: none;
+}
+.plan-approval-clear-label {
+  color: var(--text-muted);
+}
 .plan-card-review, .plan-sample-review {
   display: flex;
   flex-wrap: wrap;

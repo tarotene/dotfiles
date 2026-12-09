@@ -10,7 +10,7 @@
 //! ```
 //!
 //! - 段階(`Phase`): `checking`(gate の結果待ち)→ `awaiting`(hook が待っている。承認できる)→ `decided`(ブラウザで決めた)。
-//!   別の終わり方が 2 つ: `terminal`(hook がいなくなった = 端末で先に決めた・時間切れ)、`superseded`(新しい版が出た)。
+//!   別の終わり方が 2 つ: `terminal`(hook がいなくなった = 端末で先に決めた。clear context を端末で押せなかったときも)、`superseded`(新しい版が出た)。
 //! - **hook の不在は、長い待ち(`/wait`)の途切れで見張る**: hook は 3 秒ごとに `/wait` を呼び直す。一定時間(既定 8 秒)呼ばれなければ
 //!   `terminal` にする。端末で先に決めると、hook は止められる(S0 で実測)ので、ボタンを押しても、決定を受ける相手がいない。
 //! - 待受けは `127.0.0.1` だけ。合言葉(128 ビット)がパスに入り、`Host` が `127.0.0.1:<port>` と一致し、`/decide` は
@@ -114,7 +114,23 @@ impl Phase {
 pub enum Action {
     Approve,
     Reject,
+    /// 端末の承認ダイアログの「Yes, clear context … and …」を選ぶ。hook の出力にはこの選択の欄がない(Claude Code 2.1.322 の
+    /// `PermissionRequest` の出力の形)ので、hook が herdr で端末のダイアログを押す(`decide.rs`)。モードは Claude Code が決める。
+    ClearContext,
 }
+
+impl Action {
+    pub fn name(self) -> &'static str {
+        match self {
+            Action::Approve => "approve",
+            Action::Reject => "reject",
+            Action::ClearContext => "clear-context",
+        }
+    }
+}
+
+/// 端末の選択肢の文言(`/clear-option`)の長さの上限(文字数)。
+const MAX_CLEAR_LABEL_CHARS: usize = 300;
 
 /// ブラウザで決めたこと。
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -130,7 +146,7 @@ pub struct Decision {
 impl Decision {
     pub fn to_json(&self) -> Value {
         json!({
-            "action": match self.action { Action::Approve => "approve", Action::Reject => "reject" },
+            "action": self.action.name(),
             "mode": self.mode,
             "message": self.message,
         })
@@ -179,7 +195,12 @@ impl Decision {
                     message: Some(msg.to_string()),
                 })
             }
-            _ => Err("action は approve か reject です".into()),
+            Some("clear-context") => Ok(Decision {
+                action: Action::ClearContext,
+                mode: None,
+                message: None,
+            }),
+            _ => Err("action は approve・reject・clear-context のどれかです".into()),
         }
     }
 }
@@ -196,12 +217,21 @@ struct Inner {
     /// 承認を待っている hook のプロセス ID(`/awaiting` の本文で受ける)。端末で先に決められて hook が止められたことを、
     /// `/wait` の途切れ(`wait_grace`)を待たずに知るため。分からないとき(古い呼び出し)は、`None`。
     hook_pid: Option<u32>,
+    /// 端末の承認ダイアログに出ている「Yes, clear context … and …」の文言(hook が herdr で読んで、`/clear-option` で渡す)。
+    /// あるときだけ、ページが「コンテキストをクリアして進める」を出し、待受けもその決定を受ける。
+    clear_option: Option<String>,
+    /// clear context を端末で押せなかった(hook が `/clear-done` で `ok: false` を返した)。ページは窓を閉じず、端末で選ぶよう出す。
+    clear_failed: bool,
     /// hook が最後に `/wait` を呼んだ(または閉じた)時刻。
     last_wait: Instant,
     /// 何かが最後に操作した時刻(無操作の見張り)。
     last_seen: Instant,
     /// ページ(窓)が最後に `GET /`・`/state` した時刻。窓が閉じた(`bye`)ら `None`。
     last_page: Option<Instant>,
+    /// 窓が、自分で閉じる手順に入る状態になった(端末で決まった・ブラウザの決定が渡った)。ページは案内を出してから閉じるので、
+    /// 閉じ終わる(`bye`)前に次の版が来ても、その窓は更新を待たずに閉じる。`replace` は、この間は「窓はない」と答え、新しい窓を開かせる
+    /// (2026-12-09 の実測: 端末で差し戻すと、直した版が約 1 秒で届き、閉じかけの窓を「開いている」とみなして、新しい窓が開かなかった)。
+    page_closing: bool,
     final_at: Option<Instant>,
 }
 
@@ -229,6 +259,11 @@ impl Shared {
             .is_some_and(|t| t.elapsed() < page_alive_window())
     }
 
+    /// 次の版を、いまの窓で見せられるか(窓が開いていて、閉じる手順に入っていない)。
+    fn page_reusable(&self, g: &Inner) -> bool {
+        self.page_alive(g) && !g.page_closing
+    }
+
     /// 終わりの段階に移す(すでに終わっていれば、何もしない)。
     fn finish(&self, g: &mut Inner, phase: Phase) {
         if !g.phase.is_final() {
@@ -240,6 +275,12 @@ impl Shared {
 
     fn state_json(&self, g: &Inner) -> Value {
         let mut v = json!({ "phase": g.phase.name(), "version": g.version });
+        if let (Phase::Awaiting, Some(label)) = (g.phase, &g.clear_option) {
+            v["clearOption"] = json!(label);
+        }
+        if g.phase == Phase::Terminal && g.clear_failed {
+            v["reason"] = json!("clear-failed");
+        }
         if let (Phase::Decided, Some(d)) = (g.phase, &g.decision) {
             v["action"] = d.to_json()["action"].clone();
             // 「押された」と「hook に渡った」は別。ページは、渡ったと分かってから、窓を閉じる。
@@ -310,6 +351,60 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
             drop(g);
             respond_json(&mut stream, 200, &v);
         }
+        // hook から: 端末の承認ダイアログに出ている clear context の選択肢の文言。承認できる間だけ受ける。
+        ("POST", "clear-option") => {
+            let label = serde_json::from_slice::<Value>(&req.body)
+                .ok()
+                .and_then(|v| {
+                    v.get("label")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .map(str::to_string)
+                })
+                .filter(|l| !l.is_empty() && l.chars().count() <= MAX_CLEAR_LABEL_CHARS);
+            let Some(label) = label else {
+                respond_json(&mut stream, 400, &json!({"error": "label が読めません"}));
+                return;
+            };
+            let mut g = sh.lock();
+            g.last_seen = Instant::now();
+            if g.phase != Phase::Awaiting {
+                let v = json!({"error": "承認を待っていません", "phase": g.phase.name()});
+                drop(g);
+                respond_json(&mut stream, 409, &v);
+                return;
+            }
+            g.clear_option = Some(label);
+            drop(g);
+            respond_json(&mut stream, 200, &json!({"ok": true}));
+        }
+        // hook から: clear context を端末で押せたか。押せた(`ok: true`)なら、決定は渡った(ページは窓を閉じる)。
+        // 押せなかったなら、決定を捨てて `terminal` にする(ページは窓を閉じず、端末で選ぶよう出す)。
+        ("POST", "clear-done") => {
+            let ok = serde_json::from_slice::<Value>(&req.body)
+                .ok()
+                .and_then(|v| v.get("ok").and_then(Value::as_bool))
+                .unwrap_or(false);
+            let mut g = sh.lock();
+            g.last_seen = Instant::now();
+            let clearing = g.phase == Phase::Decided
+                && g.decision.as_ref().map(|d| d.action) == Some(Action::ClearContext);
+            if clearing {
+                if ok {
+                    g.delivered = true;
+                    g.page_closing = true;
+                } else {
+                    g.phase = Phase::Terminal;
+                    g.decision = None;
+                    g.clear_failed = true;
+                    g.final_at = Some(Instant::now());
+                }
+                sh.cv.notify_all();
+            }
+            let v = sh.state_json(&g);
+            drop(g);
+            respond_json(&mut stream, 200, &v);
+        }
         // hook から: 決定を待つ(1 回は `wait_slice()`。決まれば、すぐ返す)。`v` は、hook が待ち始めたときの版で、
         // 版が替わった(`replace` された)ら、`superseded` を返して、待っていた hook が手を引く。
         ("GET", "wait") => {
@@ -340,7 +435,11 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
                 match (g.phase, g.decision.clone()) {
                     (Phase::Decided, Some(d)) => {
                         // hook が決定を受け取った。ここから先は、ページが窓を閉じてよい(渡っていない決定では閉じない)。
-                        g.delivered = true;
+                        // clear context は、hook が端末のダイアログを押せたと `/clear-done` で知らせたときに、渡ったことにする。
+                        if d.action != Action::ClearContext {
+                            g.delivered = true;
+                            g.page_closing = true;
+                        }
                         let mut v = d.to_json();
                         v["phase"] = json!("decided");
                         v["version"] = json!(g.version);
@@ -391,10 +490,17 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
             g.decision = None;
             g.delivered = false;
             g.hook_pid = None;
+            g.clear_option = None;
+            g.clear_failed = false;
             g.final_at = None;
             g.last_wait = now;
             g.last_seen = now;
-            let reply = json!({"ok": true, "version": g.version, "alive": sh.page_alive(&g)});
+            let reply = json!({"ok": true, "version": g.version, "alive": sh.page_reusable(&g)});
+            // 閉じかけの窓は、もう更新を読まない。次の版は、新しい窓で見せる(その窓を、改めて「開いている」とみなす)。
+            g.page_closing = false;
+            if !reply["alive"].as_bool().unwrap_or(false) {
+                g.last_page = None;
+            }
             sh.cv.notify_all();
             drop(g);
             respond_json(&mut stream, 200, &reply);
@@ -441,13 +547,19 @@ fn handle(mut stream: TcpStream, sh: &Shared) {
                 let msg = match g.phase {
                     Phase::Checking => "まだ承認できません(gate の検査の結果を待っています)",
                     Phase::Decided => "すでに決まっています",
-                    Phase::Terminal => "端末で決まったか、時間切れです",
+                    Phase::Terminal => "端末で決まりました",
                     Phase::Superseded => "新しい版が出ました",
                     Phase::Awaiting => unreachable!(),
                 };
                 let v = json!({"error": msg, "phase": g.phase.name()});
                 drop(g);
                 respond_json(&mut stream, 409, &v);
+                return;
+            }
+            if decision.action == Action::ClearContext && g.clear_option.is_none() {
+                let v = json!({"error": "端末の承認ダイアログに、コンテキストをクリアする選択肢が見つかっていません(端末で選んでください)"});
+                drop(g);
+                respond_json(&mut stream, 400, &v);
                 return;
             }
             g.decision = Some(decision);
@@ -479,6 +591,8 @@ fn tick(sh: &Shared, grace: Duration) -> bool {
     let hook_gone = g.hook_pid.is_some_and(|p| !pid_alive(p));
     if g.phase == Phase::Awaiting && (hook_gone || g.last_wait.elapsed() > grace) {
         sh.finish(&mut g, Phase::Terminal);
+        // 端末で決まった。ページは、窓を閉じる(ADR-1794 Amendment 4)。
+        g.page_closing = true;
     }
     // ブラウザで決めたのに、hook が受け取らないまま(= 端末で先に決められて、hook が止められた)。決定は Claude Code に渡って
     // いないので、「決まった」のままにしない。ページは、閉じずに「端末で決めてください」と出す。
@@ -528,9 +642,12 @@ pub fn run_server(html: &Path, state_path: &Path) -> i32 {
             version: 1,
             delivered: false,
             hook_pid: None,
+            clear_option: None,
+            clear_failed: false,
             last_wait: now,
             last_seen: now,
             last_page: None,
+            page_closing: false,
             final_at: None,
         }),
         cv: Condvar::new(),
