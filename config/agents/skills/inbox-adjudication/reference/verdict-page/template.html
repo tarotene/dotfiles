@@ -1075,6 +1075,10 @@ async function summarize(pre, st) {
 /* 明暗: 既定は OS の設定(CSS の prefers-color-scheme)。本人が切り替えたら、その選択を保存して、次に開いたときも使う。 */
 function applyTheme(t) { const r = document.documentElement; r.classList.toggle("dark", t === "dark"); r.classList.toggle("light", t === "light"); }
 try { const t = localStorage.getItem("aero-theme"); if (t === "dark" || t === "light") applyTheme(t); } catch (e) { /* 保存先が使えない: OS の設定に従う */ }
+/* テーマ(FORMAT.md「テーマ」): ページを配った側が <meta name="verdict-theme" content="ps2"> を差し込んだときだけ、深海の暗いガラスにする。
+   明暗の切り替えは効かなくなるので、ボタンを隠す(CSS)。知らない値は無視して、今の見た目のまま。 */
+const THEME = (document.querySelector('meta[name="verdict-theme"]') || {}).content;
+if (THEME === "ps2") document.documentElement.classList.add("ps2");
 
 /* 起動 */
 document.getElementById("run-label").textContent = DATA.run_label || "";
