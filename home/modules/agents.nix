@@ -1261,13 +1261,14 @@ let
     }
     # plan-view --decide は PermissionRequest(gate を全部通ったあと、承認の確認を出す直前)で、ブラウザのページで
     # 本人が決めるのを待つ。出力するのは本人がボタンを押したときだけで、それ以外は何も出さずに通常の承認の確認へ落ちる
-    # (docs/agents/plan-view.md「ブラウザでの承認」)。待つ hook なので timeout は長い(コード側の待ちの上限は 870 秒)。
+    # (docs/agents/plan-view.md「ブラウザでの承認」)。待つ hook なので timeout は 1 日(コード側の待ちの上限は 86100 秒で、実際には
+    # 待受けの寿命の上限 20 時間が先に来る)。放っておいても、ページの承認が時間切れで無効にならない(ADR-1794 Amendment 4)。
     {
       event = "PermissionRequest";
       node = "plan-view-decide";
       matcher = "ExitPlanMode";
       command = planViewDecideCmd;
-      timeout = 900;
+      timeout = 86400;
     }
     # plan-scope-gate・plan-precedent-gate(ExitPlanMode の拒否)は、ここに登録しない。
     # 下の hook-router の表に載せた(#991、docs/agents/hook-router.md)。plan-view・plan-fresh-gate・

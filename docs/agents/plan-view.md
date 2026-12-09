@@ -376,7 +376,7 @@ PermissionRequest(ExitPlanMode)  plan-view --decide  gate を全部通ったあ�
 | `allow` + `updatedInput`(`tool_input` をそのまま)で承認になるか | **承認になり、確認は出ない**。`updatedInput` は ExitPlanMode では必須 |
 | 承認後のモードは選べるか | `updatedPermissions` の `setMode`(`destination: session`)で、`default`・`acceptEdits` が効く。開始が default の session では、`default` は `setMode` なしと同じ結果(**開始が auto の session では違う。下の追加の実測**) |
 | `deny` + `message` | **Claude に message が届き、plan mode に残って**、直して出し直す |
-| hook が待っている間、端末の確認は | **並行して出ている**。端末で先に決めると、hook は止められる(出力は読まれない)。確認が出ているところへ `allow` を返すと、確認は消えて承認される |
+| hook が待っている間、端末の確認は | **並行して出ている**。確認が出ているところへ `allow` を返すと、確認は消えて承認される。端末で先に決めると、hook の出力は読まれない。**hook は止められない**(2026-12-09 の再測。当時の記録「hook は止められる」は誤り。下の「端末での決定の見張り」) |
 | 切り離した待受けは、hook の終了のあとも生きるか | 通常終了では生きる。**止められた hook の子は残らない**(だから、待受けは hook の子にせず、PreToolUse が切り離して起動する) |
 
 #### 追加の実測: `auto`(2026-11-30、Claude Code 2.1.322、対話の TUI を疑似端末で動かした 4 回)
@@ -415,9 +415,12 @@ Bash を 1 回呼び出させて、記録された `permission_mode` を読ん�
 - ページは `http://127.0.0.1:<port>/<合言葉>/` で配信する。ページの JS が 1 秒ごと(決定後は 3 秒ごと)に `/state` を読み込み、段階に応じた文を表示する:
   `checking`(gate の結果待ち。**操作は出さない**)→ `awaiting`(hook が待機中。承認可能。**操作が出る**)→ `decided`(ブラウザで決定済み。
   hook が受け取ると `delivered: true`)。
-  他の終了状態として `terminal`(端末で先行決定または時間切れ)と `superseded`(`supersede` で終了)がある。
-- **hook の不在は、2 つで見張る**: (1) hook は `/awaiting` で自分のプロセス ID(`pid`)を伝え、待受けは `kill(pid, 0)` で生存を見る。端末で先に決められて
-  hook が止められると、**すぐ** `terminal` にする(以前は、次の (2) だけで、最大 8 秒の間、ボタンが押せて、押した決定が誰にも渡らなかった)。
+  他の終了状態として `terminal`(端末で先行決定。clear context を端末で押せなかったときも)と `superseded`(`supersede` で終了)がある。
+- **端末での決定の見張り(ADR-1794 Amendment 4)**: 端末のダイアログで承認しても差し戻しても、hook は止められない(2026-12-09 の実測。Claude Code 2.1.322、使い捨てのペインで、
+  `exec` で起動した hook でも同じ。止められたのは clear context を選んだときだけ)。そこで hook は、入力の `transcript_path`(会話記録)を読み、結果のまだない最後の ExitPlanMode の呼び出し
+  (`tool_use`)の ID を覚えて、`/wait` を呼び直すたびに、追記された行だけを読む。その ID の `tool_result` が書かれたら、端末で決まったとみなして、何も出さずに手を引く
+  (`PermissionRequest` の入力には `tool_use_id` がない)。
+- **hook の不在は、2 つで見張る**: (1) hook は `/awaiting` で自分のプロセス ID(`pid`)を伝え、待受けは `kill(pid, 0)` で生存を見る。hook が手を引く(上)か止められると、**すぐ** `terminal` にする。
   (2) hook は 3 秒ごとに `/wait` を呼び直し、8 秒呼ばれなければ `terminal` にする(`pid` が分からないときの代わり)。
 - **「押された」と「渡った」を分ける**: `/decide` が通ると `decided` になるが、これは「ブラウザで押された」だけである。hook が `/wait` で決定を受け取ると、
   `/state` が `delivered: true` を返す。受け取られないまま 8 秒(`wait_grace`)を過ぎる、または hook が消えると、決定を捨てて `terminal` に直す。
@@ -432,10 +435,21 @@ Bash を 1 回呼び出させて、記録された `permission_mode` を読ん�
   `--app` の窓は `window.close()` で閉じる(2026-12-01、Claude Code 2.1.322 の機体の Chrome で実測。渡ってから約 1 秒で窓が消えた)。`bye` を先に届けるのは、
   `pagehide` の合図だけに頼ると、閉じた窓がブラウザの最後の窓のとき、ブラウザが終わって合図が失われ(実測)、待受けが、閉じた窓を最大 75 秒「開いている」とみなして、
   直した版の窓が開かなくなるため。閉じられなかった窓には、
-  「Ctrl+W で閉じてください(閉じない場合は、新しい版でこの窓が更新されます)」と出す(次の読み取りで、また「開いている」に戻る)。差し戻したあとの修正版は、窓が閉じているので、`replace` が `alive: false` を
+  「Ctrl+W で閉じてください(新しい版は、新しい窓で開きます)」と出す(閉じる手順に入った窓は、もう更新を読まない。ADR-1794 Amendment 4)。差し戻したあとの修正版は、窓が閉じているので、`replace` が `alive: false` を
   返し、新しい窓で開く。gate の deny での出し直しは、決定ではないので、従来どおり同じ窓が更新される。
+- **端末で決まったら、窓が閉じる**: ページは、`awaiting`(または、送った決定の受け渡し待ち)から `terminal` に変わったら、上と同じ手順(`bye` を届けてから `window.close()`)で閉じる。
+  最初から `terminal` のページ(開き直した窓)は閉じない。端末で差し戻した場合、直した版は新しい窓で開く。
+- **閉じかけの窓に、次の版を渡さない**: 窓は、案内を出してから閉じるので、その間に直した版が届くことがある(端末で差し戻すと約 1 秒で届いた。実測)。待受けは、窓が閉じる手順に入る状態
+  (端末で決まった・ブラウザの決定が渡った)を覚え、その間の `replace` には `alive: false` を返して、新しい窓を開かせる。閉じる手順に入ったページは、もう `/state` を読まない。
 - 承認後のモードは、ページのラジオボタン(「確認しながら進める」(`default`。初期選択)・
   「編集を自動で許可する」(`acceptEdits`)・「自動モード(auto)で進める」(`auto`))で選ぶ。承認は、必ずモードを持つ(待受けは、省略・空を 400 で断る)。
+- **4 つ目の「コンテキストをクリアして進める」(clear context)**: 端末のダイアログの「Yes, clear context (N% used) and …」を、ページから選ぶ。hook の出力では選べない
+  (`allow` は `updatedInput`・`updatedPermissions` しか持たず、clear context はダイアログの画面処理の中にある)ので、hook が herdr で端末のダイアログを押す。
+  hook は herdr のペイン(`HERDR_PANE_ID`)で動いているとき、`herdr pane read` でダイアログを読み、1 番目の選択肢の文言を待受けに渡す(`/clear-option`)。ページは、そのときだけ
+  このラジオを端末の文言つきで出す(モードは Claude Code が決める。`showClearContextOnPlanAccept` が偽の機体や、herdr の外では出ない)。選ばれたら、hook は出力を出さずに、
+  カーソルの位置を読み、上矢印を必要な回数だけ送り(`herdr pane send-keys`)、カーソルが先頭に来たことを読み戻してから、待受けに「渡った」と知らせて(`/clear-done`)Enter を押す。
+  押せなければ `ok: false` を返し、ページは窓を閉じずに「端末で選んでください」と出す。キーの送り方は実測で決めた(2026-12-09): 数字キーは、カーソルが「Tell Claude what to change」の入力欄に
+  あると文字として入る。上矢印は先頭から末尾へ回り込む。Enter のあと、hook は TERM で止められ、会話が作り直されて、プランが新しい会話で始まる。
   差し戻しの message には、
   「フィードバックの文の組み立て」の文をそのまま使う。**差し戻しで文が空のときは `deny` を返さず、ページが「差し戻す理由を書いて」と案内する**
   (理由のない差し戻しでは Claude に何も伝わらない)。
@@ -491,8 +505,11 @@ Bash を 1 回呼び出させて、記録された `permission_mode` を読ん�
 | `PLAN_VIEW_SERVE=0` | 待受けを起動しない(窓は `file://` で開く。承認の枠は出ない) |
 | `PLAN_VIEW_WAIT_SLICE_MS`・`PLAN_VIEW_WAIT_GRACE_MS`・`PLAN_VIEW_FINAL_GRACE_MS` | `/wait` の 1 回の長さ(3000)・hook の不在とみなすまで(8000)・窓が閉じたあとに待受けが残る時間(8000)。テスト用 |
 | `PLAN_VIEW_PAGE_ALIVE_MS` | ページが `/state` を最後に読んでから、窓が開いているとみなす時間(75000)。テスト用 |
+| `PLAN_VIEW_HERDR` | hook が呼ぶ herdr の CLI(テスト用。なければ `HERDR_BIN_PATH`、それもなければ PATH の `herdr`) |
 
-hook の `timeout` は 900 秒(`home/modules/agents.nix`)。コード側の待ちの上限は 870 秒で、先に自分で手を引く。
+hook の `timeout` は 86400 秒(1 日。`home/modules/agents.nix`)。コード側の待ちの上限は 86100 秒で、先に自分で処理を終了する。実際の上限は、待受けの寿命の上限(20 時間)になる
+(hook は 3 秒ごとに `/wait` を呼ぶため、30 分の無操作の上限にはかからない)。放置しても、ページの承認は時間切れで無効にならない(ADR-1794 Amendment 4)。`timeout` に上限がないことは
+Claude Code 2.1.322 のバイナリ(`timeout:v().positive()`、実行時は `e.timeout*1000`)で確認した。900 秒を超えて実際に待つ試験はしていない(未実測)。
 
 ## CSS の順序依存とライトテーマ
 
