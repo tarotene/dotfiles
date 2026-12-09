@@ -149,7 +149,7 @@ pub fn parse_reset(s: &str, tz: &TimeZone) -> Option<Timestamp> {
         return Some(ts);
     }
     let dt = s.parse::<jiff::civil::DateTime>().ok()?;
-    tz.to_ambiguous_zoned(dt)
+    tz.to_ambiguous_zoned_datetime(dt)
         .compatible()
         .ok()
         .map(|z| z.timestamp())
@@ -164,7 +164,7 @@ pub fn augment(base: Vec<Base>, now: i64, tz: &TimeZone) -> Vec<Item> {
             };
             let ts = parse_reset(s, tz)?;
             let epoch = ts.as_second();
-            let z = ts.to_zoned(tz.clone());
+            let z = ts.to_zoned_datetime(tz.clone());
             let display = if epoch - now <= 86400 {
                 format!("{:02}:{:02}", z.hour(), z.minute())
             } else {
