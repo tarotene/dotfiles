@@ -55,7 +55,7 @@ agent-mode check refactor            # 展開の結果(設定の JSON・追記�
 - **止める検査**: `SKIP_<STEM>=1` はセッション単位の逃げ道で、hook のプロセスの環境変数として読まれる。hook は
   起動したシェルの環境変数を受け継ぐ(Anthropic, "Hooks reference", https://code.claude.com/docs/en/hooks, 取得 2026-11-18)。
 - **止まらないもの**: CI の検査(`decision-colocation-check`・`adr-number-check`・`docs-index`)は、セッションのフラグでは外れない。
-  `pr-gate` も止めない(PR を作る完了の定義と、closing keyword・stack の検査まで外れるため)。
+  `pr-gate` も止めない(PR 作成の完了の定義と、closing keyword・stack の検査まで外れるため)。
 
 ## 共通規約の「決定の記録に関わる節」を、読み込まれなくする
 
@@ -69,8 +69,8 @@ Plan mode での先行例の書式・ADR-396 と ADR-543 の形式検査)を、2
 <!-- agent-mode:decisions:end -->
 ```
 
-`home/lib/split-regions.nix` が、印の中(decisions)と外(core)に分け、Claude 用に 3 つのファイルを配る。
-`~/.claude/CLAUDE.md` の先頭の 3 行の import が、その 3 つを読む。
+`home/lib/split-regions.nix` が印の中(decisions)と外(core)に分け、Claude 用に 3 つのファイルを配備する。
+`~/.claude/CLAUDE.md` の先頭にある 3 行の import が、その 3 つを読み込む。
 
 | 配備先 | 中身 |
 |---|---|
@@ -79,14 +79,14 @@ Plan mode での先行例の書式・ADR-396 と ADR-543 の形式検査)を、2
 | `~/.claude/CLAUDE.md` / `~/.claude/CLAUDE.decisions.md` | Claude 用規約の、印の外 / 印の中 |
 
 - モードは、decisions の 2 つを `claudeMdExcludes`(`[norms].excludes`)で外す。**2026-11-18 の実測で、`@import` の先も rules のファイルも、
-  `claudeMdExcludes` で読み込まれなくなることを確かめた**(スクラッチのプロジェクト、`claude -p --model haiku`、除外なしでは両方の目印が見え、
+  `claudeMdExcludes` で読み込まれなくなることを確認した**(スクラッチのプロジェクト、`claude -p --model haiku`、除外なしでは両方の目印が見え、
   除外ありでは両方 `NOT-VISIBLE`)。実ホームの symlink(home-manager の配備)でも効くかは未実測(`#1539` の台帳に積んだ)。
 - `~/.agents/AGENTS.md`(全文)と `~/.copilot/copilot-instructions.md`・`~/.codex/AGENTS.md` は、これまでどおり全文を読む(印の 8 行が増えるだけ)。
   `feedback-target-guard` の `Target: agents-md/<節見出し>` も、全文と `~/.claude/CLAUDE.decisions.md` から見出しを探す。
-- 印の誤りは、nix の評価で落ちる(入れ子・対応の無い印・領域が 1 つも無い)。印で囲む節を足す・動かすときは、安全に関わる節
+- 印の誤りは、nix の評価で落ちる(入れ子・対応のない印・領域が 1 つもない)。印で囲む節を足す・動かすときは、安全に関わる節
   (外部送信・機体の契約の外の非公開リポジトリ・本物の checkout の保護・PR までを完了とすること)を囲まない。
-- 方針の問いの節(「方針レベルの問いは、聞く前に既存の裁定を探す」)は、冒頭の「既存の裁定を探す」部分だけを囲み、質問の書き方の規範は残す。
-  「発明する前に先行例を確認する」も、先行例の部分だけを囲み、本人の権利・記録に関わる判断基準と定型の書式の規範は残す。
+- 方針の問いの節(「方針レベルの問いは、聞く前に既存の裁定を探す」)は、冒頭の 「既存の裁定を探す」 部分だけを囲み、質問の書き方の規範は残す。
+  「発明する前に先行例を確認する」 も、先行例の部分だけを囲み、本人の権利・記録に関わる判断基準と定型の書式の規範は残す。
 
 ## セッション開始時の注入を止める(`injection = "off"`)
 
@@ -111,16 +111,16 @@ SessionStart 以外への付与は、nix の評価で落ちる(`injectGate`)。
 2. **第 2 段(通常のセッション)**: 一覧に出た決定だけを読み、覆す決定ごとに、新しい ADR(見出しの `- Supersedes:` で宣言する。
    ADR-0008 の 2026-11-09 の Amendment)を、**同じブランチ**に足す。その ADR の執行点は、第 1 段の変更に含まれる。
 
-`## 触れた決定` の節は、`decision-colocation-touched --base origin/main` が出す(`docs/agents/decision-colocation.md`
-「旧 ADR の執行点に触れた一覧」)。base 時点の ADR の `## 執行点` のうち、変更・削除・改名されたものを ADR ごとに出し、
-あわせて、消した・変えたテストと CI の設定を出す。PR 本文にそのまま貼る。
+`## 触れた決定` の節は、`decision-colocation-touched --base origin/main` が出力する(`docs/agents/decision-colocation.md`
+「旧 ADR の執行点に触れた一覧」)。base 時点の ADR の `## 執行点` のうち、変更・削除・改名されたものを ADR ごとに出力し、
+あわせて、削除・変更したテストと CI の設定を出す。PR 本文にそのまま貼り付ける。
 通常のセッション(第 2 段)は、一覧の各 ADR について、覆すなら新しい ADR を足し(見出しに `- Supersedes: ADR-<番号>`)、
 維持するなら理由を PR 本文に 1 行書く。一覧が空のときは、旧 ADR の執行点に触れていない。
 
 ## 実測(2026-11-18)
 
-スクラッチの空プロジェクト(`docs/adr/`・`secret1/`・`src/` を持ち、`secret1` は project の設定で deny)で、`claude -p --model haiku
---setting-sources project`(実ホームの設定と hook を読ませない)を、本人の端末で実行した(Claude Code 2.1.322)。
+新規の空プロジェクト(`docs/adr/`、`secret1/`、`src/` を持ち、`secret1` はプロジェクト設定で deny)において、`claude -p --model haiku
+--setting-sources project`(実際のホーム設定とフックを読み込ませない)を本人の端末で実行した(Claude Code 2.1.322)。
 
 | 確かめたこと | 結果 |
 |---|---|
@@ -131,11 +131,10 @@ SessionStart 以外への付与は、nix の評価で落ちる(`injectGate`)。
 | (e) `claudeMdExcludes` が `@import` の先と rules のファイルに効くか | ✅ 除外なしでは、import 先の目印も rules の目印も見え、除外ありでは、どちらも `NOT-VISIBLE` |
 | (d) `--append-system-prompt-file` が、resume でどう扱われるか | 未実測(公式の「resumed conversations」の節は未読) |
 
-残る未確認:
+残る未確認事項:
 
-- (e) の除外が、home-manager の配備(`~/.agents/AGENTS.decisions.md` が nix store への symlink)でも効くか(公式は、symlink は、リンクのパスと
-  リンク先のどちらに照合しても除外する、と書く。取得 2026-11-18)。
-- herdr のペインが zsh の `claude` 関数を通るか。通らない場合は、`agent-mode exec refactor -- claude` を直接呼ぶ。
+- (e) の除外が、home-manager による配備(`~/.agents/AGENTS.decisions.md` が nix store へのシンボリックリンク)でも機能するか(公式ドキュメントには、シンボリックリンクはリンクのパスとリンク先のどちらに照合しても除外されると記載。取得: 2026-11-18)。
+- herdr のペインが zsh の `claude` 関数を経由するか。経由しない場合は、`agent-mode exec refactor -- claude` を直接呼び出す。
 
 ## 出典
 
