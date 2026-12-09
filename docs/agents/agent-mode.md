@@ -65,7 +65,7 @@ SessionStart 以外への付与は、nix の評価で落ちる(`injectGate`)。
 
 | `injects` | 意味 | 該当(2026-11-18) |
 |---|---|---|
-| `true` | 文脈を足すだけの hook。Claude の登録だけを `agent-mode inject-gate -- <元のコマンド>` で包む | `issue-index`・`esa-mirror-context`・`daily-desk-reminder`・`worklog`・`herdr-status-advisory`・`gate-failopen-advisory`・`worktree-audit-context`・`calendar-handshake-reminder` |
+| `true` | 文脈を足すだけの hook。Claude の登録だけを `agent-mode inject-gate -- <元のコマンド>` で包む | `issue-index`・`esa-mirror-context`・`daily-desk-reminder`・`worklog`・`herdr-status-advisory`・`gate-failopen-advisory`・`worktree-audit-context`・`calendar-handshake-reminder`・`hms-session-start` |
 | `false` | 注入のほかに、状態の書き込み・登録を担う hook。包まない | `session-wrapup-start`(feedback の印)・`pr-gate-session-start`(Stop の gate の対象登録)・`gpg-prewarm`・`worktree-base-sync`・`herdr-agent-metadata` |
 
 - `inject-gate` は、`DOTFILES_AGENT_MODE_INJECTION=off`(モードの `injection = "off"` が立てる)のとき、元の hook を実行せず、

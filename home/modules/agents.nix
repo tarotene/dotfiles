@@ -1326,6 +1326,7 @@ let
     {
       event = "SessionStart";
       node = "hms-session-start";
+      injects = true;
       matcher = "startup|resume";
       command = hmsSessionStartCmd;
       timeout = 10;
