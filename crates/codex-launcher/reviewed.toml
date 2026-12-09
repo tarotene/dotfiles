@@ -1,3 +1,3 @@
 # Updated together by Renovate; the commit is the release tag's target.
-release = "rust-v0.165.0"
-commit = "360319d8dee62d87e2d59fc0c21805d79519cfed"
+release = "rust-v0.174.0"
+commit = "2d42293d1d32079068f1e4ed8aa70fdbf146ec01"

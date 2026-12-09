@@ -36,7 +36,11 @@ impl Fixture {
         common::credentials(dir.path());
         let native = dir.path().join(".local/bin/codex");
         fs::create_dir_all(native.parent().unwrap()).unwrap();
-        fs::write(&native, NATIVE).unwrap();
+        fs::write(
+            &native,
+            NATIVE.replace("0.165.0", &codex_launcher::reviewed().unwrap().0),
+        )
+        .unwrap();
         fs::set_permissions(&native, fs::Permissions::from_mode(0o700)).unwrap();
         fs::write(dir.path().join("codex"), "#!/bin/sh\nexit 91\n").unwrap();
         fs::set_permissions(dir.path().join("codex"), fs::Permissions::from_mode(0o700)).unwrap();
