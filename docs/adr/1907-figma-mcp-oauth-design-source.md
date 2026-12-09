@@ -1,4 +1,4 @@
-# ADR-0000 — Figma のリモート MCP を OAuth で常設し、Web デザインの正本を Stitch から Figma に移す
+# ADR-1907 — Figma のリモート MCP を OAuth で常設し、Web デザインの正本を Stitch から Figma に移す
 
 - Status: Accepted(ADR-1873 D1 の「Stitch の出力のまま」を改める。ADR-0022 の esa の棄却理由との違いを記録する)
 - Date: 2026-12-09

@@ -1,4 +1,4 @@
-# Figma のリモート MCP サーバーの登録(ADR-0000、設計: docs/agents/figma-mcp.md)。
+# Figma のリモート MCP サーバーの登録(ADR-1907、設計: docs/agents/figma-mcp.md)。
 #
 # 個人 identity 専用(home/identities/personal/ に置く)。Figma のアカウントは personal のもので、会社の機体に
 # 登録すると、認証できない登録が毎セッション「needs authentication」を出す。

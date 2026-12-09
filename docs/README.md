@@ -144,6 +144,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1873](adr/1873-web-world-aero-tui.md) — Web の面の世界に、外部のデザインツールで作った Aero TUI を足す
 - [ADR-1880](adr/1880-web-world-aero-only.md) — 見た目の世界を Aero TUI の 1 つにし、「機体のマーキング」を撤去する
 - [ADR-1888](adr/1888-allow-font-cdn-and-per-surface-fonts.md) — Web 面のフォント CDN 読み込みを許可し、書体の固定を撤廃する
+- [ADR-1907](adr/1907-figma-mcp-oauth-design-source.md) — Figma のリモート MCP を OAuth で常設し、Web デザインの正本を Stitch から Figma に移す
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)
@@ -210,6 +211,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [`agents/esa-mirror-context.md`](agents/esa-mirror-context.md) — esa-mirror-context — 社内 wiki のミラーの所在と引用形式を注入する hook
 - [`agents/external-send-guard.md`](agents/external-send-guard.md) — external-send-guard — 外部宛メール・Slack 送信を下書きへ誘導する PreToolUse hook
 - [`agents/feedback-trial.md`](agents/feedback-trial.md) — Bounded Codex feedback trial — 保存した Codex の会話から観測候補を別のコレクタで収集する試行
+- [`agents/figma-mcp.md`](agents/figma-mcp.md) — figma-mcp — Figma のリモート MCP サーバーの登録と認証
 - [`agents/free-plan-declaration.md`](agents/free-plan-declaration.md) — free-plan-declaration — 無料プランの非公開リポジトリを宣言 1 つで前提検査から除外する
 - [`agents/gas-clasp-ops.md`](agents/gas-clasp-ops.md) — gas-clasp-ops — Google Apps Script を clasp で CLI 操作する
 - [`agents/gate-failopen-advisory.md`](agents/gate-failopen-advisory.md) — gate-failopen-advisory — fail-open で素通りし続けている gate をセッション開始時に通知する
