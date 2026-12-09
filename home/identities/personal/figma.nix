@@ -20,5 +20,7 @@
     url = "https://mcp.figma.com/mcp";
   };
 
-  dotfiles.antigravity.mcpServers = builtins.removeAttrs config.dotfiles.agents.mcpServers [ "figma" ];
+  dotfiles.antigravity.mcpServers = builtins.removeAttrs config.dotfiles.agents.mcpServers [
+    "figma"
+  ];
 }
