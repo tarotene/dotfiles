@@ -82,6 +82,38 @@
     --blur: none;
     --ring: color-mix(in srgb, theme(colors.dark-primary) 22%, transparent);
   }
+  /* PS2 テーマ(FORMAT.md「テーマ」)。ページに <meta name="verdict-theme" content="ps2"> があるときだけ、スクリプトが <html> に
+     ps2 を付ける。明暗の選択より強い(:root.ps2 は .dark・媒体の条件より詳細度が高いか、後に書く)。深海のガラスと発光する空色。 */
+  :root.ps2 {
+    color-scheme: dark;
+    --bg: theme(colors.ps2-background);
+    --bg-2: theme(colors.ps2-background-deep);
+    --lowest: theme(colors.ps2-surface-container-lowest);
+    --low: theme(colors.ps2-surface-container-low);
+    --mid: theme(colors.ps2-surface-container);
+    --high: theme(colors.ps2-surface-container-high);
+    --on: theme(colors.ps2-on-surface);
+    --muted: theme(colors.ps2-on-surface-variant);
+    --line: color-mix(in srgb, theme(colors.ps2-primary-container) 18%, transparent);
+    --line-strong: color-mix(in srgb, theme(colors.ps2-primary-container) 40%, transparent);
+    --primary: theme(colors.ps2-primary);
+    --on-primary: theme(colors.ps2-on-primary);
+    --ok: theme(colors.ps2-secondary);
+    --warn: theme(colors.ps2-tertiary);
+    --ng: theme(colors.ps2-error);
+    --ng-bg: theme(colors.ps2-error-container);
+    --on-ng-bg: theme(colors.ps2-on-error-container);
+    --glass: color-mix(in srgb, theme(colors.ps2-surface) 65%, transparent);
+    --glass-shadow: inset 0 1px 0 color-mix(in srgb, theme(colors.ps2-on-surface) 50%, transparent),
+      0 0 16px color-mix(in srgb, theme(colors.ps2-primary-container) 20%, transparent);
+    --blur: blur(16px);
+    --ring: color-mix(in srgb, theme(colors.ps2-primary-container) 35%, transparent);
+  }
+  :root.ps2 body {
+    background:
+      radial-gradient(60rem 40rem at 30% 0%, color-mix(in srgb, theme(colors.ps2-primary-container) 12%, transparent), transparent 70%),
+      linear-gradient(180deg, theme(colors.ps2-background-deep), theme(colors.ps2-surface)) fixed;
+  }
 
   html { scroll-padding-top: 9rem; scroll-padding-bottom: 9rem; }
   body {
@@ -330,6 +362,34 @@
   .practice table { border-collapse: collapse; }
   .practice th, .practice td { padding: 3px 8px; text-align: left; vertical-align: top; border: 1px solid var(--line); }
   .practice code { @apply font-mono text-mono-sm; }
+
+  /* ---- PS2 テーマの部品(色は上の :root.ps2 の変数。ここは形と光だけ) ---- */
+  .ps2 #act-theme { display: none; }
+  .ps2 .vp-card {
+    @apply rounded-lg;
+    background: var(--glass);
+    border-color: color-mix(in srgb, theme(colors.ps2-on-surface) 25%, transparent);
+    box-shadow: var(--glass-shadow);
+    -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  }
+  .ps2 .vp-card[aria-current="true"] { border-color: theme(colors.ps2-primary-container); }
+  .ps2 .opts button { background: var(--lowest); border-color: var(--line-strong); }
+  .ps2 .opts button[aria-checked="true"] {
+    color: var(--on);
+    background: color-mix(in srgb, theme(colors.ps2-primary-container) 15%, var(--lowest));
+    border-color: theme(colors.ps2-primary-container);
+    box-shadow: 0 0 16px color-mix(in srgb, theme(colors.ps2-primary-container) 35%, transparent);
+  }
+  .ps2 .opts button[aria-checked="true"] .code, .ps2 .opts button[aria-checked="true"] .tag { color: var(--primary); border-color: var(--primary); }
+  .ps2 .btn { background: transparent; border-color: var(--line-strong); }
+  .ps2 .btn-main {
+    @apply rounded-full;
+    color: theme(colors.ps2-on-primary);
+    border: 0;
+    background: linear-gradient(180deg, theme(colors.ps2-primary), theme(colors.ps2-primary-container) 55%, theme(colors.ps2-secondary));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, white 70%, transparent),
+      0 0 16px color-mix(in srgb, theme(colors.ps2-primary-container) 35%, transparent);
+  }
 }
 
 /* 印刷は平坦にする。操作は出さず、選んだ答えだけを残す。 */
