@@ -70,7 +70,8 @@ identity 層(`home/identities/personal.nix` / `home/identities/company.nix`)か�
 接続情報を common 層に書いてしまう事故(全ホストへの意図しない配備)を、
 モジュール分割そのもので防ぐ。現在の populate は `home/identities/personal/esa.nix` の `esa`
 (personal 限定、ADR-0022)、`home/identities/personal/stitch.nix` の `stitch`(personal 限定。リモート HTTP で、API キーは `headersHelper` が供給する。
-[`stitch-mcp.md`](../agents/stitch-mcp.md))、`home/identities/personal.nix` の `playwright` —
+[`stitch-mcp.md`](../agents/stitch-mcp.md))、`home/identities/personal/figma.nix` の `figma`(personal 限定。リモート HTTP で、認証は OAuth。agy には配らない。
+[`figma-mcp.md`](../agents/figma-mcp.md))、`home/identities/personal.nix` の `playwright` である。これらは
 外部サービス(ブラウザ経由の Web UI)に繋ぐ経路なので identity 層に置いている
 (warp-terminal #9 と同じ判断)。
 
