@@ -51,7 +51,10 @@ fn write_trace(dir: &Path, t: &Trace) {
         "outcome": t.outcome,
         "exit_code": t.exit_code,
         "system_chars": t.req.system.chars().count(),
-        "system_sha256": format!("{:x}", Sha256::digest(t.req.system.as_bytes())),
+        "system_sha256": Sha256::digest(t.req.system.as_bytes())
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>(),
         "user": t.req.user,
         "stdout": String::from_utf8_lossy(t.stdout),
         "stderr": String::from_utf8_lossy(t.stderr),

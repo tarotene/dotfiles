@@ -29,7 +29,10 @@ pub(crate) const OPAQUE_RULES: &str =
     "executable Starlark rules require native parsing or explicit reviewed retirement";
 
 pub fn digest(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 /// Discover configured projects without recursively scanning the home directory.
