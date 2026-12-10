@@ -32,6 +32,10 @@
       # (.github/workflows/ci.yml, "Install yq"); keep the two equal.
       yq-go
       shellcheck
+      # Graphviz's `dot`: WireViz renders wiring-harness diagrams through it
+      # (a work repository's `make derive`), and nothing on the machine provided
+      # it, so every diagram failed with `ExecutableNotFound: dot`.
+      graphviz
       zip
       unzip
       # Per-file GPG/age decryption for SOPS-managed secrets in private repos
