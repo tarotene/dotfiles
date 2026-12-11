@@ -1,0 +1,76 @@
+{
+  "$description": "Aero TUI のテーマ Abyss。Night から変える値だけを持つ(役割の追加・削除はできない)。",
+  "theme": {
+    "color": {
+      "background": {
+        "$value": "#051230"
+      },
+      "background-deep": {
+        "$value": "#060D1F"
+      },
+      "inverse-on-surface": {
+        "$value": "#242F4E"
+      },
+      "inverse-primary": {
+        "$value": "#00668A"
+      },
+      "inverse-surface": {
+        "$value": "#DAE2FF"
+      },
+      "on-background": {
+        "$value": "#DAE2FF"
+      },
+      "on-primary": {
+        "$value": "#00354A"
+      },
+      "on-primary-container": {
+        "$value": "#004965"
+      },
+      "on-surface": {
+        "$value": "#DAE2FF"
+      },
+      "on-surface-variant": {
+        "$value": "#BDC8D1"
+      },
+      "outline": {
+        "$value": "#87929A"
+      },
+      "outline-variant": {
+        "$value": "#3E484F"
+      },
+      "primary": {
+        "$value": "#8ED5FF"
+      },
+      "primary-container": {
+        "$value": "#38BDF8"
+      },
+      "surface": {
+        "$value": "#0B1836"
+      },
+      "surface-bright": {
+        "$value": "#2D3858"
+      },
+      "surface-container": {
+        "$value": "#121E3D"
+      },
+      "surface-container-high": {
+        "$value": "#1D2948"
+      },
+      "surface-container-highest": {
+        "$value": "#283453"
+      },
+      "surface-container-low": {
+        "$value": "#0D1A38"
+      },
+      "surface-container-lowest": {
+        "$value": "#050B1A"
+      },
+      "surface-dim": {
+        "$value": "#051230"
+      },
+      "surface-variant": {
+        "$value": "#283453"
+      }
+    }
+  }
+}

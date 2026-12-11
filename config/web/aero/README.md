@@ -1,6 +1,6 @@
 # config/web/aero — 1 枚だけの HTML の面に Aero TUI を載せる
 
-Aero TUI の値の正本は `config/web/aero.tailwind.config.cjs`(Tailwind の設定)である。サイトのビルドを持つ面は、そのビルドで Tailwind を実行する。1 枚だけの HTML の面(裁定ページ、プランの表示、Artifact の雛形)はビルドを持たないため、ここで CSS を生成し、生成物をコミットして使う。
+面が参照する Aero TUI の値は `config/web/aero.tailwind.config.cjs`(Tailwind の設定)にある。この設定はトークン(`config/web/themes/`)からの生成物であり、手動で編集しない(`../themes/README.md`)。サイトのビルドを持つ面は、そのビルドで Tailwind を実行する。HTML 1枚のみの面(裁定ページ、プランの表示、Artifact の雛形)はビルドを持たないため、ここで CSS を生成し、その生成物をコミットして使う。
 
 ## 置いてあるもの
 

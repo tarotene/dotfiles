@@ -145,6 +145,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1880](adr/1880-web-world-aero-only.md) — 見た目の世界を Aero TUI の 1 つにし、「機体のマーキング」を撤去する
 - [ADR-1888](adr/1888-allow-font-cdn-and-per-surface-fonts.md) — Web 面のフォント CDN 読み込みを許可し、書体の固定を撤廃する
 - [ADR-1907](adr/1907-figma-mcp-oauth-design-source.md) — Figma のリモート MCP を OAuth で常設し、Web デザインの正本を Stitch から Figma に移す
+- [ADR-0000](adr/0000-aero-tui-core-and-themes.md) — Aero TUI を中心とし、テーマを差分として宣言する。名前に用途を入れない
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)
