@@ -88,7 +88,7 @@ components:
 
 # Design System: Web の面のデザインシステム(Aero TUI)
 
-値の正本は Figma の file「Aero TUI — Core」の変数であり、`themes/*.json` がその書き出し、`aero.tailwind.config.cjs`(Tailwind の設定)がそこからの生成物である(ADR-0000。手順は `themes/README.md`)。本文書はその読み方をまとめたものである。上記の値は、既定のテーマ(Daylight と、その暗い対の Night)から主なものを抜粋した解説であり、相違がある場合は設定を正とする。実物は見本ページ `specimen.html` を参照のこと。
+値の正本は Figma の file「Aero TUI — Core」 の変数であり、`themes/*.json` がその書き出し、`aero.tailwind.config.cjs`(Tailwind の設定)がそこからの生成物である(ADR-1916。手順は `themes/README.md`)。本文書はその読み方をまとめたものである。上記の値は、既定のテーマ(Daylight と、その暗い対の Night)から主なものを抜粋した解説であり、相違がある場合は設定を正とする。実物は見本ページ `specimen.html` を参照のこと。
 
 ## 層とテーマ
 

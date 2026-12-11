@@ -1,6 +1,6 @@
 # config/web/themes — Aero TUI のトークン
 
-Aero TUI の値は、Figma の file「Aero TUI — Core」(https://www.figma.com/design/PZoFj4lGl2DuyLKl5LfIOb)の変数が正本である。ここには、その書き出しと、書き出しに使うスクリプトを置く。決定は ADR-0000 を参照。
+Aero TUI の値は、Figma の file「Aero TUI — Core」(https://www.figma.com/design/PZoFj4lGl2DuyLKl5LfIOb)の変数が正本である。ここには、その書き出し結果と、書き出しに使うスクリプトを置く。決定の詳細は ADR-1916 を参照。
 
 ```
 Figma の変数 ──(figma-export.js。ハッシュで照合)──▶ *.json ──(aero-themes render)──▶ ../aero.tailwind.config.cjs ──▶ 各面の CSS
@@ -29,7 +29,7 @@ Figma の変数 ──(figma-export.js。ハッシュで照合)──▶ *.json 
 3. 面の CSS を再生成する(`../aero/README.md` の 「生成し直す」)。
 4. `cargo test -p aero-themes` と `nix build .#checks.x86_64-linux.aero-css` をパスさせてコミットする。
 
-Figma の MCP は変数をファイルとして書き出せない(2026-12-11 実測、ADR-0000 D3)。そのため、値そのものではなくハッシュと差分行のみを転送する。
+Figma の MCP は変数をファイルとして書き出せない(2026-12-11 実測、ADR-1916 D3)。そのため、値そのものではなくハッシュと差分行のみを転送する。
 
 ## テーマを足す・消す・改名する
 

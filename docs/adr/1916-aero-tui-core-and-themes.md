@@ -1,4 +1,4 @@
-# ADR-0000 — Aero TUI を中心とし、テーマを差分として宣言する。名前に用途を入れない
+# ADR-1916 — Aero TUI を中心とし、テーマを差分として宣言する。名前に用途を入れない
 
 - Status: Accepted(ADR-1880 D1 の「世界は 1 つ」を「システムは 1 つ、テーマは閉じた一覧」に改める)
 - Date: 2026-12-11
@@ -29,9 +29,9 @@
 Figma では、ファイル「Aero TUI — Core」(https://www.figma.com/design/PZoFj4lGl2DuyLKl5LfIOb)の変数コレクション `theme` の 6 モードがテーマであり、コレクション `primitive`(1 モード)がプリミティブ値とモーションである。
 
 先行例: Figma, "Modes for variables" https://help.figma.com/hc/en-us/articles/15343816063383-Modes-for-variables と "Extend a variable collection" https://help.figma.com/hc/en-us/articles/36346281624471-Extend-a-variable-collection(取得 2026-12-11)
-差分: 異なる — Figma が複数ブランド向けに案内するのは、親を継ぐ extended collection だが、Enterprise などに限られ、Professional では使えない。同じコレクションのモードにして、役割の集合の一致を構造で保つ。
-実測(2026-12-11): Professional の file で、1 つのコレクションに 6 モードを作れた。
-軸: 表現不可能 — 同じコレクションのモードなので、テーマごとに役割が欠ける・増える状態を作れない(単一正本)。
+差分: 異なる — Figma が複数ブランド向けに案内するのは、親を継承する extended collection だが、Enterprise などに限られ、Professional では使えない。同じコレクションのモードにすることで、役割の集合の一致を構造として保つ。
+実測(2026-12-11): Professional のファイルで、1 つのコレクションに 6 モードを作成できた。
+軸: 表現不可能 — 同じコレクションのモードであるため、テーマごとに役割が欠ける・増える状態を作れない(単一正本)。
 
 ### D2: 名前は「システム名 1 つ + 性格で呼ぶテーマ名」にし、用途の語を入れない
 
