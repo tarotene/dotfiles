@@ -76,6 +76,8 @@ expect "unrelated command" "" "$(bash_cmd 'ls -la')"
 for tool in view grep glob rg; do
   expect "copilot $tool read" "" "$(jq -nc --arg t "$tool" '{toolName:$t,toolArgs:{path:"acme/secret-project"}}')" copilot
 done
+expect "Google Docs write is allowed" "" '{"tool_name":"mcp__claude_ai_Google_Docs__update_doc","tool_input":{"documentId":"d","requests":"acme/secret-project"}}'
+expect "Google Drive write is still denied" deny '{"tool_name":"mcp__claude_ai_Google_Drive__create_file","tool_input":{"title":"t","content":"acme/secret-project"}}'
 expect "copilot preview is not allowed" deny '{"toolName":"preview","toolArgs":{"path":"acme/secret-project"}}' copilot
 expect "codex public post" deny '{"tool_name":"mcp__github__create_issue","tool_input":{"owner":"pub","repo":"repo","body":"acme/secret-project"}}' codex
 expect "copilot shell post" deny "$(jq -nc --arg c "gh issue create -R pub/repo --title t --body-file $T/body-secret.md" '{toolName:"bash",toolArgs:{command:$c}}')" copilot
