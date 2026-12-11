@@ -178,6 +178,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [`waydroid.md`](waydroid.md) — Waydroid(Android コンテナ)で Android 版 LINE を動かす — vega
 - [`webcam-builtin-ipu7.md`](webcam-builtin-ipu7.md) — 内蔵カメラ(Intel IPU7 + ov08x40)を arcturus の Web カメラにする
 - [`webcam-osmo-pocket-3.md`](webcam-osmo-pocket-3.md) — Osmo Pocket 3 を vega の常用 Web カメラ + マイクにする
+- [`wifi-roaming.md`](wifi-roaming.md) — Wi-Fi のローミングの失敗のあとの品質低下と、wifi-watchdog
 - [`worktree-lifecycle.md`](worktree-lifecycle.md) — worktree のライフサイクル監査
 <!-- END GENERATED -->
 

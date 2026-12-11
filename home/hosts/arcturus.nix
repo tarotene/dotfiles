@@ -28,6 +28,14 @@
   # home/modules/webcam-builtin.nix. (vega dropped v4l2loopback in #956 — no
   # consumer there; this host has one.)
   dotfiles.webcam.builtin.enable = true;
+
+  # Wi-Fi のローミングの失敗のあとの品質低下(Intel BE201 + iwlmld)を検知する常駐の監視と、
+  # Super+Shift+W のつなぎ直し(docs/wifi-roaming.md)。最初の 1 週間は observe(通知と記録だけ)で回し、
+  # 記録を見て auto に切り替えるかを決める。
+  dotfiles.wifiWatchdog = {
+    enable = true;
+    mode = "observe";
+  };
   dotfiles.apt.extraPackages = [
     "# v4l2loopback: virtual camera device for the built-in IPU7 camera, whose"
     "# /dev/video0-31 only yield raw Bayer (docs/webcam-builtin-ipu7.md)."
