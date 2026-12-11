@@ -14,16 +14,26 @@ inputs:
 runs:
   using: composite
   steps:
+    # 中で取ってくる nix-installer の版を固定する。action は SHA で固定しているが、source-tag が
+    # なければ installer は stable を追う。installer はリリースの時点で determinate-nixd を埋め込む
+    # (nix-installer の flake.nix)ので、tag を固定すると、入る Nix と nixd も固定される。
+    #
+    # v3.25.0(2026-12-10 公開)では、キャッシュが当たる run がすべて落ちる。cache-nix-action の
+    # merge.sql は、結合先の ValidPaths を 9 列で決め打ちし、今入れた Nix の DB を `select *` で
+    # 流す。v3.25.0 で入れた DB は 10 列になる(Nix の移行 `20241024-provenance` が足す
+    # `provenance` 列と推測。未確認)ため、
+    # `Parse error near line 244: table ValidPaths has 9 columns but 10 values were supplied`
+    # になる(main の run 48707478607。同じ版で保存したキャッシュでも落ちる)。
+    # 外す条件: https://github.com/nix-community/cache-nix-action/issues/372 が直り、その版に
+    # cache-nix-action を上げたとき。
     - uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
+      with:
+        source-tag: v3.24.5
 
-    # キャッシュの鍵に、入った Nix の版を入れる。action は SHA で固定しているが、中で取ってくる
-    # nix-installer は stable を追うので、Nix の版は run ごとに変わりうる。cache-nix-action は、
-    # 復元したストアの DB(db.sqlite)を、今入った Nix の DB と SQL でマージする。DB の形が違う版の
-    # 組み合わせでは、このマージが失敗する(2026-12-11、nix-installer v3.24.5 → v3.25.0 で
-    # `Parse error near line 244: table ValidPaths has 9 columns but 10 values were supplied`、
-    # Build vega・Build arcturus がどちらも落ちた。PR #1912 の run 48695070664)。版を鍵と復元の
-    # 接頭辞に入れると、版の違うキャッシュは復元の候補に入らず、このマージは起きない。版が上がった
-    # 最初の run は、キャッシュなしで組み直す(1 回だけ遅くなる)。
+    # キャッシュの鍵に、入った Nix の版を入れる。cache-nix-action は、復元したストアの DB
+    # (db.sqlite)を、今入った Nix の DB と SQL でマージするので、版をまたいで DB の形が変わると
+    # マージが失敗しうる。版を鍵と復元の接頭辞に入れると、版の違うキャッシュは復元の候補に入らない。
+    # 版が変わった最初の run は、キャッシュなしで組み直す(1 回だけ遅くなる)。
     - id: nix-version
       shell: bash
       run: echo "version=$(nix --version | sed 's/[^A-Za-z0-9.]\{1,\}/-/g')" >> "$GITHUB_OUTPUT"
