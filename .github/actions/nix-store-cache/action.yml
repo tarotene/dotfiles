@@ -16,6 +16,18 @@ runs:
   steps:
     - uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
 
+    # キャッシュの鍵に、入った Nix の版を入れる。action は SHA で固定しているが、中で取ってくる
+    # nix-installer は stable を追うので、Nix の版は run ごとに変わりうる。cache-nix-action は、
+    # 復元したストアの DB(db.sqlite)を、今入った Nix の DB と SQL でマージする。DB の形が違う版の
+    # 組み合わせでは、このマージが失敗する(2026-12-11、nix-installer v3.24.5 → v3.25.0 で
+    # `Parse error near line 244: table ValidPaths has 9 columns but 10 values were supplied`、
+    # Build vega・Build arcturus がどちらも落ちた。PR #1912 の run 48695070664)。版を鍵と復元の
+    # 接頭辞に入れると、版の違うキャッシュは復元の候補に入らず、このマージは起きない。版が上がった
+    # 最初の run は、キャッシュなしで組み直す(1 回だけ遅くなる)。
+    - id: nix-version
+      shell: bash
+      run: echo "version=$(nix --version | sed 's/[^A-Za-z0-9.]\{1,\}/-/g')" >> "$GITHUB_OUTPUT"
+
     # cache.nixos.org never substitutes two classes of package this repo
     # builds: herdr (patches/herdr-worktree-names.patch, ADR-0001
     # Amendment, invalidates the substitutable derivation) and bws
@@ -40,8 +52,8 @@ runs:
     # rebuilding — a key miss is not a cache miss.
     - uses: nix-community/cache-nix-action@7df957e333c1e5da7721f60227dbba6d06080569 # v7
       with:
-        primary-key: nix-${{ inputs.host }}-${{ runner.os }}-${{ hashFiles('flake.lock', 'flake.nix', 'patches/**', 'home/**', 'system/**', 'config/**', 'packages/**', 'Cargo.lock', 'crates/**') }}
-        restore-prefixes-first-match: nix-${{ inputs.host }}-${{ runner.os }}-
+        primary-key: nix-${{ inputs.host }}-${{ runner.os }}-${{ steps.nix-version.outputs.version }}-${{ hashFiles('flake.lock', 'flake.nix', 'patches/**', 'home/**', 'system/**', 'config/**', 'packages/**', 'Cargo.lock', 'crates/**') }}
+        restore-prefixes-first-match: nix-${{ inputs.host }}-${{ runner.os }}-${{ steps.nix-version.outputs.version }}-
         # Never save from a pull_request run. A cache created there is
         # scoped to refs/pull/N/merge and "can only be restored by re-runs
         # of the pull request" (GitHub Docs, "Dependency caching
