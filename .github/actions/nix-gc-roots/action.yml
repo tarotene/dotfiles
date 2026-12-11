@@ -2,7 +2,8 @@ name: 'Nix GC roots'
 description: >-
   ビルドしたあとに呼ぶ。局所ビルドした非 aggregate の store path と、crane の依存
   (dotfiles-tools-deps)を GC root にして、キャッシュに残す。呼び出し側は、先に
-  activationPackage をビルドしておくこと(root の対象は、その closure に残る path)。
+  activationPackage(Linux の host では systemConfigs も)をビルドしておくこと(root の
+  対象は、その closure に残る path)。
 
   ci.yml の build-host と darwin-build.yml の build-altair が、同じ 2 つの step を 2 回書いて
   いたのを 1 つにしたもの。変えたのは host の渡し方だけ(matrix の値 → input)。
@@ -47,10 +48,18 @@ runs:
           || { echo "::error::nix path-info --json の出力が、形式 1(パスをキーにした object、各値に ultimate)でない"; exit 1; }
         jq -r 'to_entries[] | select(.value.ultimate == true) | .key' /tmp/path-info.json \
           | sort > /tmp/ultimate.txt
-        nix-store -qR \
-          "$(nix eval --raw ".#homeConfigurations.${HOST}.activationPackage.outPath")" \
-          "$(nix eval --raw ".#herdr.outPath")" \
-          | sort > /tmp/closure.txt
+        roots=(
+          "$(nix eval --raw ".#homeConfigurations.${HOST}.activationPackage.outPath")"
+          "$(nix eval --raw ".#herdr.outPath")"
+        )
+        # system-manager の構成(Linux の host だけにある)も入れる。system-manager と userborn は、
+        # nixpkgs を差し替えて作るので cache.nixos.org に無く、root しないと毎回ソースから
+        # 作り直していた(2026-12-09 の Build vega の「Build system configuration」の段が約 200 秒)。
+        # 呼び出し側は、この action の前に systemConfigs をビルドしておくこと(ci.yml の build-host)。
+        if system_config="$(nix eval --raw ".#systemConfigs.${HOST}.outPath" 2>/dev/null)"; then
+          roots+=("$system_config")
+        fi
+        nix-store -qR "${roots[@]}" | sort > /tmp/closure.txt
         mkdir -p /tmp/nix-gcroots
         max_closure_bytes=$((500 * 1024 * 1024))
         i=0
