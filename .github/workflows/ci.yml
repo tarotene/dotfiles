@@ -806,11 +806,18 @@ jobs:
           nix build --print-build-logs --no-link \
             .#checks.x86_64-linux.dotfiles-tools-clippy \
             .#checks.x86_64-linux.dotfiles-tools-fmt
-      # cargo test の debug ビルドの target を残す(依存と、変えていない crate の
-      # 再コンパイルを省く)。キーは Cargo.lock から作られる。cargo test は
-      # `nix develop` の rustc で走るので、toolchain が変わったとき(flake.lock の更新)は
-      # cargo 自身が fingerprint の不一致で作り直す(誤った再利用は起きない)。
+      # cargo test の debug ビルドの依存の target を残す。workspace の crate 自体は
+      # rust-cache の仕様で残らない(README に明記。#1691)。キーは Cargo.lock から作られる。
+      # cargo test は `nix develop` の rustc で走るので、toolchain が変わったとき
+      # (flake.lock の更新)は cargo 自身が fingerprint の不一致で作り直す(誤った再利用は起きない)。
+      #
+      # 保存は main だけ。PR の run が保存したキャッシュは refs/pull/N/merge に閉じ、その PR の
+      # 再実行からしか復元できないのに、10 GB の上限に数えられ、超えると古い順に main の
+      # キャッシュを追い出す(nix-store-cache の #1014 と同じ理由。2026-12-11 に PR の ref の
+      # rust キャッシュが積もって合計 10.53 GB になっていた)。
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: cargo test (fixture oracles + allowlist audit)
         run: |
           nix develop --command bash -c '

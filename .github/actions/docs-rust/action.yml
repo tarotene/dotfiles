@@ -38,9 +38,14 @@ outputs:
 runs:
   using: composite
   steps:
+    # 保存は既定ブランチの run だけ。PR の run が保存したキャッシュは refs/pull/N/merge に閉じて
+    # その PR の再実行からしか復元できず、リポジトリの 10 GB の上限を食って既定ブランチの
+    # キャッシュを追い出す(dotfiles の nix-store-cache の #1014 と同じ理由)。この action を使う
+    # リポジトリの既定ブランチが main とは限らないので、イベントの既定ブランチ名と比べる。
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       with:
         workspaces: ${{ inputs.working-directory }}
+        save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
 
     - name: Select toolchain
       id: toolchain
