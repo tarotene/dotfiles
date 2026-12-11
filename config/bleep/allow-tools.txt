@@ -1,5 +1,7 @@
 # 組織内 Slack の下書き(送信ではない。本人が確認してから送る)
 mcp__.*__slack_send_message_draft
+# 組織内の Google Docs への書き込み(定例の議事録の下書き。本文に非公開リポジトリへのリンクが入る)
+mcp__.*Google_Docs__update_doc
 # Copilot の読み取り専用ツール
 view
 grep

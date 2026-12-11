@@ -187,7 +187,7 @@ wrapper に宣言がないまま、機体上で手で書かれていた。上の
 ので、上の 3 ファイルと違い PUBLIC なこのリポジトリの `home/modules/agents.nix` が
 `xdg.configFile."bleep/allow-tools.txt"` で宣言し、全機体に同じ内容を配布する。読み取り専用の
 リンクになるので、機体ごとの手での追記は食い違いの元になるため行わず、宣言を変える。現在の
-宣言は組織内 Slack の下書き(`mcp__.*__slack_send_message_draft`)と Copilot の読み取り専用ツール(`view`・`grep`・`glob`・`rg`)で、送信のツールは
+宣言は組織内 Slack の下書き(`mcp__.*__slack_send_message_draft`)、組織内の Google Docs への書き込み(`mcp__.*Google_Docs__update_doc`。定例の議事録の下書きで、本文に非公開リポジトリへのリンクが入る。宛先の文書では絞れず、ツール名の単位で外れる。Drive の書き込みは外さない)と Copilot の読み取り専用ツール(`view`・`grep`・`glob`・`rg`)で、送信のツールは
 宣言しない(送信は `external-send-guard` が下書き止まりにする)。`.*` の部分はコネクタの
 サーバー名で、機体ごとに異なる可能性があるため任せている。
 

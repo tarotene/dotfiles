@@ -2627,7 +2627,8 @@ assert lib.assertMsg
   # 実値(org/repo 名)を含まないので、orgs.txt・repos.txt と違い PUBLIC なこの
   # リポジトリで宣言する(docs/agents/public-publish-guard.md)。組織内 Slack の
   # 下書きは本人が確認してから送るもので、送信のツールは宣言しない(外部発信の
-  # ガード external-send-guard が下書き止まりにする)。サーバー名は機体で違うので
+  # ガード external-send-guard が下書き止まりにする)。組織内の Google Docs への書き込み
+  # (定例の議事録の下書き)も宣言する(宛先の文書では絞れない)。サーバー名は機体で違うので
   # `.*` に任せる。home-manager が読み取り専用のリンクとして配るため、手での追記や
   # エージェントによる書き換えはできない。
   xdg.configFile."bleep/allow-tools.txt".source = repoConfig + "/bleep/allow-tools.txt";
