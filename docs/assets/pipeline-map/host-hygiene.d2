@@ -371,6 +371,9 @@ l_login: "Login / autostart" {
   n_webcam_builtin_relay: "webcam-builtin-relay (resident, arcturus)" {
     class: s_nix
   }
+  n_wifi_watchdog: "wifi-watchdog (resident, arcturus)" {
+    class: s_nix
+  }
 }
 
 l_manual.n_ja_polish -> n_agent_session.l_session_start.n_gate_failopen_advisory: "gate-events.jsonl (fail-open / pass) + records.jsonl (transient skips)" {

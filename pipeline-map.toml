@@ -185,6 +185,7 @@ node = [
   { id = "obsidian-autostart", label = "obsidian (login autostart, vega)", lane = "login", stack = "nix", pipelines = ["host-hygiene"], entity = "home/hosts/vega/obsidian.nix", auto = true },
   { id = "obsidian-livesync", label = "obsidian-livesync (resident daemon, opt-in)", lane = "login", stack = "nix", pipelines = ["host-hygiene"], entity = "home/modules/obsidian-livesync.nix", doc = "docs/agents/obsidian-livesync-cli.md", auto = true },
   { id = "webcam-builtin-relay", label = "webcam-builtin-relay (resident, arcturus)", lane = "login", stack = "nix", pipelines = ["host-hygiene"], entity = "home/modules/webcam-builtin.nix", doc = "docs/webcam-builtin-ipu7.md", auto = true },
+  { id = "wifi-watchdog", label = "wifi-watchdog (resident, arcturus)", lane = "login", stack = "nix", pipelines = ["host-hygiene"], entity = "home/modules/wifi-watchdog.nix", doc = "docs/wifi-roaming.md", auto = true },
 
   # --- Cloud / LLM(auto = false: 登録箇所を持たない)
   { id = "copilot-cli-critic", label = "Copilot CLI (plan critic)", lane = "cloud", group = "plan-critic", stack = "cloud-llm", llm = true, pipelines = ["plan-approval"], auto = false },
