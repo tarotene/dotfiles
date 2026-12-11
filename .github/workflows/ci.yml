@@ -26,8 +26,11 @@ on:
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
 
+# PR の run は PR 番号で束ね、同じ PR に新しい head を push したら古い head の run を取り消す
+# (ADR-468 の Amendment 2026-12-12)。stack の段は PR が別なので、段どうしは取り消し合わない。
+# PR の外(main への push・workflow_dispatch)は、従来どおりコミットごと。
 concurrency:
-  group: ci-${{ github.event.pull_request.head.sha || github.sha }}
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
