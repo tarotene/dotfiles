@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="verdict-page-format" content="__FORMAT_VERSION__"><meta name="page-structure" content="single-column"><meta name="page-structure-deviation" content="本人が 2026-12-02 に、裁定ページを Plan モードのページ(plan-view)と同じ縦 1 枚にすると選んだ。2026-11-25 に練習用の画面で選んだ step を覆す(ADR-1710 D1 の Amendment)。軸の値は step に合う。"><meta name="page-axes" content="independence=independent;comparison=none;repetition=daily;information=large;reversibility=undoable;volume=many;order=fixed"><title>メール裁定</title><link rel="icon" href="data:,">
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="verdict-page-format" content="__FORMAT_VERSION__"><meta name="page-structure" content="single-column"><meta name="page-structure-deviation" content="本人が 2026-12-02 に、裁定ページを Plan モードのページ(plan-view)と同じ縦 1 枚にすると選んだ。2026-11-25 に練習用の画面で選んだ step を覆す(ADR-1710 D1 の Amendment)。軸の値は step に合う。"><meta name="page-axes" content="independence=independent;comparison=none;repetition=daily;information=large;reversibility=undoable;volume=many;order=fixed"><title>裁定</title><link rel="icon" href="data:,">
 <style>
 /* 見た目は Aero TUI。build.sh が、次の行の差し込み点に aero.css(aero.input.css から生成。config/web/aero/README.md)を入れる。
    構造: 縦 1 枚(上端に固定の状態バー、全件のカードを 1 列、下端に固定の確定の帯。選ぶと次のカードへ進む。FORMAT.md「ページの並べ方」)。 */
@@ -7,7 +7,7 @@ __AERO_CSS__
 </head><body>
 <header class="vp-top">
   <div class="vp-row">
-    <h1>メール裁定</h1>
+    <h1>裁定</h1>
     <span class="vp-run" id="run-label"></span>
     <span class="vp-meter" id="meter" role="img" aria-label=""></span>
     <span class="vp-tools">
@@ -726,9 +726,11 @@ function confirmUi() {
   CONFIRM = { note, c: window.pageBehavior.confirmer(st, { comments, retry: rt, text: confirmText }) };
   return CONFIRM;
 }
+/* 回の呼び名を 1 行の文字列にする(制御文字を空白に、80 文字まで)。確定の合図の本文と、窓の題名が使う。 */
+function runLabel() { return String(DATA.run_label || "").replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 80); }
 function confirmText() {
   const p = progress();
-  const run = String(DATA.run_label || "").replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 80);
+  const run = runLabel();
   return "裁定を確定しました" + (run ? "(回: " + run + ")" : "") + "。選択 " + p.chosen + " 件・あとで " + p.later + " 件・未選択 " + p.remaining
     + " 件。保存先(verdicts と guidance/standing)の裁定を読んで、いつもの手順で適用してください。外部への送信など確認が要る操作は、いつもどおり本人に確認してください。";
 }
@@ -1082,6 +1084,7 @@ if (THEME === "abyss") document.documentElement.classList.add("abyss");
 
 /* 起動 */
 document.getElementById("run-label").textContent = DATA.run_label || "";
+document.title = runLabel() ? runLabel() + " — 裁定" : "裁定";
 if (DATA.alert && DATA.alert.title) {
   const a = document.getElementById("alert");
   a.append(el("strong", null, DATA.alert.title), el("p", null, DATA.alert.body || ""));

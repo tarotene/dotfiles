@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "メール裁定ページの入力(その回の項目の表)",
+  "title": "裁定ページの入力(その回の項目の表)",
   "description": "build.sh --data に渡す JSON。テンプレートの差し込み点 DATA にそのまま入る。ページの形式(テンプレートと保存先)が変わったら format_version を上げる(FORMAT.md)。items[].id の一意性と items[].key の一意性は、JSON Schema では書けないので build.sh が検査する。保存先の形は verdicts.schema.json。",
   "type": "object",
   "additionalProperties": false,
