@@ -350,17 +350,15 @@ jobs:
       - name: visual_diff --selftest
         run: pipx run --spec uv==0.11.21 uv run --script config/agents/skills/pr-description/scripts/visual_diff.py --selftest
 
-      # design-pin: 各画面が持つ、デザイン正本(config/web/)の複写の固定を検査する共通部品(ADR-1685)。
+      # design-pin: 各画面が持つ、デザイン正本の複写の固定を検査する共通部品(ADR-1685、ADR-0000)。
       - name: design-pin --selftest
         run: bash .github/actions/design-pin/check.sh --selftest
 
       # このリポジトリ自身の画面(裁定ページの雛形)が取り込んだ正本の複写を、`design-pin.toml` の固定と照合する(ADR-1710)。
-      # 正本の内容の取得(`CHECK_UPSTREAM`)は、pin した commit の raw の内容で行う。
+      # 検査するのは、複写と pin の一致だけである(正本は非公開のリポジトリにあり、CI から読めない。ADR-0000 D2)。
       - name: design-pin (this repository's own surfaces)
         env:
           PIN_FILE: design-pin.toml
-          CHECK_UPSTREAM: 'true'
-          SOURCE_REPO: ${{ github.repository }}
         run: bash .github/actions/design-pin/check.sh
 
       # vocab-graph-check (ADR-1293, docs/agents/state-vocabulary.md): 対象の状態遷移の語彙 JSON の

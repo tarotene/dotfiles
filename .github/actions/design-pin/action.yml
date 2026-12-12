@@ -1,34 +1,34 @@
 name: 'Check the design pin'
 description: >-
-  各画面(Web のサイト・Artifact の雛形)が持つ、デザイン正本(config/web/)の複写の固定を検査する共通部品
-  (ADR-1685。先行例は、裁定ページの保存先 Schema を commit で固定した URL と sha256 で固定する、個人の記録のリポジトリの型)。
+  各画面(Web のサイト・Artifact の雛形)が持つ、デザイン正本の複写の固定を検査する共通部品
+  (ADR-1685。正本の置き場は ADR-0000。先行例は、裁定ページの保存先 Schema を commit で固定した URL と sha256 で固定する、
+  個人の記録のリポジトリの型)。
 
   各画面は、正本(aero.tailwind.config.cjs など)を自分のリポジトリに複写し、複写の出所を `design-pin.toml` に書く。
-  この action は、その固定が嘘でないことを確かめる。複写が正本から勝手にずれる(手で直した、別の版を貼った)
+  この action は、複写が固定と食い違っていないことを確かめる。複写が正本から勝手にずれる(手で直した、別の版を貼った)
   のを、CI が失敗させる。
 
-  pin の形(TOML。複数の複写は `[[file]]` を並べる)。URL は書かない。正本のリポジトリは、この action が
-  自分のリポジトリ(`github.action_repository`)から決めるので、所有者名も、別のリポジトリへの参照も、
-  各画面のファイルに書けない:
+  pin の形(TOML。複数の複写は `[[file]]` を並べる)。URL も、正本のリポジトリの名前も書かない(所有者名も、
+  別のリポジトリへの参照も、各画面のファイルに書けない)。`name` は、正本のリポジトリの中の相対パスである:
 
       [[file]]
       commit = "<40 桁の小文字 16 進>"
-      name   = "aero.tailwind.config.cjs"
+      name   = "web/aero.tailwind.config.cjs"
       sha256 = "<64 桁の小文字 16 進>"
-      path   = "web/aero.tailwind.config.cjs"
+      path   = "vendor/aero.tailwind.config.cjs"
 
   1 枚だけの HTML(Artifact の雛形)は、正本を別のファイルとして置けない。その複写は HTML の中の印を付けた区間に置き、
   `begin`・`end`(その語を含む行が、それぞれ 1 行だけ)で区間を指す。区間の内容の sha256 を、`sha256` と照合する。
 
-  検査は 3 つ。(1) `commit` が 40 桁の 16 進で、`name` が正本の `config/web/` の下の 1 つのファイル名であること
+  検査は 2 つ。(1) `commit` が 40 桁の 16 進で、`name` が正本の中の相対パス(`web/…` か `tokens/…`)であること
   (main などの浮動した参照を書けない)。(2) `path` の複写の sha256 が、pin の `sha256` と一致すること。
-  (3) `check-upstream` が `true` のときは、その commit の正本の内容の sha256 も pin と一致すること(pin 自体が、
-  正本と別の内容を指していないこと)。取得できないとき(オフライン)は、警告を出して (3) だけを飛ばす。
+  正本の内容との照合は行わない(正本のリポジトリは非公開で、ほかのリポジトリの CI から読めない)。照合は、手元の正本の
+  checkout に対して `sync` が行い、pin の `commit` と `sha256` は `sync` だけが書く。
 
   正本を変えるときは、正本のリポジトリの PR を 1 本出し、各画面で `commit`・`sha256`・複写を同じ変更で上げる。
-  上げる作業は `bash <この action>/check.sh sync [--source-dir <正本の config/web>]` 1 本で行う(複写・commit・sha256 を書き換え、
-  書いた後に検査を走らせる。ADR-1685 Amendment 1)。
-  検査の本体は check.sh(`--selftest` を持つ。正本のリポジトリの CI が走らせる)。
+  上げる作業は `bash <この action>/check.sh sync --source-dir <正本の checkout のルート>` 1 本で行う(複写・commit・sha256 を
+  書き換え、書いた後に検査を走らせる。ADR-1685 Amendment 1)。
+  検査の本体は check.sh(`--selftest` を持つ。このリポジトリの CI が走らせる)。
 
 inputs:
   pin-file:
@@ -36,9 +36,9 @@ inputs:
     required: false
     default: 'design-pin.toml'
   check-upstream:
-    description: '正本の内容を取得して sha256 を照合する(`true`)か、複写だけを検査する(`false`)'
+    description: '使わない(正本が非公開になり、CI から内容を取得できない。既存の呼び出しを壊さないために受け取るだけ)'
     required: false
-    default: 'true'
+    default: 'false'
 
 runs:
   using: composite
@@ -47,7 +47,5 @@ runs:
       shell: bash
       env:
         PIN_FILE: ${{ inputs.pin-file }}
-        CHECK_UPSTREAM: ${{ inputs.check-upstream }}
-        SOURCE_REPO: ${{ github.action_repository }}
         ACTION_PATH: ${{ github.action_path }}
       run: bash "$ACTION_PATH/check.sh"

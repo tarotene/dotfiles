@@ -147,6 +147,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1907](adr/1907-figma-mcp-oauth-design-source.md) — Figma のリモート MCP を OAuth で常設し、Web デザインの正本を Stitch から Figma に移す
 - [ADR-1916](adr/1916-aero-tui-core-and-themes.md) — Aero TUI を中心とし、テーマを差分として宣言する。名前に用途を入れない
 - [ADR-1921](adr/1921-ci-nix-binary-cache-r2.md) — CI の Nix のビルド成果物を、R2 に置いた署名つきの binary cache で run と job をまたいで共有する
+- [ADR-0000](adr/0000-design-source-moves-out.md) — Web のデザインの正本を、非公開のデザインシステムのリポジトリへ移し、各面の複写は正本の中の相対パスで pin する
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)

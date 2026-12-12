@@ -1,6 +1,6 @@
 # ADR-1685 — Pages のデザインの正本は `config/web/` に置き、各面は commit で固定した URL と sha256 で複写を pin し、CI が検査する
 
-- Status: Accepted(app 面の npm 依存は、D1 の pin 型ではなく、ロックファイルの `integrity` で pin する。ADR-1778 で改定)
+- Status: Accepted(app 面の npm 依存は、D1 の pin 型ではなく、ロックファイルの `integrity` で pin する。ADR-1778 で改定。正本の置き場と、pin の `name` の形式、D4 の正本の内容の照合は、ADR-0000 で改定)
 - Date: 2026-11-24
 - Issue: No-Issue(ADR-1677 が「配り方は、実機での描画の実測の後に別の ADR で裁定する」と残した項目の裁定。3 つの型から、本人が選んで決めた。この ADR は、その結果のうち公開してよい規則だけを残す)
 
