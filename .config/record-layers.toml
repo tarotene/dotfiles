@@ -81,6 +81,12 @@ layer = "L1"
 glob = "nix/**"
 layer = "L1"
 
+# vendor/ は、ほかのリポジトリの正本の複写(デザインの正本の複写 vendor/design/。design-pin.toml が commit と sha256 で固定する)。
+# 複写は手で直さず、正本が変わったときに `check.sh sync` が書く。月〜週の間隔で意図して更新する固定点なので L1 とする。
+[[path]]
+glob = "vendor/**"
+layer = "L1"
+
 [[path]]
 glob = "packages/**"
 layer = "L1"
