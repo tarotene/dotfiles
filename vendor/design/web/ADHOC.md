@@ -4,10 +4,10 @@
 
 ## 手順
 
-1. `config/web/specimen.css`(見本ページの CSS。生成物)の全文を、ページの `<style>` に入れる。書体(欧文の 2 種)もこの中に含まれる。外部の配信元からは何も読み込まない(Tailwind の CDN も Google Fonts も使わない)。
-2. `<body>` は、見本ページと同じ class にする(`config/web/specimen.html` の `<body>` の行を写す)。背景色とグラデーション、本文の書体と色が適用される。
+1. `web/specimen.css`(見本ページの CSS。生成物)の全文を、ページの `<style>` に入れる。書体(欧文 2 種)もこの中に含まれる。外部の配信元からは何も読み込まない(Tailwind の CDN も Google Fonts も使わない)。
+2. `<body>` は、見本ページと同じ class にする(`web/specimen.html` の `<body>` の行を写す)。背景色とグラデーション、本文の書体と色が適用される。
 3. 中身は、下の「使える部品」と、見本ページが使っているユーティリティ(`flex`・`gap-gutter-md`・`font-mono`・`text-body-md`・`text-daylight-primary dark:text-night-primary` など)だけで組む。**見本ページにないユーティリティは生成物に含まれていないため機能しない。** 迷ったときは、見本ページの該当する節のマークアップを写す。
-4. 配色の明暗は、何もしなくても OS の設定に従う。切り替えを付けるときは、`<html>` の class に `dark` か `light` を指定する(`config/web/specimen.js` の「明暗」の部分)。
+4. 配色の明暗は、何もしなくても OS の設定に従う。切り替えを付けるときは、`<html>` の class に `dark` か `light` を指定する(`web/specimen.js` の「明暗」の部分)。
 5. `<head>` に `<meta name="viewport" content="width=device-width,initial-scale=1">` を入れ、`<html lang="ja">` にする。幅 390px で横スクロールが発生しないこと、タップ領域が 24px 以上あることを確認する。
 
 ## 使える部品

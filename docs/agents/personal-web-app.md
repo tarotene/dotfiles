@@ -193,9 +193,9 @@ app の README に、段を宣言する。
 
 ## 画面の作り方(ADR-1677・ADR-1685、dotfiles#1664)
 
-この標準で作る app の画面の既定。閲覧だけの静的サイトも、1〜5 は同じである。見た目の世界は Aero TUI の 1 つである(淡い水色のガラスの面と、等幅の端末風の表示。決定は `docs/adr/` の「見た目の世界を Aero TUI の 1 つにする」)。値(色・書体・角丸・間隔・動き)の正本は `config/web/aero.tailwind.config.cjs`(Tailwind の設定)で、各画面が `design-pin.toml` で複写して固定する(ADR-1685。`name` は `aero.tailwind.config.cjs`)。
-色・文字・部品の見た目は、見本ページ `config/web/specimen.html` で確認し、読み方は `config/web/DESIGN.md` を参照する。
-サイトの build を持つ画面は、その build で Tailwind を走らせる。build を持たない 1 枚だけの HTML(Artifact の雛形、手元の窓に出すページ)は、設定から生成した CSS をコミットして埋め込む(`config/web/aero/README.md`)。雛形を持たず、その場で 1 枚だけ組むページは、見本ページの生成物をそのまま使う(`config/web/aero/ADHOC.md`)。
+この標準で作る app の画面の既定。閲覧だけの静的サイトも、1〜5 は同じである。見た目の世界観は Aero TUI の 1 つである(淡い水色のガラス面と、等幅の端末風の表示。決定は `docs/adr/` の「見た目の世界を Aero TUI の 1 つにする」)。値(色・書体・角丸・間隔・動き)の正本は、非公開のデザインシステムのリポジトリが持つ Tailwind の設定である(ADR-1925)。各画面は、それを `design-pin.toml` で複写して固定する(ADR-1685。`name` は `web/aero.tailwind.config.cjs`)。このリポジトリの複写は `vendor/design/web/` にあり、以下のパスはその複写を指す。
+色・文字・部品の見た目は見本ページ `vendor/design/web/specimen.html` で確認し、読み方は `vendor/design/web/DESIGN.md` を参照する。
+サイトの build を持つ画面は、その build で Tailwind を走らせる。build を持たない 1 枚だけの HTML(Artifact の雛形、手元のウィンドウに出すページ)は、設定から生成した CSS をコミットして埋め込む(`docs/agents/aero-css.md`)。雛形を持たず、その場で 1 枚だけ組むページは、見本ページの生成物をそのまま使う(`vendor/design/web/ADHOC.md`)。
 
 1. **CSP `style-src 'self'` の下での書き方。** インラインの `style` を使わない。位置と大きさは、CSS のクラスと SVG の属性で指定する。MDN によると、`element.style.<名前> =` は止められないが、`setAttribute("style", …)` と `cssText` は止められる(MDN, "Content-Security-Policy: style-src directive"、最終更新 2025-12-15。dotfiles#1664 の記載による)。この境目に依存しないよう、静的テストで `.style`・`setAttribute("style"`・`cssText` を禁止する。
    - **React と既製のライブラリで組む app の面は、この規則ではなく、次の規則に従う(ADR-1778)。** CSP は `style-src 'self' 'nonce-…'` とする。ライブラリが実行時に `<style>` を挿入し、`style` を CSSOM から設定するためである。静的試験による禁止は、その面のライブラリの出力には適用しない(その面の自前のコードは、手書きの面と同様に `setAttribute("style"` と `cssText` を使わない)。nonce は、面の Worker のミドルウェアが応答ごとに生成してライブラリへ渡す(Mantine は、`MantineProvider` の `getStyleNonce` とグローバルの `__webpack_nonce__` の 2 か所に同じ値を渡す)。ページは `ssr = false`(Void なら、ページの `.server.ts` に `export const ssr = false`)で出力する。既定のサーバー描画では `style` 属性が HTML に出力され、nonce では許可できない(`style-src-attr 'unsafe-inline'` が必要となる)ためである。
@@ -203,7 +203,7 @@ app の README に、段を宣言する。
 3. **色と尺度。** 色は、設定の語(`daylight-primary`・`night-surface-container-low` など。`<テーマ>-<役割>`)で書き、16 進数を直接書かない。1 枚だけの HTML の面が色に短い名前を付けるときは、入力の CSS で `theme()` から引く。明暗は OS の設定を初期値にし、切り替えの UI と選択の保存を持ってよい。主色で塗った面の上の文字には `on-primary` を使い、固定の `#fff` は書かない(暗色表示で、淡い主色の上の白文字が 2.0〜2.5:1 になる問題が、実機確認において複数の画面で見つかったため)。コントラストは、描画した画面を、明暗の両方で `visual_diff.py audit` が測る。基準は、文字 4.5:1、図形 3:1。
 4. **狭い画面の表。** 表要素のまま、CSS で 1 行 1 枚に組み替える。各欄の名前は `data-label` 属性から `::before` で出す。ARIA の role は追加しない(Adrian Roselli, "Tables, CSS Display Properties, and ARIA"、更新 2024-01-29。dotfiles#1664 の記載による)。幅の狭い画面で列を隠さない(隠した列の情報がスマートフォンで消える)。
 5. **値の導出は build の 1 か所。** 状態語の意味づけ(要対応・済み・対象外など)、表の列の位置、時刻を分にした値は、build が `model.json` に載せる。ページは語や時刻の書式を知らない。CSS に語を複写しない。
-6. **操作。** 次の 4 つは手書きせず、共有部品 `config/web/behavior.js`(`window.pageBehavior` の `saver`・`keyguard`・`viewstate`・`confirmer`。ADR-1703 D2、ADR-1763)を複写して pin して使う(複数ファイルの画面は `design-pin.toml` の `[[file]]`、単一ページの HTML は `begin`・`end` の区間 pin)。使い方は、動く見本 `config/web/specimen.js` が示す。
+6. **操作。** 次の 4 つは自作せず、共有コンポーネント `vendor/design/web/behavior.js`(`window.pageBehavior` の `saver`・`keyguard`・`viewstate`・`confirmer`。ADR-1703 D2、ADR-1763)を複製し、バージョンを固定して使用する(複数ファイルで構成する画面は `design-pin.toml` の `[[file]]`、単一ページの HTML は `begin`・`end` の区間固定)。使い方は、動作見本 `vendor/design/web/specimen.js` を参照する。
    - 保存は「保存中… → 保存済み」と出し、**書き込みの成功を確かめてから**「保存済み」にする。失敗は、その項目の横に、再保存の操作と一緒に出す(`role="status"`)。成功を先に出さない。失敗を握りつぶさない(`.catch(() => {})` を書かない)。→ `saver`
    - ショートカットのキーは、ボタン・リンク・`summary`・`select` にフォーカスがあるとき、その要素の標準のキー操作を奪わない。同じ操作を、タップできるボタンとしても置く(幅 390px で、タップだけで主なタスクが完結する)。→ `keyguard`
    - 日常の操作に確認ダイアログを使わず、選び直しで戻せる。
@@ -217,10 +217,10 @@ app の README に、段を宣言する。
    - 撮り方は、`pr-description` スキル §5b の固定の手順(`scripts/visual_diff.py`。Chromium で撮り、Before は基準の ref から取り出し、Before | After | Diff を本人に見せる)に従う。
    - 環境の制約(2026-11-24 に実測した、Playwright MCP の Firefox): `emulateMedia` の明指定が効かず(常に暗)、`setViewportSize` は要求した幅の 0.75 倍が `innerWidth` になる(要求 520 → 390。`await` せずに投げる)。`file://` は拒否され、sandbox の内側で立てたサーバーには届かない。`visual_diff.py` は Chromium を自前で起動し、`color_scheme` と `viewport` を指定して、`route` で配信するので、この制約に当たらない(同日、sandbox の中で、明暗の描き分け・幅の一致・2 回の撮影の画素の一致を確かめた)。
 8. **踏んだ落とし穴(dotfiles#1664)。** 節への移動を画面の上に留めると、狭い画面で横スクロールのバーが出た(余白を詰め、バーを隠した)。保存失敗の文が出ると、状態の欄が広がって品目名を押しつぶした(欄の幅に上限を付けた)。
-9. **コンポーネント・振る舞いは、手書きする前に対応表を参照する(ADR-1703)。** `config/web/selection.toml` が、ユースケースごとに 「ブラウザ標準 → 共有部品(`config/web/`) → 外部ライブラリ」 のどれを選ぶかを管理している。ダイアログは `<dialog>`、折りたたみは `<details>`、選択肢はネイティブのラジオボタンを使う。保存の表示・ボタン・警告・空状態は、見本の組み合わせ(`config/web/specimen.input.css`)を画面の入力 CSS に転記して使う。トースト・確認ダイアログは使わない(要件 F3・F4)。表にないユースケースは、行を追加して決定事項を記録する。`popover` 属性は Baseline が newly のため、標準の行には採用できない(2026-11-24)。React と既製ライブラリで組むアプリ画面は、表の `app-` で始まる行(`way = "package"`。npm パッケージをロックファイルの `integrity` でピン留めする)を、同一ユースケースの `platform`・`shared` の行より優先して参照する(ADR-1778)。
+9. **コンポーネント・振る舞いは、手書きする前に対応表を参照する(ADR-1703)。** `vendor/design/web/selection.toml` が、ユースケースごとに 「ブラウザ標準 → 共有部品(`vendor/design/web/`) → 外部ライブラリ」 のどれを選ぶかを管理している。ダイアログは `<dialog>`、折りたたみは `<details>`、選択肢はネイティブのラジオボタンを使う。保存の表示・ボタン・警告・空状態は、見本の組み合わせ(`vendor/design/web/specimen.input.css`)を画面の入力 CSS に転記して使う。トースト・確認ダイアログは使わない(要件 F3・F4)。表にないユースケースは、行を追加して決定事項を記録する。`popover` 属性は Baseline が newly のため、標準の行には採用できない(2026-11-24)。React と既製ライブラリで組むアプリ画面は、表の `app-` で始まる行(`way = "package"`。npm パッケージをロックファイルの `integrity` でピン留めする)を、同一ユースケースの `platform`・`shared` の行より優先して参照する(ADR-1778)。
 
 10. **ページの構造は、課題の性質から選んで宣言する(ADR-1711)。** 縦に並べるか 1 件ずつ進めるかは、好みではなく課題の性質(軸の値)で決める。外部で構造まで決まったデザイン(デザインツールの出力を取り込む場合など)は 1〜4 を省き、5 の宣言だけを行う。進め方は次のとおり。
-    1. **課題の性質を、軸の値で書く。** 項目間の独立性・比較の要否・反復頻度・1 件あたりの情報量・取り消しの可否・件数・順序の自由度。語彙は `config/web/structures.toml` の `[[axis]]`。
+    1. **課題の性質を、軸の値で書く。** 項目間の独立性・比較の要否・反復頻度・1 件あたりの情報量・取り消しの可否・件数・順序の自由度。語彙は `vendor/design/web/structures.toml` の `[[axis]]`。
     2. **構造パターンを選び、退けた案と理由を書く。** 軸の値から、`[[pattern]]` の `fits` で候補が出る。順次の裁定・質問に答える画面の既定は `step`(1 件 1 画面 + 全件の概観 + 選ぶと次へ + 確認画面)。既定は強制ではなく、外れるときは理由を書く(`page-structure-deviation`)。反復する本人の画面では、利用者を閉じ込めない手当て(概観の常時表示・自動で次へ・キーだけで完結・確認画面から任意の件へ戻れる)を入れる。
     3. **「もの」が複数あり、一覧 → 詳細 → 操作になる画面だけ、〈もの・関係・操作〉の表**を、1 画面あたり 1 枚、先に書く。手順が本質の画面では不要。
     4. **構造の候補が複数あるときは、同じ架空のデータで並べた練習用の画面を、本人が操作して選ぶ。** 選んだ結果と理由を決定文書に残す。その前に、Plan モード中の静止見本(計画の `## 見本` 節の `html mock`。plan-view で見本ごとに返す。書式は `plan-view.md`「見本」)で候補を絞ってよい。静止見本で足りる問い(配置・配色・並び)は、触れる練習用の画面を作らずに決める。操作の流れそのものが問いである場合のみ、承認後の最初の段階に練習用の画面を置く。

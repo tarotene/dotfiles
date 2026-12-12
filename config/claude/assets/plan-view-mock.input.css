@@ -2,7 +2,7 @@
  * plan-view と同じ色・ボタン・状態の表示を持つ。書体は埋め込まない(モック 1 つごとに約 70 KB 増えるため。端末の書体で描く)。 */
 @import "tailwindcss/theme.css";
 @import "./plan-view.roles.css";
-@config "../../web/aero.tailwind.config.cjs";
+@config "../../../vendor/design/web/aero.tailwind.config.cjs";
 
 body {
   margin: 0;

@@ -7,7 +7,7 @@
 #
 #   [[file]]
 #   commit = "<40 桁の小文字 16 進>"
-#   name   = "web/aero.tailwind.config.cjs"      # 正本のリポジトリの中の相対パス(web/… か tokens/…)
+#   name   = "web/aero.tailwind.config.cjs"      # 正本のリポジトリの中の相対パス(web/…・tokens/…・ledger/…)
 #   sha256 = "<64 桁の小文字 16 進>"
 #   path   = "vendor/aero.tailwind.config.cjs"   # 呼び出し側のリポジトリにある複写
 #
@@ -58,10 +58,10 @@ region() {
   ' "$1"
 }
 
-# name_form <name>: `new`(正本の中の相対パス。web/… か tokens/…)、`old`(1 つのファイル名だけ。移行のあいだの旧形式)、`bad`。
+# name_form <name>: `new`(正本の中の相対パス。web/…・tokens/…・ledger/…)、`old`(1 つのファイル名だけ。移行のあいだの旧形式)、`bad`。
 name_form() {
   local name="$1" seg rest
-  if [[ "$name" =~ ^(web|tokens)(/[A-Za-z0-9._-]+)+$ ]]; then
+  if [[ "$name" =~ ^(web|tokens|ledger)(/[A-Za-z0-9._-]+)+$ ]]; then
     rest="$name"
     while [[ -n "$rest" ]]; do
       seg="${rest%%/*}"
@@ -112,7 +112,7 @@ check() {
       continue
     fi
     if [[ "$(name_form "$name")" == bad ]]; then
-      echo "::error::$pin_file の name が、正本の中の相対パス(web/… か tokens/…)でない: $name"
+      echo "::error::$pin_file の name が、正本の中の相対パス(web/…・tokens/…・ledger/…)でない: $name"
       fail=1
       continue
     fi
@@ -230,7 +230,7 @@ sync() {
         echo "::error::$pin_file の [[file]] #$((i + 1)) の name($name)は旧形式。正本の中の相対パス(web/$name など)に直してから sync する" >&2
         rm -f "$tmp"; return 1 ;;
       *)
-        echo "::error::$pin_file の [[file]] #$((i + 1)) の name が、正本の中の相対パス(web/… か tokens/…)でない: $name" >&2
+        echo "::error::$pin_file の [[file]] #$((i + 1)) の name が、正本の中の相対パス(web/…・tokens/…・ledger/…)でない: $name" >&2
         rm -f "$tmp"; return 1 ;;
     esac
     if [[ -z "$path" ]]; then
@@ -321,6 +321,8 @@ selftest() {
   expect "tokens/ の下の name" 0 ""
   mk "$c" "web/fonts/local-japanese.css" "$h" "web/aero.tailwind.config.cjs"
   expect "下位のディレクトリの name" 0 ""
+  mk "$c" "ledger/surfaces.toml" "$h" "web/aero.tailwind.config.cjs"
+  expect "ledger/ の下の name(面の台帳の複写)" 0 ""
   mk "$c" "aero.tailwind.config.cjs" "$h" "web/aero.tailwind.config.cjs"
   expect "旧形式の name(ファイル名だけ)は、複写の照合だけを行う" 0 ""
   cp web/aero.tailwind.config.cjs web/tampered.css
@@ -336,7 +338,7 @@ selftest() {
   local bad_name
   for bad_name in "../README.md" "web/../README.md" "docs/adr/1.md" ".hidden" "web/.hidden" "web/" "/web/x.css" "web//x.css"; do
     mk "$c" "$bad_name" "$h" "web/aero.tailwind.config.cjs"
-    expect "正本の中の相対パスでない name: $bad_name" 1 "正本の中の相対パス(web/… か tokens/…)でない"
+    expect "正本の中の相対パスでない name: $bad_name" 1 "正本の中の相対パス(web/…・tokens/…・ledger/…)でない"
   done
   mk "$c" "web/aero.tailwind.config.cjs" "ABC" "web/aero.tailwind.config.cjs"
   expect "sha256 の形が違う" 1 "64 桁の小文字 16 進でない"

@@ -1,17 +1,11 @@
-# Aero TUI の CSS を生成する面の一覧(nix/aero-css.nix が読む。手順は README.md)。
+# Aero TUI の CSS を生成する面の一覧(nix/aero-css.nix が読む。手順は docs/agents/aero-css.md)。
+# 見本ページの CSS は、正本のリポジトリが生成する(複写 vendor/design/web/specimen.css を design-pin.toml が固定する)。
 #
 # 1 項目 = 1 つの面。パスはリポジトリのルートからの相対パス。
 #   input   Tailwind の入力(その面のための CSS。`@config` で正本の設定を読み、`@source` で面のマークアップを指す)
 #   output  生成物(コミットする。手で編集しない)
 #   sources `@source` と `@import` が読むファイル(生成の入力に数えるために挙げる)
 #   minify  省くと true(詰めて出す)。false は、規則を 1 行ずつ出す
-
-# 見本ページ。1 枚だけの HTML の面を作るときの見本を兼ねる。
-[[surface]]
-id = "specimen"
-input = "config/web/specimen.input.css"
-output = "config/web/specimen.css"
-sources = ["config/web/specimen.html"]
 
 # 裁定ページ。マークアップはスクリプトが組み立てるので、入力の CSS が名前付きの規則だけを持つ(`@source` なし)。
 # build.sh が、生成物を template.html の差し込み点に入れる。

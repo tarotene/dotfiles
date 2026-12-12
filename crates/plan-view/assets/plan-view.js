@@ -2,7 +2,7 @@
  * plan-view のページ内の振る舞い(印刷・コピー)。設計と根拠: docs/agents/plan-view.md
  *
  * - 依存なし。外部の URL を持たない。HTML を文字列で組み立てず、スタイルを属性で書かない
- *   (config/web/behavior.js と同じ流儀。出し入れは `hidden` 属性とクラスで行う。plan-view の
+ *   (vendor/design/web/behavior.js と同じ流儀。出し入れは `hidden` 属性とクラスで行う。plan-view の
  *   テストが、禁じた書き方の不在を検査する)。
  * - プランの Markdown は、`<script type="application/json" id="plan-source">` に文字列として入っている
  *   (plan-view が `<` を `<` にして埋める)。ここから、全文のコピーと、節ごとのコピーを作る。

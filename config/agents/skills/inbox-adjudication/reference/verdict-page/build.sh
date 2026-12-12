@@ -28,7 +28,7 @@ TEMPLATE="$HERE/template.html"
 ITEMS_SCHEMA="$HERE/items.schema.json"
 VERDICTS_SCHEMA="$HERE/verdicts.schema.json"
 OPTIONS_FILE="$HERE/options.json"
-# 見た目(Aero TUI)の生成物。aero.input.css から nix/aero-css.nix が作る(config/web/aero/README.md)。
+# 見た目(Aero TUI)の生成物。aero.input.css から nix/aero-css.nix が作る(docs/agents/aero-css.md)。
 AERO_CSS="$HERE/aero.css"
 VALIDATOR="$HERE/schema-validate.jq"
 
@@ -156,7 +156,7 @@ build() {
     [ "$n" -eq 1 ] || die "template.html に $ph が $n 個ある(1 個でなければならない)"
   done
   # 版、選択肢、データの順に置き換える: データ側の文字列に差し込み点の語があっても、書き換わらない。
-  [ -s "$AERO_CSS" ] || die "aero.css がありません(config/web/aero/README.md の手順で生成する)"
+  [ -s "$AERO_CSS" ] || die "aero.css がありません(docs/agents/aero-css.md の手順で生成する)"
   jq -nj --rawfile tpl "$TEMPLATE" --rawfile css "$AERO_CSS" --slurpfile d "$data" --slurpfile o "$OPTIONS_FILE" '
     # 原文の全文(items[].source.text)は、紙と機体ローカルの PDF だけに載せる。HTML の DATA を作る前に除外する(FORMAT.md)。
     ($d[0] | (.items |= map(if has("source") then .source |= del(.text) else . end)) | tojson | gsub("<"; "\\u003c")) as $json

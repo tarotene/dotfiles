@@ -151,7 +151,7 @@ ADR-1677 の範囲外)。空のツリーを読んで通ってしまわないよ�
 
 ### 振る舞いの共有部品(`web_behavior::check_tree`、ADR-1703 D2)
 
-`config/web/behavior.js`(共有の部品)と `config/web/specimen.js`(それを呼ぶ動く見本)を読む。コメントは読まず、文字列の中は読む。
+`vendor/design/web/behavior.js`(共有の部品)と `vendor/design/web/specimen.js`(それを呼ぶ動く見本)を読む。コメントは読まず、文字列の中は読む。
 共有の部品は、CSP `style-src 'self'` の下で動き、1 枚だけの HTML の区間 pin(ADR-1700)でインラインの `<script>` に複写でき、失敗を握りつぶさない。
 
 | 検査 | 失敗する条件 |
@@ -163,23 +163,23 @@ ADR-1677 の範囲外)。空のツリーを読んで通ってしまわないよ�
 | 失敗の握りつぶし | 本体の空の `catch`(`catch {}`・`catch (e) {}`)、本体の空の関数を渡した `.catch(...)`(`() => {}`・`e => {}`・`function (e) {}`) |
 | 公開する名前 | `behavior.js` が、`"use strict"`、`window.pageBehavior`、関数 `saver`・`keyguard`・`viewstate`・`confirmer` と、その公開を持たない。`specimen.js` が、この 4 つを呼ばない |
 
-限界: 正規表現リテラルの中の引用符・`//` は、文字列やコメントと取り違える(2 つのファイルは、正規表現リテラルを書かない)。実際の振る舞い
-(保存中 → 保存済み、失敗と再保存、古い結果が新しい結果を上書きしない、ボタンの Enter・Space を奪わない、読み込み中・失敗・空の出し分け、確定の合図の可否の表示と操作直後の送信と再送、CSP 違反 0 件)は、
-`uv run --script config/web/behavior_selftest.py`(Chromium が必要。CI では走らない)が、見本ページを CSP つきで開いて確かめる。
+限界: 正規表現リテラル内の引用符や `//` は、文字列やコメントと誤認される(2 つのファイルでは正規表現リテラルを使用しない)。実際の挙動
+(保存中 → 保存済み、失敗時の再保存、古い結果による新しい結果の上書き防止、ボタンの Enter・Space キーの保持、読み込み中・失敗・空状態の出し分け、確定合図の可否表示と操作直後の送信・再送、CSP 違反 0 件)は、
+正本リポジトリの `web/behavior_selftest.py`(`uv run --script` で実行。Chromium が必要。CI では実行しない)が、見本ページを CSP つきで開いて検証する。
 
 ### 選び方の対応表(`web_selection::check_tree`、ADR-1703)
 
-`config/web/selection.toml` は、作業の種類(ダイアログ・保存表示・トースト・タブなど)ごとに、ブラウザ標準・共有部品・外部
-ライブラリ(同梱するファイル、または npm パッケージ)・手書き・使わない、のどれを選ぶかを保持する。指定できる語彙は限定されている(`way` は
+`vendor/design/web/selection.toml` は、タスク種別(ダイアログ・保存表示・トースト・タブなど)ごとに、ブラウザ標準・共有部品・外部
+ライブラリ(同梱ファイル、または npm パッケージ)・自作・不使用のいずれを採用するかを保持する。指定可能な語彙は制限されている(`way` は
 `platform`・`shared`・`external`・`package`・`handwritten`・`not-used`、`reason` は `requirement`・`no-surface`・`few-surfaces`)。要件 ID の
-照合先は `config/web/page-types.toml` である。
+照合先は `vendor/design/web/page-types.toml` である。
 
 | 検査 | 失敗する条件 |
 |---|---|
 | 形 | TOML として読めない、表の先頭に `[[task]]` 以外のキーがある、`[[task]]` がない、未知のキー、`id` が小文字・数字・`-` でない、`id` の重複、`title` が空 |
 | 語彙 | `way`・`reason` が語彙の外。行ごとの必須のキーが欠ける、またはその `way` に書けないキーがある |
 | `platform` | `baseline` が `widely` でない(Baseline が widely でない機能は、標準の行にできない) |
-| `shared` | `files` が空、`config/web/` の下でない、または実在しないファイルを指す |
+| `shared` | `files` が空、正本の `web/` の下でない、または実在しないファイルを指す(実在は、複写の置き場 `vendor/design/` の下で確かめる) |
 | `external` | `sha256` が 64 桁の小文字の 16 進でない(`pin` と `use` がない場合は「必須のキーが欠ける」) |
 | `package` | `package` が npm のパッケージ名(`name` か `@scope/name`)でない、`pin` が完全な版(`MAJOR.MINOR.PATCH` の 3 つの数だけ)でない、`integrity` が `sha512-` と 88 文字の base64(末尾 `==`)でない(必須のキーが欠ける場合は「必須のキーが欠ける」)。同じ `package` の行が、違う `pin` か `integrity` を持つ(ADR-1778) |
 | `not-used` | `reason` が `requirement` なのに、`req` が空、または `page-types.toml` に実在しない要件の ID を含む。`no-surface` なのに `req` がある |
@@ -190,9 +190,9 @@ ADR-1677 の範囲外)。空のツリーを読んで通ってしまわないよ�
 
 ### 原則の層(`web_principles::check_tree`、ADR-1708)
 
-`config/web/principles.toml` は、ページの型の要件(`page-types.toml`)が、どの原則から起こされたかを、閉じた語彙の表で保持する。各原則は、
-`id`・`title`・`kind`(`principle` = 外部の原則 / `decision` = このリポジトリの決定)・`scope`(`structure` / `general`)・`source`・`retrieved`・`quote`
-(逐語の引用)をすべて持つ。各要件は `principles = [...]` で、原則を 1 つ以上指す。
+`vendor/design/web/principles.toml` は、ページの型に関する要件(`page-types.toml`)がどの原則に基づいているかを、閉じた語彙のテーブルで保持する。各原則は、
+`id`・`title`・`kind`(`principle` = 外部原則 / `decision` = 当該リポジトリの決定)・`scope`(`structure` / `general`)・`source`・`retrieved`・`quote`
+(逐語引用)をすべて持つ。各要件は `principles = [...]` により、原則を 1 つ以上参照する。
 
 | 検査 | 失敗する条件 |
 |---|---|
@@ -207,9 +207,9 @@ ADR-1677 の範囲外)。空のツリーを読んで通ってしまわないよ�
 
 ### 構造の規則(`web_structures::check_tree`、ADR-1711)
 
-`config/web/structures.toml` は、課題の性質の軸(`[[axis]]`。独立性・比較・反復・情報量・取り消し・件数・順序)と、構造パターン(`[[pattern]]`。`step`・`single-column`・`document`)を、
-閉じた語彙で保持する。`fits` は、パターンが許す軸の値(空の表 = 何でも許す)、`default = true` は既定の構造、`measure` は描画したページで測れる約束
-(`viewport-fit` = ページ全体が縦にスクロールしない)である。リポジトリ内のすべての `*.html`・`*.htm`(`web_assets` が走査する集合)は、`<head>` の `<meta>` で構造を宣言する。
+`vendor/design/web/structures.toml` は、課題性質の軸(`[[axis]]`: 独立性・比較・反復・情報量・取り消し・件数・順序)と、構造パターン(`[[pattern]]`: `step`・`single-column`・`document`)を
+閉じた語彙で保持する。`fits` はパターンが許容する軸の値(空のテーブル = すべて許容)、`default = true` は既定の構造、`measure` はレンダリング後のページで測定可能な規約
+(`viewport-fit` = ページ全体が垂直スクロールしない)である。リポジトリ内のすべての `*.html`・`*.htm`(`web_assets` の走査対象)は、`<head>` の `<meta>` で構造を宣言する。
 
 | 検査 | 失敗する条件 |
 |---|---|

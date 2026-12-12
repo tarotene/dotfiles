@@ -1,4 +1,4 @@
-//! 振る舞いの共有部品の不変条件: `config/web/behavior.js` と、それを使う見本の `config/web/specimen.js` は、
+//! 振る舞いの共有部品の不変条件: `vendor/design/web/behavior.js` と、それを使う見本の `vendor/design/web/specimen.js` は、
 //! CSP `style-src 'self'` の下で動き、1 枚だけの HTML の区間 pin に複写でき、失敗を握りつぶさない(ADR-1703 D2)。
 //!
 //! 次の形を違反とする(コメントの中は読まない。文字列の中は読む)。
@@ -19,9 +19,9 @@ use std::path::Path;
 use crate::manifest::Violation;
 
 /// 共有の振る舞いのパス(リポジトリのルートから)。
-pub const BEHAVIOR_PATH: &str = "config/web/behavior.js";
+pub const BEHAVIOR_PATH: &str = "vendor/design/web/behavior.js";
 /// 動く見本のパス。
-pub const SPECIMEN_JS_PATH: &str = "config/web/specimen.js";
+pub const SPECIMEN_JS_PATH: &str = "vendor/design/web/specimen.js";
 
 /// 共有の振る舞いが公開する名前。
 pub const API: [&str; 4] = ["saver", "keyguard", "viewstate", "confirmer"];

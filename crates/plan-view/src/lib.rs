@@ -41,11 +41,11 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, SystemTime};
 
 /// 画面のモック(プランの中の ```` ```html mock ````)の iframe に当てる CSS。plan-view と同じ色・ボタン・状態の表示を持つ。
-/// 正本の Tailwind の設定から生成したもの(`config/claude/assets/plan-view-mock.input.css`。`config/web/aero/README.md`)。
+/// 正本の Tailwind の設定から生成したもの(`config/claude/assets/plan-view-mock.input.css`。`docs/agents/aero-css.md`)。
 /// Nix のビルドでも読めるよう、`flake.nix` の `src` の絞り込みに例外を置いている。
 const MOCK_CSS: &str = include_str!("../assets/mock.css");
-/// 共通基準の振る舞い(`config/web/behavior.js`。ショートカットのキーは `pageBehavior.keyguard` を使う)。
-const BEHAVIOR_JS: &str = include_str!("../../../config/web/behavior.js");
+/// 共通基準の振る舞い(`vendor/design/web/behavior.js`。ショートカットのキーは `pageBehavior.keyguard` を使う)。
+const BEHAVIOR_JS: &str = include_str!("../../../vendor/design/web/behavior.js");
 /// ページ内の振る舞い(印刷・コピー・目次・キー)。外部の URL を持たない。
 const PAGE_JS: &str = include_str!("../assets/plan-view.js");
 
@@ -1194,7 +1194,7 @@ mod tests {
         assert!(!MOCK_CSS.to_lowercase().contains("</style"), "mock.css");
         assert!(!PAGE_JS.to_lowercase().contains("</script"));
         assert!(!BEHAVIOR_JS.to_lowercase().contains("</script"));
-        // config/web/behavior.js と同じ流儀: HTML を文字列で組まない。スタイルを属性で書かない。
+        // vendor/design/web/behavior.js と同じ流儀: HTML を文字列で組まない。スタイルを属性で書かない。
         assert!(!PAGE_JS.contains("innerHTML"));
         assert!(!PAGE_JS.contains(".style"));
         assert!(!PAGE_JS.contains("http://") && !PAGE_JS.contains("https://"));

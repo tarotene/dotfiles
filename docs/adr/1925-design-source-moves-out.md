@@ -32,7 +32,7 @@ ADR-1677〜ADR-1916 のデザイン内容に関する決定(基準・役割・�
 
 ### D2: pin の `name` は、正本の中の相対パスにする。CI は複写と pin の一致だけを検査し、正本との照合は `sync` が手元で行う
 
-- `name` は、正本リポジトリ内の相対パスである(`web/aero.tailwind.config.cjs`、`tokens/core.json`)。`web/` または `tokens/` で始まり、`..` と、`.` で始まる名前を含まない。
+- `name` は、正本リポジトリ内の相対パスである(`web/aero.tailwind.config.cjs`、`tokens/core.json`)。`web/`・`tokens/`・`ledger/`(面の台帳。台帳を読む道具を持つリポジトリが複写する)のどれかで始まり、`..` と、`.` で始まる名前を含まない。
 - `check.sh` は URL を組み立てない。検査対象は、`commit` と `name` の形式、および複写の sha256 と pin の一致の 2 点である。
 - 正本の内容との照合は `check.sh sync --source-dir <正本の checkout のルート>` が行う。pin の `commit` と `sha256` を書き出すのは `sync` だけであり、`sync` は手元の checkout にない commit を書き出さない。
 - 移行期間中は、`name` がファイル名 1 つだけの旧形式も通す(複写の一致のみを検査する)。ほかのリポジトリはこの action を `@main` で参照しているため、旧形式を拒絶すると、再同期の PR より前に CI が失敗する。すべての再同期が完了した段階で、旧形式を拒否する。
@@ -72,5 +72,5 @@ ADR-1677〜ADR-1916 のデザイン内容に関する決定(基準・役割・�
 
 ## Verification
 
-- `bash .github/actions/design-pin/check.sh --selftest` が 43/43 で通る(新しい形式の `name`、旧形式、正本の中の相対パスでない `name` の 8 通り、`--source-dir` なしの `sync`、手元にない `--commit`、旧形式の `sync` の拒否を含む)。
+- `bash .github/actions/design-pin/check.sh --selftest` が 44/44 で通る(新しい形式の `name`、旧形式、正本の中の相対パスでない `name` の 8 通り、`--source-dir` なしの `sync`、手元にない `--commit`、旧形式の `sync` の拒否を含む)。
 - このリポジトリの `design-pin.toml`(旧形式)を、改修した `check.sh` が通す。

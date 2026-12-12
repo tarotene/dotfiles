@@ -1,4 +1,4 @@
-# Aero TUI の CSS を、正本の Tailwind の設定(config/web/aero.tailwind.config.cjs)から生成する。
+# Aero TUI の CSS を、正本の Tailwind の設定の複写(vendor/design/web/aero.tailwind.config.cjs)から生成する。
 #
 # 1 枚だけの HTML の面(裁定ページ・プランの表示など)は、サイトの build を持たないので、
 # 生成した CSS をリポジトリにコミットして使う。ここは、その生成と、コミットした生成物が
@@ -6,30 +6,31 @@
 # Aero TUI の 1 つにする」)。
 #
 # - `generated`: 生成物だけを、リポジトリと同じ相対パスに持つ derivation
-#   (`nix build .#aero-css`。手元への写し方は config/web/aero/README.md)。
+#   (`nix build .#aero-css`。手元への写し方は docs/agents/aero-css.md)。
 # - `check`: コミットした生成物と `generated` の差がないことの検査
 #   (`nix build .#checks.x86_64-linux.aero-css`。CI の `Aero CSS` ジョブが回す)。
 #
-# 面の一覧は config/web/aero/surfaces.toml。面を足すときは、そこに 1 項目足す(ここは変えない)。
+# 面の一覧は nix/aero-surfaces.toml。面を足すときは、そこに 1 項目足す(ここは変えない)。
 # Tailwind の CLI は、flake が固定した nixpkgs の `tailwindcss_4`(単体のバイナリ。node は要らない)。
 # 版が変わると出力が変わり得るので、flake の更新の PR では、この検査が生成し直しを求める。
 { pkgs, lib }:
 let
   root = ../.;
-  aero = "config/web/aero";
-  manifest = builtins.fromTOML (builtins.readFile (root + "/${aero}/surfaces.toml"));
+  # 正本の複写(design-pin.toml が固定する)。設定と、埋め込む書体。
+  design = "vendor/design/web";
+  manifest = builtins.fromTOML (builtins.readFile (root + "/nix/aero-surfaces.toml"));
   surfaces = manifest.surface;
 
   # 書体の CSS は、build の中だけで作る(面の入力が `@import` して、面の生成物に入る。コミットしない)。
-  fontsCss = "${aero}/fonts.css";
+  fontsCss = "${design}/fonts.css";
   outputs = map (s: s.output) surfaces;
 
   src = lib.fileset.toSource {
     inherit root;
     fileset = lib.fileset.unions (
       [
-        (root + "/${aero}")
-        (root + "/config/web/aero.tailwind.config.cjs")
+        (root + "/${design}/fonts")
+        (root + "/${design}/aero.tailwind.config.cjs")
       ]
       ++ lib.concatMap (
         s:
@@ -47,7 +48,7 @@ let
   # (1 枚だけの HTML はファイルを添えられない。CSP は `font-src data:`)。
   face = family: weight: file: ''
     printf '@font-face{font-family:"%s";font-style:normal;font-weight:%s;font-display:swap;src:url(data:font/woff2;base64,%s) format("woff2")}\n' \
-      ${lib.escapeShellArg family} ${lib.escapeShellArg weight} "$(base64 -w0 ${aero}/fonts/${file})"
+      ${lib.escapeShellArg family} ${lib.escapeShellArg weight} "$(base64 -w0 ${design}/fonts/${file})"
   '';
 
   generated =
@@ -67,7 +68,7 @@ let
           ${face "Space Grotesk" "300 700" "space-grotesk-latin-wght-normal.woff2"}
           ${face "IBM Plex Mono" "400" "ibm-plex-mono-latin-400-normal.woff2"}
           ${face "IBM Plex Mono" "500" "ibm-plex-mono-latin-500-normal.woff2"}
-          cat ${aero}/fonts/local-japanese.css
+          cat ${design}/fonts/local-japanese.css
         } > ${fontsCss}
 
         ${lib.concatMapStrings (s: ''
@@ -92,7 +93,7 @@ let
       fi
     done
     if [ "$fail" -ne 0 ]; then
-      echo "aero-css: 生成し直す手順は config/web/aero/README.md(nix build .#aero-css のあと、生成物を写す)" >&2
+      echo "aero-css: 生成し直す手順は docs/agents/aero-css.md(nix build .#aero-css のあと、生成物を写す)" >&2
       exit 1
     fi
     touch $out

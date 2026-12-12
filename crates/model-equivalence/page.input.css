@@ -1,12 +1,12 @@
-/* モデル同等性マップ(page.html)の見た目(Aero TUI)。生成物は page.css(nix/aero-css.nix。手順は config/web/aero/README.md)。
+/* モデル同等性マップ(page.html)の見た目(Aero TUI)。生成物は page.css(nix/aero-css.nix。手順は docs/agents/aero-css.md)。
    render.rs が、page.html の差し込み点に入れる。マークアップはスクリプトが組み立てるので、名前付きの規則だけを持つ(@source なし)。
 
    色は、正本の Tailwind の設定から theme() で引いて、このページの中だけの名前に写す。ページ内のスクリプトが、図の色を
    この名前(--good・--blue・--crit・--muted・--ink・--ink2・--axis・--grid・--band・--surface・--page)で引くので、名前は変えない。
    判定の色: 同等 = secondary(緑)、上回る = primary(青)、弱い分野がある = tertiary(橙。注意)、データ不足 = outline(灰)。 */
 @import "tailwindcss/theme.css";
-@import "../../config/web/aero/fonts.css";
-@config "../../config/web/aero.tailwind.config.cjs";
+@import "../../vendor/design/web/fonts.css";
+@config "../../vendor/design/web/aero.tailwind.config.cjs";
 
 :root {
   color-scheme: light;

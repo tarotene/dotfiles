@@ -456,7 +456,7 @@ SKILL.md §9 と同じ作法)。
    両 artifact とも private リポジトリ名を含むため既定非公開のまま
    とする(docs には残さない。§9 参照)。favicon は review と record で区別
    できるものを選ぶ。見た目は Aero TUI とする。雛形は作らず、見本ページの生成物を
-   そのまま使う(`config/web/aero/ADHOC.md`)。
+   そのまま使う(`vendor/design/web/ADHOC.md`)。
 6. charters ドメインの description/topics 反映(`gh repo edit`)、naming
    ドメインの `naming-*` topic 反映も、`repo-charter` SKILL.md §8 の
    「メタデータを反映する時機」の規定(正本)に従い、**該当 PR が merge された後**に

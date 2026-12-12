@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
-// 生成物。手で編集しない。正本は config/web/themes/*.json で、`aero-themes render` が作る
-// (コミットした内容との一致を、`cargo test -p aero-themes` が確かめる。手順は config/web/themes/README.md)。
+// 生成物。手で編集しない。正本は tokens/*.json で、`npm run tokens -- render` が作る
+// (コミットした内容との一致を、`npm test` が確かめる。手順は tokens/README.md)。
 // 色は `<テーマ>-<役割>`。形・余白・書体・文字は、接頭辞なしが既定のテーマ(Daylight)で、ほかは `<テーマ>-<役割>`。
 globalThis.tailwind = globalThis.tailwind || {};
 globalThis.tailwind.config = {

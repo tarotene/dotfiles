@@ -25,7 +25,7 @@ use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 
 const PAGE: &str = include_str!("../page.html");
-/// ページの見た目(Aero TUI)。正本の Tailwind の設定から生成した CSS(`page.input.css`。`config/web/aero/README.md`)。
+/// ページの見た目(Aero TUI)。正本の Tailwind の設定から生成した CSS(`page.input.css`。`docs/agents/aero-css.md`)。
 const PAGE_CSS: &str = include_str!("../page.css");
 
 /// 役の既定の許容幅に対する「広め」(突き合わせと地図の 2 通り目)。能力だけを 2 倍にする(刻みは

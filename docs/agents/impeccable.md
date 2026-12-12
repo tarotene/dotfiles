@@ -3,7 +3,7 @@
 実装: `flake.nix`(入力 `impeccable`)、`home/modules/agents.nix`(スキルの配備、検出エンジンの固定、`impeccable` コマンド)、`home/tests/agent-skills.nix`(配布範囲の検査)
 決定: `docs/adr/1719-impeccable-pinned-skill.md`
 上流: https://github.com/pbakaus/impeccable (Apache-2.0。Paul Bakaus。スキル 4.11.0、エンジン 0.1.30、2026-11-24)
-隣の標準: [`personal-web-app.md`](personal-web-app.md)(画面の作り方。基準・トークン・検査の正本は `config/web/`)
+隣の標準: [`personal-web-app.md`](personal-web-app.md)(画面の作り方。基準・トークンは、正本の複写 `vendor/design/web/` にある)
 
 ## 何を配るか
 
@@ -38,8 +38,8 @@
 ## 使い方
 
 - 手順: `/impeccable shape`(計画のみ。構造の選択が先)→ 実装 → `/impeccable critique`(読み取りだけの評価)→ `/impeccable polish`。
-  `/impeccable context`(セッションの最初に 1 回。`PRODUCT.md`・`DESIGN.md` を読み込む)は、ランチャーが走らせる。
-  画面の基準(`config/web/`・ADR-1677)・複写して固定した区間(`design-pin`)・第三者の書体の禁止・構造の宣言は、impeccable の助言より優先する。
+  `/impeccable context`(セッションの最初に 1 回。`PRODUCT.md`・`DESIGN.md` を読み込む)は、ランチャーが実行する。
+  画面の基準(`vendor/design/web/`・ADR-1677)・複写して固定した区間(`design-pin`)・サードパーティ書体の禁止・構造の宣言は、impeccable の助言より優先する。
 - 検出器: `impeccable detect --json <ファイル|ディレクトリ>`。終了コードは 0(指摘なし)・2(primary の指摘あり)・1(走査できない)。
   描画の走査(`file://…`、`--viewport 390x844`)は Chrome を起動するので、エージェントのサンドボックスの中では動かない。手元の端末で打つ。
   CSS・JSX・Svelte・Astro のファイルには、パターンのルールだけが効く。`low-contrast`・`tiny-text` などは、HTML か描画の走査でしか動かない。

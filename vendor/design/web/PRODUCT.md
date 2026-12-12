@@ -1,3 +1,6 @@
+---
+ja-polish: skip
+---
 # Product
 
 <!-- impeccable:product-schema 1 -->
@@ -18,7 +21,7 @@ web
 
 ## Operating Context
 
-- 面はそれぞれ別のリポジトリで作られ、別の生成器で出力される。見た目を共有する仕組みは、公開のこのリポジトリが持つ正本(Aero TUI の Tailwind 設定)の複写の固定だけ。
+- 面はそれぞれ別のリポジトリで作られ、別の生成器で出力される。見た目を共有する仕組みは、このリポジトリが持つ正本(Aero TUI の Tailwind 設定)の複写の固定だけ。
 - 配信は GitHub Pages・Cloudflare Workers のサイト・claude.ai の Artifact など複数。Artifact は、ホストが `data-theme` を付けることがある。
 - 明暗は、OS の設定を初期値とし、切り替え UI と選択の保存を持ってよい。
 - 順次の裁定や質問に答える面は、1 件ずつ進む構造(ステップ型)が既定(ADR-1711)。
@@ -38,8 +41,8 @@ web
 
 ## Evidence on Hand
 
-- 本人が良い事例に挙げた実物: 練習問題のページ、裁定ページ、状況を見るダッシュボード(`docs/adr/1677-web-design-baseline.md`)。
-- 現行の正本: `config/web/aero.tailwind.config.cjs` と、見本ページ `config/web/specimen.html`。
+- 本人が良い事例に挙げた実物: 練習問題のページ、裁定ページ、状況を見るダッシュボード(tarotene/dotfiles の `docs/adr/1677-web-design-baseline.md`)。
+- 現行の正本: `web/aero.tailwind.config.cjs` と、見本ページ `web/specimen.html`。
 - 実物の画面の写真・利用者の声・計測値は、この文書にはない(作り話を書かない)。
 
 ## Product Principles
