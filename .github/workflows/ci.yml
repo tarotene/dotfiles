@@ -738,9 +738,9 @@ jobs:
           signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
 
   # コミットした Aero TUI の CSS(1 枚だけの HTML の面が埋め込む生成物)が、正本の Tailwind の設定から
-  # 作り直したものと一致すること(nix/aero-css.nix、config/web/aero/README.md)。`flake-check` は
+  # 作り直したものと一致すること(nix/aero-css.nix、docs/agents/aero-css.md)。`flake-check` は
   # --no-build で評価しかしないので、ここで実際に作る。面の入力とマークアップは
-  # config/web/aero/surfaces.toml が指す任意の場所にあるので、HTML・CSS のどれかが変わった PR と、
+  # nix/aero-surfaces.toml が指す任意の場所にあるので、HTML・CSS のどれかが変わった PR と、
   # 正本・生成の定義・flake が変わった PR、main への push で回す。
   aero-css:
     runs-on: ubuntu-latest
@@ -752,7 +752,7 @@ jobs:
       - id: scope
         uses: ./.github/actions/changed-paths
         with:
-          pattern: '^(config/web/|nix/aero-css\.nix$|.*\.(html|css)$|flake\.(nix|lock)$|\.github/actions/changed-paths/)'
+          pattern: '^(vendor/design/|design-pin\.toml$|nix/aero-css\.nix$|nix/aero-surfaces\.toml$|.*\.(html|css)$|flake\.(nix|lock)$|\.github/actions/changed-paths/)'
       - if: steps.scope.outputs.run == 'true'
         uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
       - if: steps.scope.outputs.run == 'true'

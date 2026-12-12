@@ -69,7 +69,7 @@ AUDITS = (
     "hover", "input-size", "structure",
 )
 REQ_ID_RE = re.compile(r"^[CLFD][0-9]+$")
-# 要件が結びつく原則の ID(config/web/principles.toml)。実在の照合は repo-structure-check の web_principles が行う。
+# 要件が結びつく原則の ID(vendor/design/web/principles.toml)。実在の照合は repo-structure-check の web_principles が行う。
 PRINCIPLE_ID_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 STATE_KEYS = {"name", "globals", "steps", "shoot"}
 STEP_KEYS = {"click", "press", "fill", "value", "wait"}
@@ -812,7 +812,7 @@ def summarize(report: dict) -> str:
 # ── 並べたページ ──────────────────────────────────────────────────────────────
 
 # 並べたページの見た目(Aero TUI。画像が主役なので、地は平坦)。正本の Tailwind の設定から生成した CSS を、隣のファイルから読む
-# (入力は visual_diff.page.input.css。生成と一致の検査は config/web/aero/README.md)。
+# (入力は visual_diff.page.input.css。生成と一致の検査は docs/agents/aero-css.md)。
 # 生成物の先頭の注記(Tailwind の版と URL のコメント)は、ページには入れない: ページは、どこの URL も書かない
 # (第三者を読み込まないことを、文字の検査で確かめられる形に保つ)。注記は、リポジトリの生成物のファイルに残る。
 PAGE_CSS = re.sub(
@@ -969,7 +969,7 @@ def selftest(browser: bool) -> int:
                 check(True, f"撮影定義の誤りを拒否する: {label}")
 
         # ページの型の要件(page-types.toml)
-        real_types = Path(__file__).resolve().parents[5] / "config/web/page-types.toml"
+        real_types = Path(__file__).resolve().parents[5] / "vendor/design/web/page-types.toml"
         if real_types.is_file():
             ty = load_types(real_types)
             reqs = [r for v in ty.values() for r in v["requirements"]]
@@ -1211,8 +1211,8 @@ def main(argv: list[str]) -> int:
     d.add_argument("--tolerance", type=int, default=8, help="画素の違いとして数える閾値(0〜255)。既定 8")
     a = sub.add_parser("audit", help="面が宣言した型の要件のうち、描画した HTML で測れるものを検査する")
     a.add_argument("--spec", required=True, type=Path)
-    a.add_argument("--types", type=Path, help="page-types.toml(既定: このスクリプトのあるリポジトリの config/web/page-types.toml)")
-    a.add_argument("--structures", type=Path, help="structures.toml(既定: このスクリプトのあるリポジトリの config/web/structures.toml)")
+    a.add_argument("--types", type=Path, help="page-types.toml(既定: このスクリプトのあるリポジトリの vendor/design/web/page-types.toml)")
+    a.add_argument("--structures", type=Path, help="structures.toml(既定: このスクリプトのあるリポジトリの vendor/design/web/structures.toml)")
     a.add_argument("--ref", default="WORKTREE", help="画面のファイルを取り出す git の ref。既定は作業ツリー")
     a.add_argument("--only", help="面[:状態] に絞る")
     a.add_argument("--json", type=Path, help="結果を JSON で書く先")
@@ -1248,8 +1248,8 @@ def main(argv: list[str]) -> int:
         elif args.cmd == "diff":
             print(summarize(diff_dirs(args.before, args.after, args.out, args.tolerance)))
         elif args.cmd == "audit":
-            types_path = args.types or Path(__file__).resolve().parents[5] / "config/web/page-types.toml"
-            structures_path = args.structures or Path(__file__).resolve().parents[5] / "config/web/structures.toml"
+            types_path = args.types or Path(__file__).resolve().parents[5] / "vendor/design/web/page-types.toml"
+            structures_path = args.structures or Path(__file__).resolve().parents[5] / "vendor/design/web/structures.toml"
             report = run_audit(args.spec, types_path, args.ref, args.only, structures_path)
             print(summarize_audit(report))
             if args.json:

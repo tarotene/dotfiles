@@ -4,7 +4,7 @@
 
 | ファイル | 持つもの |
 |---|---|
-| `template.html` | ページの形式(画面の構造は縦 1 枚。下の「ページの並べ方」)。差し込み点は `__DATA__`・`__OPTIONS__`・`__FORMAT_VERSION__` と、見た目の CSS の差し込み点の 1 か所ずつ。見た目は Aero TUI で、`aero.input.css` から生成した `aero.css` を `build.sh` が差し込む(生成と検査は `config/web/aero/README.md`)。振る舞いの共有部品(`config/web/behavior.js`)は、印を付けた区間に複写して持つ(リポジトリ根の `design-pin.toml` が固定する)。保存と確定の先は 2 つの経路(下の「2 つの経路」) |
+| `template.html` | ページの形式(画面の構造は縦 1 枚。下の「ページの並べ方」)。差し込み点は `__DATA__`・`__OPTIONS__`・`__FORMAT_VERSION__` と、見た目の CSS の差し込み点の 1 か所ずつ。見た目は Aero TUI で、`aero.input.css` から生成した `aero.css` を `build.sh` が差し込む(生成と検査は `docs/agents/aero-css.md`)。振る舞いの共有部品(`vendor/design/web/behavior.js`)は、印を付けた区間に複写して持つ(リポジトリ根の `design-pin.toml` が固定する)。保存と確定の先は 2 つの経路(下の「2 つの経路」) |
 | `options.json` | **選択肢の正本。** 項目の種類(`kind`)ごとに、ボタンの語、保存先へ書く値(`verdict`・`owner`)、押した後の「あなた」と「私」の分担を持つ。画面・保存先の形・読む側の契約は、この表から導く |
 | `items.schema.json` | 生成器への入力(その回の項目の表)の形 |
 | `verdicts.schema.json` | 保存先(`db`)に書く文書の形 |
@@ -206,7 +206,7 @@ Gmail の外の媒体(LinkedIn・LAPRAS・Findy)の返信は、下書きをこ�
 
 | 名前 | 見た目 | 使う面 |
 |---|---|---|
-| `abyss` | Aero TUI のテーマ Abyss(深い紺の地に、発光する空色とミント)。色は正本の設定の `abyss-*`(`config/web/aero.tailwind.config.cjs`)。明暗の切り替えは効かないので、そのボタンを隠す | 同じテーマで作った手元の画面の中に、iframe で出すとき |
+| `abyss` | Aero TUI のテーマ Abyss(深い紺の地に、発光する空色とミント)。色は正本の設定の `abyss-*`(`vendor/design/web/aero.tailwind.config.cjs`)。明暗の切り替えは効かないので、そのボタンを隠す | 同じテーマで作った手元の画面の中に、iframe で出すとき |
 
 `abyss` は、2026-12-11 までの名前 `ps2` を改めたものである(テーマの名前に用途と由来の語を入れない。決定は `docs/adr/` の「Aero TUI を中心とし、テーマを差分として宣言する」)。旧名 `ps2` は受け付けない。
 
@@ -290,8 +290,8 @@ IME(長音・全角)、キー、メモ欄の出入り、保存のように、関
 
 手元の経路は上の 「2 つの経路」 を用いる(`verdict-view` の終了が合図)。本節では Artifact の経路の規則を扱い、F11 の 「確定の前に、送れるかを出す」 は固定の確定帯に表示する。
 
-本人が確定したあと、セッションに戻って手で再開させる手間をなくす。確定すると、ページが、このページを公開したセッションへ、
-Artifact のコメントで合図を送る(共有部品 `pageBehavior.confirmer`。`config/web/behavior.js`)。保存先の形は変えない。
+本人が確定したあと、セッションに戻って手動で再開する手間を省く。確定すると、ページが、このページを公開したセッションへ、
+Artifact のコメントで合図を送る(共有部品 `pageBehavior.confirmer`。`vendor/design/web/behavior.js`)。保存先の形式は変えない。
 
 - **送信可能かどうかを確定前に表示する。** 固定の確定帯に(ページを開いたときから常時)、「確定すると、待っているセッションが自動で再開します」 または
   「自動では再開しません(理由)。確定したら、セッションに『確定した』と伝えてください」 を表示する(型の要件 F11)。ページを開いたときに読み込み、確定のたびに再読み込みする。

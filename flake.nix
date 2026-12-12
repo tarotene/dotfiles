@@ -333,7 +333,7 @@
               # pkexec-guard のテストが include_str! で読む、全文を出す polkit action の正本(docs/agents/pkexec-guard.md)。
               || (builtins.match ".*/config/polkit/agent-root\\.policy" path != null)
               # plan-view が include_str! で読む、共通基準の振る舞いの正本と、ページ内の JS・画面のモックの CSS(docs/agents/plan-view.md)。
-              || (builtins.match ".*/config/web/behavior\\.js" path != null)
+              || (builtins.match ".*/vendor/design/web/behavior\\.js" path != null)
               || (builtins.match ".*/crates/plan-view/assets/(plan-view\\.js|mock\\.css)" path != null);
             name = "source";
           };
@@ -708,7 +708,7 @@
         herdr = pkgsFor.${system}.herdr;
         dotfiles-tools = pkgsFor.${system}.dotfiles-tools;
         # Aero TUI の CSS の生成物(1 枚だけの HTML の面が埋め込む。nix/aero-css.nix)。
-        # 手元で生成し直すときに、名前で build する(config/web/aero/README.md)。
+        # 手元で生成し直すときに、名前で build する(docs/agents/aero-css.md)。
         aero-css =
           (import ./nix/aero-css.nix {
             pkgs = pkgsFor.${system};

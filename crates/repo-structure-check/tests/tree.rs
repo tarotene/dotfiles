@@ -403,7 +403,7 @@ fn the_structures_check_reads_what_it_is_about() {
     let files = repo_structure_check::web_assets::read_files(&root).expect("read the web files");
     for known in [
         "config/agents/skills/inbox-adjudication/reference/verdict-page/template.html",
-        "config/web/specimen.html",
+        "vendor/design/web/specimen.html",
         "crates/model-equivalence/page.html",
     ] {
         let f = files

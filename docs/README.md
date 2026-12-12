@@ -191,6 +191,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 
 <!-- BEGIN GENERATED: docs-index agents -->
 - [`agents/adr-numbering.md`](agents/adr-numbering.md) — adr-numbering — ADR 番号をローカル連番でなく導入 PR の番号にする
+- [`agents/aero-css.md`](agents/aero-css.md) — aero-css — 1 枚だけの HTML の面に Aero TUI を載せる
 - [`agents/agent-libraries.md`](agents/agent-libraries.md) — エージェント向け共通ライブラリ
 - [`agents/agent-mode.md`](agents/agent-mode.md) — agent-mode — 決定の記録に縛られない整理のための、セッション単位のモード
 - [`agents/agent-permissions.md`](agents/agent-permissions.md) — Claude・Codex・Antigravity はそれぞれの native 権限設定を使う

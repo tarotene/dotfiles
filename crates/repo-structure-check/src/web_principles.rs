@@ -1,4 +1,4 @@
-//! 原則の層の不変条件: `config/web/principles.toml` は、ページの型の要件(`page-types.toml`)が、どの原則から
+//! 原則の層の不変条件: `vendor/design/web/principles.toml` は、ページの型の要件(`page-types.toml`)が、どの原則から
 //! 起こされたかを、閉じた語彙の表で持つ(ADR-1708)。
 //!
 //! - 表のキーと値は閉じている。未知のキー・語彙の外の `kind`・`scope`・重複した `id` は失敗する。
@@ -17,9 +17,9 @@ use toml::{Table, Value};
 use crate::manifest::Violation;
 
 /// 原則の表のパス(リポジトリのルートから)。
-pub const PRINCIPLES_PATH: &str = "config/web/principles.toml";
+pub const PRINCIPLES_PATH: &str = "vendor/design/web/principles.toml";
 /// 要件の一覧のパス。
-pub const PAGE_TYPES_PATH: &str = "config/web/page-types.toml";
+pub const PAGE_TYPES_PATH: &str = "vendor/design/web/page-types.toml";
 
 /// 原則の種類(`kind`)の語彙。
 const KINDS: [&str; 2] = ["principle", "decision"];

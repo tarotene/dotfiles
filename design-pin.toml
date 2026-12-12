@@ -1,16 +1,127 @@
-# このリポジトリ自身の面が取り込んだ、Web のデザイン正本(config/web/)の固定(ADR-1677・ADR-1685・ADR-1700)。
-# 裁定ページの雛形は、Artifact の 1 枚だけの HTML で、JavaScript を HTML の中に持つので、正本を、HTML の中の印を付けた
-# 区間に複写する(design-pin:begin と design-pin:end の行の間。区間の内容の sha256 が、正本のファイルの sha256 と一致する)。
-# 検査は CI の `design-pin`(このリポジトリの `.github/actions/design-pin`)。正本を変えたら、複写・commit・sha256 を同じ変更で上げる。
-# 見た目(Aero TUI)は、ここでは固定しない。正本の Tailwind の設定から生成した CSS をコミットし、設定との一致を
-# `Aero CSS` の検査が確かめる(config/web/aero/README.md)。
+# このリポジトリ自身の面が取り込んだ、Web のデザイン正本の複写の固定(ADR-1685・ADR-1925)。
+# 正本は、非公開のデザインシステムのリポジトリにある。`name` は、その中の相対パス。複写は `vendor/design/` の下に、同じ相対パスで置く。
+# 検査は CI の `design-pin`(このリポジトリの `.github/actions/design-pin`)。複写と pin は、手で書かない。正本を変えたら、
+# `bash .github/actions/design-pin/check.sh sync --source-dir <正本の checkout のルート>` で、複写・commit・sha256 を同じ変更で上げる。
+# 面の CSS(Aero TUI)は、複写した Tailwind の設定から生成してコミットし、設定との一致を `Aero CSS` の検査が確かめる
+# (docs/agents/aero-css.md)。
 
-# 振る舞いの共有部品(config/web/behavior.js。ADR-1703 D2)。ショートカットのキーが `keyguard` を使う。
-# JavaScript の区間は、<script> の中に `/* design-pin:begin behavior.js */` と `/* design-pin:end behavior.js */` の行で挟む。
+# ---- 値(Tailwind の設定。トークンからの生成物)と、埋め込む書体 ----
+
 [[file]]
-commit = "31cce20d8def234832d9806a2179501eafa5ed9d"
-name   = "behavior.js"
+commit = "8c90a075cc3ccc74b6931f240ec0df24857edff1"
+name   = "web/aero.tailwind.config.cjs"
+sha256 = "fabec4295bba5d0aa9c4363fcbbd434c8451079bf567cc2616c25eb597fe7904"
+path   = "vendor/design/web/aero.tailwind.config.cjs"
+
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/fonts/space-grotesk-latin-wght-normal.woff2"
+sha256 = "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d"
+path   = "vendor/design/web/fonts/space-grotesk-latin-wght-normal.woff2"
+
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/fonts/ibm-plex-mono-latin-400-normal.woff2"
+sha256 = "08949f728dc52d528e69b1667d15c89a5686a4ee9a296ff90983985f99c380f7"
+path   = "vendor/design/web/fonts/ibm-plex-mono-latin-400-normal.woff2"
+
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/fonts/ibm-plex-mono-latin-500-normal.woff2"
+sha256 = "01d285447409c8a588692162439a038b8cbd7871309ee20267b0d2d91c6e8e22"
+path   = "vendor/design/web/fonts/ibm-plex-mono-latin-500-normal.woff2"
+
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/fonts/local-japanese.css"
+sha256 = "954ae418c51b01d726b4596caf2396e70649f6990b2eb5003b94fb4a5d9d257a"
+path   = "vendor/design/web/fonts/local-japanese.css"
+
+# ---- 振る舞いの共有部品(ADR-1703 D2) ----
+
+# plan-view が `include_str!` で持つ。
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/behavior.js"
+sha256 = "315dd54adaef60c21e5cc80580c9c64aae2fd010f3ee11a95f7868bce6e2bafa"
+path   = "vendor/design/web/behavior.js"
+
+# 裁定ページの雛形は、Artifact の 1 枚だけの HTML で、JavaScript を HTML の中に持つので、正本を、HTML の中の印を付けた
+# 区間に複写する(`/* design-pin:begin behavior.js */` と `/* design-pin:end behavior.js */` の行の間。ADR-1700)。
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/behavior.js"
 sha256 = "315dd54adaef60c21e5cc80580c9c64aae2fd010f3ee11a95f7868bce6e2bafa"
 path   = "config/agents/skills/inbox-adjudication/reference/verdict-page/template.html"
 begin  = "design-pin:begin behavior.js"
 end    = "design-pin:end behavior.js"
+
+# ---- 規則のデータ(repo-structure-check の web_* と、visual_diff.py の audit が読む) ----
+
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/principles.toml"
+sha256 = "a5b1a0a9ad4b8a7ee581ab59c25867be1e12a9119a8464b6c4a80f4d5bcd7e15"
+path   = "vendor/design/web/principles.toml"
+
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/structures.toml"
+sha256 = "2996b3a48d153ebf491f673c1dd1e6244afcc84aa70b3b179ad3918ebc1ee11f"
+path   = "vendor/design/web/structures.toml"
+
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/page-types.toml"
+sha256 = "3117470bb05b1b8830df7c6f7c2390d23a77b56612010463b477098d03b79f71"
+path   = "vendor/design/web/page-types.toml"
+
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/selection.toml"
+sha256 = "f0dc321c15bff940ce936c635c798c2ba71e5cbed981cca17de3b22385f61cb2"
+path   = "vendor/design/web/selection.toml"
+
+# ---- 見本ページ(その場で組むページの材料。選び方の対応表の `files` が指す)と、デザインの文書 ----
+
+[[file]]
+commit = "c23a6f13489b20ad19f320780787337246a9c502"
+name   = "web/specimen.html"
+sha256 = "ec986d1bbad1d32dcd9f1ae863bbc669b16784aaa0d6b62788e198e454eaa109"
+path   = "vendor/design/web/specimen.html"
+
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/specimen.js"
+sha256 = "2fc4f1779b67c5529a6840f552299b2fb78a618c6e85c11e77da0d42f466e59a"
+path   = "vendor/design/web/specimen.js"
+
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/specimen.input.css"
+sha256 = "0503cf6cc072e136c341f78fe28a15629c199fdb71c938b1538fab8d4f3eab2a"
+path   = "vendor/design/web/specimen.input.css"
+
+[[file]]
+commit = "8c90a075cc3ccc74b6931f240ec0df24857edff1"
+name   = "web/specimen.css"
+sha256 = "f49d6c512a2fa061fb961cf575fe17213b98141c2f652f6703b51ffc9ae062ae"
+path   = "vendor/design/web/specimen.css"
+
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/ADHOC.md"
+sha256 = "01ae68e7e02553886536604e36997fa87e7591d3c294bb803c14529624288164"
+path   = "vendor/design/web/ADHOC.md"
+
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/DESIGN.md"
+sha256 = "6f042d24f33c591110ecfb87ca8e9b62bcb83edfe55e4be389cc8ab646b9a6d0"
+path   = "vendor/design/web/DESIGN.md"
+
+[[file]]
+commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+name   = "web/PRODUCT.md"
+sha256 = "2d9296561098b165a5a7e4a0b52818e32fed5c7d4e75e5688e673e970f68477d"
+path   = "vendor/design/web/PRODUCT.md"

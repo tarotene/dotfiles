@@ -1,9 +1,9 @@
 /* 見た目の Before / After / Diff を並べるページ(visual_diff.py page)の見た目。生成物は visual_diff.page.css
-   (nix/aero-css.nix。手順は config/web/aero/README.md)。visual_diff.py が、ページの style 要素に入れる。
+   (nix/aero-css.nix。手順は docs/agents/aero-css.md)。visual_diff.py が、ページの style 要素に入れる。
    画像が主役なので、地は平坦にして、ガラスを使わない(画像の色の邪魔をしない)。書体は埋め込まない(画像を並べるだけのページを、軽く保つ)。
    値は、正本の Tailwind の設定から引く。明暗は OS の設定に従う。 */
 @import "tailwindcss/theme.css";
-@config "../../../../web/aero.tailwind.config.cjs";
+@config "../../../../../vendor/design/web/aero.tailwind.config.cjs";
 
 :root {
   color-scheme: light dark;

@@ -1,6 +1,6 @@
 /* plan-view の色・書体・寸法(Aero TUI)。plan-view.input.css と plan-view-mock.input.css が読む。
  *
- * 色は、正本の Tailwind の設定(config/web/aero.tailwind.config.cjs)から theme() で引き、この面の中だけの名前に写す。
+ * 色は、正本の Tailwind の設定(vendor/design/web/aero.tailwind.config.cjs)から theme() で引き、この面の中だけの名前に写す。
  * 16 進の値は書かない。明暗は OS の設定に従う(light-dark())。印刷は、明に固定する(下の @media print)。
  * 切り替えの UI は持たない: コードのハイライト色(skylighting)が、媒体の条件でしか切り替えられないため。 */
 :root {

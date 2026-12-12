@@ -1,6 +1,6 @@
 /* plan-view.input.css — pandoc が吐くプラン HTML の見た目(Aero TUI)。生成物は plan-view.css。
  *
- * 設計と根拠: docs/agents/plan-view.md。生成と検査: config/web/aero/README.md(nix/aero-css.nix)。
+ * 設計と根拠: docs/agents/plan-view.md。生成と検査: docs/agents/aero-css.md(nix/aero-css.nix)。
  *
  * ============================================================================
  * 色と寸法
@@ -44,9 +44,9 @@
  * breezeDark の keyword/operator(ほぼ白)が白背景で読めなくなる。
  */
 @import "tailwindcss/theme.css";
-@import "../../web/aero/fonts.css";
+@import "../../../vendor/design/web/fonts.css";
 @import "./plan-view.roles.css";
-@config "../../web/aero.tailwind.config.cjs";
+@config "../../../vendor/design/web/aero.tailwind.config.cjs";
 
 /* ---------------------------------------------------------------------------
  * 土台 — 空色の地の上に、本文の 1 列を置く(紙の枠は持たない)

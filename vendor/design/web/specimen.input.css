@@ -1,7 +1,7 @@
-/* 見本ページ(specimen.html)の入力。生成物は specimen.css(nix/aero-css.nix。手順は aero/README.md)。
+/* 見本ページ(specimen.html)の入力。生成物は specimen.css(`npm run specimen`。手順は README.md)。
    1 枚だけの HTML の面を作るときの見本を兼ねる: 先頭の 4 行を写し、@source をその面のマークアップに向ける。 */
 @import "tailwindcss" source(none);
-@import "./aero/fonts.css";
+@import "./fonts.css";
 @config "./aero.tailwind.config.cjs";
 @source "./specimen.html";
 

@@ -1,9 +1,9 @@
-/* 裁定ページの見た目(Aero TUI)。生成物は aero.css(nix/aero-css.nix。手順は config/web/aero/README.md)。
+/* 裁定ページの見た目(Aero TUI)。生成物は aero.css(nix/aero-css.nix。手順は docs/agents/aero-css.md)。
    build.sh が、template.html の差し込み点に aero.css を入れる。
    マークアップはスクリプトが組み立てるので、Tailwind にクラスを探させない(@source なし)。値は、すべて正本の設定から引く。 */
 @import "tailwindcss" source(none);
-@import "../../../../../web/aero/fonts.css";
-@config "../../../../../web/aero.tailwind.config.cjs";
+@import "../../../../../../vendor/design/web/fonts.css";
+@config "../../../../../../vendor/design/web/aero.tailwind.config.cjs";
 
 /* 設定の色を、この面の中だけの短い名前に写す(明と暗)。16 進の値は書かない。 */
 @layer base {

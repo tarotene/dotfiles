@@ -1,4 +1,4 @@
-//! 構造の規則の不変条件: `config/web/structures.toml` は、課題の性質の軸と、構造パターン(軸の値から候補を出す)を、
+//! 構造の規則の不変条件: `vendor/design/web/structures.toml` は、課題の性質の軸と、構造パターン(軸の値から候補を出す)を、
 //! 閉じた語彙で持つ。リポジトリ内のすべての HTML は、自分の構造と軸を宣言する(ADR-1711)。
 //!
 //! 表(`structures.toml`):
@@ -23,11 +23,11 @@ use crate::manifest::Violation;
 use crate::web_assets;
 
 /// 構造の表のパス(リポジトリのルートから)。
-pub const STRUCTURES_PATH: &str = "config/web/structures.toml";
+pub const STRUCTURES_PATH: &str = "vendor/design/web/structures.toml";
 /// 原則の表のパス。
-pub const PRINCIPLES_PATH: &str = "config/web/principles.toml";
+pub const PRINCIPLES_PATH: &str = "vendor/design/web/principles.toml";
 /// 要件の一覧のパス。
-pub const PAGE_TYPES_PATH: &str = "config/web/page-types.toml";
+pub const PAGE_TYPES_PATH: &str = "vendor/design/web/page-types.toml";
 
 const PATTERN_KEYS: [&str; 7] = [
     "id",
@@ -363,7 +363,7 @@ pub fn check_declarations(table: &Structures, files: &[(String, String)]) -> Vec
         }
         let mut bad = |d: String| out.push(violation(path, d));
         let Some(structure) = meta_content(html, "page-structure") else {
-            bad("`<meta name=\"page-structure\" content=\"...\">` がない(ページの構造を宣言する。語彙は config/web/structures.toml)".to_string());
+            bad("`<meta name=\"page-structure\" content=\"...\">` がない(ページの構造を宣言する。語彙は vendor/design/web/structures.toml)".to_string());
             continue;
         };
         let Some(pattern) = table.patterns.iter().find(|p| p.id == structure) else {

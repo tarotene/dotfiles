@@ -1,10 +1,10 @@
-//! 選び方の対応表の不変条件: `config/web/selection.toml` は、作業の種類ごとに、ブラウザ標準・共有の部品・
+//! 選び方の対応表の不変条件: `vendor/design/web/selection.toml` は、作業の種類ごとに、ブラウザ標準・共有の部品・
 //! 外部ライブラリ(同梱するファイル、または npm のパッケージ)・手書き・使わない、のどれを選ぶかを、
 //! 閉じた語彙で持つ(ADR-1703)。
 //!
 //! - 表のキーと値は閉じている。未知のキー・語彙の外の `way`・`reason`・重複した `id` は失敗する。
 //! - `platform` の行は、`baseline = "widely"` を持つ。Widely available でない機能は、標準の行にできない。
-//! - `shared` の行は、`config/web/` の下の、実在するファイルを `files` に持つ。
+//! - `shared` の行は、正本の `web/` の下の、実在するファイルを `files` に持つ(このリポジトリでは、複写の置き場 `vendor/design/` の下で確かめる)。
 //! - `external` の行は、版(`pin`)と、同梱するファイルの `sha256`(64 桁の 16 進)を持つ。
 //! - `package` の行は、npm のパッケージの名前(`package`)・完全な版(`pin`。`MAJOR.MINOR.PATCH` だけ)・
 //!   ロックファイルの `integrity`(`sha512-` と base64)を持つ。同じ `package` を持つ行は、同じ `pin` と
@@ -22,10 +22,12 @@ use toml::{Table, Value};
 
 use crate::manifest::Violation;
 
+/// 正本の複写の置き場(リポジトリのルートから。`design-pin.toml` が固定する)。対応表の `files` は、この下の相対パス。
+pub const DESIGN_ROOT: &str = "vendor/design";
 /// 対応表のパス(リポジトリのルートから)。
-pub const SELECTION_PATH: &str = "config/web/selection.toml";
+pub const SELECTION_PATH: &str = "vendor/design/web/selection.toml";
 /// 要件の一覧のパス(`not-used` の `req` の突き合わせ先)。
-pub const PAGE_TYPES_PATH: &str = "config/web/page-types.toml";
+pub const PAGE_TYPES_PATH: &str = "vendor/design/web/page-types.toml";
 
 /// 選び方(`way`)の語彙。
 const WAYS: [&str; 6] = [
@@ -280,9 +282,9 @@ pub fn check_selection(
             "shared" => match string_array(task, "files") {
                 Some(files) if !files.is_empty() => {
                     for f in files {
-                        if !f.starts_with("config/web/") {
+                        if !f.starts_with("web/") || f.split('/').any(|seg| seg == "..") {
                             bad(format!(
-                                "`files` の `{f}` は、`config/web/` の下のファイルでない"
+                                "`files` の `{f}` は、正本の `web/` の下のファイルでない"
                             ));
                         } else if !exists(&f) {
                             bad(format!("`files` の `{f}` が実在しない"));
@@ -371,8 +373,9 @@ pub fn check_tree(root: &Path) -> Result<Vec<Violation>, String> {
     };
     let text = read(SELECTION_PATH)?;
     let ids = requirement_ids(&read(PAGE_TYPES_PATH)?)?;
+    // `files` は、正本のリポジトリの中の相対パス(`web/…`)。このリポジトリでは、複写の置き場の下にある。
     Ok(check_selection(SELECTION_PATH, &text, &ids, &|rel| {
-        root.join(rel).is_file()
+        root.join(DESIGN_ROOT).join(rel).is_file()
     }))
 }
 
@@ -393,7 +396,7 @@ id = "buttons"
 title = "ボタン"
 way = "shared"
 use = "`.btn`"
-files = ["config/web/specimen.input.css"]
+files = ["web/specimen.input.css"]
 
 [[task]]
 id = "chart-lib"
@@ -438,7 +441,7 @@ reason = "no-surface"
 
     fn details(text: &str) -> String {
         check_selection(SELECTION_PATH, text, &ids(), &|p| {
-            p == "config/web/specimen.input.css"
+            p == "web/specimen.input.css"
         })
         .iter()
         .map(|v| v.detail.clone())
@@ -485,12 +488,11 @@ reason = "no-surface"
 
     #[test]
     fn a_shared_row_must_name_an_existing_file_under_config_web() {
-        let missing =
-            details(&GOOD.replace("config/web/specimen.input.css", "config/web/gone.css"));
+        let missing = details(&GOOD.replace("web/specimen.input.css", "web/gone.css"));
         assert!(missing.contains("が実在しない"), "{missing}");
-        let outside = details(&GOOD.replace("config/web/specimen.input.css", "docs/a.css"));
+        let outside = details(&GOOD.replace("web/specimen.input.css", "docs/a.css"));
         assert!(
-            outside.contains("`config/web/` の下のファイルでない"),
+            outside.contains("正本の `web/` の下のファイルでない"),
             "{outside}"
         );
     }
@@ -556,7 +558,7 @@ reason = "no-surface"
         );
         let files = details(&GOOD.replace(
             "pin = \"9.8.3\"",
-            "pin = \"9.8.3\"\nfiles = [\"config/web/specimen.input.css\"]",
+            "pin = \"9.8.3\"\nfiles = [\"web/specimen.input.css\"]",
         ));
         assert!(
             files.contains("`files` は、`way = \"package\"` の行には書けない"),
@@ -623,7 +625,7 @@ reason = "no-surface"
     fn a_key_the_way_does_not_allow_is_reported() {
         let d = details(&GOOD.replace(
             "baseline = \"widely\"",
-            "baseline = \"widely\"\nfiles = [\"config/web/specimen.input.css\"]",
+            "baseline = \"widely\"\nfiles = [\"web/specimen.input.css\"]",
         ));
         assert!(
             d.contains("`files` は、`way = \"platform\"` の行には書けない"),

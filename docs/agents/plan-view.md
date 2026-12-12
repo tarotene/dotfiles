@@ -11,7 +11,7 @@ Plan モードから抜けるとき、プランは端末内のプレーンテキ
 | `config/claude/assets/plan-view.css` | plan-view の見た目(Aero TUI)。**生成物**で、手で編集しない。pandoc の `--include-in-header` に `<style>` で包んで渡される |
 | `config/claude/assets/plan-view.input.css`・`plan-view.roles.css` | 上の生成物の入力。色・書体・寸法(`plan-view.roles.css`)と、枠・部品・本文の要素の規則(下の「見た目と印刷」) |
 | `crates/plan-view/assets/mock.css` | 画面のモックの `iframe` に当てる CSS(生成物。入力は `config/claude/assets/plan-view-mock.input.css`)。バイナリが `include_str!` で埋め込む |
-| `config/web/behavior.js` | 共通基準の振る舞い(ショートカットのキーは `pageBehavior.keyguard`)。バイナリが `include_str!` で埋め込む |
+| `vendor/design/web/behavior.js` | 共通基準の振る舞い(ショートカットのキーは `pageBehavior.keyguard`)。バイナリが `include_str!` で埋め込む |
 | `crates/plan-view/assets/plan-view.js` | ページ内の振る舞い(印刷・コピー・目次・キー)。バイナリが `include_str!` で埋め込む |
 | `crates/plan-view/src/summary.rs` | 冒頭の要約・本人の番・対応表・設計判断のカード(下の「構造化」) |
 | `crates/plan-view/src/versions.rs`・`diff.rs` | 版の記録と、前の版との差分(下の「版の記録と、前の版との差分」) |
@@ -127,12 +127,12 @@ JS ゼロで出力される。軽量な `cmark-gfm` はトークン単位のハ�
 (件数の格子と「本人の番」)と上端の操作帯だけで、本文は Noto Sans JP、見出しは Space Grotesk、コードと差分は等幅の平坦なペインにする。
 左の目次は端末風のペインで、現在の節を主色の左罫線で示す。承認の帯は、画面の下端に固定する。
 
-色・書体・寸法は `plan-view.roles.css` が、正本の Tailwind の設定(`config/web/aero.tailwind.config.cjs`)から `theme()` で引き、
+色・書体・寸法は `plan-view.roles.css` が、正本の Tailwind の設定(`vendor/design/web/aero.tailwind.config.cjs`)から `theme()` で引き、
 この画面内だけの名前(`--bg`・`--surface`・`--text`・`--text-muted`・`--border-subtle`・`--accent` など)に対応付ける。規則は
 `plan-view.input.css` が保持し(枠・操作帯・決定状態の 1 行・固定帯・要約・カード・目次・見出し・印刷の土台と、プラン本文の要素)、
 部品の class は `pv-`(枠と部品)と `plan-`(本文の要素)で始まる。`nix/aero-css.nix` が、この 2 つから `plan-view.css` を生成する
-(手順と検査は `config/web/aero/README.md`。生成物が設定と異なると、CI の `Aero CSS` が失敗する)。plan-view のテストが印刷規則を
-CSS のテキストから読み取るため、この画面の生成物は圧縮せずに出力する(`config/web/aero/surfaces.toml` の `minify = false`)。
+(手順と検査は `docs/agents/aero-css.md`。生成物が設定と異なると、CI の `Aero CSS` が失敗する)。plan-view のテストが印刷規則を
+CSS のテキストから読み取るため、この画面の生成物は圧縮せずに出力する(`nix/aero-surfaces.toml` の `minify = false`)。
 
 明暗は OS の設定に従い(`light-dark()`)、切り替え UI は設けない。コードのハイライト色(下の「ライトと印刷」)が、メディアクエリでしか
 切り替えられないためである。Tailwind の土台(preflight)は読み込まない(箇条書きの記号や見出しの余白が消え、Markdown の本文表示が崩れる)。
@@ -193,11 +193,11 @@ pandoc の組み込み CSS との差が出る所は 1 つ: タスクリスト(`u
 ### コピー(プラン全文・節・コードブロック)
 
 プランの Markdown は、文書の末尾の `<script type="application/json" id="plan-source">` に文字列として入れる。`<` を
-`<` にするので、本文に `</script>` や `<!--` があっても script 要素は閉じない(`tests/cli.rs`)。ページ内の JS が、
-(1)「Markdown をコピー」、(2) 各 `h2` の直下の「この節をコピー」(原文の `## ` の数と DOM の `h2` の数が合わないときは足さない)、
-(3) コードブロックごとの「コピー」を作る。JS は、HTML を文字列で組まず、スタイルを属性で書かず、外部の URL を持たない
-(`config/web/behavior.js` と同じ流儀。`embedded_assets_cannot_break_out_of_their_elements` が検査する)。末尾が閉じていない
-フェンスのプランは、足す HTML がコードに取り込まれないよう、同じ記号でフェンスを閉じてから足す。
+`<` にするため、本文に `</script>` や `<!--` があっても script 要素は閉じない(`tests/cli.rs`)。ページ内の JS が、
+(1)「Markdown をコピー」、(2) 各 `h2` の直下の 「この節をコピー」(原文の `## ` の数と DOM の `h2` の数が合わないときは追加しない)、
+(3) コードブロックごとの 「コピー」 を作る。JS は、HTML を文字列で組まず、スタイルを属性で書かず、外部の URL を持たない
+(`vendor/design/web/behavior.js` と同じ流儀。`embedded_assets_cannot_break_out_of_their_elements` が検査する)。末尾が閉じていない
+フェンスのプランは、追加する HTML がコードに取り込まれないよう、同じ記号でフェンスを閉じてから追加する。
 
 ## 構造化(冒頭の要約・本人の番・対応表・設計判断のカード)
 
