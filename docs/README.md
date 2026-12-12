@@ -40,7 +40,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-0021](adr/0021-ruleset-review-layer-addin.md) — ruleset baseline のコア層/レビュー層 2 層化
 - [ADR-0022](adr/0022-esa-mcp-host-local-gpg-secret.md) — esa MCP トークンをホストローカル GPG ファイル + 専用 launcher で供給する
 - [ADR-0023](adr/0023-repo-lifecycle-governance.md) — リポジトリライフサイクル統制(visibility/license/triage/consolidation)を dotfiles に正本化する
-- [ADR-0024](adr/0024-hook-cli-scripts-target-rust.md) — hook / CLI スクリプト群の実装技術を Rust とする (後続: 置換 ADR-0027; 改訂 ADR-0000)
+- [ADR-0024](adr/0024-hook-cli-scripts-target-rust.md) — hook / CLI スクリプト群の実装技術を Rust とする (後続: 置換 ADR-0027; 改訂 ADR-1921)
 - [ADR-0025](adr/0025-update-own-tools-local-registry.md) — 自作 pre-release CLI の導入をホストローカルレジストリで opt-in する (後続: 改訂 ADR-0029, ADR-457)
 - [ADR-0026](adr/0026-naming-lifecycle-axis-and-codename-split.md) — 命名クラス体系にライフサイクル軸を直交させ、naming-codename を分割する (後続: 改訂 ADR-833)
 - [ADR-0027](adr/0027-uncertainty-first-stacking.md) — セッション内 PR は依存予測をやめ常時単一チェーンに積む(uncertainty-first stacking)
@@ -146,7 +146,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1888](adr/1888-allow-font-cdn-and-per-surface-fonts.md) — Web 面のフォント CDN 読み込みを許可し、書体の固定を撤廃する
 - [ADR-1907](adr/1907-figma-mcp-oauth-design-source.md) — Figma のリモート MCP を OAuth で常設し、Web デザインの正本を Stitch から Figma に移す
 - [ADR-1916](adr/1916-aero-tui-core-and-themes.md) — Aero TUI を中心とし、テーマを差分として宣言する。名前に用途を入れない
-- [ADR-0000](adr/0000-ci-nix-binary-cache-r2.md) — CI の Nix のビルド成果物を、R2 に置いた署名つきの binary cache で run と job をまたいで共有する
+- [ADR-1921](adr/1921-ci-nix-binary-cache-r2.md) — CI の Nix のビルド成果物を、R2 に置いた署名つきの binary cache で run と job をまたいで共有する
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)

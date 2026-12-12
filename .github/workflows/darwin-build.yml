@@ -29,7 +29,7 @@ jobs:
   build-altair:
     runs-on: macos-latest
     # 書き込みの鍵は environment `nix-cache-write`(配備できるブランチは main だけ)にあり、
-    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-0000)。
+    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-1921)。
     environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'nix-cache-write' || '' }}
     name: Build altair
     permissions:
@@ -79,7 +79,7 @@ jobs:
         if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' }}
         with:
           host: altair
-      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-0000)。
+      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-1921)。
       - if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: ./.github/actions/nix-binary-cache-push
         with:

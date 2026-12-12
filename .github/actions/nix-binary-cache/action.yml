@@ -1,7 +1,7 @@
 name: 'Nix binary cache (R2)'
 description: >-
   Nix を入れた後、build の前に呼ぶ。Cloudflare R2 に置いた、署名つきの Nix の binary cache
-  (S3 binary cache store)を substituter に足す(ADR-0000)。読み取りだけを行う。書き込みは
+  (S3 binary cache store)を substituter に足す(ADR-1921)。読み取りだけを行う。書き込みは
   build の後に nix-binary-cache-push が、main への push の run だけで行う。
 
   設定(リポジトリの variable と secret)が無いときは、何もせずに終わる。Nix はふだんどおり

@@ -706,7 +706,7 @@ jobs:
   calendar-handshake-spec:
     runs-on: ubuntu-latest
     # 書き込みの鍵は environment `nix-cache-write`(配備できるブランチは main だけ)にあり、
-    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-0000)。
+    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-1921)。
     environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'nix-cache-write' || '' }}
     name: Calendar handshake spec
     steps:
@@ -729,7 +729,7 @@ jobs:
           secret-access-key: ${{ secrets.NIX_CACHE_READ_SECRET }}
       - if: steps.scope.outputs.run == 'true'
         run: nix build --print-build-logs --no-link .#checks.x86_64-linux.calendar-handshake-spec
-      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-0000)。
+      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-1921)。
       - if: steps.scope.outputs.run == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/nix-binary-cache-push
         with:
@@ -767,7 +767,7 @@ jobs:
   mail-lifecycle-spec:
     runs-on: ubuntu-latest
     # 書き込みの鍵は environment `nix-cache-write`(配備できるブランチは main だけ)にあり、
-    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-0000)。
+    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-1921)。
     environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'nix-cache-write' || '' }}
     name: Mail lifecycle spec
     steps:
@@ -800,7 +800,7 @@ jobs:
             set -eu
             MAIL_LIFECYCLE_ITF_DIR="$PWD/itf" cargo test -p worklog --test itf_replay --locked -- --nocapture
           '
-      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-0000)。
+      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-1921)。
       - if: steps.scope.outputs.run == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/nix-binary-cache-push
         with:
@@ -818,7 +818,7 @@ jobs:
   #     `nix build` reproduces them by hand. Their dependency artifacts are check-only
   #     (`dotfiles-tools-check-deps`), separate from the package's build-only
   #     `dotfiles-tools-deps`; both come back from the R2 binary cache once a push to main
-  #     has filled it (ADR-0000).
+  #     has filled it (ADR-1921).
   #  2. `nix develop` + cargo test (this job): several tests read the rest of the repo tree
   #     (pipeline-map scans config/, scripts/, home/ and the workflows; pr-contract-check's
   #     consistency test reads the governance templates) and run jq, git and gnupg from the
@@ -831,7 +831,7 @@ jobs:
   rust:
     runs-on: ubuntu-latest
     # 書き込みの鍵は environment `nix-cache-write`(配備できるブランチは main だけ)にあり、
-    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-0000)。
+    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-1921)。
     environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'nix-cache-write' || '' }}
     name: Rust workspace
     needs: stack-position
@@ -896,7 +896,7 @@ jobs:
             echo "::error::docs/assets/pipeline-map/ が manifest と食い違っています。ローカルで \`pipeline-map render\` を実行して差分をコミットしてください" >&2
             exit 1
           fi
-      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-0000)。
+      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-1921)。
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/nix-binary-cache-push
         with:
@@ -909,7 +909,7 @@ jobs:
   build-host:
     runs-on: ${{ matrix.runner }}
     # 書き込みの鍵は environment `nix-cache-write`(配備できるブランチは main だけ)にあり、
-    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-0000)。
+    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-1921)。
     environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'nix-cache-write' || '' }}
     name: Build ${{ matrix.host }}
     # cache-nix-action's purge-created/purge-last-accessed need `actions:
@@ -966,7 +966,7 @@ jobs:
       - uses: ./.github/actions/nix-gc-roots
         with:
           host: ${{ matrix.host }}
-      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-0000)。
+      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-1921)。
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/nix-binary-cache-push
         with:

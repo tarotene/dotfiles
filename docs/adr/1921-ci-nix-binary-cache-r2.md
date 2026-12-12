@@ -1,4 +1,4 @@
-# ADR-0000 — CI の Nix のビルド成果物を、R2 に置いた署名つきの binary cache で run と job をまたいで共有する
+# ADR-1921 — CI の Nix のビルド成果物を、R2 に置いた署名つきの binary cache で run と job をまたいで共有する
 
 - Status: Accepted
 - Date: 2026-12-12

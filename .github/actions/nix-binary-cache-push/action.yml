@@ -1,7 +1,7 @@
 name: 'Nix binary cache push (R2)'
 description: >-
   build の後に、main への push の run だけで呼ぶ。この runner がローカルで作った store path
-  (`ultimate`)を署名し、R2 の binary cache に送る(ADR-0000)。呼び出し側の job は
+  (`ultimate`)を署名し、R2 の binary cache に送る(ADR-1921)。呼び出し側の job は
   environment `nix-cache-write`(配備できるブランチは main だけ)を使い、書き込み用の鍵と
   署名の鍵をその environment の secret から渡す。PR の run は environment の secret を
   受け取れないので、キャッシュに書けない(汚染の防止)。
