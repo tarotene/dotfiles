@@ -733,6 +733,7 @@ jobs:
       - if: steps.scope.outputs.run == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/nix-binary-cache-push
         with:
+          installables: .#checks.x86_64-linux.calendar-handshake-spec
           bucket: ${{ secrets.NIX_CACHE_BUCKET }}
           endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}
@@ -804,6 +805,7 @@ jobs:
       - if: steps.scope.outputs.run == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/nix-binary-cache-push
         with:
+          installables: .#checks.x86_64-linux.mail-lifecycle-spec .#checks.x86_64-linux.mail-lifecycle-itf
           bucket: ${{ secrets.NIX_CACHE_BUCKET }}
           endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}
@@ -900,6 +902,7 @@ jobs:
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/nix-binary-cache-push
         with:
+          installables: .#checks.x86_64-linux.dotfiles-tools-check-deps .#checks.x86_64-linux.dotfiles-tools-clippy .#checks.x86_64-linux.dotfiles-tools-fmt
           bucket: ${{ secrets.NIX_CACHE_BUCKET }}
           endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}
@@ -970,6 +973,7 @@ jobs:
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/nix-binary-cache-push
         with:
+          installables: .#homeConfigurations.${{ matrix.host }}.activationPackage .#systemConfigs.${{ matrix.host }} .#checks.x86_64-linux.dotfiles-tools-deps .#herdr
           bucket: ${{ secrets.NIX_CACHE_BUCKET }}
           endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}

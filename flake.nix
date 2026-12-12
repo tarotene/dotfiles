@@ -375,6 +375,8 @@
           # activationPackage からも参照されない。CI がキャッシュに残すために、
           # checks に名前を付けて出す(下の dotfiles-tools-deps)。
           deps = cargoArtifacts;
+          # clippy・doc 用の check だけの依存。CI の rust の job が R2 の binary cache に送る(ADR-1921)。
+          checkDeps = checkArtifacts;
           package = craneLib.buildPackage (commonArgs // { inherit cargoArtifacts; });
           clippy = craneLib.cargoClippy (
             commonArgs
@@ -595,6 +597,8 @@
           # して、キャッシュに残す(.github/actions/nix-gc-roots の「Root the Rust
           # dependency artifacts」)。ここに名前がないと、参照する手段がない。
           dotfiles-tools-deps = rust.deps;
+          # clippy・doc 用の依存(check だけ)。rust の job が R2 の binary cache に送るために名前を付ける。
+          dotfiles-tools-check-deps = rust.checkDeps;
           dotfiles-tools-clippy = rust.clippy;
           dotfiles-tools-doc = rust.doc;
           dotfiles-tools-fmt = rust.fmt;

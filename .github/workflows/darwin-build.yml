@@ -83,6 +83,7 @@ jobs:
       - if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: ./.github/actions/nix-binary-cache-push
         with:
+          installables: .#homeConfigurations.altair.activationPackage .#darwinConfigurations.altair.system .#checks.aarch64-darwin.dotfiles-tools-deps .#herdr
           bucket: ${{ secrets.NIX_CACHE_BUCKET }}
           endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}
