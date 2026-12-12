@@ -593,9 +593,9 @@
               self.homeConfigurations.${if system == linuxSystem then "vega" else "altair"}.config.home.file;
           };
           dotfiles-tools = rust.package;
-          # 依存だけの build(crane の buildDepsOnly)。CI の build-host が GC root に
-          # して、キャッシュに残す(.github/actions/nix-gc-roots の「Root the Rust
-          # dependency artifacts」)。ここに名前がないと、参照する手段がない。
+          # 依存だけの build(crane の buildDepsOnly)。CI の build-host が R2 の binary cache に
+          # 送る(ADR-1921)。どの activationPackage の closure にも入らないので、ここに名前がないと、
+          # 参照する手段がない。
           dotfiles-tools-deps = rust.deps;
           # clippy・doc 用の依存(check だけ)。rust の job が R2 の binary cache に送るために名前を付ける。
           dotfiles-tools-check-deps = rust.checkDeps;
@@ -704,10 +704,8 @@
       );
 
       # Addressable alias for the patched herdr build (overlay above). CI's
-      # build-host job builds this explicitly to root it for GC before
-      # building the (much larger, unpatched-input) activationPackages, so
-      # cache-nix-action's post-run GC can keep the saved cache scoped to
-      # herdr's own closure instead of the whole /nix store.
+      # build-host job names it when pushing to the R2 binary cache (ADR-1921),
+      # since the patched build is never on cache.nixos.org.
       packages = forAllSystems (system: {
         herdr = pkgsFor.${system}.herdr;
         dotfiles-tools = pkgsFor.${system}.dotfiles-tools;

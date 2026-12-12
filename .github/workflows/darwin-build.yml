@@ -34,7 +34,6 @@ jobs:
     name: Build altair
     permissions:
       contents: read
-      actions: write
       pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -47,12 +46,10 @@ jobs:
         with:
           intermediate: ${{ steps.stack-stage.outputs.intermediate }}
 
-      # Same fail-open rationale as ci.yml's `rust`/`build-host` jobs. Nix のインストールと
-      # キャッシュは、ci.yml の build-host と同じ composite action を使う。
-      - uses: ./.github/actions/nix-store-cache
+      # Same fail-open rationale as ci.yml's `rust`/`build-host` jobs. 成果物は、ci.yml の build-host と
+      # 同じく R2 の binary cache で共有する(ADR-1921)。
+      - uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
         if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' }}
-        with:
-          host: altair
       - if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' }}
         uses: ./.github/actions/nix-binary-cache
         with:
@@ -73,12 +70,6 @@ jobs:
         if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' }}
         run: nix build ".#darwinConfigurations.altair.system" --print-build-logs --no-link
 
-      # 非 substitutable な herdr / bws と、crane の Rust の依存を GC root で保護する
-      # (理由は .github/actions/nix-gc-roots/action.yml)。
-      - uses: ./.github/actions/nix-gc-roots
-        if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' }}
-        with:
-          host: altair
       # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-1921)。
       - if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: ./.github/actions/nix-binary-cache-push

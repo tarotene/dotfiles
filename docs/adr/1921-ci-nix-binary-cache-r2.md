@@ -25,7 +25,7 @@
 4. **送るのは、各 job が名前で指定した成果物の closure(参照先を含む)。** build-host は activationPackage・systemConfigs・release の依存・herdr を、rust の job は check の依存・clippy・fmt を、spec の job は検査の結果を送る。Nix の binary cache は、参照先がキャッシュにない path を受け付けない。そのため、初版の「その runner が作った path(`ultimate`)だけを `--no-recursive` で送る」形は、main の最初の run(48927922316)で `cannot add … because the reference … is not valid` になった。closure ごと送るため cache.nixos.org にある path も送るが、2 回目からは、キャッシュに既にある path を `nix copy` がスキップする。unfree の再パッケージ(`bws`・Chrome など)も送るが、バケットは非公開(読み取りにトークンが必要)なため、再配布には当たらない(#205 の制約)。
 5. **値の置き場(ADR-0034)。** バケット名と endpoint(アカウント ID を含む)は、リポジトリの secret に置き、ソースには書かない。variable にしないのは、Nix が置き換えや送信のログに store の URL を出力するからである。variable は公開ログで伏せられないが、secret は伏せられる。署名の公開鍵は variable に置く(公開してよい値だが、鍵を入れ替えるときにソースを変えずに済むため)。
 6. **退路。** 設定(variable・secret)がないときは、両方の action が何もせずに終了する。substituter が失敗したとき(5xx・タイムアウト・AccessDenied、ライフサイクル規則で narinfo だけが残った path)も、`fallback = true` により Nix がソースからのビルドへフォールバックする。Nix の既定値は `fallback = false` であり、そのままでは失敗する。送信の失敗は警告にとどめ、main の CI を失敗させない。いずれの場合も、遅くなるだけで処理自体は失敗しない。導通は setup の直後に client から `nix store info` で確認し、届かなければ警告を出す。
-7. **`cache-nix-action` はこの段階では残す。** PR の run は R2 に書き込めないため、R2 から実際に取得できるかは、main への push でキャッシュを投入した後の PR の run で初めて確認できる。正常に取得できることを確認した次の段階で `cache-nix-action` を外す(#1913 や #1917 の回避、および上流の #372 の待機も、その時点で不要となる)。
+7. **`cache-nix-action` は、R2 から取得できることを確認してから外す。** PR の run からは R2 に書き込めないため、R2 から実際に取得できるかは、main への push でキャッシュを満たした後の PR の run で初めて確認できる。2026-12-12 に、main の run 48934227464 が R2 に送信した(Build vega は 1,514 path)。`cache-nix-action` とその GC root の action を外す PR の run で、R2 から取得できることを確認してから外す(#1913・#1917 の回避と、上流の nix-community/cache-nix-action#372 の待ちも、ここで不要になった)。
 
 ## Alternatives considered
 
