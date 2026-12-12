@@ -23,6 +23,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "aero-themes"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "agent-mode"
 version = "0.1.0"
 dependencies = [

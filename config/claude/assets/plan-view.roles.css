@@ -6,27 +6,27 @@
 :root {
   color-scheme: light dark;
 
-  --bg: light-dark(theme(colors.light-background), theme(colors.dark-background));
-  --bg-2: light-dark(theme(colors.light-surface-variant), theme(colors.dark-surface));
-  --surface: light-dark(theme(colors.light-surface-container-lowest), theme(colors.dark-surface-container-low));
-  --surface-2: light-dark(theme(colors.light-surface-container-low), theme(colors.dark-surface-container));
-  --text: light-dark(theme(colors.light-on-surface), theme(colors.dark-on-surface));
-  --text-muted: light-dark(theme(colors.light-on-surface-variant), theme(colors.dark-on-surface-variant));
-  --border: light-dark(theme(colors.light-outline), theme(colors.dark-outline));
-  --border-subtle: light-dark(theme(colors.light-outline-variant), theme(colors.dark-outline-variant));
-  --accent: light-dark(theme(colors.light-primary), theme(colors.dark-primary));
-  --on-accent: light-dark(theme(colors.light-on-primary), theme(colors.dark-on-primary));
+  --bg: light-dark(theme(colors.daylight-background), theme(colors.night-background));
+  --bg-2: light-dark(theme(colors.daylight-surface-variant), theme(colors.night-surface));
+  --surface: light-dark(theme(colors.daylight-surface-container-lowest), theme(colors.night-surface-container-low));
+  --surface-2: light-dark(theme(colors.daylight-surface-container-low), theme(colors.night-surface-container));
+  --text: light-dark(theme(colors.daylight-on-surface), theme(colors.night-on-surface));
+  --text-muted: light-dark(theme(colors.daylight-on-surface-variant), theme(colors.night-on-surface-variant));
+  --border: light-dark(theme(colors.daylight-outline), theme(colors.night-outline));
+  --border-subtle: light-dark(theme(colors.daylight-outline-variant), theme(colors.night-outline-variant));
+  --accent: light-dark(theme(colors.daylight-primary), theme(colors.night-primary));
+  --on-accent: light-dark(theme(colors.daylight-on-primary), theme(colors.night-on-primary));
   --accent-text: var(--accent);
   --focus: var(--accent);
-  --ok: light-dark(theme(colors.light-secondary), theme(colors.dark-secondary));
-  --ng: light-dark(theme(colors.light-error), theme(colors.dark-error));
-  --warn: light-dark(theme(colors.light-tertiary), theme(colors.dark-tertiary));
+  --ok: light-dark(theme(colors.daylight-secondary), theme(colors.night-secondary));
+  --ng: light-dark(theme(colors.daylight-error), theme(colors.night-error));
+  --warn: light-dark(theme(colors.daylight-tertiary), theme(colors.night-tertiary));
   /* 状態の地。文字の色(--text)が読める薄さに、面の色と混ぜる。 */
   --ok-bg: color-mix(in srgb, var(--ok) 14%, var(--surface));
   --ng-bg: color-mix(in srgb, var(--ng) 14%, var(--surface));
   --warn-bg: color-mix(in srgb, var(--warn) 14%, var(--surface));
   /* ガラスのカード。暗い画面は平坦にする(透かしも、ぼかしも、影も持たない)。 */
-  --glass: light-dark(color-mix(in srgb, theme(colors.light-surface-container-lowest) 85%, transparent), theme(colors.dark-surface-container-low));
+  --glass: light-dark(color-mix(in srgb, theme(colors.daylight-surface-container-lowest) 85%, transparent), theme(colors.night-surface-container-low));
   --glass-shadow: light-dark(0 12px 32px -16px rgb(0 51 84 / 0.28), 0 0 0 0 transparent);
   --ring: color-mix(in srgb, var(--accent) 18%, transparent);
 

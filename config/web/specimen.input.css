@@ -22,7 +22,7 @@
 @layer components {
   /* 外側のガラスのカード。暗い画面は平坦にする(ぼかしも影も持たない)。 */
   .glass {
-    @apply rounded-lg border border-light-outline-variant bg-light-surface-container-lowest/85 backdrop-blur-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:backdrop-blur-none;
+    @apply rounded-lg border border-daylight-outline-variant bg-daylight-surface-container-lowest/85 backdrop-blur-md dark:border-night-outline-variant dark:bg-night-surface-container-low dark:backdrop-blur-none;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.9),
       0 12px 32px -16px rgb(0 51 84 / 0.28);
@@ -34,21 +34,21 @@
   }
   /* 上端に固定する、ガラスの帯。 */
   .glass-bar {
-    @apply border-b border-light-outline-variant bg-light-surface-container-lowest/80 backdrop-blur-md dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:backdrop-blur-none;
+    @apply border-b border-daylight-outline-variant bg-daylight-surface-container-lowest/80 backdrop-blur-md dark:border-night-outline-variant dark:bg-night-surface-container-low dark:backdrop-blur-none;
   }
   /* 内側の端末風のペイン。 */
   .pane {
-    @apply rounded border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container-low;
+    @apply rounded border border-daylight-outline-variant bg-daylight-surface-container-lowest dark:border-night-outline-variant dark:bg-night-surface-container-low;
   }
   /* キー案内の札と、キー案内の行。 */
   .key {
-    @apply inline-flex min-h-6 min-w-6 items-center justify-center rounded-sm border border-light-outline px-gutter-xs font-mono text-mono-md text-light-primary dark:border-dark-outline dark:text-dark-primary;
+    @apply inline-flex min-h-6 min-w-6 items-center justify-center rounded-sm border border-daylight-outline px-gutter-xs font-mono text-mono-md text-daylight-primary dark:border-night-outline dark:text-night-primary;
   }
   .keys {
-    @apply flex flex-wrap gap-x-gutter-md gap-y-gutter-xs font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant;
+    @apply flex flex-wrap gap-x-gutter-md gap-y-gutter-xs font-mono text-mono-sm text-daylight-on-surface-variant dark:text-night-on-surface-variant;
   }
   .keys kbd {
-    @apply font-mono text-light-primary dark:text-dark-primary;
+    @apply font-mono text-daylight-primary dark:text-night-primary;
   }
   .keys kbd::before {
     content: "[";
@@ -62,37 +62,37 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
   .choice-row[aria-pressed="true"] {
-    @apply bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary;
+    @apply bg-daylight-primary text-daylight-on-primary dark:bg-night-primary dark:text-night-on-primary;
   }
   .choice-row[aria-pressed="true"] .key {
-    @apply border-light-on-primary text-light-on-primary dark:border-dark-on-primary dark:text-dark-on-primary;
+    @apply border-daylight-on-primary text-daylight-on-primary dark:border-night-on-primary dark:text-night-on-primary;
   }
 
   .btn {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded border border-light-outline bg-light-surface-container-lowest px-gutter-lg font-mono text-label-lg text-light-primary dark:border-dark-outline dark:bg-dark-surface-container-low dark:text-dark-primary;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center rounded border border-daylight-outline bg-daylight-surface-container-lowest px-gutter-lg font-mono text-label-lg text-daylight-primary dark:border-night-outline dark:bg-night-surface-container-low dark:text-night-primary;
   }
   .btn:disabled {
-    @apply cursor-not-allowed text-light-on-surface-variant dark:text-dark-on-surface-variant;
+    @apply cursor-not-allowed text-daylight-on-surface-variant dark:text-night-on-surface-variant;
   }
   .btn-main {
-    @apply border-light-primary bg-light-primary text-light-on-primary dark:border-dark-primary dark:bg-dark-primary dark:text-dark-on-primary;
+    @apply border-daylight-primary bg-daylight-primary text-daylight-on-primary dark:border-night-primary dark:bg-night-primary dark:text-night-on-primary;
   }
   .btn-link {
-    @apply min-h-6 cursor-pointer px-gutter-xs font-mono text-mono-md text-light-primary underline dark:text-dark-primary;
+    @apply min-h-6 cursor-pointer px-gutter-xs font-mono text-mono-md text-daylight-primary underline dark:text-night-primary;
   }
   .navlink {
-    @apply inline-flex min-h-6 min-w-6 items-center justify-center px-gutter-xs text-light-primary underline dark:text-dark-primary;
+    @apply inline-flex min-h-6 min-w-6 items-center justify-center px-gutter-xs text-daylight-primary underline dark:text-night-primary;
   }
 
   /* タブ。選んだタブは、主色の下罫。 */
   .tabs {
-    @apply flex flex-wrap gap-gutter-xs border-b border-light-outline-variant dark:border-dark-outline-variant;
+    @apply flex flex-wrap gap-gutter-xs border-b border-daylight-outline-variant dark:border-night-outline-variant;
   }
   .tab {
-    @apply min-h-11 cursor-pointer border-b-2 border-transparent px-gutter-md font-mono text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant;
+    @apply min-h-11 cursor-pointer border-b-2 border-transparent px-gutter-md font-mono text-label-lg text-daylight-on-surface-variant dark:text-night-on-surface-variant;
   }
   .tab[aria-selected="true"] {
-    @apply border-light-primary text-light-primary dark:border-dark-primary dark:text-dark-primary;
+    @apply border-daylight-primary text-daylight-primary dark:border-night-primary dark:text-night-primary;
   }
   .cell {
     @apply px-gutter-md py-gutter-sm;
@@ -100,40 +100,40 @@
 
   /* 状態の表示。色だけに頼らず、文でも伝える。 */
   .status {
-    @apply font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant;
+    @apply font-mono text-mono-md text-daylight-on-surface-variant dark:text-night-on-surface-variant;
   }
   .status[data-state="saved"] {
-    @apply text-light-secondary dark:text-dark-secondary;
+    @apply text-daylight-secondary dark:text-night-secondary;
   }
   .status[data-state="failed"],
   .status[data-state="unavailable"] {
-    @apply font-medium text-light-tertiary dark:text-dark-tertiary;
+    @apply font-medium text-daylight-tertiary dark:text-night-tertiary;
   }
   .alert {
-    @apply rounded border border-light-outline px-gutter-lg py-gutter-md text-body-md dark:border-dark-outline;
+    @apply rounded border border-daylight-outline px-gutter-lg py-gutter-md text-body-md dark:border-night-outline;
   }
   .alert-ok {
-    @apply border-light-secondary text-light-secondary dark:border-dark-secondary dark:text-dark-secondary;
+    @apply border-daylight-secondary text-daylight-secondary dark:border-night-secondary dark:text-night-secondary;
   }
   .alert-warn {
-    @apply border-light-tertiary text-light-tertiary dark:border-dark-tertiary dark:text-dark-tertiary;
+    @apply border-daylight-tertiary text-daylight-tertiary dark:border-night-tertiary dark:text-night-tertiary;
   }
   .alert-ng {
-    @apply border-light-error bg-light-error-container text-light-on-error-container dark:border-dark-error dark:bg-dark-error-container dark:text-dark-on-error-container;
+    @apply border-daylight-error bg-daylight-error-container text-daylight-on-error-container dark:border-night-error dark:bg-night-error-container dark:text-night-on-error-container;
   }
   .empty {
-    @apply rounded border border-dashed border-light-outline-variant p-gutter-xl text-center text-body-md text-light-on-surface-variant dark:border-dark-outline-variant dark:text-dark-on-surface-variant;
+    @apply rounded border border-dashed border-daylight-outline-variant p-gutter-xl text-center text-body-md text-daylight-on-surface-variant dark:border-night-outline-variant dark:text-night-on-surface-variant;
   }
 
   /* 見本のページだけの部品。 */
   .section-title {
-    @apply flex items-baseline gap-gutter-md border-b border-light-outline-variant pb-gutter-xs font-headline text-headline-md dark:border-dark-outline-variant;
+    @apply flex items-baseline gap-gutter-md border-b border-daylight-outline-variant pb-gutter-xs font-headline text-headline-md dark:border-night-outline-variant;
   }
   .section-no {
-    @apply font-mono text-mono-md text-light-primary dark:text-dark-primary;
+    @apply font-mono text-mono-md text-daylight-primary dark:text-night-primary;
   }
   .note {
-    @apply text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant;
+    @apply text-body-md text-daylight-on-surface-variant dark:text-night-on-surface-variant;
   }
   .mono {
     @apply font-mono text-mono-sm;
@@ -143,23 +143,23 @@
     overflow-wrap: anywhere;
   }
   .chip {
-    @apply h-8 w-8 flex-none rounded border border-light-outline dark:border-dark-outline;
+    @apply h-8 w-8 flex-none rounded border border-daylight-outline dark:border-night-outline;
   }
   .corner {
-    @apply block h-12 w-12 border border-light-outline bg-light-surface-container dark:border-dark-outline dark:bg-dark-surface-container;
+    @apply block h-12 w-12 border border-daylight-outline bg-daylight-surface-container dark:border-night-outline dark:bg-night-surface-container;
   }
   .bar {
-    @apply block h-3 flex-none bg-light-primary dark:bg-dark-primary;
+    @apply block h-3 flex-none bg-daylight-primary dark:bg-night-primary;
   }
   .demo {
-    @apply flex flex-col gap-gutter-sm rounded border border-light-outline-variant bg-light-surface-container-lowest p-gutter-lg dark:border-dark-outline-variant dark:bg-dark-surface-container-low;
+    @apply flex flex-col gap-gutter-sm rounded border border-daylight-outline-variant bg-daylight-surface-container-lowest p-gutter-lg dark:border-night-outline-variant dark:bg-night-surface-container-low;
   }
   .demo-title {
     @apply text-body-md font-medium;
   }
   /* スキップリンク。ふだんは画面の外にあり、フォーカスすると現れる。 */
   .skip-link {
-    @apply absolute left-gutter-sm z-20 rounded border border-light-primary bg-light-surface-container-lowest px-gutter-lg py-gutter-sm text-light-primary dark:border-dark-primary dark:bg-dark-surface-container-low dark:text-dark-primary;
+    @apply absolute left-gutter-sm z-20 rounded border border-daylight-primary bg-daylight-surface-container-lowest px-gutter-lg py-gutter-sm text-daylight-primary dark:border-night-primary dark:bg-night-surface-container-low dark:text-night-primary;
     top: -4rem;
   }
   .skip-link:focus {
@@ -169,12 +169,12 @@
 
 @layer base {
   :focus-visible {
-    outline: 2px solid theme(colors.light-primary);
+    outline: 2px solid theme(colors.daylight-primary);
     outline-offset: 2px;
   }
   :focus-visible {
     @variant dark {
-      outline-color: theme(colors.dark-primary);
+      outline-color: theme(colors.night-primary);
     }
   }
 }

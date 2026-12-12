@@ -1,0 +1,100 @@
+{
+  "$description": "Aero TUI のテーマ Night。Daylight から変える値だけを持つ(役割の追加・削除はできない)。",
+  "theme": {
+    "color": {
+      "background": {
+        "$value": "#0F1416"
+      },
+      "background-deep": {
+        "$value": "#0F1416"
+      },
+      "error": {
+        "$value": "#FFB4AB"
+      },
+      "error-container": {
+        "$value": "#93000A"
+      },
+      "inverse-on-surface": {
+        "$value": "#2C3134"
+      },
+      "inverse-primary": {
+        "$value": "#00639C"
+      },
+      "inverse-surface": {
+        "$value": "#DEE3E6"
+      },
+      "on-background": {
+        "$value": "#DEE3E6"
+      },
+      "on-error": {
+        "$value": "#690005"
+      },
+      "on-error-container": {
+        "$value": "#FFDAD6"
+      },
+      "on-primary": {
+        "$value": "#003354"
+      },
+      "on-secondary": {
+        "$value": "#003826"
+      },
+      "on-secondary-container": {
+        "$value": "#003322"
+      },
+      "on-surface": {
+        "$value": "#DEE3E6"
+      },
+      "on-surface-variant": {
+        "$value": "#C0C7D1"
+      },
+      "on-tertiary": {
+        "$value": "#4D2700"
+      },
+      "outline": {
+        "$value": "#8A919B"
+      },
+      "outline-variant": {
+        "$value": "#404750"
+      },
+      "primary": {
+        "$value": "#98CBFF"
+      },
+      "secondary": {
+        "$value": "#59DDA9"
+      },
+      "secondary-container": {
+        "$value": "#00A878"
+      },
+      "surface": {
+        "$value": "#0F1416"
+      },
+      "surface-bright": {
+        "$value": "#343A3D"
+      },
+      "surface-container": {
+        "$value": "#1B2023"
+      },
+      "surface-container-high": {
+        "$value": "#252B2D"
+      },
+      "surface-container-highest": {
+        "$value": "#303638"
+      },
+      "surface-container-low": {
+        "$value": "#171C1F"
+      },
+      "surface-container-lowest": {
+        "$value": "#090F11"
+      },
+      "surface-dim": {
+        "$value": "#0F1416"
+      },
+      "surface-variant": {
+        "$value": "#404750"
+      },
+      "tertiary": {
+        "$value": "#FFB77C"
+      }
+    }
+  }
+}

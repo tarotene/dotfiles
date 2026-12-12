@@ -88,7 +88,42 @@ components:
 
 # Design System: Web の面のデザインシステム(Aero TUI)
 
-値の正本は `aero.tailwind.config.cjs`(Tailwind の設定)であり、本文書はその読み方をまとめたものである。上記の値は設定から主なものを抜粋した解説であり、相違がある場合は設定を正とする。実物は見本ページ `specimen.html` を参照のこと。
+値の正本は Figma の file「Aero TUI — Core」 の変数であり、`themes/*.json` がその書き出し、`aero.tailwind.config.cjs`(Tailwind の設定)がそこからの生成物である(ADR-1916。手順は `themes/README.md`)。本文書はその読み方をまとめたものである。上記の値は、既定のテーマ(Daylight と、その暗い対の Night)から主なものを抜粋した解説であり、相違がある場合は設定を正とする。実物は見本ページ `specimen.html` を参照のこと。
+
+## 層とテーマ
+
+Aero TUI は 1 つのシステムであり、3 つの層を持つ。名前と説明に用途の語を入れない(どの面がどのテーマを選ぶかは、面の台帳だけが持つ)。
+
+| 層 | 中身 | 変えてよい人 |
+|---|---|---|
+| Core(中心) | 役割の名前の集合(`primary`・`on-primary`・`surface-container` など)、尺度の原始値(角丸・余白・書体)、動き、部品の見本 | 中心だけ |
+| Theme(派生) | Core の役割に入れる値の組。役割の追加・削除はできない | テーマごと |
+| Surface(面) | 構造・書体の使い分け・表現の濃淡。値は書かず、テーマを 1 つ選ぶ | 各リポジトリ |
+
+テーマが変更してよい軸は、色、形(角丸の尺度)、密度(余白の尺度)、書体の声(書体と文字の段階)、表現(ガラスと端末風の濃さ)の 5 つである。動き(時間と緩急)は中心の値であり、テーマ側では変更しない。
+
+| テーマ | 設定の接頭辞 | 継ぐ先 | 性格 | 条件 |
+|---|---|---|---|---|
+| Daylight | `daylight-`(色)。形・余白・書体・文字は接頭辞なし | —(既定) | 明るい氷色の地、すりガラスの面、等幅の読み出し | 明るい画面 |
+| Night | `night-` | Daylight | Daylight の暗い対。平坦な面 | 暗い画面。影とぼかしを持たない |
+| Abyss | `abyss-` | Night | 深い紺の地に、発光する空色とミント。変えるのは色と表現だけ | 暗い画面で、ガラスを濃く使う |
+| Blueprint | `blueprint-` | Daylight | 角が硬く、青が濃い。欧文は Inter | 明るい画面 |
+| Blueprint Night | `blueprint-night-` | Blueprint | Blueprint の暗い対 | 暗い画面 |
+| Editorial | `editorial-` | Daylight | 色は Daylight と同じ。余白が広く、文字が大きい | 明るい画面。暗い対は持たない |
+
+旧名との対応は次のとおり(2026-12-11 に改定)。
+
+| 旧名 | 新名 |
+|---|---|
+| SORA Hub — … / Aero Terminal Modern Web(システムの呼び名) | Aero TUI |
+| `light-*` | Daylight(`daylight-*`) |
+| `dark-*` | Night(`night-*`) |
+| PS2 深海ガラス / Aqua-Terminal OS(`ps2-*`) | Abyss(`abyss-*`) |
+| Technical Blueprint(明・暗) | Blueprint・Blueprint Night |
+| Executive Advisory Deck | Editorial |
+| 接頭辞のない `accent`・`sky-glow`・`mint-glow` | テーマごとの役割(`daylight-accent` など) |
+
+以下の節は、既定のテーマ(Daylight と Night)の読み方である。ほかのテーマは、同じ役割に別の値を入れたものであり、役割の意味と決まりは変わらない。
 
 ## Overview
 
@@ -96,7 +131,7 @@ components:
 
 淡い水色の空を背景とし、その上にすりガラスのカードを浮かべる。カードの内部は端末画面のように平坦で、1px の罫線で区切り、数字と状態を等幅フォントで表示する。やわらかな外側と整然とした内側の対比が、本デザインの特徴である。
 
-見た目の世界はこの1つである。面ごとに変えてよいのは、構造(面の目的・利用場面・導線から決める)、書体(面の目的やデザインに合わせて選択可)、すりガラスや端末風の表現の濃淡である。本人のみが操作する面はそのまま使う。外部の人が読む面(ブログ、文書、紹介ページ)は、色やカードにとどめ、端末風の表現を薄くする。
+システムはこの 1 つである。面ごとに変更してよいのは、選ぶテーマ、構造(面の目的・利用場面・導線から決める)、書体(面の目的やデザインに合わせて選択可)、すりガラスや端末風の表現の濃淡である。操作のための面はそのまま使う。読み物の面は色やカードにとどめ、端末風の表現を薄くする。
 
 **Key Characteristics:**
 - 外側はガラス調カード(角丸 16px)、内側は平坦なペイン(角丸 8px、1px の罫線)。ガラス調要素は 1 画面につき 1〜2 枚にとどめる。
@@ -106,7 +141,7 @@ components:
 
 ## Colors
 
-色は、設定の語(`light-primary`・`dark-surface-container-low` など。Material 3 の役割の名前に明・暗の接頭辞を付けたもの)で指定する。16進の値を面に直接書かない。
+色は、設定の語(`daylight-primary`・`night-surface-container-low` など。Material 3 の役割の名前にテーマの接頭辞を付けたもの)で指定する。16 進の値を面に直接書かない。
 
 ### Primary
 
@@ -131,7 +166,7 @@ components:
 
 ## Typography
 
-`aero.tailwind.config.cjs` の 3 書体(見出しは Space Grotesk、本文と題は Noto Sans JP、数字・ラベル・状態は IBM Plex Mono)は既定の候補であり、強制ではない(ADR-1888 D2)。面の目的やデザインに合わせて自由に書体を選べる。Google Fonts などのフォント CDN からの読み込みも、全 Web 面で許可する(ADR-1888 D1)。
+既定のテーマの 3 書体(見出しは Space Grotesk、本文と題は Noto Sans JP、数字・ラベル・状態は IBM Plex Mono)は既定の候補であり、強制ではない(ADR-1888 D2)。面の目的やデザインに合わせて自由に書体を選べる。Google Fonts などのフォント CDN からの読み込みも、全 Web 面で許可する(ADR-1888 D1)。
 
 ### Hierarchy
 

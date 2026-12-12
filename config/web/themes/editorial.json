@@ -1,0 +1,179 @@
+{
+  "$description": "Aero TUI のテーマ Editorial。Daylight から変える値だけを持つ(役割の追加・削除はできない)。",
+  "theme": {
+    "font": {
+      "body": {
+        "$value": "{primitive.font-family.noto-sans}"
+      },
+      "display": {
+        "$value": "{primitive.font-family.dm-sans}"
+      },
+      "headline": {
+        "$value": "{primitive.font-family.noto-sans}"
+      },
+      "label": {
+        "$value": "{primitive.font-family.dm-sans}"
+      },
+      "title": {
+        "$value": "{primitive.font-family.noto-sans}"
+      }
+    },
+    "font-fallback": {
+      "body": {
+        "$value": "\"Noto Sans JP\", sans-serif"
+      },
+      "display": {
+        "$value": "\"Noto Sans JP\", sans-serif"
+      },
+      "headline": {
+        "$value": "\"Noto Sans JP\", sans-serif"
+      },
+      "label": {
+        "$value": "\"Noto Sans JP\", sans-serif"
+      },
+      "title": {
+        "$value": "\"Noto Sans JP\", sans-serif"
+      }
+    },
+    "radius": {
+      "default": {
+        "$value": "{primitive.radius.4}"
+      },
+      "lg": {
+        "$value": "{primitive.radius.8}"
+      },
+      "md": {
+        "$value": "{primitive.radius.6}"
+      },
+      "sm": {
+        "$value": "{primitive.radius.2}"
+      },
+      "xl": {
+        "$value": "{primitive.radius.12}"
+      }
+    },
+    "spacing": {
+      "gutter-lg": {
+        "$value": "{primitive.space.24}"
+      },
+      "gutter-md": {
+        "$value": "{primitive.space.16}"
+      },
+      "gutter-xl": {
+        "$value": "{primitive.space.40}"
+      },
+      "page-margin": {
+        "$value": "{primitive.space.48}"
+      },
+      "section": {
+        "$value": "{primitive.space.48}"
+      }
+    },
+    "type": {
+      "body-lg": {
+        "line-height": {
+          "$value": 30
+        },
+        "size": {
+          "$value": 18
+        }
+      },
+      "body-md": {
+        "line-height": {
+          "$value": 24
+        },
+        "size": {
+          "$value": 15
+        }
+      },
+      "body-sm": {
+        "letter-spacing": {
+          "$value": 0
+        },
+        "line-height": {
+          "$value": 20
+        },
+        "size": {
+          "$value": 13
+        }
+      },
+      "display-lg": {
+        "letter-spacing": {
+          "$value": -1.12
+        },
+        "line-height": {
+          "$value": 64
+        },
+        "size": {
+          "$value": 56
+        }
+      },
+      "display-lg-mobile": {
+        "letter-spacing": {
+          "$value": -0.72
+        },
+        "line-height": {
+          "$value": 44
+        },
+        "size": {
+          "$value": 36
+        }
+      },
+      "headline-lg": {
+        "letter-spacing": {
+          "$value": -0.36
+        },
+        "line-height": {
+          "$value": 48
+        },
+        "size": {
+          "$value": 36
+        },
+        "weight": {
+          "$value": 700
+        }
+      },
+      "headline-md": {
+        "letter-spacing": {
+          "$value": 0
+        },
+        "line-height": {
+          "$value": 34
+        },
+        "size": {
+          "$value": 24
+        }
+      },
+      "label-lg": {
+        "letter-spacing": {
+          "$value": 0.56
+        },
+        "line-height": {
+          "$value": 20
+        },
+        "size": {
+          "$value": 14
+        },
+        "weight": {
+          "$value": 600
+        }
+      },
+      "label-sm": {
+        "letter-spacing": {
+          "$value": 0.88
+        },
+        "line-height": {
+          "$value": 16
+        },
+        "weight": {
+          "$value": 600
+        }
+      },
+      "title-lg": {
+        "line-height": {
+          "$value": 28
+        }
+      }
+    }
+  }
+}

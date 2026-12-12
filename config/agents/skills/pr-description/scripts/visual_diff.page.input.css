@@ -7,12 +7,12 @@
 
 :root {
   color-scheme: light dark;
-  --bg: light-dark(theme(colors.light-background), theme(colors.dark-background));
-  --surface: light-dark(theme(colors.light-surface-container-lowest), theme(colors.dark-surface-container-low));
-  --fg: light-dark(theme(colors.light-on-surface), theme(colors.dark-on-surface));
-  --muted: light-dark(theme(colors.light-on-surface-variant), theme(colors.dark-on-surface-variant));
-  --line: light-dark(theme(colors.light-outline-variant), theme(colors.dark-outline-variant));
-  --primary: light-dark(theme(colors.light-primary), theme(colors.dark-primary));
+  --bg: light-dark(theme(colors.daylight-background), theme(colors.night-background));
+  --surface: light-dark(theme(colors.daylight-surface-container-lowest), theme(colors.night-surface-container-low));
+  --fg: light-dark(theme(colors.daylight-on-surface), theme(colors.night-on-surface));
+  --muted: light-dark(theme(colors.daylight-on-surface-variant), theme(colors.night-on-surface-variant));
+  --line: light-dark(theme(colors.daylight-outline-variant), theme(colors.night-outline-variant));
+  --primary: light-dark(theme(colors.daylight-primary), theme(colors.night-primary));
   /* theme() は、書体の並びの先頭の 1 つだけを返す。書体を埋め込まないページなので、端末の書体と総称を、ここで後ろに並べる。 */
   --font-body: theme(fontFamily.body), "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
   --font-head: theme(fontFamily.headline), var(--font-body);

@@ -9,7 +9,7 @@
 <script src="behavior.js" defer></script>
 <script src="specimen.js" defer></script>
 </head>
-<body class="min-h-screen bg-light-background bg-gradient-to-b from-light-surface-variant to-light-background font-body text-body-lg text-light-on-surface dark:bg-dark-background dark:from-dark-surface dark:to-dark-background dark:text-dark-on-surface">
+<body class="min-h-screen bg-daylight-background bg-gradient-to-b from-daylight-surface-variant to-daylight-background font-body text-body-lg text-daylight-on-surface dark:bg-night-background dark:from-night-surface dark:to-night-background dark:text-night-on-surface">
 <a class="skip-link" href="#main">本文へ</a>
 <header class="glass-bar sticky top-0 z-10">
   <div class="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-sm">
@@ -29,24 +29,24 @@
 
   <section aria-labelledby="colors" class="flex flex-col gap-gutter-lg">
     <h2 id="colors" class="section-title"><span class="section-no">01</span>色</h2>
-    <p class="note">色は、設定の語(<code class="mono">light-primary</code>・<code class="mono">dark-surface-container-low</code> など)で書く。状態の色の意味は、緑(secondary)= 済み、橙(tertiary)= 注意、赤(error)= 誤り。</p>
+    <p class="note">色は、設定の語(<code class="mono">daylight-primary</code>・<code class="mono">night-surface-container-low</code> など)で書く。状態の色の意味は、緑(secondary)= 済み、橙(tertiary)= 注意、赤(error)= 誤り。</p>
     <ul class="grid grid-cols-2 gap-gutter-sm sm:grid-cols-4">
-      <li class="swatch"><span class="chip bg-light-background dark:bg-dark-background"></span><span class="mono">background</span></li>
-      <li class="swatch"><span class="chip bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest"></span><span class="mono">surface-container-lowest</span></li>
-      <li class="swatch"><span class="chip bg-light-surface-container-low dark:bg-dark-surface-container-low"></span><span class="mono">surface-container-low</span></li>
-      <li class="swatch"><span class="chip bg-light-surface-container dark:bg-dark-surface-container"></span><span class="mono">surface-container</span></li>
-      <li class="swatch"><span class="chip bg-light-on-surface dark:bg-dark-on-surface"></span><span class="mono">on-surface</span></li>
-      <li class="swatch"><span class="chip bg-light-on-surface-variant dark:bg-dark-on-surface-variant"></span><span class="mono">on-surface-variant</span></li>
-      <li class="swatch"><span class="chip bg-light-outline dark:bg-dark-outline"></span><span class="mono">outline</span></li>
-      <li class="swatch"><span class="chip bg-light-outline-variant dark:bg-dark-outline-variant"></span><span class="mono">outline-variant</span></li>
-      <li class="swatch"><span class="chip bg-light-primary dark:bg-dark-primary"></span><span class="mono">primary</span></li>
-      <li class="swatch"><span class="chip bg-light-primary-container dark:bg-dark-primary-container"></span><span class="mono">primary-container</span></li>
-      <li class="swatch"><span class="chip bg-light-secondary dark:bg-dark-secondary"></span><span class="mono">secondary</span></li>
-      <li class="swatch"><span class="chip bg-light-secondary-container dark:bg-dark-secondary-container"></span><span class="mono">secondary-container</span></li>
-      <li class="swatch"><span class="chip bg-light-tertiary dark:bg-dark-tertiary"></span><span class="mono">tertiary</span></li>
-      <li class="swatch"><span class="chip bg-light-tertiary-container dark:bg-dark-tertiary-container"></span><span class="mono">tertiary-container</span></li>
-      <li class="swatch"><span class="chip bg-light-error dark:bg-dark-error"></span><span class="mono">error</span></li>
-      <li class="swatch"><span class="chip bg-light-error-container dark:bg-dark-error-container"></span><span class="mono">error-container</span></li>
+      <li class="swatch"><span class="chip bg-daylight-background dark:bg-night-background"></span><span class="mono">background</span></li>
+      <li class="swatch"><span class="chip bg-daylight-surface-container-lowest dark:bg-night-surface-container-lowest"></span><span class="mono">surface-container-lowest</span></li>
+      <li class="swatch"><span class="chip bg-daylight-surface-container-low dark:bg-night-surface-container-low"></span><span class="mono">surface-container-low</span></li>
+      <li class="swatch"><span class="chip bg-daylight-surface-container dark:bg-night-surface-container"></span><span class="mono">surface-container</span></li>
+      <li class="swatch"><span class="chip bg-daylight-on-surface dark:bg-night-on-surface"></span><span class="mono">on-surface</span></li>
+      <li class="swatch"><span class="chip bg-daylight-on-surface-variant dark:bg-night-on-surface-variant"></span><span class="mono">on-surface-variant</span></li>
+      <li class="swatch"><span class="chip bg-daylight-outline dark:bg-night-outline"></span><span class="mono">outline</span></li>
+      <li class="swatch"><span class="chip bg-daylight-outline-variant dark:bg-night-outline-variant"></span><span class="mono">outline-variant</span></li>
+      <li class="swatch"><span class="chip bg-daylight-primary dark:bg-night-primary"></span><span class="mono">primary</span></li>
+      <li class="swatch"><span class="chip bg-daylight-primary-container dark:bg-night-primary-container"></span><span class="mono">primary-container</span></li>
+      <li class="swatch"><span class="chip bg-daylight-secondary dark:bg-night-secondary"></span><span class="mono">secondary</span></li>
+      <li class="swatch"><span class="chip bg-daylight-secondary-container dark:bg-night-secondary-container"></span><span class="mono">secondary-container</span></li>
+      <li class="swatch"><span class="chip bg-daylight-tertiary dark:bg-night-tertiary"></span><span class="mono">tertiary</span></li>
+      <li class="swatch"><span class="chip bg-daylight-tertiary-container dark:bg-night-tertiary-container"></span><span class="mono">tertiary-container</span></li>
+      <li class="swatch"><span class="chip bg-daylight-error dark:bg-night-error"></span><span class="mono">error</span></li>
+      <li class="swatch"><span class="chip bg-daylight-error-container dark:bg-night-error-container"></span><span class="mono">error-container</span></li>
     </ul>
   </section>
 
@@ -57,9 +57,9 @@
       <p class="font-headline text-headline-lg">Headline 28 — 見出しは Space Grotesk</p>
       <p class="font-title text-title-lg">Title 18 — 題は Noto Sans JP</p>
       <p class="font-body text-body-lg">Body 15 — 本文は Noto Sans JP。和文は、端末にある書体を同じ名前で引く。</p>
-      <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Body 14 — 補足の文。</p>
+      <p class="font-body text-body-md text-daylight-on-surface-variant dark:text-night-on-surface-variant">Body 14 — 補足の文。</p>
       <p class="font-mono text-mono-md tabular-nums">Mono 13 — IBM Plex Mono 0123456789 07:30 [OK]</p>
-      <p class="font-mono text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">LABEL 12 — 等幅のラベル</p>
+      <p class="font-mono text-label-md text-daylight-on-surface-variant dark:text-night-on-surface-variant">LABEL 12 — 等幅のラベル</p>
     </div>
     <ul class="flex flex-wrap items-end gap-gutter-lg font-mono text-mono-sm">
       <li class="flex flex-col items-center gap-gutter-xs"><span class="corner rounded-sm"></span>sm 4</li>
@@ -85,13 +85,13 @@
     <div class="glass flex flex-col gap-gutter-md p-gutter-lg">
       <div class="flex flex-wrap items-baseline justify-between gap-gutter-sm">
         <h3 class="font-title text-title-lg">ガラスのカード</h3>
-        <span class="font-mono text-mono-md tabular-nums text-light-primary dark:text-dark-primary" role="img" aria-label="済み 3 件 / 全 8 件">[###-----] 3/8</span>
+        <span class="font-mono text-mono-md tabular-nums text-daylight-primary dark:text-night-primary" role="img" aria-label="済み 3 件 / 全 8 件">[###-----] 3/8</span>
       </div>
-      <p class="font-mono text-mono-md"><span class="text-light-primary dark:text-dark-primary">[&gt;&gt;]</span> 状態の行: 直前の結果を 1 行で出す</p>
-      <div class="pane divide-y divide-light-outline-variant dark:divide-dark-outline-variant" role="group" aria-label="選択肢の行">
-        <button type="button" class="choice-row"><kbd class="key">a</kbd><span>選択肢の行(キーの札つき)</span><span class="font-mono text-label-sm text-light-primary dark:text-dark-primary">[推奨]</span></button>
+      <p class="font-mono text-mono-md"><span class="text-daylight-primary dark:text-night-primary">[&gt;&gt;]</span> 状態の行: 直前の結果を 1 行で出す</p>
+      <div class="pane divide-y divide-daylight-outline-variant dark:divide-night-outline-variant" role="group" aria-label="選択肢の行">
+        <button type="button" class="choice-row"><kbd class="key">a</kbd><span>選択肢の行(キーの札つき)</span><span class="font-mono text-label-sm text-daylight-primary dark:text-night-primary">[推奨]</span></button>
         <button type="button" class="choice-row" aria-pressed="true"><kbd class="key">b</kbd><span>選んだ行</span><span class="font-mono text-mono-sm">[OK]</span></button>
-        <button type="button" class="choice-row"><kbd class="key">c</kbd><span>もう 1 つの行</span><span class="font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">07:30</span></button>
+        <button type="button" class="choice-row"><kbd class="key">c</kbd><span>もう 1 つの行</span><span class="font-mono text-mono-sm tabular-nums text-daylight-on-surface-variant dark:text-night-on-surface-variant">07:30</span></button>
       </div>
       <p class="keys"><span><kbd>a</kbd> 選ぶ</span><span><kbd>j/k</kbd> 件を移る</span><span><kbd>Ctrl+Enter</kbd> 確定</span></p>
     </div>
@@ -114,11 +114,11 @@
 
     <div class="pane overflow-x-auto">
       <table class="w-full border-collapse text-left text-body-md">
-        <thead><tr class="bg-light-surface-container-low dark:bg-dark-surface-container"><th class="cell font-mono text-label-md">項目</th><th class="cell font-mono text-label-md">状態</th><th class="cell text-right font-mono text-label-md">期限</th></tr></thead>
-        <tbody class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
-          <tr><td class="cell">更新手続きの確認</td><td class="cell font-mono text-mono-md text-light-tertiary dark:text-dark-tertiary">[!!] 要対応</td><td class="cell text-right font-mono text-mono-md tabular-nums">11/30</td></tr>
-          <tr><td class="cell">フィルタの反映</td><td class="cell font-mono text-mono-md text-light-secondary dark:text-dark-secondary">[OK] 済み</td><td class="cell text-right font-mono text-mono-md tabular-nums">—</td></tr>
-          <tr><td class="cell">書式の誤り</td><td class="cell font-mono text-mono-md text-light-error dark:text-dark-error">[NG] 誤り</td><td class="cell text-right font-mono text-mono-md tabular-nums">12/05</td></tr>
+        <thead><tr class="bg-daylight-surface-container-low dark:bg-night-surface-container"><th class="cell font-mono text-label-md">項目</th><th class="cell font-mono text-label-md">状態</th><th class="cell text-right font-mono text-label-md">期限</th></tr></thead>
+        <tbody class="divide-y divide-daylight-outline-variant dark:divide-night-outline-variant">
+          <tr><td class="cell">更新手続きの確認</td><td class="cell font-mono text-mono-md text-daylight-tertiary dark:text-night-tertiary">[!!] 要対応</td><td class="cell text-right font-mono text-mono-md tabular-nums">11/30</td></tr>
+          <tr><td class="cell">フィルタの反映</td><td class="cell font-mono text-mono-md text-daylight-secondary dark:text-night-secondary">[OK] 済み</td><td class="cell text-right font-mono text-mono-md tabular-nums">—</td></tr>
+          <tr><td class="cell">書式の誤り</td><td class="cell font-mono text-mono-md text-daylight-error dark:text-night-error">[NG] 誤り</td><td class="cell text-right font-mono text-mono-md tabular-nums">12/05</td></tr>
         </tbody>
       </table>
     </div>

@@ -1,0 +1,203 @@
+{
+  "$description": "Aero TUI のテーマ Blueprint。Daylight から変える値だけを持つ(役割の追加・削除はできない)。",
+  "theme": {
+    "color": {
+      "accent": {
+        "$value": "#0284C7"
+      },
+      "background": {
+        "$value": "#F4F8FF"
+      },
+      "background-deep": {
+        "$value": "#F4F8FF"
+      },
+      "inverse-on-surface": {
+        "$value": "#EEF0FF"
+      },
+      "inverse-primary": {
+        "$value": "#B7C4FF"
+      },
+      "inverse-surface": {
+        "$value": "#0F1E36"
+      },
+      "mint-glow": {
+        "$value": "#6EE7B7"
+      },
+      "on-background": {
+        "$value": "#0F1E36"
+      },
+      "on-primary-container": {
+        "$value": "#CAD3FF"
+      },
+      "on-secondary-container": {
+        "$value": "#00714E"
+      },
+      "on-surface": {
+        "$value": "#0F1E36"
+      },
+      "on-surface-variant": {
+        "$value": "#434655"
+      },
+      "on-tertiary-container": {
+        "$value": "#6B3700"
+      },
+      "outline": {
+        "$value": "#747686"
+      },
+      "outline-variant": {
+        "$value": "#C9D6EC"
+      },
+      "primary": {
+        "$value": "#1D4ED8"
+      },
+      "primary-container": {
+        "$value": "#0037B0"
+      },
+      "secondary": {
+        "$value": "#006C4A"
+      },
+      "secondary-container": {
+        "$value": "#82F5C1"
+      },
+      "sky-glow": {
+        "$value": "#93C5FD"
+      },
+      "surface": {
+        "$value": "#F4F8FF"
+      },
+      "surface-bright": {
+        "$value": "#FFFFFF"
+      },
+      "surface-container": {
+        "$value": "#EAEFFF"
+      },
+      "surface-container-high": {
+        "$value": "#E2E7FF"
+      },
+      "surface-container-highest": {
+        "$value": "#DAE2FD"
+      },
+      "surface-container-low": {
+        "$value": "#F4F8FF"
+      },
+      "surface-dim": {
+        "$value": "#DCE6F7"
+      },
+      "surface-variant": {
+        "$value": "#DCE6F7"
+      },
+      "tertiary": {
+        "$value": "#8D4B00"
+      },
+      "tertiary-container": {
+        "$value": "#FFDCC3"
+      }
+    },
+    "font": {
+      "body": {
+        "$value": "{primitive.font-family.inter}"
+      },
+      "display": {
+        "$value": "{primitive.font-family.inter}"
+      },
+      "headline": {
+        "$value": "{primitive.font-family.inter}"
+      },
+      "title": {
+        "$value": "{primitive.font-family.inter}"
+      }
+    },
+    "font-fallback": {
+      "body": {
+        "$value": "\"Noto Sans JP\", sans-serif"
+      },
+      "label": {
+        "$value": "monospace"
+      },
+      "title": {
+        "$value": "\"Noto Sans JP\", sans-serif"
+      }
+    },
+    "radius": {
+      "default": {
+        "$value": "{primitive.radius.4}"
+      },
+      "lg": {
+        "$value": "{primitive.radius.8}"
+      },
+      "md": {
+        "$value": "{primitive.radius.6}"
+      },
+      "sm": {
+        "$value": "{primitive.radius.2}"
+      },
+      "xl": {
+        "$value": "{primitive.radius.12}"
+      }
+    },
+    "type": {
+      "body-lg": {
+        "line-height": {
+          "$value": 26
+        }
+      },
+      "body-md": {
+        "line-height": {
+          "$value": 22
+        }
+      },
+      "display-lg": {
+        "letter-spacing": {
+          "$value": -0.6
+        },
+        "line-height": {
+          "$value": 42
+        },
+        "size": {
+          "$value": 36
+        }
+      },
+      "display-lg-mobile": {
+        "letter-spacing": {
+          "$value": -0.4
+        },
+        "line-height": {
+          "$value": 32
+        },
+        "size": {
+          "$value": 26
+        }
+      },
+      "headline-lg": {
+        "letter-spacing": {
+          "$value": -0.4
+        },
+        "line-height": {
+          "$value": 32
+        },
+        "size": {
+          "$value": 26
+        }
+      },
+      "headline-md": {
+        "letter-spacing": {
+          "$value": -0.2
+        },
+        "line-height": {
+          "$value": 26
+        },
+        "size": {
+          "$value": 20
+        }
+      },
+      "title-lg": {
+        "line-height": {
+          "$value": 24
+        },
+        "size": {
+          "$value": 17
+        }
+      }
+    }
+  }
+}
