@@ -324,3 +324,25 @@ check-runs` で確認):
   `rust`/`build-host` の `if:` 更新(本 PR で変更)
 - `.github/workflows/ci.yml` — drift 検査ステップ「nix.yml path gate
   covers every path the nix code reads」(本 PR で追加)
+
+## Amendment (2026-12-12 — concurrency の鍵を、head の SHA から PR 番号に変える)
+
+Context の事実 2 では、`concurrency` の鍵が SHA であるため、stack の段どうしが互いを取り消さないと述べた。この性質は、段ごとに別の PR として検査するために必要である。一方、同じ PR に続けて push すると、古い head の run は取り消されずに最後まで実行されていた。2026-11-09 以降の cancelled 89 件は、すべて同じ SHA の重複起動である(#1692)。古い head の結果はマージの判断に使われない(required は最新の head の `CI passed` だけを参照する)。
+
+### Decision
+
+`ci.yml` と `darwin-build.yml` の `concurrency.group` を `<workflow>-${{ github.event.pull_request.number || github.sha }}` にする。`cancel-in-progress: true` はそのまま維持する。
+
+- stack の段は PR が別であるため、PR 番号の鍵でも段どうしは取り消し合わない。事実 2 の性質は保たれる。
+- 同じ PR の新しい head が、古い head の run を取り消す。
+- `labeled` による再起動(`ci:full`)は、現状でも同じ SHA の run を取り消して再実行される。鍵が PR 番号になっても振る舞いは変わらない。
+- PR の外(main への push、`workflow_dispatch`)は、従来どおりコミットごとの鍵とする。main への push の run は 1 コミットずつ最後まで実行され、キャッシュを保存する。
+
+### Alternatives considered
+
+- **GitHub Docs の例の `github.head_ref || github.run_id`**: PR の外では、run ごとに別の鍵になる。main への push を取り消さない点は同じだが、同じコミットの重複起動(`workflow_dispatch` を含む)を取り消せなくなる。SHA を使うほうが従来の性質を維持できる。
+
+### 執行点
+
+- `.github/workflows/ci.yml`
+- `.github/workflows/darwin-build.yml`
