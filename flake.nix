@@ -350,11 +350,28 @@
             # and shell out to git and bash.
             doCheck = false;
           };
-          cargoArtifacts = craneLib.buildDepsOnly commonArgs;
+          # 依存の成果物を 2 つに分ける(CI 高速化の計画の段 2、#1690)。crane の buildDepsOnly は、
+          # 既定で `cargo check` と `cargo build` を両方回して 1 つにまとめる(lib/buildDepsOnly.nix)。
+          # しかし、check の成果物を使うのは clippy・doc だけで、release の package は build の成果物
+          # だけを使う。CI では package を build-host が作り、clippy を rust の job が作るので、
+          # まとめると、どちらの job も使わない半分を毎回作っていた(2026-12-09 の Build vega の
+          # ログでは、deps 約 305 秒のうち check が約 105 秒)。
+          # release の package 用: build だけ。
+          cargoArtifacts = craneLib.buildDepsOnly (commonArgs // { cargoCheckCommand = "true"; });
+          # clippy・doc 用: check だけ。`--all-targets` で dev-dependencies も含め、clippy の
+          # `--all-targets` が依存を作り直さないようにする。
+          checkArtifacts = craneLib.buildDepsOnly (
+            commonArgs
+            // {
+              pname = "dotfiles-tools-check";
+              cargoBuildCommand = "true";
+              cargoCheckExtraArgs = "--all-targets";
+            }
+          );
         in
         {
           inherit craneLib;
-          # buildDepsOnly の出力。package・clippy の build 時だけの入力で、どの
+          # release の package 用の buildDepsOnly の出力。package の build 時だけの入力で、どの
           # activationPackage からも参照されない。CI がキャッシュに残すために、
           # checks に名前を付けて出す(下の dotfiles-tools-deps)。
           deps = cargoArtifacts;
@@ -362,7 +379,7 @@
           clippy = craneLib.cargoClippy (
             commonArgs
             // {
-              inherit cargoArtifacts;
+              cargoArtifacts = checkArtifacts;
               cargoClippyExtraArgs = "--workspace --all-targets -- --deny warnings";
             }
           );
@@ -372,7 +389,7 @@
           doc = craneLib.cargoDoc (
             commonArgs
             // {
-              inherit cargoArtifacts;
+              cargoArtifacts = checkArtifacts;
               cargoDocExtraArgs = "--no-deps --workspace";
               RUSTDOCFLAGS = "-D warnings";
             }
