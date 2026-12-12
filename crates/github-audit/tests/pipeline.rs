@@ -32,19 +32,15 @@ fn main_fixture_pipeline() {
     let fs = parse(&out);
     let f = |repo: &str, d: Domain| get(&fs, repo, d).clone();
 
-    // naming
-    assert_eq!(f("all-ok", Domain::Naming).verdict, Verdict::Ok, "bash#1");
-    assert!(
-        f("all-drifted", Domain::Naming).has("class-undeclared"),
+    // naming: クラスは名前から導く(ADR-0000)。topics の naming-* は読まない。
+    assert_eq!(
+        f("pj-ambiguous", Domain::Naming).verdict,
+        Verdict::Ok,
         "bash#2"
     );
     assert!(
-        f("pj-ambiguous", Domain::Naming).has("class-ambiguous"),
-        "bash#3"
-    );
-    assert!(
-        f("not-pj-prefixed", Domain::Naming).has("pattern-mismatch:naming-pj"),
-        "bash#4"
+        f("all-ok", Domain::Naming).has("species-unrecognized:ok"),
+        "bash#4: 種別語の検査は作成日を問わず全件に掛かる"
     );
     assert_eq!(
         f(".github", Domain::Naming).verdict,
@@ -239,8 +235,9 @@ fn main_fixture_pipeline() {
     );
     let n = get(&fs2, "exempted", Domain::Naming);
     assert!(
-        n.verdict == Verdict::Drifted && n.has("class-undeclared"),
-        "bash#42"
+        n.verdict == Verdict::Ok
+            && matches!(&n.detail, github_audit::Detail::Naming { class } if class == "naming-coined"),
+        "bash#42: {n:?}"
     );
     fx.write("config/overrides.tsv", "exempted\t*\texempt\n");
 
@@ -331,7 +328,7 @@ fn releaser_pipeline() {
     assert_eq!(r.verdict, Verdict::NotApplicable, "bash#169: {r:?}");
 }
 
-/// #278: archived は naming・charters 以外 not-applicable、naming は lifecycle 候補を出す。
+/// #278: archived は naming・charters 以外 not-applicable。
 #[test]
 fn archived_pipeline() {
     let fx = Fx::new();
@@ -353,10 +350,12 @@ fn archived_pipeline() {
         Verdict::NotApplicable,
         "bash#172"
     );
+    // ADR-1829: アーカイブ済みにも名称を要求する。判定は名前だけで決まる。
     let n = get(&fs, "archived-repo", Domain::Naming);
-    let study = matches!(&n.detail, github_audit::Detail::Naming { lifecycle_candidates, .. }
-        if lifecycle_candidates.iter().any(|c| c.starts_with("lifecycle-study-candidate:")));
-    assert!(n.verdict == Verdict::Ok && study, "bash#173: {n:?}");
+    assert!(
+        n.verdict == Verdict::Drifted && n.has("species-unrecognized:repo"),
+        "bash#173: {n:?}"
+    );
 }
 
 /// `--all-owners`: 持ち主の表の、機体と同じ側の持ち主を順に判定し、`ADMIN` のリポジトリだけを
@@ -404,7 +403,7 @@ fn all_owners_pipeline() {
     assert!(!fs.iter().any(|r| r.repo == "someone-elses"));
     // 名前の同じ `shared` が 2 つの所有者に現れ、免除は `acme-org` のほうだけ。
     assert_eq!(find("acme-org", "shared").verdict, Verdict::Exempt);
-    assert_eq!(find("alice", "shared").verdict, Verdict::Drifted);
+    assert_eq!(find("alice", "shared").verdict, Verdict::Ok);
     // 所有者なしの鍵は、全所有者のその名前に効く。
     assert_eq!(find("acme-org", "mine").verdict, Verdict::Exempt);
     assert_eq!(find("alice", "mine").verdict, Verdict::Exempt);

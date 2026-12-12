@@ -365,105 +365,59 @@ file's schema/config) — detecting that requires semantic comparison
 against the source file, which isn't decidable by presence/match; it is
 left to the `github-audit-triage` LLM node (ADR-0015 Decision 4b).
 
-### naming (ADR-0014 + ADR-0020 + ADR-0026)
+### naming (ADR-0014 + ADR-0020 + ADR-0026 + ADR-0000)
 
-Reports naming-class declaration and pattern conformance. Every repository
-should carry exactly one `naming-*` GitHub topic — `naming-codename` /
-`naming-coined` / `naming-descriptive` / `naming-pj` / `naming-site`, five
-classes as of ADR-0026 (it split the original four-class ADR-0014 system's
-`naming-codename` in two; see below) — and the repository name should
-match that class's pattern.
+Judges the repository name alone. The naming class is **derived from the
+name** (ADR-0000); GitHub topics (`naming-*`, `lifecycle-*`) are not read and
+are not to be added. The derivation is ordered:
 
-- `class-undeclared` — zero `naming-*` topics. Reported for an archived
-  repository too (ADR-833 Amendment, which withdrew ADR-833 D1's waiver): an
-  archived repository's topics are read-only, so satisfying it takes an
-  unarchive / re-archive round trip, which the owner accepted so that the
-  repository can be entered and salvaged later with a name that says what it
-  is. Its lifecycle candidates are computed as before.
-- `class-ambiguous` — two or more `naming-*` topics.
-- `pattern-mismatch:<class>` — exactly one class declared, but the name
-  doesn't match its pattern (e.g. `naming-pj` requires a `pj-` prefix).
-- `class-unknown:<class>` — a `naming-*` topic outside the five defined
-  classes.
+| Name shape | Class |
+|---|---|
+| `^pj-[a-z0-9]+(-[a-z0-9]+)*$` | `naming-pj` (a timeboxed project; checked first, since it also has the descriptive shape) |
+| `^[a-z0-9]+(\.[a-z0-9]+)+$` | `naming-site` (an FQDN) |
+| `^[a-z0-9]+(-[a-z0-9]+)+$` | `naming-descriptive` (`<subject>-<species>`) |
+| `^[a-z0-9]+$`, in the codename registry | `naming-codename` (a meaningless label from a closed cast) |
+| `^[a-z0-9]+$`, not in the registry | `naming-coined` (an author-specific coinage, ADR-0026) |
 
-**`naming-codename` vs `naming-coined` (ADR-0026, #278).** Both are a
-single lexical token (`^[a-z0-9]+$`) with no hyphen, but they differ in
-*why* the name has no descriptive meaning: `naming-codename` is a
-meaningless arbitrary label drawn from a closed cast (see the registry
-check below); `naming-coined` is a meaningful, author-specific coinage
-(a deliberate morphological pattern, evaluated on its own merits per
-repository) that has no closed vocabulary to check against — the split
-exists specifically *because* no mechanical rule can tell these two apart
-from the name alone. Reclassifying which of the pre-ADR-0026
-`naming-codename` declarations are actually `naming-coined` is therefore
-not something this audit does; it is the human judgement `github-audit-
-triage` surfaces (#278 scope).
+The derived class is reported in the finding's `class` field. Findings:
 
-`.github` is permanently exempt (GitHub reserves the name; there's no
-class it could meaningfully declare). This audit never decides *which*
-class a repository should declare — that's a human judgement call the
-`github-audit-triage` skill surfaces from these findings (as of ADR-0020,
-via **blind re-derivation**: a class + canonical name is derived from the
-repository's contents with its actual name hidden, then compared back
-against the real name).
+- `name-unclassifiable` — the name matches none of the shapes (upper case,
+  `_`, a leading or trailing hyphen, …).
+- `species-unrecognized:<token>` — a descriptive name whose trailing
+  `-<token>` is not in the species closed set
+  (`config/github-audit/descriptive-species.tsv`).
+- `domain-unrecognized` — a site name that is not in the site domain closed
+  set (`config/github-audit/site-domains.tsv` + the
+  `~/.config/github-audit/site-domains.local.tsv` overlay for PRIVATE
+  repositories).
 
-**ADR-0020 closed vocabularies.** Beyond the lexical pattern above, three
-classes draw their variable slot from a closed, repo-tracked vocabulary:
-
-- `codename-not-registered` — a `naming-codename` repository whose name is
-  not in the codename registry (`config/github-audit/codename-registry.tsv`
-  plus a `~/.config/github-audit/codename-registry.local.tsv` overlay for
-  PRIVATE repositories, which cannot be named in this PUBLIC repository's
-  tracked files). Applies to **every** `naming-codename` declaration,
-  regardless of when the repository was created — the registry's
-  default-deny gate is meant to start now, not only for future repos.
-- `species-unrecognized:<token>` — a `naming-descriptive` repository whose
-  trailing `-<token>` is not in the species closed set
-  (`config/github-audit/descriptive-species.tsv`). Only checked for
-  repositories created after ADR-0020's cutoff (`created_at` grandfather,
-  same idea as ADR-0007's no-retroactive-rename rule).
-- `domain-unrecognized` — a `naming-site` repository whose name is not in
-  the site domain closed set (`config/github-audit/site-domains.tsv` +
-  local overlay). Same cutoff rule as species above.
+The closed vocabularies (ADR-0020) apply to **every** repository, whatever its
+creation date: ADR-0000 removed ADR-0020's `created_at` cutoff. The codename
+registry (`config/github-audit/codename-registry.tsv` +
+`~/.config/github-audit/codename-registry.local.tsv`) is what tells a codename
+from a coined word, so registering a single word is how a repository becomes a
+codename; an unregistered single word is not a finding.
 
 The species closed set intentionally excludes action nouns (e.g.
-`cleanup`, `migration`) — a completable action belongs to `naming-pj`, not
-`naming-descriptive`. See ADR-0020's Context for the incident that
-motivated this. It also excludes research-subject nouns (a phenomenon or
-field name) — one word per subject would make the set grow without bound,
-defeating the point of a closed vocabulary; a completed/frozen research
-record uses `archive` regardless of subject (ADR-0020's Amendment).
+`cleanup`, `migration`) — a completable action belongs to a `pj-` name. See
+ADR-0020's Context for the incident that motivated this. It also excludes
+research-subject nouns (a phenomenon or field name) — one word per subject
+would make the set grow without bound, defeating the point of a closed
+vocabulary; a completed/frozen research record uses `archive` regardless of
+subject (ADR-0020's Amendment).
 
-**Lifecycle axis, orthogonal to the class (ADR-0026, #278).**
-`lifecycle-timeboxed` and `lifecycle-study` are separate GitHub topics —
-0 or 1 of each, independent of which `naming-*` class a repository
-declares. As with class assignment, this audit only surfaces *candidates*
-in a `lifecycle_candidates` array on the finding — never `missing`, so it
-never affects `verdict`, the same "candidate list, not a drift judgement"
-treatment `lifecycle` (the dormancy domain, #275) gives its own findings.
-The final topic assignment is `github-audit-triage`'s human-judgement job.
-
-- `lifecycle-study-candidate:<token>` — the description contains a token
-  from the closed vocabulary (`config/github-audit/lifecycle-species.tsv`:
-  `study`, `research`, `seminar`, `exam`, `coursework`, `thesis`,
-  `graduate`), and `lifecycle-study` is not already declared. Fires for
-  both archived and non-archived repositories (ADR-0026: this topic covers
-  completed *and* in-progress study/research).
-- `lifecycle-timeboxed-candidate` — the repository is `naming-pj`, not
-  archived, and does not yet carry `lifecycle-timeboxed`: a live timeboxed
-  project that could declare it.
-- `lifecycle-timeboxed-removal-candidate` — the repository carries
-  `lifecycle-timeboxed` but *is* archived: ADR-0026 says the topic may be
-  removed once the project is complete, and archival is the strongest
-  available completion signal this audit can observe.
+`.github` is permanently exempt (GitHub reserves the name). Whether a name
+fits the repository's responsibility is a human judgement that the
+`github-audit-triage` skill surfaces from these findings, via **blind
+re-derivation** (ADR-0021): a canonical name is derived from the repository's
+contents with its actual name hidden, then compared back against the real
+name, and each finding is settled as "add the word to the vocabulary", "rename"
+or "exempt" (`overrides.tsv`).
 
 **Archived repositories are now included in the account listing (#278).**
 Before this, `list_repos_meta()` passed `--no-archived` to `gh repo list`,
-so an archived repository never appeared in any domain's output at all —
-which meant `naming`'s `isArchived`-dependent lifecycle candidates above
-could never fire for exactly the repositories ADR-0026's own motivating
-example was about (completed, already-archived research repos). Archived
-repositories are now fetched like any other, but every domain except
+so an archived repository never appeared in any domain's output at all.
+Archived repositories are now fetched like any other, but every domain except
 `naming` and `charters` reports `not-applicable` for one instead of judging it —
 `rulesets`/`settings`/`renovate`/`titles`/`docs`/`workflows` because CI, rulesets
 and settings added to a repository that no longer runs buy nothing, and
@@ -472,9 +426,8 @@ triaged: scoring it as a fresh "dormancy candidate" would just be redundant
 noise, not new signal.
 
 `naming` and `charters` are judged so that an archived repository can be entered
-and salvaged later (ADR-833 Amendment): `naming` judges the class declaration like a
-live repository (and still reads `isArchived` for the lifecycle candidates
-above), and `charters` runs the same `judge_charters` and keeps only the tokens
+and salvaged later (ADR-833 Amendment): `naming` judges the name like a
+live repository, and `charters` runs the same `judge_charters` and keeps only the tokens
 of a closed allowlist (`ARCHIVED_CHARTERS_TOKENS` in
 `crates/github-audit/src/domains/charters.rs`): the top README's purpose,
 schema, banner and nav-doc tokens, `purpose-mismatch` and `no-topics`.
@@ -1115,7 +1068,7 @@ differential test). A `hms .` apply (a path input) has no commit, so it prints
 $ github-audit
 verdict=ok domain=rulesets repo=telepath
 verdict=drifted domain=charters repo=<private-repo> missing=readme-schema-incomplete-or-out-of-order,litmus-not-migrated
-verdict=drifted domain=naming repo=<private-repo> missing=class-undeclared
+verdict=drifted domain=naming repo=<private-repo> missing=species-unrecognized:<token>
 total: 170 finding(s) across 34 repo(s)
   ok=18
   drifted=100
@@ -1275,7 +1228,7 @@ caller that used to overwrite `OWNER` builds its own `Gh::new(bin, owner)`.
 | `extract_purpose` / `first_sentence` / `normalize_text` / `strip_for_lang` / `count_cjk` / `is_cjk_present` / `doc_headings` | same names in `domains::charters` |
 | `nav_doc_path_tokens` / `nav_doc_scan` | same names in `domains::navdoc` |
 | `judge_charters` | `domains::charters::judge_charters(description, topics, &RepoGql)`; archived: `judge_charters_archived(description, topics, &RepoGql)` (the same result narrowed to `ARCHIVED_CHARTERS_TOKENS`) |
-| `judge_naming` | `domains::naming::judge_naming(repo, &topics, created_at, &NamingVocab, description, is_archived)` |
+| `judge_naming` | `domains::naming::judge_naming(repo, &NamingVocab)`; the class itself: `derive_class(repo, &NamingVocab)` |
 | `judge_settings` | `domains::settings::judge_settings(&RepoMeta, &RepoRest)` |
 | `judge_renovate` | `domains::renovate::judge_renovate(&RepoGql, primary_language, preset)` |
 | `releaser_workflow_refs` / `judge_releaser` | `domains::releaser::releaser_workflow_refs(&RepoGql)`, `has_releaser_workflow(&RepoGql, &refs)`, `judge_releaser(&ReleaserInput)` |

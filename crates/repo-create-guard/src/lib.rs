@@ -57,12 +57,12 @@ const DENY_HINT_BASE: &str = "repo-charter スキルの作成スクリプトを�
 (config/agents/skills/repo-charter/SKILL.md §8):
 
   ~/.claude/skills/repo-charter/scripts/create-repo.sh --owner <owner> --repo <repo> \\
-    --description \"<目的 1 文>\" --class <naming-クラス> --topic <topic> \\
+    --description \"<目的 1 文>\" --topic <topic> \\
     --type <rust|typst|astro|core> --dest <ローカルの checkout>
   (--dry-run で、検査の結果と走らせるコマンドを先に確かめられます)
 
-スクリプトは §1 の閉語彙チェック(naming-codename/naming-descriptive 等のクラス確定)
-→ `gh repo create` → `gh repo edit --add-topic <クラス>` → 型別の governance 播種まで
+スクリプトは §1 の閉語彙チェック(命名クラスは名前から導く)
+→ `gh repo create` → `gh repo edit --add-topic <topic>` → 型別の governance 播種まで
 一式で行います。スクリプト経由なら迂回用の環境変数は不要です。
 エージェントが自分でコマンドに前置しても、hook のプロセスの環境には届かず、auto モードの分類器にも
 拒否されます(#754。ADR-0013 Amendment 2026-09-29 参照)。

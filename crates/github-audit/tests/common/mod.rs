@@ -119,7 +119,6 @@ impl Fx {
             "regcode\tfixture\t2020-01-01\n",
         );
         fx.write("config/site-domains.tsv", "known.site\t2020-01-01\n");
-        fx.write("config/lifecycle-species.tsv", "study\nresearch\nexam\n");
         fx.write(
             "config/routines-auditor-sources.tsv",
             "tarotene/routines-ok\n",
@@ -179,10 +178,6 @@ impl Fx {
             (
                 "GITHUB_AUDIT_SITE_DOMAINS_LOCAL_FILE".into(),
                 c("site-domains.local.tsv"),
-            ),
-            (
-                "GITHUB_AUDIT_LIFECYCLE_SPECIES_FILE".into(),
-                c("lifecycle-species.tsv"),
             ),
             (
                 "GITHUB_AUDIT_ROUTINES_AUDITOR_SOURCES_FILE".into(),
@@ -250,7 +245,6 @@ impl Fx {
         c.codename_registry_local_file = get("GITHUB_AUDIT_CODENAME_REGISTRY_LOCAL_FILE").into();
         c.site_domains_file = get("GITHUB_AUDIT_SITE_DOMAINS_FILE").into();
         c.site_domains_local_file = get("GITHUB_AUDIT_SITE_DOMAINS_LOCAL_FILE").into();
-        c.lifecycle_species_file = get("GITHUB_AUDIT_LIFECYCLE_SPECIES_FILE").into();
         c.routines_auditor_sources_file = get("GITHUB_AUDIT_ROUTINES_AUDITOR_SOURCES_FILE").into();
         c.routines_auditor_sources_local_file =
             get("GITHUB_AUDIT_ROUTINES_AUDITOR_SOURCES_LOCAL_FILE").into();

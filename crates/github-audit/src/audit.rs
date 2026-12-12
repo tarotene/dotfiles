@@ -180,8 +180,6 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
             &cfg.site_domains_file,
             Some(&cfg.site_domains_local_file),
         ),
-        // ADR-0026: PRIVATE 版の .local.tsv はない。
-        lifecycle_species: vocab::read_closed_set(&cfg.lifecycle_species_file, None),
     };
     let routines_sources = vocab::read_closed_set(
         &cfg.routines_auditor_sources_file,
@@ -201,7 +199,6 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
     for meta in &repos {
         let repo = meta.name.as_str();
         let description = jq::sh_trim(meta.description.as_deref().unwrap_or("")).to_string();
-        let created_at = jq::sh_trim(meta.created_at.as_deref().unwrap_or("")).to_string();
         let pushed_at = jq::sh_trim(meta.pushed_at.as_deref().unwrap_or("")).to_string();
         let is_archived = meta.is_archived == Some(true);
         let topics = meta.topics();
@@ -223,8 +220,8 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
                 Finding::exempt()
             } else if is_archived && !matches!(d, Domain::Naming | Domain::Charters) {
                 // #278: archived は動かないので、CI・ruleset・Renovate・settings・docs の
-                // governance drift は直しても意味がない。naming は isArchived 自体が
-                // lifecycle 候補の入力(ADR-0026)なので判定する。charters は、いざという
+                // governance drift は直しても意味がない。naming は名前だけで判定し、
+                // アーカイブ済みにも名称を要求する(ADR-1829)。charters は、いざという
                 // とき中に入ってサルベージできるよう、トップの README と名称を整える
                 // ために判定する(ADR-833 の Amendment。要求する token は
                 // `judge_charters_archived` の許可リストで絞る)。lifecycle(#275)は
@@ -253,14 +250,7 @@ pub fn audit(cfg: &Config, domains: &[Domain]) -> Result<Vec<RepoFindings>, Fetc
                         charters::judge_charters_archived(&description, &topics, gql)
                     }
                     Domain::Charters => charters::judge_charters(&description, &topics, gql),
-                    Domain::Naming => naming::judge_naming(
-                        repo,
-                        &topics,
-                        &created_at,
-                        &vocab,
-                        &description,
-                        is_archived,
-                    ),
+                    Domain::Naming => naming::judge_naming(repo, &vocab),
                     Domain::Settings => {
                         settings::judge_settings(meta, &gh.fetch_repo_settings(repo))
                     }

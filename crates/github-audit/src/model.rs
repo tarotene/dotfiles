@@ -174,7 +174,6 @@ pub enum Detail {
     },
     Naming {
         class: String,
-        lifecycle_candidates: Vec<String>,
     },
     Lifecycle {
         score: i64,
@@ -246,12 +245,8 @@ impl Finding {
                 pairs.push(("review_layer", J::str(review_layer.as_str())));
                 pairs.push(("declaration", J::str(declaration.as_str())));
             }
-            Detail::Naming {
-                class,
-                lifecycle_candidates,
-            } => {
+            Detail::Naming { class } => {
                 pairs.push(("class", J::str(class.as_str())));
-                pairs.push(("lifecycle_candidates", strs(lifecycle_candidates)));
             }
             Detail::Lifecycle { score } => pairs.push(("score", J::Num(score.to_string()))),
         }
@@ -281,9 +276,6 @@ impl Finding {
         } else if let Some(class) = v.get("class").and_then(Value::as_str) {
             Detail::Naming {
                 class: class.to_string(),
-                lifecycle_candidates: jq::string_array(
-                    v.get("lifecycle_candidates").unwrap_or(&Value::Null),
-                ),
             }
         } else if let Some(score) = v.get("score").and_then(Value::as_i64) {
             Detail::Lifecycle { score }

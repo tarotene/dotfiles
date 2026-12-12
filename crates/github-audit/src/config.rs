@@ -38,8 +38,6 @@ pub struct Config {
     pub descriptive_species_file: PathBuf,
     pub site_domains_file: PathBuf,
     pub site_domains_local_file: PathBuf,
-    /// ADR-0026: lifecycle-study 候補の語彙(PUBLIC のみ)。
-    pub lifecycle_species_file: PathBuf,
     /// ADR-519: 自己監査 routine の sources(PUBLIC/PRIVATE の対)。
     pub routines_auditor_sources_file: PathBuf,
     pub routines_auditor_sources_local_file: PathBuf,
@@ -89,10 +87,6 @@ impl Config {
             site_domains_local_file: c(
                 "GITHUB_AUDIT_SITE_DOMAINS_LOCAL_FILE",
                 "site-domains.local.tsv",
-            ),
-            lifecycle_species_file: c(
-                "GITHUB_AUDIT_LIFECYCLE_SPECIES_FILE",
-                "lifecycle-species.tsv",
             ),
             routines_auditor_sources_file: c(
                 "GITHUB_AUDIT_ROUTINES_AUDITOR_SOURCES_FILE",

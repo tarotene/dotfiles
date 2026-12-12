@@ -231,191 +231,75 @@ fn renovate_direct() {
     assert_eq!(f.verdict, Verdict::Ok, "bash#69");
 }
 
-fn candidates(f: &Finding) -> Vec<String> {
+fn class_of(f: &Finding) -> String {
     match &f.detail {
-        Detail::Naming {
-            lifecycle_candidates,
-            ..
-        } => lifecycle_candidates.clone(),
+        Detail::Naming { class } => class.clone(),
         _ => panic!("naming の finding ではない"),
     }
 }
 
+/// 命名クラスは名前から導く(ADR-0000)。topics・作成日・アーカイブの有無は判定に使わない。
 #[test]
-fn naming_direct() {
+fn naming_class_is_derived_from_the_name() {
     let vocab = NamingVocab {
         species: s(&["toolbox"]),
         registry: s(&["regcode"]),
         site_domains: s(&["known.site"]),
-        lifecycle_species: Vec::new(),
     };
-    let pre = "2020-01-01T00:00:00Z";
-    let post = "2027-01-01T00:00:00Z";
-    let n = |repo: &str, topics: &[&str], created: &str, v: &NamingVocab| {
-        judge_naming(repo, &s(topics), created, v, "", false)
-    };
-    assert_eq!(
-        n("foo-toolbox", &["naming-descriptive"], post, &vocab).verdict,
-        Verdict::Ok,
-        "bash#70"
-    );
-    assert!(
-        n("foo-cleanup", &["naming-descriptive"], post, &vocab).has("species-unrecognized:cleanup"),
-        "bash#71"
-    );
-    let no_species = NamingVocab {
-        species: Vec::new(),
-        ..vocab.clone()
-    };
-    assert_eq!(
-        n("foo-ancient", &["naming-descriptive"], pre, &no_species).verdict,
-        Verdict::Ok,
-        "bash#72"
-    );
-    assert_eq!(
-        n("regcode", &["naming-codename"], pre, &vocab).verdict,
-        Verdict::Ok,
-        "bash#73"
-    );
-    assert!(
-        n("roguecode", &["naming-codename"], pre, &vocab).has("codename-not-registered"),
-        "bash#74"
-    );
-    assert_eq!(
-        n("known.site", &["naming-site"], post, &vocab).verdict,
-        Verdict::Ok,
-        "bash#75"
-    );
-    assert!(
-        n("rogue.site", &["naming-site"], post, &vocab).has("domain-unrecognized"),
-        "bash#76"
-    );
+    let cases = [
+        ("pj-thing", "naming-pj"),
+        // pj- の複合語は descriptive の形にも当たるが、pj が先に決まる。種別語の検査は掛からない。
+        ("pj-some-project-2027", "naming-pj"),
+        ("known.site", "naming-site"),
+        ("foo-toolbox", "naming-descriptive"),
+        ("regcode", "naming-codename"),
+        ("somecoinage", "naming-coined"),
+    ];
+    for (repo, class) in cases {
+        let f = judge_naming(repo, &vocab);
+        assert_eq!(class_of(&f), class, "{repo}");
+        assert_eq!(f.verdict, Verdict::Ok, "{repo}: {f:?}");
+    }
+}
 
-    // #278(ADR-0026): naming-coined と lifecycle 軸。
-    let v = NamingVocab {
-        lifecycle_species: s(&["study", "research"]),
-        ..vocab.clone()
+#[test]
+fn naming_closed_vocabularies_apply_to_every_repository() {
+    let vocab = NamingVocab {
+        species: s(&["toolbox"]),
+        registry: s(&["regcode"]),
+        site_domains: s(&["known.site"]),
     };
-    let nl = |repo: &str, topics: &[&str], desc: &str, archived: bool| {
-        judge_naming(repo, &s(topics), pre, &v, desc, archived)
-    };
-    let f = judge_naming("somecoinage", &s(&["naming-coined"]), post, &v, "", false);
+    // 作成日による免除(旧 NAMING_STRICT_CUTOFF)はない。
+    let f = judge_naming("foo-cleanup", &vocab);
     assert!(
-        f.verdict == Verdict::Ok
-            && matches!(&f.detail, Detail::Naming { class, .. } if class == "naming-coined"),
-        "bash#77"
+        f.verdict == Verdict::Drifted && f.has("species-unrecognized:cleanup"),
+        "{f:?}"
     );
-    let f = judge_naming("some-coinage", &s(&["naming-coined"]), post, &v, "", false);
-    assert!(f.has("pattern-mismatch:naming-coined"), "bash#78");
-    let notes = "My graduate school study notes";
-    let c = candidates(&nl("foo-archive", &["naming-descriptive"], notes, false));
+    let f = judge_naming("rogue.site", &vocab);
     assert!(
-        c.iter()
-            .any(|x| x.starts_with("lifecycle-study-candidate:")),
-        "bash#79"
+        f.verdict == Verdict::Drifted && f.has("domain-unrecognized"),
+        "{f:?}"
     );
-    assert!(!c.is_empty(), "bash#80");
-    let c = candidates(&nl(
-        "foo-archive",
-        &["naming-descriptive", "lifecycle-study"],
-        notes,
-        false,
-    ));
-    assert!(
-        !c.iter()
-            .any(|x| x.starts_with("lifecycle-study-candidate:")),
-        "bash#81"
-    );
-    let c = candidates(&nl(
-        "plain-tool",
-        &["naming-descriptive"],
-        "A CLI for managing widgets",
-        false,
-    ));
-    assert!(c.is_empty(), "bash#82");
-    let c = candidates(&nl("pj-thing", &["naming-pj"], "", false));
-    assert!(
-        c.contains(&"lifecycle-timeboxed-candidate".to_string()),
-        "bash#83"
-    );
-    let c = candidates(&nl(
-        "pj-thing",
-        &["naming-pj", "lifecycle-timeboxed"],
-        "",
-        false,
-    ));
-    assert!(
-        !c.contains(&"lifecycle-timeboxed-candidate".to_string()),
-        "bash#84"
-    );
-    let c = candidates(&nl(
-        "pj-done",
-        &["naming-pj", "lifecycle-timeboxed"],
-        "",
-        true,
-    ));
-    assert!(
-        c.contains(&"lifecycle-timeboxed-removal-candidate".to_string()),
-        "bash#85"
-    );
-    let c = candidates(&nl(
-        "pj-live",
-        &["naming-pj", "lifecycle-timeboxed"],
-        "",
-        false,
-    ));
-    assert!(
-        !c.contains(&"lifecycle-timeboxed-removal-candidate".to_string()),
-        "bash#86"
+    // 登録一覧にない 1 語は造語(coined)で、drift ではない。
+    let f = judge_naming("roguecode", &vocab);
+    assert_eq!(
+        (class_of(&f), f.verdict),
+        ("naming-coined".into(), Verdict::Ok)
     );
 }
 
-/// アーカイブ済みにも naming-* の宣言を要求する(ADR-833 の Amendment が D1 の免除を撤回した)。
-/// lifecycle の候補は従来どおり残す。2 クラス宣言は archived でも drift。
 #[test]
-fn naming_archived_without_class_is_drifted() {
-    let v = NamingVocab {
-        lifecycle_species: s(&["study", "research"]),
-        ..Default::default()
-    };
-    let pre = "2020-01-01T00:00:00Z";
-    let f = judge_naming("old-notes", &[], pre, &v, "", true);
-    assert!(
-        f.verdict == Verdict::Drifted && f.has("class-undeclared"),
-        "archived + 宣言なしも drift: {f:?}"
-    );
-    let f = judge_naming(
-        "old-notes",
-        &[],
-        pre,
-        &v,
-        "My graduate school study notes",
-        true,
-    );
-    assert!(
-        f.verdict == Verdict::Drifted
-            && f.has("class-undeclared")
-            && matches!(&f.detail, Detail::Naming { lifecycle_candidates, .. }
-                if lifecycle_candidates.iter().any(|c| c.starts_with("lifecycle-study-candidate:"))),
-        "候補は残る: {f:?}"
-    );
-    let f = judge_naming("live-tool", &[], pre, &v, "", false);
-    assert!(
-        f.verdict == Verdict::Drifted && f.has("class-undeclared"),
-        "生きているリポジトリは従来どおり: {f:?}"
-    );
-    let f = judge_naming(
-        "old-two",
-        &s(&["naming-pj", "naming-descriptive"]),
-        pre,
-        &v,
-        "",
-        true,
-    );
-    assert!(
-        f.verdict == Verdict::Drifted && f.has("class-ambiguous"),
-        "2 クラス宣言は archived でも drift: {f:?}"
-    );
+fn naming_unclassifiable_name_is_drifted() {
+    let vocab = NamingVocab::default();
+    for repo in ["Upper-Case", "snake_case", "trailing-", "-leading", "a..b"] {
+        let f = judge_naming(repo, &vocab);
+        assert!(
+            f.verdict == Verdict::Drifted
+                && f.has("name-unclassifiable")
+                && class_of(&f).is_empty(),
+            "{repo}: {f:?}"
+        );
+    }
 }
 
 /// アーカイブ済みの charters は、トップの README(中身・目的文・topics)だけを要求する。
