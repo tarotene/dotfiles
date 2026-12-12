@@ -1,0 +1,68 @@
+name: 'Nix binary cache (R2)'
+description: >-
+  Nix を入れた後、build の前に呼ぶ。Cloudflare R2 に置いた、署名つきの Nix の binary cache
+  (S3 binary cache store)を substituter に足す(ADR-0000)。読み取りだけを行う。書き込みは
+  build の後に nix-binary-cache-push が、main への push の run だけで行う。
+
+  設定(リポジトリの variable と secret)が無いときは、何もせずに終わる。Nix はふだんどおり
+  cache.nixos.org とソースからのビルドに戻るので、遅くなるだけで失敗はしない。
+inputs:
+  bucket:
+    description: R2 のバケット名(vars.NIX_CACHE_BUCKET。非公開の値なのでソースに書かない、ADR-0034)
+    required: true
+  endpoint:
+    description: R2 の S3 の endpoint の URL(vars.NIX_CACHE_ENDPOINT)
+    required: true
+  public-key:
+    description: 署名の公開鍵(vars.NIX_CACHE_PUBLIC_KEY)
+    required: true
+  access-key-id:
+    description: 読み取り用の R2 トークンの Access Key ID(secrets.NIX_CACHE_READ_KEY_ID)
+    required: true
+  secret-access-key:
+    description: 読み取り用の R2 トークンの Secret Access Key(secrets.NIX_CACHE_READ_SECRET)
+    required: true
+outputs:
+  store-url:
+    description: 設定した substituter の URL。設定が無くて何もしなかったときは空
+    value: ${{ steps.setup.outputs.store-url }}
+runs:
+  using: composite
+  steps:
+    # 置き換え(substitution)は、job の利用者ではなく、root の nix-daemon が行う。S3 の store は
+    # AWS SDK の既定の資格情報の連鎖を読む(Nix reference manual "S3 Binary Cache Store"、
+    # 取得 2026-12-12)ので、daemon の利用者(root)の ~/.aws/credentials に、名前つきの profile で
+    # 読み取り用の鍵を置く。`sudo -H` で、Linux(/root)と macOS(/var/root)の root の HOME を同じ形で引く。
+    #
+    # substituter は NIX_CONFIG で client から渡す。runner の利用者は、nix-installer-action の
+    # 既定(trust-runner-user)で trusted-users に入っているので、client が渡した substituter を
+    # daemon が使う。
+    - id: setup
+      shell: bash
+      env:
+        BUCKET: ${{ inputs.bucket }}
+        ENDPOINT: ${{ inputs.endpoint }}
+        PUBLIC_KEY: ${{ inputs.public-key }}
+        AWS_KEY_ID: ${{ inputs.access-key-id }}
+        AWS_SECRET: ${{ inputs.secret-access-key }}
+      run: |
+        set -euo pipefail
+        if [ -z "$BUCKET" ] || [ -z "$ENDPOINT" ] || [ -z "$PUBLIC_KEY" ] || [ -z "$AWS_KEY_ID" ] || [ -z "$AWS_SECRET" ]; then
+          echo "::notice::R2 の binary cache の設定(variable・secret)が無いので、substituter を足さない"
+          echo "store-url=" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        sudo -H sh -c 'umask 077; mkdir -p "$HOME/.aws"; cat > "$HOME/.aws/credentials"' <<EOF
+        [nix-cache]
+        aws_access_key_id = ${AWS_KEY_ID}
+        aws_secret_access_key = ${AWS_SECRET}
+        EOF
+        store="s3://${BUCKET}?endpoint=${ENDPOINT}&region=auto&profile=nix-cache"
+        {
+          echo 'NIX_CONFIG<<__NIX_CONFIG__'
+          echo "extra-substituters = ${store}"
+          echo "extra-trusted-public-keys = ${PUBLIC_KEY}"
+          echo '__NIX_CONFIG__'
+        } >> "$GITHUB_ENV"
+        echo "store-url=${store}" >> "$GITHUB_OUTPUT"
+        echo "R2 の binary cache を substituter に足した(bucket と endpoint は伏せる)"
