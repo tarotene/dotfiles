@@ -8,10 +8,10 @@ description: >-
   cache.nixos.org とソースからのビルドに戻るので、遅くなるだけで失敗はしない。
 inputs:
   bucket:
-    description: R2 のバケット名(vars.NIX_CACHE_BUCKET。非公開の値なのでソースに書かない、ADR-0034)
+    description: R2 のバケット名(secrets.NIX_CACHE_BUCKET。非公開の値なのでソースに書かず、ログで伏せるために secret に置く、ADR-0034)
     required: true
   endpoint:
-    description: R2 の S3 の endpoint の URL(vars.NIX_CACHE_ENDPOINT)
+    description: R2 の S3 の endpoint の URL(secrets.NIX_CACHE_ENDPOINT。アカウント ID を含むので secret に置く)
     required: true
   public-key:
     description: 署名の公開鍵(vars.NIX_CACHE_PUBLIC_KEY)
@@ -22,10 +22,6 @@ inputs:
   secret-access-key:
     description: 読み取り用の R2 トークンの Secret Access Key(secrets.NIX_CACHE_READ_SECRET)
     required: true
-outputs:
-  store-url:
-    description: 設定した substituter の URL。設定が無くて何もしなかったときは空
-    value: ${{ steps.setup.outputs.store-url }}
 runs:
   using: composite
   steps:
@@ -49,7 +45,6 @@ runs:
         set -euo pipefail
         if [ -z "$BUCKET" ] || [ -z "$ENDPOINT" ] || [ -z "$PUBLIC_KEY" ] || [ -z "$AWS_KEY_ID" ] || [ -z "$AWS_SECRET" ]; then
           echo "::notice::R2 の binary cache の設定(variable・secret)が無いので、substituter を足さない"
-          echo "store-url=" >> "$GITHUB_OUTPUT"
           exit 0
         fi
         sudo -H sh -c 'umask 077; mkdir -p "$HOME/.aws"; cat > "$HOME/.aws/credentials"' <<EOF
@@ -58,11 +53,33 @@ runs:
         aws_secret_access_key = ${AWS_SECRET}
         EOF
         store="s3://${BUCKET}?endpoint=${ENDPOINT}&region=auto&profile=nix-cache"
+        # fallback: Nix の既定(false)では、substituter が 5xx・時間切れ・AccessDenied を返したとき、
+        # ソースからのビルドに戻らずに失敗する。R2 の不調で CI を赤にしないため、ビルドに戻す。
+        # connect-timeout: 届かないときに、既定(TCP の上限)まで待たない。
         {
           echo 'NIX_CONFIG<<__NIX_CONFIG__'
           echo "extra-substituters = ${store}"
           echo "extra-trusted-public-keys = ${PUBLIC_KEY}"
+          echo "fallback = true"
+          echo "connect-timeout = 10"
           echo '__NIX_CONFIG__'
         } >> "$GITHUB_ENV"
-        echo "store-url=${store}" >> "$GITHUB_OUTPUT"
-        echo "R2 の binary cache を substituter に足した(bucket と endpoint は伏せる)"
+        echo "R2 の binary cache を substituter に足した(bucket と endpoint は secret なのでログでは伏せられる)"
+
+    # 自己点検: client から、同じ読み取りの鍵で store に届くかを見る。endpoint の書式や鍵の誤りを、
+    # ここで警告として見せる(失敗しても CI は止めない。置き換えは daemon が行うので、daemon が
+    # 資格情報を読めるかは、実際の置き換えのログ「copying path … from 's3://…'」で確かめる)。
+    - shell: bash
+      env:
+        BUCKET: ${{ inputs.bucket }}
+        ENDPOINT: ${{ inputs.endpoint }}
+        AWS_ACCESS_KEY_ID: ${{ inputs.access-key-id }}
+        AWS_SECRET_ACCESS_KEY: ${{ inputs.secret-access-key }}
+      run: |
+        set -uo pipefail
+        [ -n "$BUCKET" ] && [ -n "$ENDPOINT" ] && [ -n "$AWS_ACCESS_KEY_ID" ] || exit 0
+        if nix store info --store "s3://${BUCKET}?endpoint=${ENDPOINT}&region=auto"; then
+          echo "R2 の binary cache に届いた"
+        else
+          echo "::warning::R2 の binary cache に届かない(endpoint の書式・読み取りの鍵を確かめる)。ビルドは cache.nixos.org とソースに戻る"
+        fi

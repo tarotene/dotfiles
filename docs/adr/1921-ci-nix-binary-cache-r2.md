@@ -23,8 +23,8 @@
 2. **書き込むのは main への push の run だけとする。** 書き込み用の R2 トークンと署名の秘密鍵は、environment `nix-cache-write` の secret に置く。この environment にデプロイできるブランチは `main` だけである。PR の run(同一リポジトリのブランチの Renovate やエージェントを含む)は environment を使わないため、鍵を取得できない。したがって、PR がキャッシュを汚す状態は権限上発生しない。
 3. **読み取るのはすべての Nix の job とする。** 読み取り用のトークンはリポジトリの secret に置く。substitution(キャッシュからの取得)は root の nix-daemon が行うため、root の `~/.aws/credentials` に `nix-cache` という profile で配置する。
 4. **送信するのは、そのランナー自身が作成したパス(`ultimate`)のみとし、`--no-recursive`。** cache.nixos.org に存在するパスは送信しない。unfree の再パッケージ(`bws` や Chrome など)も送信するが、バケットは非公開(読み取りにトークンが必要)であるため、再配布には当たらない(#205 の制約)。
-5. **値の置き場(ADR-0034)。** バケット名とエンドポイント(アカウント ID を含む)はリポジトリの variable に置き、ソースコードには記述しない。署名の公開鍵も variable に置く(公開可能な値だが、鍵の更新時にソースコードの変更を不要にするため)。
-6. **退路。** 設定(variable・secret)が存在しない場合、双方の action は何も行わずに終了する。substituter に到達できない場合は、Nix がソースからのビルドにフォールバックする。いずれの場合も処理時間が延びるだけで、失敗はしない。
+5. **値の置き場(ADR-0034)。** バケット名と endpoint(アカウント ID を含む)は、リポジトリの secret に置き、ソースには書かない。variable にしないのは、Nix が置き換えや送信のログに store の URL を出力するからである。variable は公開ログで伏せられないが、secret は伏せられる。署名の公開鍵は variable に置く(公開してよい値だが、鍵を入れ替えるときにソースを変えずに済むため)。
+6. **退路。** 設定(variable・secret)がないときは、両方の action が何もせずに終了する。substituter が失敗したとき(5xx・タイムアウト・AccessDenied、ライフサイクル規則で narinfo だけが残った path)も、`fallback = true` により Nix がソースからのビルドへフォールバックする。Nix の既定値は `fallback = false` であり、そのままでは失敗する。送信の失敗は警告にとどめ、main の CI を失敗させない。いずれの場合も、遅くなるだけで処理自体は失敗しない。導通は setup の直後に client から `nix store info` で確認し、届かなければ警告を出す。
 7. **`cache-nix-action` はこの段階では残す。** PR の run は R2 に書き込めないため、R2 から実際に取得できるかは、main への push でキャッシュを投入した後の PR の run で初めて確認できる。正常に取得できることを確認した次の段階で `cache-nix-action` を外す(#1913 や #1917 の回避、および上流の #372 の待機も、その時点で不要となる)。
 
 ## Alternatives considered

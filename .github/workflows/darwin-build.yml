@@ -56,8 +56,8 @@ jobs:
       - if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' }}
         uses: ./.github/actions/nix-binary-cache
         with:
-          bucket: ${{ vars.NIX_CACHE_BUCKET }}
-          endpoint: ${{ vars.NIX_CACHE_ENDPOINT }}
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           public-key: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
           access-key-id: ${{ secrets.NIX_CACHE_READ_KEY_ID }}
           secret-access-key: ${{ secrets.NIX_CACHE_READ_SECRET }}
@@ -83,8 +83,8 @@ jobs:
       - if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
         uses: ./.github/actions/nix-binary-cache-push
         with:
-          bucket: ${{ vars.NIX_CACHE_BUCKET }}
-          endpoint: ${{ vars.NIX_CACHE_ENDPOINT }}
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}
           secret-access-key: ${{ secrets.NIX_CACHE_WRITE_SECRET }}
           signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}

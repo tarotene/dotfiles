@@ -9,10 +9,10 @@ description: >-
   設定が無いときは、何もせずに終わる。
 inputs:
   bucket:
-    description: R2 のバケット名(vars.NIX_CACHE_BUCKET)
+    description: R2 のバケット名(secrets.NIX_CACHE_BUCKET)
     required: true
   endpoint:
-    description: R2 の S3 の endpoint の URL(vars.NIX_CACHE_ENDPOINT)
+    description: R2 の S3 の endpoint の URL(secrets.NIX_CACHE_ENDPOINT)
     required: true
   access-key-id:
     description: 書き込み用の R2 トークンの Access Key ID(environment の secrets.NIX_CACHE_WRITE_KEY_ID)
@@ -59,4 +59,8 @@ runs:
         echo "push $n locally built paths"
         [ "$n" -gt 0 ] || exit 0
         store="s3://${BUCKET}?endpoint=${ENDPOINT}&region=auto&compression=zstd&secret-key=${key_file}"
-        xargs nix copy --no-recursive --to "$store" < "$RUNNER_TEMP/push.txt"
+        # 送信の失敗(R2 の一時的な不調など)で、main の CI を赤にしない。キャッシュに載らないだけで、
+        # 検査の結果は変わらない。失敗は警告として残す。
+        if ! xargs nix copy --no-recursive --to "$store" < "$RUNNER_TEMP/push.txt"; then
+          echo "::warning::R2 の binary cache への送信に失敗した(次の main の push の run で送り直す)"
+        fi

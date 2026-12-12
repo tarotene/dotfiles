@@ -722,8 +722,8 @@ jobs:
       - if: steps.scope.outputs.run == 'true'
         uses: ./.github/actions/nix-binary-cache
         with:
-          bucket: ${{ vars.NIX_CACHE_BUCKET }}
-          endpoint: ${{ vars.NIX_CACHE_ENDPOINT }}
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           public-key: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
           access-key-id: ${{ secrets.NIX_CACHE_READ_KEY_ID }}
           secret-access-key: ${{ secrets.NIX_CACHE_READ_SECRET }}
@@ -733,8 +733,8 @@ jobs:
       - if: steps.scope.outputs.run == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/nix-binary-cache-push
         with:
-          bucket: ${{ vars.NIX_CACHE_BUCKET }}
-          endpoint: ${{ vars.NIX_CACHE_ENDPOINT }}
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}
           secret-access-key: ${{ secrets.NIX_CACHE_WRITE_SECRET }}
           signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
@@ -783,8 +783,8 @@ jobs:
       - if: steps.scope.outputs.run == 'true'
         uses: ./.github/actions/nix-binary-cache
         with:
-          bucket: ${{ vars.NIX_CACHE_BUCKET }}
-          endpoint: ${{ vars.NIX_CACHE_ENDPOINT }}
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           public-key: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
           access-key-id: ${{ secrets.NIX_CACHE_READ_KEY_ID }}
           secret-access-key: ${{ secrets.NIX_CACHE_READ_SECRET }}
@@ -804,8 +804,8 @@ jobs:
       - if: steps.scope.outputs.run == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/nix-binary-cache-push
         with:
-          bucket: ${{ vars.NIX_CACHE_BUCKET }}
-          endpoint: ${{ vars.NIX_CACHE_ENDPOINT }}
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}
           secret-access-key: ${{ secrets.NIX_CACHE_WRITE_SECRET }}
           signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
@@ -846,8 +846,8 @@ jobs:
       - uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
       - uses: ./.github/actions/nix-binary-cache
         with:
-          bucket: ${{ vars.NIX_CACHE_BUCKET }}
-          endpoint: ${{ vars.NIX_CACHE_ENDPOINT }}
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           public-key: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
           access-key-id: ${{ secrets.NIX_CACHE_READ_KEY_ID }}
           secret-access-key: ${{ secrets.NIX_CACHE_READ_SECRET }}
@@ -900,8 +900,8 @@ jobs:
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/nix-binary-cache-push
         with:
-          bucket: ${{ vars.NIX_CACHE_BUCKET }}
-          endpoint: ${{ vars.NIX_CACHE_ENDPOINT }}
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}
           secret-access-key: ${{ secrets.NIX_CACHE_WRITE_SECRET }}
           signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
@@ -945,8 +945,8 @@ jobs:
           host: ${{ matrix.host }}
       - uses: ./.github/actions/nix-binary-cache
         with:
-          bucket: ${{ vars.NIX_CACHE_BUCKET }}
-          endpoint: ${{ vars.NIX_CACHE_ENDPOINT }}
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           public-key: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
           access-key-id: ${{ secrets.NIX_CACHE_READ_KEY_ID }}
           secret-access-key: ${{ secrets.NIX_CACHE_READ_SECRET }}
@@ -970,8 +970,8 @@ jobs:
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/nix-binary-cache-push
         with:
-          bucket: ${{ vars.NIX_CACHE_BUCKET }}
-          endpoint: ${{ vars.NIX_CACHE_ENDPOINT }}
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
           access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}
           secret-access-key: ${{ secrets.NIX_CACHE_WRITE_SECRET }}
           signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
