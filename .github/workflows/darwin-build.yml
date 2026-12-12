@@ -28,6 +28,9 @@ concurrency:
 jobs:
   build-altair:
     runs-on: macos-latest
+    # 書き込みの鍵は environment `nix-cache-write`(配備できるブランチは main だけ)にあり、
+    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-1921)。
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'nix-cache-write' || '' }}
     name: Build altair
     permissions:
       contents: read
@@ -50,6 +53,14 @@ jobs:
         if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' }}
         with:
           host: altair
+      - if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' }}
+        uses: ./.github/actions/nix-binary-cache
+        with:
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
+          public-key: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
+          access-key-id: ${{ secrets.NIX_CACHE_READ_KEY_ID }}
+          secret-access-key: ${{ secrets.NIX_CACHE_READ_SECRET }}
 
       - name: Build activation package
         if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' }}
@@ -68,3 +79,12 @@ jobs:
         if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' }}
         with:
           host: altair
+      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-1921)。
+      - if: ${{ !cancelled() && steps.stack-position.outputs.build_host != 'false' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: ./.github/actions/nix-binary-cache-push
+        with:
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}
+          secret-access-key: ${{ secrets.NIX_CACHE_WRITE_SECRET }}
+          signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}

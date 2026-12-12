@@ -705,6 +705,9 @@ jobs:
   # push だけで回す(それ以外の PR では、checkout と判定の step だけで終わる)。
   calendar-handshake-spec:
     runs-on: ubuntu-latest
+    # 書き込みの鍵は environment `nix-cache-write`(配備できるブランチは main だけ)にあり、
+    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-1921)。
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'nix-cache-write' || '' }}
     name: Calendar handshake spec
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -717,7 +720,24 @@ jobs:
       - if: steps.scope.outputs.run == 'true'
         uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
       - if: steps.scope.outputs.run == 'true'
+        uses: ./.github/actions/nix-binary-cache
+        with:
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
+          public-key: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
+          access-key-id: ${{ secrets.NIX_CACHE_READ_KEY_ID }}
+          secret-access-key: ${{ secrets.NIX_CACHE_READ_SECRET }}
+      - if: steps.scope.outputs.run == 'true'
         run: nix build --print-build-logs --no-link .#checks.x86_64-linux.calendar-handshake-spec
+      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-1921)。
+      - if: steps.scope.outputs.run == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/nix-binary-cache-push
+        with:
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}
+          secret-access-key: ${{ secrets.NIX_CACHE_WRITE_SECRET }}
+          signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
 
   # コミットした Aero TUI の CSS(1 枚だけの HTML の面が埋め込む生成物)が、正本の Tailwind の設定から
   # 作り直したものと一致すること(nix/aero-css.nix、config/web/aero/README.md)。`flake-check` は
@@ -746,6 +766,9 @@ jobs:
   # 回す(それ以外の PR では、checkout と判定の step だけで終わる)。
   mail-lifecycle-spec:
     runs-on: ubuntu-latest
+    # 書き込みの鍵は environment `nix-cache-write`(配備できるブランチは main だけ)にあり、
+    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-1921)。
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'nix-cache-write' || '' }}
     name: Mail lifecycle spec
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -758,6 +781,14 @@ jobs:
       - if: steps.scope.outputs.run == 'true'
         uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
       - if: steps.scope.outputs.run == 'true'
+        uses: ./.github/actions/nix-binary-cache
+        with:
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
+          public-key: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
+          access-key-id: ${{ secrets.NIX_CACHE_READ_KEY_ID }}
+          secret-access-key: ${{ secrets.NIX_CACHE_READ_SECRET }}
+      - if: steps.scope.outputs.run == 'true'
         run: nix build --print-build-logs --no-link .#checks.x86_64-linux.mail-lifecycle-spec
       # 仕様の軌跡(ITF)の各状態のノートの行を、実装の畳み込みに通して、仕様の結果と一致することを確かめる。
       # 軌跡の置き場は MAIL_LIFECYCLE_ITF_DIR で渡す(ないと cargo test の itf_replay は skip する)。
@@ -769,14 +800,25 @@ jobs:
             set -eu
             MAIL_LIFECYCLE_ITF_DIR="$PWD/itf" cargo test -p worklog --test itf_replay --locked -- --nocapture
           '
+      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-1921)。
+      - if: steps.scope.outputs.run == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/nix-binary-cache-push
+        with:
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}
+          secret-access-key: ${{ secrets.NIX_CACHE_WRITE_SECRET }}
+          signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
 
   # The Rust hook/CLI workspace (Cargo.toml, crates/*; ADR-0024, #391).
   # Rust is built on purpose through three routes, not one (the same release build
   # repeated in three jobs was already removed, #978):
   #  1. crane (this job): clippy (--deny warnings) and rustfmt run as crane derivations
   #     from flake.nix's checks, in the build sandbox. They are hermetic, and the same
-  #     `nix build` reproduces them by hand. The dependency artifacts are shared with the
-  #     package (`dotfiles-tools-deps`), which `build-host` roots.
+  #     `nix build` reproduces them by hand. Their dependency artifacts are check-only
+  #     (`dotfiles-tools-check-deps`), separate from the package's build-only
+  #     `dotfiles-tools-deps`; both come back from the R2 binary cache once a push to main
+  #     has filled it (ADR-1921).
   #  2. `nix develop` + cargo test (this job): several tests read the rest of the repo tree
   #     (pipeline-map scans config/, scripts/, home/ and the workflows; pr-contract-check's
   #     consistency test reads the governance templates) and run jq, git and gnupg from the
@@ -788,6 +830,9 @@ jobs:
   # The release package itself is built by `build-host`'s activationPackage, not here.
   rust:
     runs-on: ubuntu-latest
+    # 書き込みの鍵は environment `nix-cache-write`(配備できるブランチは main だけ)にあり、
+    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-1921)。
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'nix-cache-write' || '' }}
     name: Rust workspace
     needs: stack-position
     # `!= 'false'` (not `== 'true'`) + `!cancelled()`: if stack-position
@@ -799,6 +844,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
+      - uses: ./.github/actions/nix-binary-cache
+        with:
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
+          public-key: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
+          access-key-id: ${{ secrets.NIX_CACHE_READ_KEY_ID }}
+          secret-access-key: ${{ secrets.NIX_CACHE_READ_SECRET }}
       # clippy + rustfmt だけ。release の package(`checks.dotfiles-tools`)は、
       # ここでは作らない: build-host の activationPackage が必ず同じ derivation を作る
       # (`home.file.*.source = "${pkgs.dotfiles-tools}/bin/<name>"`)ので、ここで
@@ -844,9 +896,21 @@ jobs:
             echo "::error::docs/assets/pipeline-map/ が manifest と食い違っています。ローカルで \`pipeline-map render\` を実行して差分をコミットしてください" >&2
             exit 1
           fi
+      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-1921)。
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/nix-binary-cache-push
+        with:
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}
+          secret-access-key: ${{ secrets.NIX_CACHE_WRITE_SECRET }}
+          signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
 
   build-host:
     runs-on: ${{ matrix.runner }}
+    # 書き込みの鍵は environment `nix-cache-write`(配備できるブランチは main だけ)にあり、
+    # main への push の run だけがそれを使う。PR の run は environment を使わず、鍵を受け取れない(ADR-1921)。
+    environment: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'nix-cache-write' || '' }}
     name: Build ${{ matrix.host }}
     # cache-nix-action's purge-created/purge-last-accessed need `actions:
     # write` on the token to delete caches via the REST API (action README,
@@ -879,6 +943,13 @@ jobs:
       - uses: ./.github/actions/nix-store-cache
         with:
           host: ${{ matrix.host }}
+      - uses: ./.github/actions/nix-binary-cache
+        with:
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
+          public-key: ${{ vars.NIX_CACHE_PUBLIC_KEY }}
+          access-key-id: ${{ secrets.NIX_CACHE_READ_KEY_ID }}
+          secret-access-key: ${{ secrets.NIX_CACHE_READ_SECRET }}
       - name: Build activation package
         run: |
           nix build \
@@ -895,6 +966,15 @@ jobs:
       - uses: ./.github/actions/nix-gc-roots
         with:
           host: ${{ matrix.host }}
+      # main への push の run だけが、作った path を R2 の binary cache に送る(ADR-1921)。
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/nix-binary-cache-push
+        with:
+          bucket: ${{ secrets.NIX_CACHE_BUCKET }}
+          endpoint: ${{ secrets.NIX_CACHE_ENDPOINT }}
+          access-key-id: ${{ secrets.NIX_CACHE_WRITE_KEY_ID }}
+          secret-access-key: ${{ secrets.NIX_CACHE_WRITE_SECRET }}
+          signing-key: ${{ secrets.NIX_CACHE_SIGNING_KEY }}
 
   # スタック標準の API doc ビルド必須化(ADR-640 stack-standard-api-docs)。
   # dotfiles 自身の Cargo workspace(crates/*)に docs-rust composite action
