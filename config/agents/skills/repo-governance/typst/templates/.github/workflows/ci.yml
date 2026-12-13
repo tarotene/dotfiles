@@ -216,13 +216,13 @@ jobs:
       # ADJUST: Update the negation pattern if your excluded file has a different name.
       - name: Run actionlint
         if: steps.guard.outputs.run == 'true'
-        uses: raven-actions/actionlint@3d39aea434753780c3b3d4a1a31c854b4dbf49d7 # v2
+        uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2
         with:
           files: .github/workflows/*.yml,!.github/workflows/metrics-reminder.yml
 
       - name: Install uv
         if: steps.guard.outputs.run == 'true'
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           # This job only runs `uvx zizmor`; the repository has no uv.lock/pyproject.toml,
           # so the action's default cache glob matches nothing and warns on every run
