@@ -94,7 +94,7 @@
     # and #110 (a variable command name or text piped into a shell is opaque-exec, deny).
     # LEX_PROTOCOL stays 5, so the deployed hooks and the verdict schema are unchanged.
     bleep = {
-      url = "github:tarotene/bleep/c8b270bcc358887bd4b722c5360e83bc8b77d298";
+      url = "github:tarotene/bleep/1aa17a41755c882ec5804150f80c9e5071e6ea19";
       flake = false;
     };
 

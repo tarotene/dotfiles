@@ -3,17 +3,17 @@
     "bleep": {
       "flake": false,
       "locked": {
-        "lastModified": 1795973337,
-        "narHash": "sha256-rDxUq16dYGeR59yp0/XfbpmMtyfGc1fI0FCjmVywMk0=",
+        "lastModified": 1796579118,
+        "narHash": "sha256-E8JsJ4/aPnHydpTdhVtuIfX/gN5vI2MzGJfrH3NXPiw=",
         "owner": "tarotene",
         "repo": "bleep",
-        "rev": "c8b270bcc358887bd4b722c5360e83bc8b77d298",
+        "rev": "1aa17a41755c882ec5804150f80c9e5071e6ea19",
         "type": "github"
       },
       "original": {
         "owner": "tarotene",
         "repo": "bleep",
-        "rev": "c8b270bcc358887bd4b722c5360e83bc8b77d298",
+        "rev": "1aa17a41755c882ec5804150f80c9e5071e6ea19",
         "type": "github"
       }
     },
