@@ -1,8 +1,8 @@
 # naming-codename 鋳造レジストリ(ADR-0020)。
 #
-# naming-codename を宣言する PUBLIC リポジトリはここに追記する。追記は
-# dotfiles への PR 経由(default-deny — 未登録の codename 宣言は
-# github-audit の naming ドメインで drift として検出される)。
+# 意味を持たない符丁(naming-codename)の PUBLIC リポジトリはここに追記する。
+# 追記は dotfiles への PR 経由。1 語の名前は、ここ(または .local.tsv)に
+# あれば codename、なければ造語(naming-coined)と判定する(ADR-1930)。
 #
 # private リポジトリの codename は dotfiles(PUBLIC)にリポジトリ名を書け
 # ないため、ここではなく `~/.config/github-audit/codename-registry.local.tsv`

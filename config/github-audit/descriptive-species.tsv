@@ -1,9 +1,9 @@
 # naming-descriptive 種別語の閉集合(ADR-0020)。
 #
-# naming-descriptive は `<対象>-<種別語>` の文法を取り、末尾トークン
-# (種別語)はこの閉集合からのみ選ぶ(cutoff = 本 ADR の Date 以降に作成
-# されたリポジトリにのみ機械適用。既存リポジトリは createdAt による
-# grandfather 対象)。
+# naming-descriptive(ハイフン区切りの名前。pj- で始まるものを除く)は
+# `<対象>-<種別語>` の文法を取り、末尾トークン(種別語)はこの閉集合からのみ
+# 選ぶ。作成日を問わず、全リポジトリに機械適用する(ADR-1930 が ADR-0020 の
+# cutoff を撤去した)。
 #
 # 採録基準: 恒久的な「器」の名詞のみ。完了し得る行為を表す名詞
 # (cleanup, migration, consolidation 等)は採録しない — 行為は

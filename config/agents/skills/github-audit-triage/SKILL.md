@@ -51,8 +51,8 @@ org ごとの overrides の指定は不要である。
   非公開リポジトリのフォールバックを持たず、実際は無効のものが drifted と出ることがあった)
 - rulesets: live と宣言を正規化して diff する(GitHub がサーバ側の既定値で埋める 1 項目
   だけの差を、差として出すことがあった)
-- 全般: そのリポジトリが読み取り専用(アーカイブ済み)でないか。アーカイブ後はトピック等を
-  書き換えられず、`class-undeclared` のような要求は直せない
+- 全般: 対象リポジトリが読み取り専用(アーカイブ済み)でないか。アーカイブ後はトピックなどを
+  書き換えられないことがあり、改名などの要求は解除の往復なしには直せない(§6c)
 
 偽陽性が見つかったら、起草ではなく監査の修正に回す(既存 Issue の有無を先に確かめる)。
 
@@ -73,13 +73,14 @@ description・topics・settings フィールド・ファイルツリー・open I
   テンプレートをそのまま使う。**品質ガードレールを外して急がない** —
   ここで規範から外れた起草をすると、次の監査サイクルでまた drift として
   戻ってくるだけで何も収束しない。
-- naming ドメインの `class-undeclared`/`class-ambiguous`/`pattern-mismatch`
+- naming ドメインの `species-unrecognized`/`domain-unrecognized`/`name-unclassifiable`
   は、自由裁定ではなく**盲再導出(ADR-0021)**で提案する — subagent には
   対象リポジトリの実際の名前を伏せた状態で README・ファイルツリー・open
   Issue だけを渡し、「本 ADR の語彙・文法のみで命名するなら何と付けるか」
-  (クラス + 規範名)を導出させてから、実名を開示して一致度を報告させる。
-  表には「導出クラス / 導出名 / 実名 / 一致度 / 処分案」を書く。処分案は
-  高一致なら「宣言のみ」、不一致なら「改名 + 宣言」。`naming-codename` を
+  (規範名。命名クラスは名前から決まる、ADR-1930)を導出させてから、実名を開示して
+  一致度を報告させる。表には「導出名 / 実名 / 一致度 / 処分案」を書く。処分案は
+  「語彙に追加(名前はそのまま)/ 改名 / 例外(overrides.tsv)」の 3 つ。命名クラスや
+  ライフサイクルの topic(`naming-*`・`lifecycle-*`)は付けない。1 語の符丁(codename)を
   提案する場合は、`config/github-audit/codename-registry.tsv`(PUBLIC)
   または `~/.config/github-audit/codename-registry.local.tsv`(PRIVATE、
   dotfiles には書かない)への追記案も併記する。**閉じた語彙(species set・
@@ -458,12 +459,11 @@ SKILL.md §9 と同じ作法)。
    できるものを選ぶ。見た目は Aero TUI とする。雛形は作らず、見本ページの生成物を
    そのまま使う(`vendor/design/web/ADHOC.md`)。
 6. charters ドメインの description/topics 反映(`gh repo edit`)、naming
-   ドメインの `naming-*` topic 反映も、`repo-charter` SKILL.md §8 の
+   ドメインの改名(`gh repo rename`)も、`repo-charter` SKILL.md §8 の
    「メタデータを反映する時機」の規定(正本)に従い、**該当 PR が merge された後**に
-   人間が個別に行う(この段階では行わない)。naming ドメインで改名を伴わず、
-   対応する PR がない場合(盲再導出の一致度が高く、宣言のみで済む場合)は、
-   同じ規定の例外のとおり GO 直後に `gh repo edit --add-topic naming-<class>` を
-   直接実行してよい。
+   人間が個別に行う(この段階では行わない)。naming ドメインで README の PR を
+   伴わない改名は、同じ規定の例外どおり GO 直後に実行してよい。語彙への追加は
+   dotfiles への PR(`config/github-audit/descriptive-species.tsv`)で行う。
 
 ## 6a. サブエージェントへの委譲の運用(複数リポジトリを並列で回すとき)
 
@@ -501,18 +501,18 @@ SKILL.md §9 と同じ作法)。
 
 ## 6c. アーカイブ済みの往復(GO 分のみ。ADR-1829)
 
-アーカイブ済みのリポジトリにも、トップの README と naming の宣言を要求する(ADR-1829)。アーカイブ済みは読み取り専用なので、
-直すには **解除 → PR → merge → metadata の反映 → 再アーカイブ** の往復が必要となる。解除したままのリポジトリを残さないため、
+アーカイブ済みのリポジトリにも、トップの README と規則に合う名前を要求する(ADR-1829、ADR-1930)。アーカイブ済みは読み取り専用のため、
+修正には **解除 → PR → merge → metadata の反映 → 再アーカイブ** の往復が必要となる。解除したままのリポジトリを残さないため、
 この往復に限り、**裁定ページの GO に merge と再アーカイブまでを含める**(§6 の 4「merge しない」の例外。
-解除状態が裁定の待ち時間だけ延びるのを避ける)。往復の対象は、charters の README 側と naming の drift だけで、CI・ruleset・
+解除状態が裁定の待ち時間だけ延びるのを避ける)。往復の対象は charters の README 側と naming の drift だけで、CI・ruleset・
 Renovate・settings は対象外とする(動かないリポジトリには追加しない)。
 
-1. **最初の 1 回だけ実測する。** 公開のアーカイブ済み 1 件で、アーカイブしたまま `gh repo edit --add-topic` を試し、拒否されるかを確認する。
+1. **最初の 1 回だけ実測する。** 公開のアーカイブ済み 1 件で、アーカイブしたまま `gh repo edit --add-topic`・`gh repo rename` を試し、拒否されるかを確認する。
    拒否されなければ、topics・description だけの項目は往復なしで済む(ADR-833 の「見つからなかったもの」を閉じる)。
 2. **裁定ページの項目の型。**
    - README 欠落: 「README を足す(既定の推奨)/ 現状維持して理由を宣言(§7 の exempt)/ Delete」の 3 択。
-   - 名称の宣言なし: **盲再導出**(ADR-0021)で命名クラスと規範名を導き、実名との一致度を見る。高一致は「宣言のみ」、
-     不一致は「改名 + 宣言」を 1 件ずつ出す。改名は、同じ側の持ち主の範囲(`gh search code --owner <同じ側の持ち主>`)で旧名の参照を
+   - 名前が規則に合わない: **盲再導出**(ADR-0021)で規範名を導き、実名との一致度を見る。「語彙に追加 / 改名 / 例外」を
+     1 件ずつ出す。改名は、同じ側のオーナーの範囲(`gh search code --owner <同じ側の持ち主>`)で旧名の参照を
      探し、参照も同じ PR 群で直す。
    - バナー欠落: `repo-charter` §1 の 6(`scripts/irasutoya-search.sh` と ADR-0028 の帰属)で選ぶ。
 3. **往復は、人の端末で実行する 2 本のスクリプトで挟む。** private リポジトリへの `gh repo` の操作は `bleep` に止められることが

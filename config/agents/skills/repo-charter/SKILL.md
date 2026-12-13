@@ -23,49 +23,23 @@ description: 新規リポジトリ作成時(gh repo create)、または既存リ
    H1 直後の段落の書き出しになり、そのまま GitHub の description にもなる
    (両者は同じ文字列 — description は README のミラーであって独立した二つ目の
    要約ではない)。
-2. **命名クラス**(ADR-0014 + ADR-0020 + ADR-0026) — このリポジトリは
-   `naming-codename`(恒久ツール・一語、意味を持たない恣意的ラベル)/
-   `naming-coined`(著者固有の命名形態論に基づく、意味を持つ造語)/
-   `naming-descriptive`(研究・記録・コンテンツ系の複合語)/
-   `naming-pj`(期限付きプロジェクト、`pj-` prefix)/ `naming-site`
-   (公開ドメインのサイト、FQDN)の 5 クラスのどれか。**新規作成は常に
-   ADR-0020 の cutoff より後なので、字句パターンだけでなく閉じた語彙も
-   ここで強制する**(github-audit の naming ドメインが後から drift 検出
-   するのを待たない — 生成側で先に閉じる)。ADR-0020 の閉語彙アプローチは
-   `naming-codename` にのみ継続適用され、`naming-coined` には適用しない
-   (ADR-0026 Amends 節):
-   - `naming-descriptive` を選ぶ場合: 名前の末尾トークンが
-     `config/github-audit/descriptive-species.tsv` の種別語に**ないと
-     作成に進めない**。ここにない種別語(特に「完了し得る行為」を表す
-     語 — cleanup, migration 等)は `naming-pj` へ倒す。種別語を追加したい
-     場合は先にそのファイルの改訂 PR を立てる。
-   - `naming-codename` を選ぶ場合: 名前が
-     `config/github-audit/codename-registry.tsv`(PUBLIC)または
-     `~/.config/github-audit/codename-registry.local.tsv`(PRIVATE)に
-     **登録されていないと作成に進めない**。未登録なら先にレジストリへの
-     追記(PUBLIC は PR、PRIVATE はローカルファイルへの直接追記)を行う。
-   - `naming-coined` を選ぶ場合: 閉語彙チェックはない(各リポジトリごとに
-     個別の意図を持って作られる造語のため)。その代わり、なぜその造語を
-     選んだか(形態素パターン・比較審査の記録)を当該リポジトリの ADR 等に
+2. **名前と命名クラス**(ADR-0014 + ADR-0020 + ADR-0026 + ADR-1930) — 命名クラスは
+   **名前から決まる**。GitHub の topic(`naming-*`)では宣言しない(付与しない)。
+   - `pj-<名前>`(pj): 期限付きプロジェクト。完了し得る行為(cleanup, migration など)を
+     名前にするならこれ。
+   - FQDN 形(site): 公開ドメインのサイト。ドメインが `site-domains.tsv`/`.local.tsv` に
+     **登録されていないと作成に進めない**。
+   - ハイフン区切りの複合語(descriptive): 研究・記録・コンテンツ系。末尾の語(種別語)が
+     `config/github-audit/descriptive-species.tsv` に**ないと作成に進めない**。種別語を
+     足したいときは、先にそのファイルの改訂 PR を立てる。
+   - 1 語: `config/github-audit/codename-registry.tsv`(PUBLIC)または
+     `~/.config/github-audit/codename-registry.local.tsv`(PRIVATE)に登録してあれば
+     意味を持たない符丁(codename)、なければ著者固有の造語(coined)。符丁にしたいなら、
+     先にレジストリへ追記する。造語なら、なぜその語を選んだかを当該リポジトリの ADR 等に
      残すことを推奨する(dotfiles 側は強制しない)。
-   - `naming-site` を選ぶ場合: ドメインが対応する
-     `site-domains.tsv`/`.local.tsv` に登録されている前提で進める。
-   - `naming-pj` は対象スロットが字句規則のみ(閉じた語彙なし)。
-   名前が選んだクラスのパターン・語彙に一致しない場合、リポジトリ名を
-   変えるかクラスを選び直すかをここで決める(改名は既存リンクを壊すので、
-   新規作成時に決めるのが一番安い)。
-3. **ライフサイクルトピック**(ADR-0026、任意・`naming-*` と直交併用可) —
-   このリポジトリに次のいずれかが当てはまるか、当てはまらないなら
-   「無し」と確定させる。1 リポジトリに `naming-*` 1 個 + ライフサイクル
-   トピック 0〜1 個を付けられる:
-   - `lifecycle-timeboxed`: 外部成果物を持つ時限プロジェクト。`naming-pj`
-     と併用できる(prefix は命名パターン、このトピックは「今なお時限性を
-     持つか」を独立に表現する)。プロジェクト完了後も `naming-pj` の
-     命名は変えないが、このトピックは外してよい。
-   - `lifecycle-study`: 研究・学習記録。対象が自分の知識・学位であり
-     外部成果物を持たない。完了済み(archived)・進行中いずれの状態も
-     取る。`naming-descriptive` や `naming-pj` のどちらとも併用できる。
-   - 無し: 上記いずれにも当てはまらない恒久的なリポジトリ。
+   作成スクリプトと監査は、作成日を問わず同じ規則と語彙で判定する。名前が規則に合わなければ、
+   ここで名前を変える(改名は既存リンクを壊すため、新規作成時に決めるのが最も低コストである)。
+3. (欠番。ライフサイクルのトピック `lifecycle-*` は ADR-1930 で廃止した。付与しない)
 4. **Scope**(地の文、In/Out ラベルなし) — このリポジトリが担うこと・担わない
    ことを、境界と代表的な caveats だけ数文で書く。担わない側は「関連するが
    別リポジトリの責務」を具体的に書く(例: 「現像ワークフローの自動化は
@@ -81,12 +55,12 @@ description: 新規リポジトリ作成時(gh repo create)、または既存リ
 6. **banner 画像の選定**(ADR-0028 Amendment、必須) — README の H1 直上に置く
    画像を 1 点選ぶ。素材源の既定はいらすとや(<https://www.irasutoya.com/>)で、
    自作のロゴでもよい。何を描くかは手順 2 の命名クラスで決まる:
-   - `naming-codename` / `naming-coined`: 名前の由来(namesake)を描く
+   - 1 語の名前(codename / coined): 名前の由来(namesake)を描く
      (例: 伝書鳩を意味する名前なら鳩)。
-   - `naming-descriptive` / `naming-pj` / `naming-site`: 目的 1 文の主題を描く。
+   - それ以外(descriptive / pj / site): 目的 1 文の主題を描く。
    候補探しは `scripts/irasutoya-search.sh <検索語>` で機械化する(検索ページは JS 描画で
-   画像 URL が取れないが、Blogger の JSON フィードは題名・投稿 URL・画像 URL を 1 回で返す。
-   出力は `title`・`url`・`s400`・`s800` の JSON 配列。#940)。`--dry-run` で走らせる curl だけを
+   画像 URL を取得できないが、Blogger の JSON フィードは題名・投稿 URL・画像 URL を 1 回で返す。
+   出力は `title`・`url`・`s400`・`s800` の JSON 配列。#940)。`--dry-run` で実行する curl だけを
    表示し、`--selftest` で抽出(jq)だけを確かめる。
    alt text は英語 1 文で、何を描いたか、それが由来か主題か、出所の順に書く
    (例: `Cartoon illustration of a carrier pigeon delivering a letter, the
@@ -345,17 +319,15 @@ safety bypass と判定して拒否する。guard は Bash のコマンド文字
 ```bash
 ~/.claude/skills/repo-charter/scripts/create-repo.sh \
   --owner <owner> --repo <repo> --description "<目的 1 文>" \
-  --class <naming-クラス> --topic <topic> [--topic <topic2> ...] \
-  [--lifecycle <lifecycle-timeboxed|lifecycle-study>] [--public] \
+  --topic <topic> [--topic <topic2> ...] [--public] \
   --type <rust|typst|astro|core> --dest <ローカルの checkout パス> [-- <seed.sh のオプション>]
 # まず --dry-run で、検査の結果と走らせるコマンドを確かめる
 ```
 
-スクリプトは作成の**前に**手順 2 の閉じた語彙チェックを行い(ADR-0020)、通らなければ
-`gh` を 1 回も呼ばずに止まる — `naming-codename` を選んだのにレジストリ未登録のまま
-作成すると、直後の `github-audit naming` が `codename-not-registered` で即 drift 報告
-する。リポジトリが既に存在すれば作成を飛ばして topic の反映と播種へ進むので、途中で
-止まっても同じコマンドで再開できる。
+スクリプトは作成の**前に**、名前から命名クラスを導いて手順 2 の閉じた語彙チェックを行い
+(ADR-0020、ADR-1930)、通らなければ `gh` を 1 回も呼び出さずに終了する。命名クラスの topic は
+付けない。リポジトリが既に存在すれば作成をスキップして topic の反映と播種へ進むため、途中で
+停止しても同じコマンドで再開できる。
 
 **無料プランの非公開リポジトリ。** 所有者のプランが `free` で、リポジトリが非公開のとき、
 自動マージと rulesets は使えない。`create-repo.sh` は所有者のプランを検出し(`--plan
@@ -371,27 +343,24 @@ Team 切替の手順は `docs/agents/free-plan-declaration.md`。プランを検
 
 ```bash
 gh repo edit <owner>/<repo> --description "<目的 1 文>"
-gh repo edit <owner>/<repo> --add-topic <naming-クラス> --add-topic <topic2>
+gh repo edit <owner>/<repo> --add-topic <topic>
 ```
 
 `--description` は charter インタビューの目的 1 文と**一字一句**一致させる
-(監査は正規化した文字列一致で判定する — `docs/github-audit.md`)。命名クラス
-の topic(`naming-codename` 等、5 クラスのうち 1 つ)は必ず 1 つ、加えて
-リポジトリの技術領域・ドメインを表す topic を最低 1 つ。手順 3 でライフ
-サイクルトピック(`lifecycle-timeboxed` / `lifecycle-study`)を選んだ場合は
-`--add-topic` にもう 1 つ追加する(ADR-0026、`naming-*` とは独立に 0〜1 個)。
+(監査は正規化した文字列の一致で判定する — `docs/github-audit.md`)。topic は、
+リポジトリの技術領域・ドメインを表すものを最低 1 つ付ける。命名クラス(`naming-*`)と
+ライフサイクル(`lifecycle-*`)の topic は付けない(ADR-1930。クラスは名前から決まる)。
 README と CONTRIBUTING の正本言語を日本語にするなら、`--add-topic lang-ja` も
 付ける(ADR-805)。
 
-**メタデータを反映する時機(この規定が正本。`github-audit-triage` §6 の 6・§9 は参照する)。**
-description と topics は README・CONTRIBUTING の鏡で、正本は README・CONTRIBUTING である。
-既存リポジトリの適合化で README・CONTRIBUTING を PR で直すときは、**その PR が merge された後**に
-`gh repo edit` を実行する。README の merge より前に鏡だけを書き換えると、メタデータと README が
-食い違う状態が一時的にできる。例外は 2 つ。(a) 新規作成: `create-repo.sh` が作成時に topics を
-付ける(README がまだないので、食い違う相手がいない)。(b) `naming-*` topic だけを追加し、改名を
-伴わず、対応する README の PR がない場合: 待つ相手の PR がないので、すぐ
-`gh repo edit --add-topic naming-<クラス>` してよい。改名を伴う場合(`naming-pj` への移行など)は、
-改名の PR の merge を待つ。
+**メタデータを反映する時機(この規定が正本。`github-audit-triage` の §6 の 6 と §9 は、この規定を引く)。**
+description と topics は README・CONTRIBUTING の鏡であり、正本は README・CONTRIBUTING である。
+既存リポジトリの適合化で README・CONTRIBUTING を PR で修正するときは、**その PR がマージされた後**に
+`gh repo edit` を実行する。README のマージより前に鏡だけを書き換えると、メタデータと README が
+食い違う状態が一時的に生じる。例外は 2 つある。(a) 新規作成: `create-repo.sh` が作成時に topics を
+付ける(README がまだないため、食い違う対象がない)。(b) 改名のみで、対応する README の PR が
+ない場合: 待つ対象の PR がないため、直ちに `gh repo rename` を実行してよい。README の書き換えを伴う改名は、
+その PR のマージを待つ。
 
 **新規作成の場合、続けて標準 governance を播く**(#153、
 ADR-503)。`create-repo.sh --type …` がこれを行う(`gh` 自体には `repo create` 直後に

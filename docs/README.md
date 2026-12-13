@@ -30,19 +30,19 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-0011](adr/0011-local-activity-log-capture.md) — ローカル活動ログの採取(atuin + Claude Code ターンログ)
 - [ADR-0012](adr/0012-precedent-grounding-over-prompted-adversarial-review.md) — プロンプトでの「敵対的レビュー」要求を、先行例接地 + 監査に機構化する
 - [ADR-0013](adr/0013-repo-charter-schema.md) — 全自作リポジトリに README charter スキーマを強制する (後続: 置換 ADR-0016, ADR-0017)
-- [ADR-0014](adr/0014-repository-naming-classes.md) — リポジトリ命名クラス体系を定め、GitHub topics を正本にする (後続: 置換 ADR-0026; 改訂 ADR-833)
+- [ADR-0014](adr/0014-repository-naming-classes.md) — リポジトリ命名クラス体系を定め、GitHub topics を正本にする (後続: 置換 ADR-0026, ADR-1930; 改訂 ADR-833)
 - [ADR-0015](adr/0015-unified-github-audit-and-triage-loop.md) — 診断を統合 CLI に再編し、決定論ノード+LLM ノードの判断ループにする (後続: 改訂 ADR-0021, ADR-1830)
 - [ADR-0016](adr/0016-repository-document-canon.md) — リポジトリ文書正典: README 正形・litmus 移設・ルート閉集合・人間/AI 文書分離 (後続: 置換 ADR-0017, ADR-0028; 改訂 ADR-0033, ADR-805)
 - [ADR-0017](adr/0017-contributing-schema.md) — CONTRIBUTING.md の固定スキーマと「Issue litmus」語彙の廃止 (後続: 改訂 ADR-805)
 - [ADR-0018](adr/0018-darwin-host-and-homebrew-layer.md) — darwin ホストと macOS システム層の Homebrew 薄層写像 (後続: 改訂 ADR-1228)
 - [ADR-0019](adr/0019-star-codename-hosts-and-marker-resolution.md) — 恒星コードネームのホスト命名と論理ホスト名のマーカー解決
-- [ADR-0020](adr/0020-generative-repo-governance-rules.md) — リポジトリ統制を生成側規則(閉じた文法+語彙)に反転する (後続: 改訂 ADR-0026)
+- [ADR-0020](adr/0020-generative-repo-governance-rules.md) — リポジトリ統制を生成側規則(閉じた文法+語彙)に反転する (後続: 改訂 ADR-0026, ADR-1930)
 - [ADR-0021](adr/0021-ruleset-review-layer-addin.md) — ruleset baseline のコア層/レビュー層 2 層化
 - [ADR-0022](adr/0022-esa-mcp-host-local-gpg-secret.md) — esa MCP トークンをホストローカル GPG ファイル + 専用 launcher で供給する
 - [ADR-0023](adr/0023-repo-lifecycle-governance.md) — リポジトリライフサイクル統制(visibility/license/triage/consolidation)を dotfiles に正本化する
 - [ADR-0024](adr/0024-hook-cli-scripts-target-rust.md) — hook / CLI スクリプト群の実装技術を Rust とする (後続: 置換 ADR-0027; 改訂 ADR-1921)
 - [ADR-0025](adr/0025-update-own-tools-local-registry.md) — 自作 pre-release CLI の導入をホストローカルレジストリで opt-in する (後続: 改訂 ADR-0029, ADR-457)
-- [ADR-0026](adr/0026-naming-lifecycle-axis-and-codename-split.md) — 命名クラス体系にライフサイクル軸を直交させ、naming-codename を分割する (後続: 改訂 ADR-833)
+- [ADR-0026](adr/0026-naming-lifecycle-axis-and-codename-split.md) — 命名クラス体系にライフサイクル軸を直交させ、naming-codename を分割する (後続: 置換 ADR-1930; 改訂 ADR-833)
 - [ADR-0027](adr/0027-uncertainty-first-stacking.md) — セッション内 PR は依存予測をやめ常時単一チェーンに積む(uncertainty-first stacking)
 - [ADR-0028](adr/0028-readme-banner-and-third-party-assets.md) — README banner と第三者素材(repo ライセンスと異なる素材)の同梱規則
 - [ADR-0029](adr/0029-path-precedence-enforces-source-of-truth.md) — PATH の優先順位を ADR-0001 の執行機構として宣言下に置く
@@ -138,7 +138,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1818](adr/1818-verdict-view-local-server.md) — 裁定ページの確定は、手元の待ち受けを持つ背景コマンドの終了で、起動したセッションに戻す
 - [ADR-1819](adr/1819-judgment-surfaces-shared-component.md) — 判断を受ける面の画面枠と部品は、共有の `config/web/judgment.css` に置く
 - [ADR-1826](adr/1826-visual-samples-in-plan.md) — 見た目に触れる計画は、見本を計画のうちに固めて出し、見本ごとに本人が返す
-- [ADR-1829](adr/1829-archived-readme-and-naming.md) — アーカイブ済みのリポジトリにも、トップの README と名称を要求する
+- [ADR-1829](adr/1829-archived-readme-and-naming.md) — アーカイブ済みのリポジトリにも、トップの README と名称を要求する (後続: 改訂 ADR-1930)
 - [ADR-1830](adr/1830-github-audit-all-owners.md) — github-audit は、持ち主の表の「機体と同じ側」の持ち主をすべて監査する
 - [ADR-1870](adr/1870-retire-plan-visual-format-gates.md) — 見た目に触れる計画に `構造:`・`見本:` の行を要求する検査と、それを必須にする指示を撤去する
 - [ADR-1873](adr/1873-web-world-aero-tui.md) — Web の面の世界に、外部のデザインツールで作った Aero TUI を足す
@@ -148,6 +148,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1916](adr/1916-aero-tui-core-and-themes.md) — Aero TUI を中心とし、テーマを差分として宣言する。名前に用途を入れない
 - [ADR-1921](adr/1921-ci-nix-binary-cache-r2.md) — CI の Nix のビルド成果物を、R2 に置いた署名つきの binary cache で run と job をまたいで共有する
 - [ADR-1925](adr/1925-design-source-moves-out.md) — Web のデザインの正本を、非公開のデザインシステムのリポジトリへ移し、各面の複写は正本の中の相対パスで pin する
+- [ADR-1930](adr/1930-naming-class-derived-from-name.md) — 命名クラスをリポジトリ名から導き、naming-* と lifecycle-* のトピックを廃止する
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)
