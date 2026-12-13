@@ -27,6 +27,11 @@ inputs:
       Install libudev-dev and pkg-config. Required on Linux when the crate
       dependency tree includes `serialport` (or any crate that links libudev).
     default: 'false'
+  install-just:
+    description: >
+      Install the just task runner. Release builds do not use just, so
+      release-binaries.yml turns this off (one less download on every target).
+    default: 'true'
 
 runs:
   using: composite
@@ -45,8 +50,12 @@ runs:
         packages: libudev-dev pkg-config
         version: 1.0
 
+    # Pinned by exact version, not the floating `v2`: the `v2` digest moves almost
+    # daily, so Renovate's minimumReleaseAge is never met and the pin goes stale
+    # (telepath sat on a June pin until it broke on windows-2025-vs2026).
     - name: Install just
-      uses: taiki-e/install-action@8cca0918f8471c33515202b73f56ab27f2bed283 # v2
+      if: inputs.install-just == 'true'
+      uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
       with:
         tool: just
 

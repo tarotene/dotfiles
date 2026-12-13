@@ -117,6 +117,18 @@ copy_file() {
   echo "  ✓  $rel"
 }
 
+# Like copy_file, but never replaces an existing file: for files whose content is
+# the repository's own history (CHANGELOG.md). An existing CHANGELOG has to be
+# migrated by hand — reference/rust.md「既存の CHANGELOG を git-cliff に移す」.
+copy_file_if_absent() {
+  local rel="$1"
+  if [[ -f "$DEST/$rel" ]]; then
+    echo "  KEEP        $rel (exists; migrate it by hand, see reference/rust.md)"
+    return
+  fi
+  copy_file "$rel"
+}
+
 echo "Copying templates to: $DEST"
 echo ""
 
@@ -151,6 +163,8 @@ if [[ "$HAS_MSRV_PIN" != "true" && "$DRY_RUN" == "false" && -f "$DEST/renovate.j
   echo "  (no --msrv-full given: dropped renovate.json constraints.rust + its protective packageRule)"
 fi
 copy_file "release-plz.toml"
+copy_file "cliff.toml"
+copy_file_if_absent "CHANGELOG.md"
 copy_file "cog.toml"
 copy_file "rust-toolchain.toml"
 copy_file "Justfile"
