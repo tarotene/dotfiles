@@ -18,6 +18,13 @@
     # drop this whole input once it has.
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
+    # Quint at the formal-methods baseline (the owner's formal-methods ruling, a private record; #1929: baseline
+    # 0.35.0, floor 0.34.0). Neither stable nor unstable ships it yet; this pins the head commit
+    # of NixOS/nixpkgs#592314 ("quint: 0.33.1 -> 0.35.0", open since 2026-11-23) instead of
+    # copying the derivation. `checks.<system>.quint-pin-removal` fails once the stable channel
+    # catches up (`quintBaseline` below); drop this input and the overlay entry then.
+    nixpkgs-quint.url = "github:NixOS/nixpkgs/7cb40d5c8ad5f1ff9471997e44701cc2a242cb24";
+
     # GL/EGL for nix-built GUI apps on a non-NixOS host (ADR-0006 / #13).
     # `follows` is load-bearing, not tidiness: nixGL ships the mesa and libglvnd
     # that get dlopen'd into our applications, so a second nixpkgs would mean a
@@ -169,6 +176,7 @@
       self,
       nixpkgs,
       nixpkgs-unstable,
+      nixpkgs-quint,
       home-manager,
       nixgl,
       bleep,
@@ -286,6 +294,9 @@
         spotify-player = "0.25.0"; # #861
         cargo-clean-all = "0.6.5"; # disk-sweep
       };
+      # The Quint baseline (the owner's formal-methods ruling, #1929). `quint-pin-removal` fails once
+      # the stable channel ships at least this version.
+      quintBaseline = "0.35.0";
       herdrOverlay =
         system:
         (
@@ -296,6 +307,9 @@
             });
           }
           // lib.mapAttrs (name: _: nixpkgs-unstable.legacyPackages.${system}.${name}) unstableUntil
+          // {
+            quint = nixpkgs-quint.legacyPackages.${system}.quint;
+          }
         );
 
       # The Rust hook/CLI workspace (Cargo.toml, crates/*; ADR-0024 / #391),
@@ -609,6 +623,24 @@
           ja-polish-llm = pkgsFor.${system}.ja-polish-llm;
           # overlay の撤去条件(上の `unstableUntil`)。固定した stable の版が条件を満たしたら失敗する。
           # flake の更新の PR がここで赤くなるので、その PR で overlay の項目を畳む(ADR-1529 の段4)。
+          # Quint の版の固定の撤去条件(上の `quintBaseline`)。stable が基準の版に追いついたら失敗するので、
+          # その flake の更新の PR で、入力 nixpkgs-quint と overlay の quint を消す。
+          quint-pin-removal =
+            let
+              stable = nixpkgs.legacyPackages.${system};
+            in
+            pkgsFor.${system}.runCommand "quint-pin-removal" { } (
+              if lib.versionAtLeast stable.quint.version quintBaseline then
+                ''
+                  echo "quint-pin-removal: stable の quint は ${stable.quint.version}(基準 ${quintBaseline})。flake.nix の nixpkgs-quint と overlay の quint を消す" >&2
+                  exit 1
+                ''
+              else
+                ''
+                  test "${pkgsFor.${system}.quint.version}" = "${quintBaseline}"
+                  touch $out
+                ''
+            );
           unstable-overlay-removal =
             let
               stable = nixpkgs.legacyPackages.${system};
