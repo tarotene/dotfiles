@@ -7,7 +7,7 @@ publish.workspace = true
 description = "手元(127.0.0.1)でページを配る小さな HTTP サーバーの下回り: 読み書き・合言葉・Host/Origin の検査・状態ファイル(plan-view と verdict-view が共有する)"
 
 [dependencies]
-libc.workspace = true
+rustix = { workspace = true, features = ["process"] }
 serde_json.workspace = true
 
 [dev-dependencies]

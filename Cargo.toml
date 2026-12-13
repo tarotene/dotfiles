@@ -26,6 +26,9 @@ headless_chrome = { version = "1.0.22", default-features = false }
 indexmap = "2.14.2"
 jiff = { version = "1.0.0", default-features = false }
 libc = "0.2.189"
+# Safe wrappers for the libc calls the crates used to make through `unsafe` (#1929). Each crate turns on
+# only the features it needs.
+rustix = "1.1.5"
 regex = "1.13.1"
 schemars = "1.0"
 serde = "1.0.229"

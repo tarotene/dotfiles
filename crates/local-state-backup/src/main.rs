@@ -1,8 +1,8 @@
+#![forbid(unsafe_code)]
 //! Local state backup entry point. Private data is loaded through BWS at runtime.
 use backup_runtime::{keyring_lookup, status_ok};
 use local_state_backup::{inventory, profile, replication, staging};
 use std::io::Write;
-use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
@@ -114,9 +114,7 @@ fn bws(operation: &str) -> Result<(), String> {
 struct Lock(std::fs::File);
 impl Drop for Lock {
     fn drop(&mut self) {
-        unsafe {
-            libc::flock(self.0.as_raw_fd(), libc::LOCK_UN);
-        }
+        let _ = rustix::fs::flock(&self.0, rustix::fs::FlockOperation::Unlock);
     }
 }
 fn state_path(home: &Path) -> PathBuf {
@@ -147,7 +145,7 @@ fn lock(home: &Path) -> Result<Lock, &'static str> {
         .custom_flags(libc::O_NOFOLLOW)
         .open(state.join("lock"))
         .map_err(|_| "cannot open backup lock")?;
-    if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+    if rustix::fs::flock(&file, rustix::fs::FlockOperation::NonBlockingLockExclusive).is_err() {
         return Err("another backup operation is running");
     }
     Ok(Lock(file))

@@ -10,7 +10,7 @@ agent-session = { version = "0.1.0", path = "../agent-session" }
 app-window = { version = "0.1.0", path = "../app-window" }
 process-control = { version = "0.1.0", path = "../process-control" }
 loopback-page = { version = "0.1.0", path = "../loopback-page" }
-libc.workspace = true
+rustix = { workspace = true, features = ["fs", "process"] }
 serde_json.workspace = true
 tempfile.workspace = true
 similar.workspace = true

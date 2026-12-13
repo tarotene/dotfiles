@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! playwright-mcp-launcher の副作用を持たない部分(引数の解釈、installs.ini の
 //! 解釈、Firefox の lock の解釈、npx / rsync への引数の組み立て)。副作用のある
 //! 本体は `main.rs`。設計と根拠: docs/claude/claude-mcp-servers.md
@@ -144,9 +145,14 @@ pub fn process_alive(pid: u32) -> bool {
     let Ok(pid) = i32::try_from(pid) else {
         return false;
     };
-    // SAFETY: シグナル 0 は存在確認だけで、何も送らない。
-    let rc = unsafe { libc::kill(pid, 0) };
-    rc == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM)
+    // pid 0 は `kill(0, 0)`(自分のプロセスグループ)で、いつも存在する。
+    let Some(pid) = rustix::process::Pid::from_raw(pid) else {
+        return true;
+    };
+    match rustix::process::test_kill_process(pid) {
+        Ok(()) => true,
+        Err(e) => e == rustix::io::Errno::PERM,
+    }
 }
 
 /// 複製の `lock`(Firefox が起動中に張る symlink)が生きた process を指していれば

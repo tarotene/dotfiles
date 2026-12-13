@@ -1,6 +1,7 @@
 //! Launch the real adapter against a tiny native-process fixture. No credentials
 //! or model requests; this exercises process ownership, not Codex's TUI logic.
 mod common;
+use rustix::process::{kill_process, kill_process_group, test_kill_process, Pid, Signal};
 use std::{
     fs,
     os::unix::{fs::PermissionsExt, process::CommandExt},
@@ -103,11 +104,11 @@ impl Launch {
                 .lines()
             {
                 let pid: i32 = pid.parse().unwrap();
-                // SAFETY: signal 0 only probes fixture PIDs; it cannot send a signal.
-                assert_eq!(
-                    unsafe { libc::kill(pid, 0) },
-                    -1,
-                    "fixture process {pid} survived"
+                // signal 0 only probes fixture PIDs; it cannot send a signal.
+                let pid = Pid::from_raw(pid).unwrap();
+                assert!(
+                    test_kill_process(pid).is_err(),
+                    "fixture process {pid:?} survived"
                 );
             }
         }
@@ -115,10 +116,8 @@ impl Launch {
 }
 impl Drop for Launch {
     fn drop(&mut self) {
-        // SAFETY: the fixture owns the child process group, including its fake TUI.
-        unsafe {
-            libc::kill(-(self.child.id() as i32), libc::SIGKILL);
-        }
+        // the fixture owns the child process group, including its fake TUI.
+        let _ = kill_process_group(Pid::from_child(&self.child), Signal::KILL);
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
@@ -129,16 +128,12 @@ fn signal_cleanup_does_not_touch_parallel_launch() {
     let mut a = Launch::start(false);
     let mut b = Launch::start(false);
     assert_ne!(a.socket(), b.socket());
-    // SAFETY: these are our live launcher children, not caller supplied PIDs.
-    unsafe {
-        libc::kill(a.child.id() as i32, libc::SIGTERM);
-    }
+    // these are our live launcher children, not caller supplied PIDs.
+    kill_process(Pid::from_child(&a.child), Signal::TERM).unwrap();
     a.finish(143);
     assert!(Path::new(&b.socket()).exists());
     assert!(b.child.try_wait().unwrap().is_none());
-    unsafe {
-        libc::kill(b.child.id() as i32, libc::SIGHUP);
-    }
+    kill_process(Pid::from_child(&b.child), Signal::HUP).unwrap();
     b.finish(129);
 }
 
@@ -212,9 +207,7 @@ async fn denied_background_request_keeps_connection_and_native_notifications_ali
             "denied request reached native: {requests}"
         );
     }
-    // SAFETY: this is our live launcher child.
-    unsafe {
-        libc::kill(launch.child.id() as i32, libc::SIGTERM);
-    }
+    // this is our live launcher child.
+    kill_process(Pid::from_child(&launch.child), Signal::TERM).unwrap();
     launch.finish(143);
 }

@@ -60,8 +60,7 @@ pub fn default_roots(plan_dir: Option<&Path>) -> Vec<PathBuf> {
     if let Ok(cwd) = std::env::current_dir() {
         v.push(cwd);
     }
-    // SAFETY: geteuid は引数も副作用もなく、メモリ安全性に関わらない。
-    let uid = unsafe { libc::geteuid() };
+    let uid = rustix::process::geteuid().as_raw();
     v.push(PathBuf::from(format!("/tmp/claude-{uid}")));
     v
 }

@@ -32,7 +32,6 @@ use serde_json::{json, Value};
 use std::fs;
 use std::net::TcpStream;
 use std::os::unix::fs::PermissionsExt;
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Condvar, Mutex};
@@ -741,14 +740,7 @@ pub fn start(view_dir: &Path, html: &Path, key: &str) -> Option<Shown> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    // hook が終わったあとも生きるよう、新しいセッションに切り離す(S0: setsid したプロセスは、hook の正常終了のあと 60 秒後も生きた)。
-    // SAFETY: setsid は引数も副作用もなく、fork 後・exec 前に呼んでよい(async-signal-safe)。
-    unsafe {
-        cmd.pre_exec(|| {
-            libc::setsid();
-            Ok(())
-        });
-    }
+    detach(&mut cmd);
     cmd.spawn().ok()?;
     let deadline = Instant::now() + Duration::from_secs(3);
     while Instant::now() < deadline {
@@ -761,6 +753,21 @@ pub fn start(view_dir: &Path, html: &Path, key: &str) -> Option<Shown> {
         std::thread::sleep(Duration::from_millis(20));
     }
     None
+}
+
+/// hook が終わったあとも生きるよう、子を新しいセッションに切り離す(S0: setsid したプロセスは、hook の正常終了のあと
+/// 60 秒後も生きた)。`Command::process_group` は新しいプロセスグループを作るだけで、セッションは切り離さない。
+/// `pre_exec` は std 側の関数そのものが `unsafe` なので、この crate で `unsafe` を許可するのはここだけにする(#1929)。
+#[allow(unsafe_code)]
+fn detach(cmd: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    // SAFETY: setsid は fork 後・exec 前に呼んでよい(async-signal-safe)。閉包はメモリを確保せず、ほかの状態に触れない。
+    unsafe {
+        cmd.pre_exec(|| {
+            let _ = rustix::process::setsid();
+            Ok(())
+        });
+    }
 }
 
 #[cfg(test)]

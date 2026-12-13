@@ -69,12 +69,11 @@ impl Server {
     }
 
     fn kill_group(&self) {
-        // SAFETY: group is the positive PID returned for our own child started
-        // with process_group(0). Never use a caller-supplied PID or group zero.
-        if self.group > 0 {
-            unsafe {
-                libc::kill(-self.group, libc::SIGKILL);
-            }
+        // group is the positive PID returned for our own child started with
+        // process_group(0). Never use a caller-supplied PID or group zero
+        // (`Pid::from_raw` rejects zero and negative values).
+        if let Some(group) = rustix::process::Pid::from_raw(self.group) {
+            let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL);
         }
     }
 }
@@ -431,18 +430,14 @@ pub async fn launch(
 /// A killed TUI cannot restore raw mode. Preserve the terminal in the parent
 /// so signals and transport errors still leave an usable shell.
 struct Terminal {
-    original: Option<libc::termios>,
+    original: Option<rustix::termios::Termios>,
     forced: bool,
 }
 
 impl Terminal {
     fn capture() -> Self {
-        let mut value = std::mem::MaybeUninit::uninit();
-        // SAFETY: tcgetattr initializes value on success; stdin is only queried.
-        let original = unsafe {
-            (libc::tcgetattr(libc::STDIN_FILENO, value.as_mut_ptr()) == 0)
-                .then(|| value.assume_init())
-        };
+        // stdin is only queried.
+        let original = rustix::termios::tcgetattr(std::io::stdin()).ok();
         Self {
             original,
             forced: true,
@@ -453,10 +448,12 @@ impl Terminal {
 impl Drop for Terminal {
     fn drop(&mut self) {
         if let Some(original) = &self.original {
-            // SAFETY: original came from tcgetattr on this terminal.
-            unsafe {
-                libc::tcsetattr(libc::STDIN_FILENO, libc::TCSANOW, original);
-            }
+            // original came from tcgetattr on this terminal.
+            let _ = rustix::termios::tcsetattr(
+                std::io::stdin(),
+                rustix::termios::OptionalActions::Now,
+                original,
+            );
             if self.forced {
                 use std::io::Write;
                 let _ = std::io::stderr().write_all(b"\x1b[?2026l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[<u\x1b[?1049l\x1b[?25h\x1b[0m");
