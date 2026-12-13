@@ -2,7 +2,7 @@
 //! property-guard の CLI。CI(`.github/workflows/ci.yml`)が呼ぶ。
 //!
 //!   property-guard check-pr --base <sha> --body-file <path>
-//!       base..HEAD で変わったパスに性質のファイルがあれば、本文に `Property-Change: <理由>` を要求する。
+//!       base と HEAD の差分で変わったパスに性質のファイルがあれば、本文に `Property-Change: <理由>` を要求する。
 //!   property-guard scan [--allow <path>]
 //!       git が追跡する性質のファイルの逃げ道の語を、許可リスト(既定 config/agents/property-guard/allow.tsv)と照合する。
 //!
@@ -45,7 +45,9 @@ fn run(args: &[String]) -> Result<bool, String> {
             let base = flag(args, "--base").ok_or("--base <sha> が要る")?;
             let body_file = flag(args, "--body-file").ok_or("--body-file <path> が要る")?;
             let body = std::fs::read_to_string(body_file).map_err(|e| format!("{body_file}: {e}"))?;
-            let changed = git_lines(&["diff", "--name-only", &format!("{base}...HEAD")])?;
+            // 二点の差分にする(CI の checkout は浅く、三点の `base...HEAD` は merge base を引けない。
+            // decision-colocation と同じ取り方)。
+            let changed = git_lines(&["diff", "--name-only", base, "HEAD", "--", "."])?;
             match check_pr(&changed, &body) {
                 Ok(()) => {
                     println!("property-guard check-pr: ok");
