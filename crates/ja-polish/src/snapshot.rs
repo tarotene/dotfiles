@@ -33,12 +33,14 @@ pub fn is_doc(path: &Path) -> bool {
     )
 }
 
-fn base_dir() -> Option<PathBuf> {
-    Some(records::state_dir()?.join("base"))
+// 状態の置き場(`records::state_dir`)は、公開の関数の入口で 1 回だけ読み、内側の関数には引数で渡す。テストが
+// プロセスの環境変数(`XDG_STATE_HOME`)を書き換えずに済むようにするため(#1929)。
+fn base_dir(state: &Path) -> PathBuf {
+    state.join("base")
 }
 
-fn touched_dir() -> Option<PathBuf> {
-    Some(records::state_dir()?.join("touched"))
+fn touched_dir(state: &Path) -> PathBuf {
+    state.join("touched")
 }
 
 fn key(path: &Path) -> String {
@@ -62,20 +64,22 @@ fn abs_path(path: &Path) -> Option<PathBuf> {
 
 /// `path` の基点(スナップショット)。なければ `None`。新規に作ったファイルの基点は、空の文字列(`Some("")`)。
 pub fn load(path: &Path) -> Option<String> {
+    load_in(&records::state_dir()?, path)
+}
+
+fn load_in(state: &Path, path: &Path) -> Option<String> {
     let abs = abs_path(path)?;
-    std::fs::read_to_string(base_dir()?.join(format!("{}.snap", key(&abs)))).ok()
+    std::fs::read_to_string(base_dir(state).join(format!("{}.snap", key(&abs)))).ok()
 }
 
 /// 書き込み前の内容を残す。既に新しいスナップショットがあれば何もしない。ファイルがなければ(新規)、
 /// 空の基点を残す — 全段落が「追加した段落」になる。残さないと、続く `Edit` の書き込み前(= `Write` した後の内容)が
 /// 基点になり、`Edit` した段落だけが対象になって、残りの段落が通っていないまま関所に当たる。
-fn take(path: &Path, now: SystemTime) -> std::io::Result<()> {
+fn take(state: &Path, path: &Path, now: SystemTime) -> std::io::Result<()> {
     let Some(abs) = abs_path(path) else {
         return Ok(());
     };
-    let Some(dir) = base_dir() else {
-        return Ok(());
-    };
+    let dir = base_dir(state);
     let snap = dir.join(format!("{}.snap", key(&abs)));
     if let Ok(meta) = std::fs::metadata(&snap) {
         let fresh = meta
@@ -94,11 +98,9 @@ fn take(path: &Path, now: SystemTime) -> std::io::Result<()> {
 }
 
 /// セッションで触れた文書の一覧に追加する。
-fn touch(session_id: &str, path: &Path) -> std::io::Result<()> {
+fn touch(state: &Path, session_id: &str, path: &Path) -> std::io::Result<()> {
     use std::io::Write;
-    let Some(dir) = touched_dir() else {
-        return Ok(());
-    };
+    let dir = touched_dir(state);
     // セッション ID はファイル名になるので、英数字・`-`・`_` 以外は除去する。
     let safe: String = session_id
         .chars()
@@ -117,13 +119,15 @@ fn touch(session_id: &str, path: &Path) -> std::io::Result<()> {
 
 /// セッションで触れた文書(いまも存在するもの)。重複は除く。
 pub fn touched(session_id: &str) -> Vec<PathBuf> {
+    records::state_dir().map_or_else(Vec::new, |state| touched_in(&state, session_id))
+}
+
+fn touched_in(state: &Path, session_id: &str) -> Vec<PathBuf> {
     let safe: String = session_id
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
         .collect();
-    let Some(dir) = touched_dir() else {
-        return Vec::new();
-    };
+    let dir = touched_dir(state);
     let Ok(text) = std::fs::read_to_string(dir.join(format!("{safe}.txt"))) else {
         return Vec::new();
     };
@@ -138,6 +142,10 @@ pub fn touched(session_id: &str) -> Vec<PathBuf> {
 /// 基点を残し、触れた一覧に追加する。判定はしない(常に `None`)。設定ファイルがない機体では何もしない。
 pub fn hook(agent: Agent, raw: &str) -> Option<Outcome> {
     crate::config::load()?;
+    hook_in(&records::state_dir()?, agent, raw)
+}
+
+fn hook_in(state: &Path, agent: Agent, raw: &str) -> Option<Outcome> {
     let call = ToolCall::parse(agent, raw)?;
     if !matches!(call.tool.as_str(), "Write" | "Edit" | "MultiEdit") {
         return None;
@@ -149,8 +157,8 @@ pub fn hook(agent: Agent, raw: &str) -> Option<Outcome> {
     }
     let session_id = call.raw.get("session_id").and_then(|v| v.as_str())?;
     // 記録は best-effort。書けなくても書き込みを止めない。
-    let _ = take(path, SystemTime::now());
-    let _ = touch(session_id, path);
+    let _ = take(state, path, SystemTime::now());
+    let _ = touch(state, session_id, path);
     None
 }
 
@@ -159,20 +167,16 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn with_state<T>(f: impl FnOnce(&Path) -> T) -> T {
+    /// 一時ディレクトリを根にして、状態の置き場(根の下の `state`)を渡す。プロセスの環境変数は書き換えない。
+    fn with_state<T>(f: impl FnOnce(&Path, &Path) -> T) -> T {
         let dir = tempfile::tempdir().unwrap();
-        std::env::set_var("XDG_STATE_HOME", dir.path().join("state"));
-        std::env::set_var("XDG_CONFIG_HOME", dir.path().join("config"));
-        let cfg = dir.path().join("config/dotfiles");
-        std::fs::create_dir_all(&cfg).unwrap();
-        std::fs::write(cfg.join("ja-polish.toml"), "model = \"m\"\n").unwrap();
-        f(dir.path())
+        let state = dir.path().join("state");
+        f(dir.path(), &state)
     }
 
-    // 環境変数を書き換えるので、1 つのテストにまとめる(並列実行で互いに壊さない)。
     #[test]
     fn snapshot_and_touch_lifecycle() {
-        with_state(|root| {
+        with_state(|root, state| {
             let doc = root.join("note.md");
             std::fs::write(&doc, "書き込み前の内容です。\n").unwrap();
             let raw = |tool: &str, file: &Path| {
@@ -185,47 +189,54 @@ mod tests {
             };
 
             // 初回の書き込み前: 基点を残し、一覧に追加する。
-            assert!(hook(Agent::Claude, &raw("Edit", &doc)).is_none());
-            assert_eq!(load(&doc).as_deref(), Some("書き込み前の内容です。\n"));
-            assert_eq!(touched("sess-1"), vec![doc.clone()]);
+            assert!(hook_in(state, Agent::Claude, &raw("Edit", &doc)).is_none());
+            assert_eq!(
+                load_in(state, &doc).as_deref(),
+                Some("書き込み前の内容です。\n")
+            );
+            assert_eq!(touched_in(state, "sess-1"), vec![doc.clone()]);
 
             // 書き込んだあとの再実行: 新しい基点があるので上書きしない。一覧は重複しない。
             std::fs::write(&doc, "書き込み後の内容です。\n").unwrap();
-            hook(Agent::Claude, &raw("Write", &doc));
-            assert_eq!(load(&doc).as_deref(), Some("書き込み前の内容です。\n"));
-            assert_eq!(touched("sess-1").len(), 1);
+            hook_in(state, Agent::Claude, &raw("Write", &doc));
+            assert_eq!(
+                load_in(state, &doc).as_deref(),
+                Some("書き込み前の内容です。\n")
+            );
+            assert_eq!(touched_in(state, "sess-1").len(), 1);
 
             // 古い基点は取り直す。
-            let snap = base_dir()
-                .unwrap()
-                .join(format!("{}.snap", key(&doc.canonicalize().unwrap())));
+            let snap = base_dir(state).join(format!("{}.snap", key(&doc.canonicalize().unwrap())));
             let old = SystemTime::now() - Duration::from_secs(13 * 60 * 60);
             let f = std::fs::File::options().write(true).open(&snap).unwrap();
             f.set_modified(old).unwrap();
             drop(f);
-            take(&doc, SystemTime::now()).unwrap();
-            assert_eq!(load(&doc).as_deref(), Some("書き込み後の内容です。\n"));
+            take(state, &doc, SystemTime::now()).unwrap();
+            assert_eq!(
+                load_in(state, &doc).as_deref(),
+                Some("書き込み後の内容です。\n")
+            );
 
             // 文書でない拡張子、対象でないツール、新規ファイル(基点なし)。
             let code = root.join("a.rs");
             std::fs::write(&code, "x").unwrap();
-            hook(Agent::Claude, &raw("Write", &code));
-            assert!(load(&code).is_none());
-            hook(Agent::Claude, &raw("Read", &doc));
+            hook_in(state, Agent::Claude, &raw("Write", &code));
+            assert!(load_in(state, &code).is_none());
+            hook_in(state, Agent::Claude, &raw("Read", &doc));
             let fresh = root.join("new.md");
-            hook(Agent::Claude, &raw("Write", &fresh));
+            hook_in(state, Agent::Claude, &raw("Write", &fresh));
             assert_eq!(
-                load(&fresh).as_deref(),
+                load_in(state, &fresh).as_deref(),
                 Some(""),
                 "新規ファイルの基点は空(全段落が追加した段落)"
             );
             assert_eq!(
-                touched("sess-1").len(),
+                touched_in(state, "sess-1").len(),
                 1,
                 "新規ファイルはまだ存在しないので出ない"
             );
             std::fs::write(&fresh, "x").unwrap();
-            assert_eq!(touched("sess-1").len(), 2, "存在すれば出る");
+            assert_eq!(touched_in(state, "sess-1").len(), 2, "存在すれば出る");
 
             // `Write` で作った本文を `Edit` で直す。書き込み後の内容が基点になると、`Edit` した段落しか対象にならず、
             // 残りの段落が通っていないまま関所に当たった。新規ファイルの基点は、`Edit` のあとも空のまま残る。
@@ -238,16 +249,20 @@ mod tests {
                 })
                 .to_string()
             };
-            hook(Agent::Claude, &raw2("Write", &body));
-            assert_eq!(load(&body).as_deref(), Some(""), "Write の前: 空の基点");
-            std::fs::write(&body, "最初に書いた段落です。\n\n二つ目の段落です。\n").unwrap();
-            hook(Agent::Claude, &raw2("Edit", &body));
+            hook_in(state, Agent::Claude, &raw2("Write", &body));
             assert_eq!(
-                load(&body).as_deref(),
+                load_in(state, &body).as_deref(),
+                Some(""),
+                "Write の前: 空の基点"
+            );
+            std::fs::write(&body, "最初に書いた段落です。\n\n二つ目の段落です。\n").unwrap();
+            hook_in(state, Agent::Claude, &raw2("Edit", &body));
+            assert_eq!(
+                load_in(state, &body).as_deref(),
                 Some(""),
                 "Edit の前: 書き込み後の内容を基点にしない"
             );
-            let base = load(&body).unwrap();
+            let base = load_in(state, &body).unwrap();
             let pending = crate::polish::pending(
                 "最初に書いた段落です。\n\n直した二つ目の段落です。\n",
                 Some(&base),
@@ -257,8 +272,8 @@ mod tests {
 
             // 親ディレクトリがないパス(Write が失敗する)には、基点を残さない。
             let orphan = root.join("no-such-dir/new.md");
-            hook(Agent::Claude, &raw2("Write", &orphan));
-            assert!(load(&orphan).is_none());
+            hook_in(state, Agent::Claude, &raw2("Write", &orphan));
+            assert!(load_in(state, &orphan).is_none());
         });
     }
 

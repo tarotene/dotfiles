@@ -39,7 +39,12 @@ pub fn load() -> Result<String, String> {
 /// 公開のこのリポジトリには、例文の中身を置かない)。環境変数 `JA_POLISH_MESSAGES_FILE` があれば、そのファイル
 /// (テスト用の差し替え)。
 pub fn messages_path() -> Result<PathBuf, String> {
-    if let Some(p) = std::env::var_os("JA_POLISH_MESSAGES_FILE").filter(|p| !p.is_empty()) {
+    messages_path_from(std::env::var_os("JA_POLISH_MESSAGES_FILE"))
+}
+
+/// [`messages_path`] の、`JA_POLISH_MESSAGES_FILE` の値を引数で受け取る形(テストが環境変数を書き換えずに済むよう分けた。#1929)。
+fn messages_path_from(over: Option<std::ffi::OsString>) -> Result<PathBuf, String> {
+    if let Some(p) = over.filter(|p| !p.is_empty()) {
         return Ok(PathBuf::from(p));
     }
     let hub = resolve(&WRITING_STYLE_HUB, &|k| std::env::var(k).ok()).map_err(|msg| {
@@ -88,11 +93,9 @@ mod tests {
 
     #[test]
     fn messages_file_can_be_replaced_by_an_environment_variable() {
-        std::env::set_var("JA_POLISH_MESSAGES_FILE", "/x/messages.toml");
         assert_eq!(
-            messages_path().unwrap(),
+            messages_path_from(Some("/x/messages.toml".into())).unwrap(),
             std::path::PathBuf::from("/x/messages.toml")
         );
-        std::env::remove_var("JA_POLISH_MESSAGES_FILE");
     }
 }
