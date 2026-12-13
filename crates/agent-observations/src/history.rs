@@ -91,36 +91,11 @@ pub fn parse_timestamp(value: &str) -> Option<i64> {
     } else {
         return None;
     };
-    // 存在しない日(2 月 30 日など)は弾く。旧版は timegm の正規化で月日が動いたことで弾いていた。
-    if day > days_in_month(year, month) {
-        return None;
-    }
-    let stamp = days_from_civil(i64::from(year), i64::from(month), i64::from(day)) * 86_400
-        + i64::from(hour) * 3_600
-        + i64::from(minute) * 60
-        + i64::from(second);
+    // 存在しない日(2 月 30 日など)は、civil_time::parse_day が弾く。旧版は timegm の正規化で月日が動いたことで弾いていた。
+    let days = civil_time::parse_day(&value[..10])?;
+    let stamp =
+        days * 86_400 + i64::from(hour) * 3_600 + i64::from(minute) * 60 + i64::from(second);
     Some(stamp - i64::from(offset))
-}
-
-fn days_in_month(year: i32, month: i32) -> i32 {
-    match month {
-        2 if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 => 29,
-        2 => 28,
-        4 | 6 | 9 | 11 => 30,
-        _ => 31,
-    }
-}
-
-/// 1970-01-01 からの日数(先発グレゴリオ暦)。Howard Hinnant, "chrono-Compatible Low-Level Date Algorithms" の
-/// days_from_civil(<https://howardhinnant.github.io/date_algorithms.html#days_from_civil>)。
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let y = if month <= 2 { year - 1 } else { year };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let mp = (month + 9) % 12;
-    let doy = (153 * mp + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
 }
 
 #[cfg(test)]

@@ -40,6 +40,7 @@ version = "0.1.0"
 dependencies = [
  "agent-session",
  "anyhow",
+ "civil-time",
  "github-command",
  "libc",
  "serde",
