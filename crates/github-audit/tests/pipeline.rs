@@ -32,7 +32,7 @@ fn main_fixture_pipeline() {
     let fs = parse(&out);
     let f = |repo: &str, d: Domain| get(&fs, repo, d).clone();
 
-    // naming: クラスは名前から導く(ADR-0000)。topics の naming-* は読まない。
+    // naming: クラスは名前から導く(ADR-1930)。topics の naming-* は読まない。
     assert_eq!(
         f("pj-ambiguous", Domain::Naming).verdict,
         Verdict::Ok,

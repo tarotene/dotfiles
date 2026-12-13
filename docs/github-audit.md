@@ -365,10 +365,10 @@ file's schema/config) — detecting that requires semantic comparison
 against the source file, which isn't decidable by presence/match; it is
 left to the `github-audit-triage` LLM node (ADR-0015 Decision 4b).
 
-### naming (ADR-0014 + ADR-0020 + ADR-0026 + ADR-0000)
+### naming (ADR-0014 + ADR-0020 + ADR-0026 + ADR-1930)
 
 Judges the repository name alone. The naming class is **derived from the
-name** (ADR-0000); GitHub topics (`naming-*`, `lifecycle-*`) are not read and
+name** (ADR-1930); GitHub topics (`naming-*`, `lifecycle-*`) are not read and
 are not to be added. The derivation is ordered:
 
 | Name shape | Class |
@@ -392,7 +392,7 @@ The derived class is reported in the finding's `class` field. Findings:
   repositories).
 
 The closed vocabularies (ADR-0020) apply to **every** repository, whatever its
-creation date: ADR-0000 removed ADR-0020's `created_at` cutoff. The codename
+creation date: ADR-1930 removed ADR-0020's `created_at` cutoff. The codename
 registry (`config/github-audit/codename-registry.tsv` +
 `~/.config/github-audit/codename-registry.local.tsv`) is what tells a codename
 from a coined word, so registering a single word is how a repository becomes a

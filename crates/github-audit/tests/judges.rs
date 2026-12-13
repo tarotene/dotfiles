@@ -238,7 +238,7 @@ fn class_of(f: &Finding) -> String {
     }
 }
 
-/// 命名クラスは名前から導く(ADR-0000)。topics・作成日・アーカイブの有無は判定に使わない。
+/// 命名クラスは名前から導く(ADR-1930)。topics・作成日・アーカイブの有無は判定に使わない。
 #[test]
 fn naming_class_is_derived_from_the_name() {
     let vocab = NamingVocab {

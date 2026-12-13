@@ -21,7 +21,7 @@ ADR-833 Amendment); every other domain reports it not-applicable:
   charters   README + CONTRIBUTING.md schema + root doc allowlist + CJK
              presence + CLAUDE.md/AGENTS.md routing (ADR-0013/0016/0017)
   naming     repository naming class, derived from the name itself
-             (ADR-0014, ADR-0000; GitHub topics are not read): pj-* is pj,
+             (ADR-0014, ADR-1930; GitHub topics are not read): pj-* is pj,
              an FQDN is site, a hyphenated compound is descriptive and its
              last word must be in the species set, a single word is codename
              when registered and coined otherwise. The closed vocabularies

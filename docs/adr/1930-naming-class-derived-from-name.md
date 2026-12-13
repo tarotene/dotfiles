@@ -1,4 +1,4 @@
-# ADR-0000 — 命名クラスをリポジトリ名から導き、naming-* と lifecycle-* のトピックを廃止する
+# ADR-1930 — 命名クラスをリポジトリ名から導き、naming-* と lifecycle-* のトピックを廃止する
 
 - Status: Accepted
 - Date: 2026-12-12

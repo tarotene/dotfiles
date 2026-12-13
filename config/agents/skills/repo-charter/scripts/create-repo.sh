@@ -25,7 +25,7 @@ usage: create-repo.sh --owner OWNER --repo REPO --description TEXT
        create-repo.sh --selftest
 
   --description   charter の目的 1 文(≤120 字)。README の H1 直後の段落と一字一句同じにする
-  --repo          命名クラスは名前から決まる(ADR-0000): pj-… は pj、FQDN 形は site、
+  --repo          命名クラスは名前から決まる(ADR-1930): pj-… は pj、FQDN 形は site、
                   ハイフン複合は descriptive(末尾の種別語が descriptive-species.tsv にあること)、
                   1 語は codename の登録一覧にあれば codename、なければ coined。
                   命名クラスのトピック(naming-*)は付けない
@@ -69,7 +69,7 @@ tsv_has() {
   awk -F'\t' -v k="$key" '!/^#/ && NF && $1 == k { found = 1 } END { exit !found }' "$file"
 }
 
-# 名前から命名クラスを導く(github-audit の `derive_class` と同じ規則、ADR-0000)。
+# 名前から命名クラスを導く(github-audit の `derive_class` と同じ規則、ADR-1930)。
 # 標準出力にクラス名、どの形にも当たらなければ空。
 derive_class() {
   local repo="$1"
