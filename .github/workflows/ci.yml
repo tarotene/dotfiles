@@ -434,6 +434,24 @@ jobs:
             echo "decision-colocation-check: push イベントには base がないため skip"
           fi
 
+      # property-guard(#1929、docs/agents/property-guard.md): 形式検証の性質のファイル(`props/` の下・
+      # `*_props.rs`・`spec/*.qnt`)の逃げ道の語を許可リストと照合し、PR がそれらを変えたら本文の
+      # `Property-Change: <理由>` を要求する。本文は env 経由で渡す(式の展開を run に直接書かない)。
+      # 本文を直しただけでは CI は走り直さないので、直したら job を再実行する。
+      - name: property-guard
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          cargo run --locked --quiet -p property-guard -- scan
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+            cargo run --locked --quiet -p property-guard -- check-pr \
+              --base "$BASE_SHA" --body-file "$RUNNER_TEMP/pr-body.md"
+          fi
+
       # patches/herdr-worktree-names.patch の hololive タレント名配列(worktree
       # 名生成の正本)と config/herdr/oshi-marks.tsv のキー集合を双方向突合する。
       # patch にあって TSV にない名前は行欠落、TSV にあって patch にない名前は
