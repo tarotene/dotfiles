@@ -69,6 +69,8 @@ struct SignalGuard {
     old_term: libc::sigaction,
     old_int: libc::sigaction,
 }
+// シグナルの受け口の登録は rustix に安全な包みがないので、この crate で unsafe を許可するのはここと Drop だけにする(#1929)。
+#[allow(unsafe_code)]
 impl SignalGuard {
     fn install() -> Result<Self, &'static str> {
         INTERRUPTED.store(false, Ordering::SeqCst);
@@ -89,6 +91,7 @@ impl SignalGuard {
         }
     }
 }
+#[allow(unsafe_code)]
 impl Drop for SignalGuard {
     fn drop(&mut self) {
         unsafe {
@@ -177,7 +180,7 @@ pub fn mozc(
         if INTERRUPTED.load(Ordering::SeqCst) {
             return Err("Mozc staging interrupted");
         }
-        let uid = unsafe { libc::geteuid() }.to_string();
+        let uid = rustix::process::geteuid().as_raw().to_string();
         if was_active {
             let stop = Command::new(pkill)
                 .args(["-u", &uid, "-x", "mozc_server"])

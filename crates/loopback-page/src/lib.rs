@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! 手元(`127.0.0.1`)でページを配る、小さな HTTP サーバーの下回り。`plan-view`(承認の待受け)と `verdict-view`
 //! (裁定ページの待受け)が共有する。
 //!
@@ -326,9 +327,14 @@ pub fn pid_alive(pid: u32) -> bool {
     let Ok(p) = i32::try_from(pid) else {
         return true; // 見方が分からないものは、いることにする(呼び出し側の別の見張りに任せる)。
     };
-    // SAFETY: シグナル 0 は、存在と権限の確認だけで、何も送らない。
-    let r = unsafe { libc::kill(p, 0) };
-    r == 0 || std::io::Error::last_os_error().raw_os_error() != Some(libc::ESRCH)
+    // pid 0 は `kill(0, 0)`(自分のプロセスグループ)で、いつも存在する。
+    let Some(p) = rustix::process::Pid::from_raw(p) else {
+        return true;
+    };
+    !matches!(
+        rustix::process::test_kill_process(p),
+        Err(rustix::io::Errno::SRCH)
+    )
 }
 
 // ── クライアント(hook・親の CLI・テストが使う) ────────────────────────────────

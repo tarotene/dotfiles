@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! copilot-plan-review — ExitPlanMode 直前に GitHub Copilot CLI でプランを自動
 //! レビューする hook(旧 `config/claude/hooks/copilot-plan-review.sh`、ADR-0024
 //! Stage 4b、#412)。設計と根拠は docs/agents/copilot-plan-review.md。
@@ -1048,10 +1049,7 @@ pub fn hook(cfg: &Config, raw_input: &str) -> String {
 /// エントリポイント。終了コードを返す。
 pub fn run(args: &[String]) -> i32 {
     // 生成物はプラン本文由来のテキストを含むため 0600 / 0700 に制限する(umask 077)。
-    // SAFETY: umask はプロセス全体の属性を書き換えるだけで、メモリ安全性に関与しない。
-    unsafe {
-        libc::umask(0o077);
-    }
+    rustix::process::umask(rustix::fs::Mode::from_raw_mode(0o077));
     let cfg = Config::from_env();
     if args.first().map(String::as_str) == Some("--advisory") {
         return advisory(&cfg, &args[1..]);

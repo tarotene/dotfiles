@@ -1,3 +1,5 @@
+// unsafe は `serve::detach` の 1 か所だけが許可を持つ(#1929)。
+#![deny(unsafe_code)]
 //! plan-view — プランを Markdown レンダリング済みの HTML にして Chrome の専用ウィンドウへ
 //! 飛ばす(旧 `config/claude/hooks/plan-view.sh`、ADR-0024 Stage 4b、#412)。
 //!
@@ -654,10 +656,7 @@ pub fn mktemp(dir: &Path, prefix: &str, suffix: &str) -> Option<(PathBuf, fs::Fi
 
 /// 生成物はプラン本文そのものを含むため、既定 umask に任せず 077 に制限する。
 pub fn restrict_umask() {
-    // SAFETY: umask はプロセス全体の属性を書き換えるだけで、メモリ安全性に関わらない。
-    unsafe {
-        libc::umask(0o077);
-    }
+    rustix::process::umask(rustix::fs::Mode::from_raw_mode(0o077));
 }
 
 const USAGE_BASE: &str = "使い方: plan-view [FILE|-] [--title T] [--no-open] [--out PATH]

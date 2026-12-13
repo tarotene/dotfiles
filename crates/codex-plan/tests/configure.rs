@@ -139,48 +139,39 @@ fn launch_checks_cwd_native_permissions_before_starting_tui_or_inference() {
 fn signal_during_interactive_input_exits_without_saving() {
     use std::{
         io::Read,
-        os::{
-            fd::{AsRawFd, FromRawFd},
-            unix::process::CommandExt,
-        },
+        os::unix::{fs::OpenOptionsExt, process::CommandExt},
         time::{Duration, Instant},
     };
     let fixture = Fixture::new();
-    let (mut master_fd, mut slave_fd) = (-1, -1);
-    // SAFETY: openpty initializes two fresh descriptors, transferred to File.
-    assert_eq!(
-        unsafe {
-            libc::openpty(
-                &mut master_fd,
-                &mut slave_fd,
-                std::ptr::null_mut(),
-                std::ptr::null(),
-                std::ptr::null(),
-            )
-        },
-        0
-    );
-    let mut master = unsafe { fs::File::from_raw_fd(master_fd) };
-    let slave = unsafe { fs::File::from_raw_fd(slave_fd) };
+    use rustix::pty::{grantpt, openpt, ptsname, unlockpt, OpenptFlags};
+    let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY | OpenptFlags::CLOEXEC).unwrap();
+    grantpt(&master).unwrap();
+    unlockpt(&master).unwrap();
+    let slave_path = ptsname(&master, Vec::new()).unwrap();
+    let slave = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .custom_flags(libc::O_NOCTTY)
+        .open(slave_path.to_str().unwrap())
+        .unwrap();
+    let mut master = fs::File::from(master);
     let mut command = fixture.command();
     command
         .arg("configure")
         .stdin(slave.try_clone().unwrap())
         .stdout(slave.try_clone().unwrap())
         .stderr(slave);
-    // SAFETY: only async-signal-safe libc calls run between fork and exec.
+    // `pre_exec` is unsafe in std itself. SAFETY: only async-signal-safe calls
+    // (setsid, ioctl TIOCSCTTY) run between fork and exec.
     unsafe {
         command.pre_exec(|| {
-            if libc::setsid() < 0 || libc::ioctl(libc::STDIN_FILENO, libc::TIOCSCTTY, 0) < 0 {
-                return Err(std::io::Error::last_os_error());
-            }
+            rustix::process::setsid()?;
+            rustix::process::ioctl_tiocsctty(std::io::stdin())?;
             Ok(())
         });
     }
     let mut child = command.spawn().unwrap();
-    unsafe {
-        libc::fcntl(master.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK);
-    }
+    rustix::fs::fcntl_setfl(&master, rustix::fs::OFlags::NONBLOCK).unwrap();
     let deadline = Instant::now() + Duration::from_secs(10);
     let mut output = Vec::new();
     let mut signalled = false;
@@ -191,10 +182,12 @@ fn signal_during_interactive_input_exits_without_saving() {
             output.extend_from_slice(&buffer[..n]);
         }
         if !signalled && String::from_utf8_lossy(&output).contains("モデル [") {
-            // SAFETY: signal only our own live child, after discovery completed.
-            unsafe {
-                libc::kill(child.id() as i32, libc::SIGTERM);
-            }
+            // signal only our own live child, after discovery completed.
+            rustix::process::kill_process(
+                rustix::process::Pid::from_child(&child),
+                rustix::process::Signal::TERM,
+            )
+            .unwrap();
             signalled = true;
         }
         status = child.try_wait().unwrap();

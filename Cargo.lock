@@ -377,6 +377,7 @@ dependencies = [
  "libc",
  "model-catalog",
  "process-env",
+ "rustix",
  "serde",
  "serde_json",
  "tempfile",
@@ -441,9 +442,9 @@ version = "0.1.0"
 dependencies = [
  "agent-session",
  "jq-json-compat",
- "libc",
  "process-control",
  "process-env",
+ "rustix",
  "serde_json",
  "tempfile",
  "trycmd",
@@ -1552,6 +1553,7 @@ dependencies = [
  "backup-runtime",
  "libc",
  "process-env",
+ "rustix",
  "serde_json",
  "tempfile",
 ]
@@ -1566,7 +1568,7 @@ checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 name = "loopback-page"
 version = "0.1.0"
 dependencies = [
- "libc",
+ "rustix",
  "serde_json",
  "tempfile",
 ]
@@ -1763,9 +1765,9 @@ version = "0.1.0"
 dependencies = [
  "agent-session",
  "app-window",
- "libc",
  "loopback-page",
  "process-control",
+ "rustix",
  "serde_json",
  "similar",
  "tempfile",
@@ -1776,8 +1778,8 @@ dependencies = [
 name = "playwright-mcp-launcher"
 version = "0.1.0"
 dependencies = [
- "libc",
  "process-control",
+ "rustix",
  "tempfile",
 ]
 

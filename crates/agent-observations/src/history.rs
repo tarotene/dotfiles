@@ -1,5 +1,7 @@
 use anyhow::{bail, Result};
 
+// 地方時(TZ のデータベース)の変換は rustix に安全な包みがないので、この 2 つの関数だけが unsafe の許可を持つ(#1929)。
+#[allow(unsafe_code)]
 fn local_tm(timestamp: i64) -> Result<libc::tm> {
     let stamp = timestamp as libc::time_t;
     let mut out = std::mem::MaybeUninit::uninit();
@@ -20,6 +22,7 @@ pub fn local_day(timestamp: i64) -> Result<String> {
     ))
 }
 
+#[allow(unsafe_code)]
 pub fn calendar_start(timestamp: i64, offset_days: i64) -> Result<i64> {
     let mut tm = local_tm(timestamp)?;
     tm.tm_hour = 0;
@@ -88,18 +91,64 @@ pub fn parse_timestamp(value: &str) -> Option<i64> {
     } else {
         return None;
     };
-    // SAFETY: zeroed tm is valid; all relevant calendar fields are set below.
-    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-    tm.tm_year = year - 1900;
-    tm.tm_mon = month - 1;
-    tm.tm_mday = day;
-    tm.tm_hour = hour;
-    tm.tm_min = minute;
-    tm.tm_sec = second;
-    // SAFETY: valid initialized tm pointer. timegm uses UTC, independent of TZ.
-    let stamp = unsafe { libc::timegm(&mut tm) };
-    if tm.tm_mon != month - 1 || tm.tm_mday != day {
+    // 存在しない日(2 月 30 日など)は弾く。旧版は timegm の正規化で月日が動いたことで弾いていた。
+    if day > days_in_month(year, month) {
         return None;
     }
-    Some(stamp as i64 - i64::from(offset))
+    let stamp = days_from_civil(i64::from(year), i64::from(month), i64::from(day)) * 86_400
+        + i64::from(hour) * 3_600
+        + i64::from(minute) * 60
+        + i64::from(second);
+    Some(stamp - i64::from(offset))
+}
+
+fn days_in_month(year: i32, month: i32) -> i32 {
+    match month {
+        2 if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+}
+
+/// 1970-01-01 からの日数(先発グレゴリオ暦)。Howard Hinnant, "chrono-Compatible Low-Level Date Algorithms" の
+/// days_from_civil(<https://howardhinnant.github.io/date_algorithms.html#days_from_civil>)。
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (month + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+#[cfg(test)]
+mod utc_tests {
+    use super::parse_timestamp;
+
+    // 期待値は Python の calendar.timegm(旧版が使っていた libc の timegm と同じ UTC の暦)で求めた。
+    #[test]
+    fn utc_seconds_match_timegm() {
+        assert_eq!(parse_timestamp("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(parse_timestamp("2000-02-29T12:00:00Z"), Some(951_825_600));
+        assert_eq!(parse_timestamp("2026-12-13T04:25:00Z"), Some(1_797_135_900));
+        assert_eq!(parse_timestamp("1969-12-31T23:59:59Z"), Some(-1));
+        assert_eq!(
+            parse_timestamp("2400-12-31T23:59:59Z"),
+            Some(13_601_087_999)
+        );
+        assert_eq!(
+            parse_timestamp("2026-12-13T13:25:00+09:00"),
+            Some(1_797_135_900)
+        );
+    }
+
+    #[test]
+    fn nonexistent_days_are_rejected() {
+        assert_eq!(parse_timestamp("2026-02-29T00:00:00Z"), None);
+        assert_eq!(parse_timestamp("2100-02-29T00:00:00Z"), None);
+        assert_eq!(parse_timestamp("2026-04-31T00:00:00Z"), None);
+        assert!(parse_timestamp("2024-02-29T00:00:00Z").is_some());
+    }
 }

@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+use rustix::process::{kill_process, Pid, Signal};
 use std::fs;
 use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
@@ -28,7 +30,7 @@ fn script(path: &std::path::Path, contents: &str) {
 
 #[test]
 fn interruption_recovers_input_service() {
-    for signal in [libc::SIGTERM, libc::SIGKILL] {
+    for signal in [Signal::TERM, Signal::KILL] {
         let dir = tempfile::tempdir().unwrap();
         let home = dir.path().join("home");
         let mozc = dir.path().join("mozc");
@@ -80,7 +82,7 @@ fn interruption_recovers_input_service() {
             assert!(Instant::now() < deadline, "input service was not stopped");
             std::thread::sleep(Duration::from_millis(10));
         }
-        assert_eq!(unsafe { libc::kill(child.id() as i32, signal) }, 0);
+        kill_process(Pid::from_child(&child), signal).unwrap();
         let status = child.wait().unwrap();
         let mut stderr = String::new();
         child
@@ -91,7 +93,7 @@ fn interruption_recovers_input_service() {
             .unwrap();
         assert!(!status.success(), "interrupted backup succeeded");
         let marker = home.join(".local/state/local-state-backup/mozc-input-service-was-active");
-        if signal == libc::SIGKILL {
+        if signal == Signal::KILL {
             assert!(marker.exists());
             // Recovery precedes even an unavailable BWS/keyring lookup.
             let next = Command::new(env!("CARGO_BIN_EXE_local-state-backup"))
@@ -168,7 +170,7 @@ fn sigkill_after_staging_refuses_abandoned_private_data() {
         assert!(Instant::now() < deadline, "restic did not start");
         std::thread::sleep(Duration::from_millis(10));
     }
-    assert_eq!(unsafe { libc::kill(child.id() as i32, libc::SIGKILL) }, 0);
+    kill_process(Pid::from_child(&child), Signal::KILL).unwrap();
     assert!(!child.wait().unwrap().success());
     let staging = home.join(".local/state/local-state-backup/staging");
     let abandoned = fs::read_dir(staging)

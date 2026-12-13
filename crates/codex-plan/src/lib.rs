@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! Model pairs and native permission-profile selection belong to this adapter.
 //! Permissions, manual model choices, instructions and inference remain native.
 pub mod advice;

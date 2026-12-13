@@ -7,7 +7,7 @@ publish.workspace = true
 description = "Playwright MCP の起動ラッパー(普段の Firefox プロファイルの複製で素の Firefox を操作する)"
 
 [dependencies]
-libc.workspace = true
+rustix = { workspace = true, features = ["process"] }
 process-control = { version = "0.1.0", path = "../process-control" }
 
 [dev-dependencies]
