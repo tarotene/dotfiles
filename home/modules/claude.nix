@@ -127,6 +127,13 @@ let
     "Bash(hms)"
     "Bash(hms *)"
     "Bash(lp *)"
+    # 形式検証の性質のファイル(#1929、docs/agents/property-guard.md)。編集の時点で本人を介在させる。
+    # `Edit` の規則は Write・MultiEdit にも効き、`**/` で任意の深さに当たる(Anthropic, "Permissions",
+    # https://code.claude.com/docs/en/permissions 、取得 2026-12-13)。sandbox の denyWrite は Linux では
+    # ファイル単位の glob を受け付けないので置かない。迂回(sandbox の外の git・gh api)は CI の property-guard が拾う。
+    "Edit(**/props/**)"
+    "Edit(**/*_props.rs)"
+    "Edit(**/spec/*.qnt)"
   ];
   retiredAskRules = [ ];
 

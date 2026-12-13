@@ -265,6 +265,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [`agents/precedent-grounding.md`](agents/precedent-grounding.md) — precedent-grounding — 「敵対的レビュー」の都度指示を、先行例接地 + 監査に置き換える
 - [`agents/presentation-authoring.md`](agents/presentation-authoring.md) — presentation-authoring スキル
 - [`agents/promotion-detect.md`](agents/promotion-detect.md) — promotion-detect — Q2 の昇格・降格候補を日次で検出する
+- [`agents/property-guard.md`](agents/property-guard.md) — property-guard — 形式検証の性質のファイルを、エージェントが黙って書き換えないようにする
 - [`agents/public-publish-guard.md`](agents/public-publish-guard.md) — public-publish-guard — 上流リポジトリへの配線(dotfiles 固有部分)
 - [`agents/record-layers.md`](agents/record-layers.md) — record-layers — 記録の層(L0〜L4)の宣言と、Write の拒否・日次のずれ検出
 - [`agents/reply-coverage.md`](agents/reply-coverage.md) — reply-coverage — 相手のいる会話への返信が、相手の未決の依頼すべてに答えているかを検査する
