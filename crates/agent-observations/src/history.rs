@@ -54,7 +54,7 @@ pub fn parse_timestamp(value: &str) -> Option<i64> {
             c.is_ascii_digit().then(|| n * 10 + i32::from(c - b'0'))
         })
     }
-    let year = number(&b[0..4])?;
+    // 年の数字の検査は、下の civil_time::parse_day が行う。
     let month = number(&b[5..7])?;
     let day = number(&b[8..10])?;
     let hour = number(&b[11..13])?;
