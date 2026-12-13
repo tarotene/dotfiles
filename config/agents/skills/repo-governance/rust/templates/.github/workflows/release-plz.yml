@@ -1,3 +1,24 @@
+# Release automation driven by release-plz (docs/releasing.md has the runbook).
+#
+# Triggers: push to `__DEFAULT_BRANCH__`, and `workflow_dispatch` to retrigger.
+#
+# Jobs:
+#   - release-plz-release: after the release PR merges, publishes to crates.io
+#     (Trusted Publishing / OIDC, when enabled in release-plz.toml) and creates a
+#     draft GitHub Release + vX.Y.Z tag.
+#   - release-plz-pr: opens/updates the `chore: release vX.Y.Z` PR (workspace
+#     version bump, `release` label), then commits the workspace-excluded crate
+#     bumps and the git-cliff CHANGELOG section onto the same PR branch. Runs
+#     after release-plz-release so it never sees a version that is about to be
+#     published (otherwise it re-opens a PR for the version just released).
+#   - release-binaries: calls release-binaries.yml to attach prebuilt binaries
+#     (with .sha256 and build-provenance attestations) and publish the draft
+#     with its CHANGELOG section as the body.
+#
+# Only the __CANONICAL_CRATE__ release is created as a GitHub Release (unified
+# versioning); no per-crate Releases. Humans never tag or release by hand.
+# GitHub-object-creating steps use a GitHub App token, not GITHUB_TOKEN, so
+# that required checks run on release PRs (see docs/releasing.md).
 name: Release-plz
 
 on:
@@ -13,15 +34,23 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
-  # Creates GitHub Release + git tag after the release PR merges.
+  # Creates a draft GitHub Release + git tag after the release PR merges.
+  # The `release-binaries` job (below) attaches 4 prebuilt binaries to the draft and
+  # then publishes the release via `gh release edit --draft=false`.  This draft→publish
+  # approach ensures binaries are attached before the immutable lock is applied.
+  #
   # No concurrency block — missing a release is worse than a duplicate attempt.
   release-plz-release:
     name: Release-plz release
     runs-on: ubuntu-latest
+    outputs:
+      # The vX.Y.Z tag created for the __CANONICAL_CRATE__ crate, if any.  Empty when no new
+      # workspace release was produced.
+      tag: ${{ steps.extract-tag.outputs.tag }}
     permissions:
       contents: write
       pull-requests: read
-      id-token: write  # Required for OIDC Trusted Publishing to crates.io
+      id-token: write
 
     steps:
       - name: Generate GitHub App token
@@ -41,35 +70,48 @@ jobs:
           cache-key: release-plz-release
 
       - id: release-plz
-        uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5
+        uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5
         with:
           command: release
         env:
           GITHUB_TOKEN: ${{ steps.generate-token.outputs.token }}
 
-      # ADJUST: Replace "host-pty-server" with the name of your git-only package
-      # (publish=false in release-plz.toml). Use 'select(true)' if all packages publish.
-      # This gate prevents triggering the CLI crate publish on a git-only release event.
-      - id: gate
+      # Extract the vX.Y.Z tag for __CANONICAL_CRATE__ (the canonical tag owner) so the
+      # release-binaries job and the tools/__CLI_CRATE__ publish can key off it.
+      - id: extract-tag
         if: ${{ steps.release-plz.outputs.releases != '' && steps.release-plz.outputs.releases != '[]' }}
         env:
           RELEASES: ${{ steps.release-plz.outputs.releases }}
         run: |
-          count=$(echo "$RELEASES" | jq '[.[] | select(.package_name != "host-pty-server")] | length')
-          echo "should_publish_tools=$([ "$count" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          tag=$(echo "$RELEASES" \
+            | jq -r '.[] | select(.package_name == "__CANONICAL_CRATE__") | .tag // empty')
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
 
       # tools/__CLI_CRATE__ is excluded from the root workspace and is not managed by
       # release-plz; publish it manually after the workspace crates are live.
       # release-plz performs its own OIDC exchange internally and does not expose
       # the temporary token to subsequent steps, so we obtain a separate token via
       # rust-lang/crates-io-auth-action for this publish step.
+      # Publishing is opt-in (release-plz.toml ships `publish = false`). The CLI crate
+      # follows its own manifest: while tools/__CLI_CRATE__/Cargo.toml says
+      # `publish = false`, the two steps below are skipped instead of failing every
+      # release on a crate that has no Trusted Publishing entry yet.
+      - name: Is tools/__CLI_CRATE__ publishable?
+        id: cli
+        if: ${{ steps.extract-tag.outputs.tag != '' }}
+        working-directory: tools/__CLI_CRATE__
+        run: |
+          publish=$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[0].publish != []')
+          echo "publish=${publish}" >> "$GITHUB_OUTPUT"
+
       - name: Authenticate to crates.io for tools/__CLI_CRATE__
         id: auth
-        if: ${{ steps.gate.outputs.should_publish_tools == 'true' }}
+        if: ${{ steps.cli.outputs.publish == 'true' }}
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
 
       - name: Publish tools/__CLI_CRATE__ to crates.io
-        if: ${{ steps.gate.outputs.should_publish_tools == 'true' }}
+        if: ${{ steps.cli.outputs.publish == 'true' }}
         working-directory: tools/__CLI_CRATE__
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
@@ -86,9 +128,14 @@ jobs:
           cargo publish --allow-dirty
 
   # Opens / updates the release PR on every push to main.
-  # Concurrency: cancel in-flight PR-update runs but never cancel a release run.
+  # needs: release-plz-release — on the push that merges a release PR, the release job
+  # publishes vX.Y.Z; running in parallel, this job saw the registry before the publish
+  # and opened a second "release vX.Y.Z" PR (tarotene/telepath#271). Serialising
+  # removes that race.
+  # Concurrency: queue PR-update runs; never cancel one mid-way.
   release-plz-pr:
     name: Release-plz PR
+    needs: [release-plz-release]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -113,28 +160,39 @@ jobs:
       - uses: ./.github/actions/rust-setup
         with:
           cache-key: release-plz-pr
+          # cargo-semver-checks builds the docs of every crate. ADJUST: keep 'true'
+          # if the dependency tree links libudev (e.g. serialport); otherwise drop it.
+          install-libudev: 'true'
+
+      - name: Install git-cliff
+        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with:
+          tool: git-cliff
 
       - id: release-plz
-        uses: release-plz/action@66b324fd6c72d05d2a08568492ecdd62bfb8a62b # v0.5
+        uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5
         with:
           command: release-pr
         env:
           GITHUB_TOKEN: ${{ steps.generate-token.outputs.token }}
 
-      # Automatically bump the excluded CLI crate (tools/__CLI_CRATE__) to match
-      # the version that release-plz wrote into the workspace Cargo.toml on the
-      # release PR branch.
+      # Completes the release PR branch with what release-plz cannot produce:
+      #   1. the excluded CLI crate (tools/__CLI_CRATE__) bumped to the version
+      #      release-plz wrote into the workspace Cargo.toml;
+      #   2. the CHANGELOG.md section for that version, generated by git-cliff from
+      #      every commit since the last tag (`just changelog`).
       #
       # Commits via the GitHub API (not git push) so the resulting commit is
       # verified (signed by GitHub), matching the verification level of
       # release-plz's own commits on the same branch.
       #
-      # Idempotent: exits without a commit if the crate is already at the target
-      # version (handles re-runs after force-updates by release-plz).
+      # Idempotent: the CHANGELOG is always rebuilt from the default branch's copy, and
+      # no commit is made when the branch already has exactly that content (re-runs
+      # after release-plz force-updates the PR branch converge to the same tree).
       #
-      # ADJUST: If you have additional excluded crates (e.g. embedded firmware),
-      # add their Cargo.toml and Cargo.lock paths to the TREE_PAYLOAD below.
-      - name: Bump excluded crates on release PR
+      # ADJUST: If you have additional excluded crates (e.g. embedded firmware), extend
+      # `just bump-excluded` and add their Cargo.toml / Cargo.lock to TREE_PAYLOAD below.
+      - name: Prepare release PR (excluded crates + CHANGELOG)
         if: ${{ steps.release-plz.outputs.pr != '' }}
         env:
           GH_TOKEN: ${{ steps.generate-token.outputs.token }}
@@ -144,33 +202,33 @@ jobs:
           PR_JSON='${{ steps.release-plz.outputs.pr }}'
           BRANCH=$(echo "$PR_JSON" | jq -r '.head_branch // empty')
           if [ -z "$BRANCH" ]; then
-            echo "No release PR branch found in output; skipping bump-excluded."
+            echo "No release PR branch found in output; skipping."
             exit 0
           fi
 
           # Fetch and switch to the release-plz PR branch.
+          # Use -B to create-or-reset a local branch tracking origin/$BRANCH so
+          # the subsequent push targets the right remote ref even when git DWIM
+          # checkout would not set up tracking (e.g. detached-HEAD environments).
           git fetch origin "$BRANCH"
           git checkout -B "$BRANCH" "origin/$BRANCH"
 
-          # Read the target version from the workspace via cargo metadata.
+          # Read the target version from the workspace via cargo metadata so the
+          # read is robust against Cargo.toml whitespace or key-order changes.
           # __CANONICAL_CRATE__ inherits version from [workspace.package]; any member works.
           VERSION=$(cargo metadata --no-deps --format-version 1 \
             | jq -r '.packages[] | select(.name=="__CANONICAL_CRATE__") | .version')
           echo "Target version: $VERSION"
 
-          # Check whether excluded crate already matches — skip if it does.
-          TOOLS_VER=$(grep -m1 '^version = ' tools/__CLI_CRATE__/Cargo.toml \
-                      | sed 's/version = "\(.*\)"/\1/')
-          # ADJUST: Add similar version checks for additional excluded crates.
-          if [ "$TOOLS_VER" = "$VERSION" ]; then
-            echo "Excluded crate already at $VERSION; nothing to commit."
-            exit 0
-          fi
-
           just bump-excluded "$VERSION"
 
+          # Rebuild the CHANGELOG from the default branch's copy so a re-run never stacks a
+          # second section on top of the one a previous run committed.
+          git show origin/__DEFAULT_BRANCH__:CHANGELOG.md > CHANGELOG.md
+          just changelog "$VERSION"
+
           if git diff --quiet; then
-            echo "No changes after bump-excluded; nothing to commit."
+            echo "Release PR branch already complete for $VERSION; nothing to commit."
             exit 0
           fi
 
@@ -186,15 +244,20 @@ jobs:
           BASE_TREE=$(gh api "repos/${REPO}/git/commits/${HEAD_SHA}" \
             --jq '.tree.sha')
 
-          # 3. Build a new tree containing the changed files.
-          #    Including the Cargo.lock prevents it from going stale after a version bump.
-          # ADJUST: Add more {path, mode, type, content} entries for additional excluded crates.
-          # Use --rawfile <var> <path> to load file contents, then reference $var in the JSON.
+          # 3. Build a new tree containing the prepared files (CHANGELOG.md, and
+          # Cargo.toml and Cargo.lock of the excluded crate).  Including the lockfiles prevents
+          # them from going stale after a version bump — without this, any `cargo`
+          # invocation inside those directories would regenerate the lockfile and
+          # produce an unexpected diff in contributors' working trees.
+          # Use --rawfile so jq reads each file verbatim.
           TREE_PAYLOAD=$(jq -n \
             --arg base_tree "$BASE_TREE" \
             --rawfile tools_content tools/__CLI_CRATE__/Cargo.toml \
             --rawfile tools_lock   tools/__CLI_CRATE__/Cargo.lock \
+            --rawfile changelog    CHANGELOG.md \
             '{base_tree: $base_tree, tree: [
+               {path: "CHANGELOG.md",
+                mode: "100644", type: "blob", content: $changelog},
                {path: "tools/__CLI_CRATE__/Cargo.toml",
                 mode: "100644", type: "blob", content: $tools_content},
                {path: "tools/__CLI_CRATE__/Cargo.lock",
@@ -207,7 +270,7 @@ jobs:
 
           # 4. Create the commit — GitHub signs it automatically.
           COMMIT_PAYLOAD=$(jq -n \
-            --arg msg "chore(release): bump excluded crates to ${VERSION}" \
+            --arg msg "chore(release): bump excluded crates and changelog for ${VERSION}" \
             --arg tree "$NEW_TREE" \
             --arg parent "$HEAD_SHA" \
             '{message: $msg, tree: $tree, parents: [$parent]}')
@@ -222,3 +285,24 @@ jobs:
             | gh api "repos/${REPO}/git/refs/heads/${BRANCH}" \
                 --method PATCH --input -
           echo "Branch ${BRANCH} advanced to ${NEW_COMMIT}"
+
+  # Builds 4 prebuilt binaries, attests them, attaches archives + .sha256 files to the draft GitHub Release created by
+  # release-plz-release, then publishes the release.  Only runs when release-plz
+  # produced a new __CANONICAL_CRATE__ tag (i.e. a real workspace version bump occurred).
+  #
+  # If this job fails the release remains as a draft — it is never published without
+  # assets.  Recovery: re-run via workflow_dispatch with the `tag` input set.
+  release-binaries:
+    name: Release binaries
+    needs: [release-plz-release]
+    if: ${{ needs.release-plz-release.outputs.tag != '' }}
+    # A called workflow cannot hold more permissions than its caller grants here:
+    # contents (upload to the draft, publish) plus id-token/attestations (actions/attest).
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/release-binaries.yml
+    with:
+      tag: ${{ needs.release-plz-release.outputs.tag }}
+    secrets: inherit
