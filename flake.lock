@@ -241,6 +241,22 @@
         "type": "github"
       }
     },
+    "nixpkgs-quint": {
+      "locked": {
+        "lastModified": 1796327637,
+        "narHash": "sha256-vo0qaU8DVE7maf/kHyiOvj9uPMtQbCuYyuagtaXvfp8=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "7cb40d5c8ad5f1ff9471997e44701cc2a242cb24",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "7cb40d5c8ad5f1ff9471997e44701cc2a242cb24",
+        "type": "github"
+      }
+    },
     "nixpkgs-unstable": {
       "locked": {
         "lastModified": 1792506237,
@@ -297,6 +313,7 @@
         "nix-flatpak": "nix-flatpak",
         "nixgl": "nixgl",
         "nixpkgs": "nixpkgs",
+        "nixpkgs-quint": "nixpkgs-quint",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "system-manager": "system-manager"
       }
