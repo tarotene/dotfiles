@@ -52,6 +52,13 @@ struct Fx {
 }
 
 impl Fx {
+    /// この fixture の鍵束を見る Cfg。GNUPGHOME は gpg の子プロセスにだけ渡す。
+    fn cfg(&self) -> Cfg {
+        Cfg {
+            gpg_env: vec![("GNUPGHOME".into(), self.gnupghome.clone().into_os_string())],
+            ..Cfg::from_env()
+        }
+    }
     fn new() -> Fx {
         let dir = tempfile::tempdir().unwrap();
         let gnupghome = dir.path().join("gnupg");
@@ -153,18 +160,17 @@ fn first_line(s: &str) -> &str {
     s.lines().next().unwrap_or("")
 }
 
-/// usage_subkeys 相当(in-process)。GNUPGHOME は呼び出し側が env に入れている。
-fn rows(cap: char, fpr: &str) -> Vec<gpg_subkey::colon::Sub> {
-    Cfg::from_env().usage_subkeys(cap, fpr, false)
+/// usage_subkeys 相当(in-process)。鍵束は `Fx::cfg` が gpg に渡す(プロセスの環境変数は書き換えない)。
+fn rows(fx: &Fx, cap: char, fpr: &str) -> Vec<gpg_subkey::colon::Sub> {
+    fx.cfg().usage_subkeys(cap, fpr, false)
 }
 
 #[test]
 fn real_gnupg_flow() {
     let fx = Fx::new();
-    // in-process の usage_subkeys / extract_latest_usage_keyid が同じ鍵束を見る。
-    std::env::set_var("GNUPGHOME", &fx.gnupghome);
+    // in-process の usage_subkeys / extract_latest_usage_keyid が同じ鍵束を見る(`Fx::cfg` が GNUPGHOME を gpg に渡す)。
     let fpr = fx.fpr.clone();
-    let cfg = Cfg::from_env();
+    let cfg = fx.cfg();
 
     // 1. edit_key_extra_args は本番(env 未設定)で空 — lib の単体テスト
     //    `production_extra_args_are_empty` が担う(ここの Cfg::from_env は GNUPGHOME しか
@@ -189,7 +195,7 @@ fn real_gnupg_flow() {
         "2 generate: 新しい keyid を出力する"
     );
     assert_eq!(
-        rows('s', &fpr).len(),
+        rows(&fx, 's', &fpr).len(),
         1,
         "3 generate 後: [S] subkey が 1 本"
     );
@@ -237,7 +243,7 @@ fn real_gnupg_flow() {
         second_keyid, first_keyid,
         "8 rotate: 新しい keyid は generate と異なる"
     );
-    let old = rows('s', &fpr)
+    let old = rows(&fx, 's', &fpr)
         .into_iter()
         .find(|s| s.keyid == first_keyid)
         .unwrap();
@@ -284,7 +290,7 @@ fn real_gnupg_flow() {
         "14 generate --usage encrypt: 次手順(再暗号化)を案内する"
     );
     assert_eq!(
-        rows('e', &fpr).len(),
+        rows(&fx, 'e', &fpr).len(),
         1,
         "15 generate --usage encrypt 後: [E] subkey が 1 本"
     );
@@ -310,7 +316,7 @@ fn real_gnupg_flow() {
         e_second, e_first,
         "17 rotate --usage encrypt: 新しい keyid は generate と異なる"
     );
-    let old = rows('e', &fpr)
+    let old = rows(&fx, 'e', &fpr)
         .into_iter()
         .find(|s| s.keyid == e_first)
         .unwrap();
@@ -337,7 +343,7 @@ fn real_gnupg_flow() {
         rv.both().contains(&third_keyid),
         "26 revoke: revoke した keyid を報告する"
     );
-    let rs = rows('s', &fpr);
+    let rs = rows(&fx, 's', &fpr);
     assert!(
         rs.iter().find(|s| s.keyid == third_keyid).unwrap().revoked,
         "27 revoke: 対象 subkey が revoked=1 になる"
@@ -528,15 +534,15 @@ fn list_stub(dir: &Path) -> PathBuf {
 fn card_backed_filter_via_stub_gpg() {
     let dir = tempfile::tempdir().unwrap();
     let stub = list_stub(dir.path());
-    std::env::set_var(
-        "GPG_SUBKEY_TEST_LIST_FILE",
-        dir.path().join("list-mixed-e.txt"),
-    );
     let cfg = Cfg {
         gpg_bin: stub.to_string_lossy().into_owned(),
         herdr_bin: "herdr".into(),
         pinentry_mode: None,
         passphrase: None,
+        gpg_env: vec![(
+            "GPG_SUBKEY_TEST_LIST_FILE".into(),
+            dir.path().join("list-mixed-e.txt").into_os_string(),
+        )],
     };
     let all = cfg.usage_subkeys('e', "", false);
     assert_eq!(

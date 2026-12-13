@@ -171,6 +171,9 @@ pub struct Cfg {
     pub pinentry_mode: Option<String>,
     /// `GPG_SUBKEY_PASSPHRASE`(空文字も有効 — bash の `[[ -v ... ]]`)
     pub passphrase: Option<String>,
+    /// gpg に渡す追加の環境変数(テスト用の継ぎ目。本番は空で、親の環境をそのまま継ぐ)。テストがプロセスの環境変数
+    /// (`GNUPGHOME` など)を書き換えずに済むよう、gpg を起動する箇所すべてがこれを渡す(#1929)。
+    pub gpg_env: Vec<(String, std::ffi::OsString)>,
 }
 
 impl Cfg {
@@ -181,6 +184,7 @@ impl Cfg {
             herdr_bin: nonempty("GPG_SUBKEY_HERDR_BIN").unwrap_or_else(|| "herdr".into()),
             pinentry_mode: nonempty("GPG_SUBKEY_PINENTRY_MODE"),
             passphrase: std::env::var("GPG_SUBKEY_PASSPHRASE").ok(),
+            gpg_env: Vec::new(),
         }
     }
 
@@ -211,6 +215,7 @@ impl Cfg {
     /// `2>/dev/null | awk` と同じく、読めた分だけを使う。
     fn gpg_stdout(&self, args: &[&str]) -> String {
         Command::new(&self.gpg_bin)
+            .envs(self.gpg_env.iter().map(|(k, v)| (k, v)))
             .args(args)
             .stdin(Stdio::null())
             .stderr(Stdio::null())
@@ -264,6 +269,7 @@ impl Cfg {
     fn edit_key(&self, fpr: &str, batch: &str) -> Result<(), String> {
         let file = TempFile::create(batch.as_bytes()).map_err(|e| format!("mktemp: {e}"))?;
         let o = Command::new(&self.gpg_bin)
+            .envs(self.gpg_env.iter().map(|(k, v)| (k, v)))
             .arg("--batch")
             .args(self.edit_key_extra_args())
             .arg("--command-file")
@@ -1063,6 +1069,7 @@ fn cmd_sync(cfg: &Cfg, args: &[String]) -> i32 {
             }
             "keyserver" => {
                 let ok = Command::new(&cfg.gpg_bin)
+                    .envs(cfg.gpg_env.iter().map(|(k, v)| (k, v)))
                     .args([
                         "--keyserver",
                         "hkps://keys.openpgp.org",
@@ -1358,6 +1365,7 @@ mod tests {
             herdr_bin: "herdr".into(),
             pinentry_mode: None,
             passphrase: None,
+            gpg_env: Vec::new(),
         };
         assert!(cfg.edit_key_extra_args().is_empty());
         let cfg = Cfg {

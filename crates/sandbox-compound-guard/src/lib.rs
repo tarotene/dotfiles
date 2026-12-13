@@ -65,9 +65,11 @@ fn spec_path() -> Option<PathBuf> {
 
 /// `sandbox.excluded_commands`。読めない・形が違うときは空(= 何も止めない)。
 pub fn excluded_patterns() -> Vec<String> {
-    let Some(path) = spec_path() else {
-        return Vec::new();
-    };
+    spec_path().map_or_else(Vec::new, |path| excluded_patterns_at(&path))
+}
+
+/// `path` の `sandbox.excluded_commands`。読めない・形が違うときは空(= 何も止めない)。
+pub fn excluded_patterns_at(path: &Path) -> Vec<String> {
     let Ok(text) = std::fs::read_to_string(path) else {
         return Vec::new();
     };
@@ -372,6 +374,12 @@ fn runs_outside_sandbox(call: &ToolCall) -> bool {
 
 /// hook 本体。`hook-router` が同じ関数を呼ぶ。入力が読めない・対象外の tool などは `None`。
 pub fn hook(agent: Agent, raw: &str) -> Option<Outcome> {
+    hook_with_patterns(agent, raw, &excluded_patterns())
+}
+
+/// [`hook`] の、除外パターンを引数で受け取る形。テストがプロセスの環境変数(`SPEC_ENV`)を書き換えずに
+/// 済むよう分けた(#1929)。
+pub fn hook_with_patterns(agent: Agent, raw: &str, patterns: &[String]) -> Option<Outcome> {
     if agent != Agent::Claude {
         return None;
     }
@@ -382,7 +390,7 @@ pub fn hook(agent: Agent, raw: &str) -> Option<Outcome> {
     }
     decide(
         &cmd,
-        &excluded_patterns(),
+        patterns,
         SANDBOX_COMPOUND_GUARD.active(None, None).is_some(),
     )
     .map(Outcome::Deny)
@@ -623,24 +631,25 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let spec = dir.path().join("claude-permissions.json");
         std::fs::write(&spec, r#"{"sandbox":{"excluded_commands":["gh *"]}}"#).unwrap();
-        // 環境変数はプロセス全体のものなので、このテストだけが触る。
-        std::env::set_var(SPEC_ENV, &spec);
+        let patterns = excluded_patterns_at(&spec);
         let compound = call("gh auth status; echo x", "");
-        let outcome = hook(Agent::Claude, &compound);
+        let outcome = hook_with_patterns(Agent::Claude, &compound, &patterns);
         assert!(matches!(outcome, Some(Outcome::Deny(_))));
         // sandbox の外で動く呼び出しは止めない。
         let outside = call(
             "gh auth status; echo x",
             r#","dangerouslyDisableSandbox":true"#,
         );
-        assert!(hook(Agent::Claude, &outside).is_none());
+        assert!(hook_with_patterns(Agent::Claude, &outside, &patterns).is_none());
         // Claude Code の sandbox にだけ当たる。
-        assert!(hook(Agent::Codex, &compound).is_none());
+        assert!(hook_with_patterns(Agent::Codex, &compound, &patterns).is_none());
         // 単体の呼び出しは通る。
-        assert!(hook(Agent::Claude, &call("gh auth status", "")).is_none());
+        assert!(
+            hook_with_patterns(Agent::Claude, &call("gh auth status", ""), &patterns).is_none()
+        );
         // ファイルがなければ止めない(fail-open)。
-        std::env::set_var(SPEC_ENV, dir.path().join("absent.json"));
-        assert!(hook(Agent::Claude, &compound).is_none());
-        std::env::remove_var(SPEC_ENV);
+        let absent = excluded_patterns_at(&dir.path().join("absent.json"));
+        assert!(absent.is_empty());
+        assert!(hook_with_patterns(Agent::Claude, &compound, &absent).is_none());
     }
 }

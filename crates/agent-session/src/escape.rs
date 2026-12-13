@@ -310,8 +310,19 @@ impl Hatch {
     /// guard の状態ディレクトリ。
     pub fn active(&self, skip_dir: Option<&Path>, tokens: Option<&[String]>) -> Option<Scope> {
         let env = std::env::var(self.session_name()).ok();
+        self.active_with(env.as_deref(), skip_dir, tokens)
+    }
+
+    /// [`Hatch::active`] の、セッションの環境変数の値を引数で受け取る形。テストがプロセスの環境変数を
+    /// 書き換えずに済むよう分けた(#1929)。
+    pub fn active_with(
+        &self,
+        session_env: Option<&str>,
+        skip_dir: Option<&Path>,
+        tokens: Option<&[String]>,
+    ) -> Option<Scope> {
         let skip_exists = skip_dir.is_some_and(|d| d.join(SKIP_FILE).exists());
-        self.judge(env.as_deref(), skip_exists, tokens)
+        self.judge(session_env, skip_exists, tokens)
     }
 }
 
@@ -450,20 +461,19 @@ mod tests {
     }
 
     #[test]
-    fn active_reads_the_environment_and_the_skip_file() {
+    fn active_reads_the_session_value_and_the_skip_file() {
         let dir = std::env::temp_dir().join(format!("escape-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let h = PLAN_VIEW;
-        std::env::remove_var(h.session_name());
-        assert_eq!(h.active(Some(&dir), None), None);
+        assert_eq!(h.active_with(None, Some(&dir), None), None);
         std::fs::write(dir.join(SKIP_FILE), "").unwrap();
-        assert_eq!(h.active(Some(&dir), None), Some(Scope::Session));
+        assert_eq!(h.active_with(None, Some(&dir), None), Some(Scope::Session));
         std::fs::remove_file(dir.join(SKIP_FILE)).unwrap();
-        std::env::set_var(h.session_name(), "1");
-        assert_eq!(h.active(Some(&dir), None), Some(Scope::Session));
-        std::env::set_var(h.session_name(), "0");
-        assert_eq!(h.active(Some(&dir), None), None);
-        std::env::remove_var(h.session_name());
+        assert_eq!(
+            h.active_with(Some("1"), Some(&dir), None),
+            Some(Scope::Session)
+        );
+        assert_eq!(h.active_with(Some("0"), Some(&dir), None), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
