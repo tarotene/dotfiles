@@ -43,6 +43,8 @@ agy でも使うと決めたら、`dotfiles.antigravity.mcpServerOverrides` に 
 
 軸: 表現不可能 — 認証の通らない登録を、宣言から作れなくする。
 
+> **[本 ADR の Amendment(2026-12-14)により改定]** Antigravity CLI(`agy`)での OAuth 接続・認可とツールの読み書きを実機で確認したため、共有宣言 `dotfiles.agents.mcpServers.figma` から `agy` にも配布する形に改めた。この節の記述は決定当時の記録として残す。
+
 ### D3: ADR-1873 D1 の正本の記述を改める
 
 ADR-1873 D1 は、`config/web/aero.tailwind.config.cjs` を「Stitch の出力のまま」置き、更新時は「Stitch の出力を再取得して」置き換えるとした。
@@ -72,3 +74,25 @@ ADR-1873 D1 は、`config/web/aero.tailwind.config.cjs` を「Stitch の出力�
 - `jq '.mcpServers.figma' ~/.claude.json` が `{"type":"http","url":"https://mcp.figma.com/mcp", …}` を返す。
 - `/mcp` で `figma` が connected になり、`whoami` が席と plan を返す。
 - `jq '.mcpServers | has("figma")' ~/.gemini/config/mcp_config.json` が `false`。
+
+## Amendment (2026-12-14 — Antigravity CLI(agy)にも Figma MCP を配る)
+
+D2 では、Antigravity CLI(`agy`)での OAuth の扱いが未確認だったため、`home/identities/personal/figma.nix` で `dotfiles.antigravity.mcpServers` から `figma` を除外していた。
+
+その後、実機で `agy` に `https://mcp.figma.com/mcp` を登録して OAuth 認可を通したところ、`whoami` で席と plan が返り、`use_figma` / `get_screenshot` / `save_file_version` によるデザインの読み書きが問題なく動作することを確認した(2026-12-14)。
+
+### 決定
+
+1. `home/identities/personal/figma.nix` から `dotfiles.antigravity.mcpServers` の除外を削除し、共有宣言 `dotfiles.agents.mcpServers.figma` から `home/modules/antigravity.nix` の既存フィルタ(`mcpAllowedKeys` により `url` のみを残す)経由で `~/.gemini/config/mcp_config.json` にも配布する。
+2. `agy` 同梱の `agy-customizations/docs/mcp_servers.md` は Streamable HTTP の正規キーを `url`(`serverUrl` は後方互換の旧キー)と明記しており、`crates/agent-settings-reconcile/src/antigravity_mcp.rs` も `url` のみの設定を既に受け付ける(`a_remote_server_needs_only_a_url`)。そのため、`mcpServerOverrides` や `antigravity_mcp.rs` の変更は行わない。
+3. 移行時の注意: `agy mcp add` が手動で書き込んだ `serverUrl` エントリが `~/.gemini/config/mcp_config.json` に残っていると、`reconcile` のキー単位マージにより `url` と `serverUrl` が併存する。宣言反映前に手動エントリを削除し、OAuth トークン(`~/.gemini/antigravity-cli/mcp_oauth_tokens.json`)は保持する。
+
+### 執行点
+
+- `home/identities/personal/figma.nix`
+
+### Verification
+
+- `jq '.mcpServers.figma' ~/.gemini/config/mcp_config.json` が `{"url":"https://mcp.figma.com/mcp"}` を返す。
+- `~/.local/state/dotfiles/managed-mcp-antigravity.json` に `figma` が記録される。
+- `arcturus` などの company ホストには配布されない。

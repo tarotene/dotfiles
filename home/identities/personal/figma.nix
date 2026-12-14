@@ -10,17 +10,14 @@
 # Figma の REST API の個人トークンでは、デザインのノードを作れない。Figma のデスクトップアプリ内蔵のサーバーは、
 # Linux 版のアプリがないので使えない。
 #
-# Antigravity(agy): 共有の宣言から figma を外す。agy での OAuth の扱いを確かめておらず(未確認)、確かめないまま
-# 渡すと、認証の通らない登録が agy に残る。agy でも使うと決めたら、`dotfiles.antigravity.mcpServerOverrides`
-# に、agy が表現できる形を宣言する(stitch.nix と同じ型)。
-{ config, ... }:
+# Antigravity(agy): 共有の宣言 `dotfiles.agents.mcpServers.figma` から `home/modules/antigravity.nix` の
+# `mcpAllowedKeys` フィルタ(`url` のみを残し `type` を落とす)経由で `~/.gemini/config/mcp_config.json` にも
+# 配布する(ADR-1907 Amendment 2026-12-14)。agy の OAuth トークンは `~/.gemini/antigravity-cli/mcp_oauth_tokens.json` に
+# 保存され、設定ファイル側は `url` だけを持つため `mcpServerOverrides` は不要。
+{ ... }:
 {
   dotfiles.agents.mcpServers.figma = {
     type = "http";
     url = "https://mcp.figma.com/mcp";
   };
-
-  dotfiles.antigravity.mcpServers = builtins.removeAttrs config.dotfiles.agents.mcpServers [
-    "figma"
-  ];
 }
