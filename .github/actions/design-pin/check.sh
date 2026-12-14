@@ -29,8 +29,9 @@
 # 正本の内容との照合は、ここでは行わない。正本のリポジトリは非公開で、ほかのリポジトリの CI から読めない。照合は、`sync` が
 # 手元の正本の checkout に対して行う(pin の commit と sha256 は、`sync` だけが書く)。
 #
-# 旧形式(移行のあいだだけ通す): `name` が 1 つのファイル名だけ(`aero.tailwind.config.cjs`)の pin は、正本が公開の dotfiles の
-# `config/web/` にあったときの形である。検査 2 だけを行う。`sync` は旧形式を書き換えない(name を新しい形に直してから sync する)。
+# 旧形式(通さない): `name` が 1 つのファイル名だけ(`aero.tailwind.config.cjs`)の pin は、正本が公開の dotfiles の
+# `config/web/` にあったときの形である。移行のあいだは通していたが、どの面からも無くなったので、2026-12-14 から検査 1 で落とす
+# (ADR-1925 D2 の移行期間の終わり)。直し方は、name を正本の中の相対パス(web/<名前> など)に直してから sync する。
 #
 # 使い方:
 #   PIN_FILE=design-pin.toml bash .github/actions/design-pin/check.sh
@@ -58,7 +59,7 @@ region() {
   ' "$1"
 }
 
-# name_form <name>: `new`(正本の中の相対パス。web/…・tokens/…・ledger/…)、`old`(1 つのファイル名だけ。移行のあいだの旧形式)、`bad`。
+# name_form <name>: `new`(正本の中の相対パス。web/…・tokens/…・ledger/…)、`old`(1 つのファイル名だけ。もう通さない旧形式)、`bad`。
 name_form() {
   local name="$1" seg rest
   if [[ "$name" =~ ^(web|tokens|ledger)(/[A-Za-z0-9._-]+)+$ ]]; then
@@ -111,11 +112,17 @@ check() {
       fail=1
       continue
     fi
-    if [[ "$(name_form "$name")" == bad ]]; then
-      echo "::error::$pin_file の name が、正本の中の相対パス(web/…・tokens/…・ledger/…)でない: $name"
-      fail=1
-      continue
-    fi
+    case "$(name_form "$name")" in
+      new) ;;
+      old)
+        echo "::error::$pin_file の name($name)は旧形式(ファイル名だけ)。正本の中の相対パス(web/$name など)に直し、check.sh sync で複写・commit・sha256 を上げる"
+        fail=1
+        continue ;;
+      *)
+        echo "::error::$pin_file の name が、正本の中の相対パス(web/…・tokens/…・ledger/…)でない: $name"
+        fail=1
+        continue ;;
+    esac
     if [[ ! "$want" =~ ^[0-9a-f]{64}$ ]]; then
       echo "::error::$pin_file の sha256 が 64 桁の小文字 16 進でない: $want"
       fail=1
@@ -324,13 +331,11 @@ selftest() {
   mk "$c" "ledger/surfaces.toml" "$h" "web/aero.tailwind.config.cjs"
   expect "ledger/ の下の name(面の台帳の複写)" 0 ""
   mk "$c" "aero.tailwind.config.cjs" "$h" "web/aero.tailwind.config.cjs"
-  expect "旧形式の name(ファイル名だけ)は、複写の照合だけを行う" 0 ""
+  expect "旧形式の name(ファイル名だけ)は、複写が合っていても落ちる" 1 "旧形式(ファイル名だけ)"
   cp web/aero.tailwind.config.cjs web/tampered.css
   printf '/* 手で直した */\n' >> web/tampered.css
   mk "$c" "web/aero.tailwind.config.cjs" "$h" "web/tampered.css"
   expect "複写が手で直されている" 1 "sha256 が pin と違う"
-  mk "$c" "aero.tailwind.config.cjs" "$h" "web/tampered.css"
-  expect "旧形式でも、手で直した複写は落ちる" 1 "sha256 が pin と違う"
   mk "main" "web/aero.tailwind.config.cjs" "$h" "web/aero.tailwind.config.cjs"
   expect "main への浮動した参照" 1 "浮動した参照は書けない"
   mk "${c:0:39}" "web/aero.tailwind.config.cjs" "$h" "web/aero.tailwind.config.cjs"
