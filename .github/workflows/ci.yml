@@ -665,7 +665,7 @@ jobs:
         with:
           fetch-depth: 0
       # Determinate Systems installer (ADR-0001).
-      - uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
+      - uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
       # NOTE: magic-nix-cache (named in #208) was sunset by Determinate Systems
       # in Feb 2025. We rely on cache.nixos.org substituters here; a FlakeHub
       # cache action can be added later once a token is provisioned.
@@ -734,7 +734,7 @@ jobs:
         with:
           pattern: '^(config/agents/calendar-handshake/|home/tests/calendar-handshake-spec\.nix$|flake\.(nix|lock)$|\.github/actions/changed-paths/)'
       - if: steps.scope.outputs.run == 'true'
-        uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
+        uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
       - if: steps.scope.outputs.run == 'true'
         uses: ./.github/actions/nix-binary-cache
         with:
@@ -773,7 +773,7 @@ jobs:
         with:
           pattern: '^(vendor/design/|design-pin\.toml$|nix/aero-css\.nix$|nix/aero-surfaces\.toml$|.*\.(html|css)$|flake\.(nix|lock)$|\.github/actions/changed-paths/)'
       - if: steps.scope.outputs.run == 'true'
-        uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
+        uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
       - if: steps.scope.outputs.run == 'true'
         run: nix build --print-build-logs --no-link .#checks.x86_64-linux.aero-css
 
@@ -796,7 +796,7 @@ jobs:
         with:
           pattern: '^(config/agents/mail-lifecycle/|home/tests/mail-lifecycle-(spec|itf)\.nix$|crates/worklog/|flake\.(nix|lock)$|\.github/actions/changed-paths/)'
       - if: steps.scope.outputs.run == 'true'
-        uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
+        uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
       - if: steps.scope.outputs.run == 'true'
         uses: ./.github/actions/nix-binary-cache
         with:
@@ -861,7 +861,7 @@ jobs:
     if: ${{ !cancelled() && needs.stack-position.outputs.rust != 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
+      - uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
       - uses: ./.github/actions/nix-binary-cache
         with:
           bucket: ${{ secrets.NIX_CACHE_BUCKET }}
@@ -953,7 +953,7 @@ jobs:
       # 作った成果物は、Actions のキャッシュではなく R2 の binary cache で run・job をまたいで共有する
       # (ADR-1921)。cache-nix-action(Nix の DB を SQL でマージする)は、Nix の版が上がるたびに
       # 壊れたので(#1913・#1917)、R2 から取れることを確かめてから外した。
-      - uses: DeterminateSystems/nix-installer-action@2559b44fed7d4fc978e8dd0e379661afb8b73590 # main
+      - uses: DeterminateSystems/nix-installer-action@c8249a3f7a40404c74628cf4686960563414c544 # main
       - uses: ./.github/actions/nix-binary-cache
         with:
           bucket: ${{ secrets.NIX_CACHE_BUCKET }}
