@@ -87,7 +87,7 @@ inputs:
   d1-database-id:
     description: >-
       `cf` の経路における D1 のデータベース ID(インフラのリポジトリが Actions 変数 `D1_DATABASE_ID` として
-      宣言する。呼び出し側は `${{ vars.D1_DATABASE_ID }}` を渡す)。渡すと、`mode: deploy` は配信の前に
+      宣言する。呼び出し側は、workflow の `vars` コンテキストの `D1_DATABASE_ID` を渡す)。渡すと、`mode: deploy` は配信の前に
       `cf d1 migrations apply <id>` を実行し、失敗した場合は配信しない。それ以外は `d1-database` と同じ。
     required: false
     default: ''
