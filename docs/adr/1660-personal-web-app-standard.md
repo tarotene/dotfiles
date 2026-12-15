@@ -212,7 +212,7 @@ Verified on 2026-12-02: 雛形を空のディレクトリに複写して置換�
 - セッションはサーバー側(D1)に保持する。Cookie は意味のない乱数のみとし、テーブルには検証値・利用者 ID・権限フラグ・有効期限のみを保存する。
 - 権限は IdP 側のロール 1 か所で判定する。GitHub 経由のログイン経路を OR 条件で追加しない。
 - PR Preview は名前を 1 つに固定する(IdP のリダイレクト URL の登録を 1 回で済ませる)。専用の D1 にダミーデータを投入し、渡すシークレットは IdP のものだけにする。
-- Worker の実装(OAuth・セッション)は雛形に含めず、先行例を複製して用いる。2 つ目のポータルで同じ手順をそのまま繰り返した段階で、雛形へ昇格させる(ADR-543)。
+- 配信の雛形(`ci.yml`、設定、README と AGENTS.md の節)は skill の `templates/portal/` に置く。Worker の実装(OAuth、セッション)は雛形に含めず、先行例を複製して用いる。2 つ目のポータルで同じ手順をそのまま繰り返した段階で、雛形へ昇格させる(ADR-543)。
 - 全体の見取り図は `docs/agents/web-delivery.md`(本 Amendment と同時に新設)に置く。
 
 先行例: 団体のリポジトリの ADR-30 D1・D2(Discord ログインとサーバー側のセッション)、ADR-133 D1・D2(preview の入り口を 1 つにし、名前を固定する)(取得 2026-12-15)。インフラのリポジトリ `account/access.tf` の公開の例外のアプリ(取得 2026-12-15)。
@@ -221,5 +221,7 @@ Verified on 2026-12-02: 雛形を空のディレクトリに複写して置換�
 
 ### 執行点
 
+- `config/agents/skills/personal-site-launch/templates/portal/.github/workflows/ci.yml` — D12(配信に `access-login-check` と `vars` を渡さない)。
+- `config/agents/skills/personal-site-launch/templates/portal/wrangler.jsonc` — D12(IdP のクライアント ID だけを平文で持ち、秘密は Worker の secret にする)。
 - `config/agents/skills/personal-site-launch/SKILL.md` — D12(種類 `portal` の入力と、公開の例外・IdP の登録・実装の写し方の節)。
 - `docs/agents/web-delivery.md` — D12(型の選び方と、2 つの認証の型の見取り図)。

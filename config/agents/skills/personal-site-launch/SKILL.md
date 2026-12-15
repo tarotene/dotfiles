@@ -143,7 +143,8 @@ tarotene/dotfiles#1662 の型)。
 | `__NODE_MAJOR__` | Node の主版(例: `24`)。`package.json` の `engines` を満たす |
 | `__DESCRIPTION__` | サイトの 1 行の説明 |
 | `__BUILD_COMMAND__` | static: `./dist` に成果物を出すコマンド。app: `npm run build` の中身 |
-| `__BACKUP_TIER__` | app だけ。`再入力できる。D1 の Time Travel(無料枠で 7 日)だけに頼る。` か、`戻せない記録を含む。…`(`personal-web-app.md`「バックアップ」の 2 段。本人に聞く。既定は前者) |
+| `__IDP_CLIENT_ID__` | portal だけ。§4a の 2 で作った OAuth アプリのクライアント ID(秘密ではない)。クライアントの秘密は雛形に書かず、Worker の secret `IDP_CLIENT_SECRET` として本人が端末から 1 回だけ入れる(§6 の型) |
+| `__BACKUP_TIER__` | app と portal。`再入力できる。D1 の Time Travel(無料枠で 7 日)だけに頼る。` か、`戻せない記録を含む。…`(`personal-web-app.md`「バックアップ」の 2 段。本人に聞く。既定は前者) |
 
 ```
 grep -rn '__[A-Z0-9_]*__' . --exclude-dir=node_modules --exclude-dir=.git
