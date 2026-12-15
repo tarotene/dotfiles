@@ -45,11 +45,35 @@ pub struct PermissionsSpec {
     /// 合わせる」適用に載せる(docs/claude/opusplan-model-aliases.md)。
     #[serde(default)]
     pub show_clear_context_on_plan_accept: Option<bool>,
+    /// `tui`(端末の描画方式)。宣言があるときだけ書く(set-if-different)。`show_clear_context_on_plan_accept`
+    /// と同じく、権限ではないが「宣言したキーだけを合わせる」適用に載せる。
+    #[serde(default)]
+    pub tui: Option<Tui>,
     /// 所有の記録のファイル。あれば、前回書いたが今回の宣言にない `allow` を消し、今回の
     /// 宣言を記録する(#1161。`mcp_allow` から除外した許可が残り続けた)。なければ従来どおり
     /// `retire_allow` の完全一致だけで消す。
     #[serde(default)]
     pub state: Option<String>,
+}
+
+/// Claude Code の `tui` の値(Anthropic, "Settings reference" の `tui`、取得 2026-12-15)。
+/// 閉じた列挙にして、未知の値は spec の読み込みで拒否する。
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Tui {
+    /// alt-screen の描画。表示中のメッセージだけを描き、リサイズのたびに描き直す。
+    Fullscreen,
+    /// 従来の main-screen の描画。出力済みの行は端末のスクロールバックに残る。
+    Default,
+}
+
+impl Tui {
+    fn as_str(self) -> &'static str {
+        match self {
+            Tui::Fullscreen => "fullscreen",
+            Tui::Default => "default",
+        }
+    }
 }
 
 /// 所有の記録の中で、`permissions.allow` の規則を表す種別。
@@ -204,6 +228,11 @@ pub fn permissions(
     }
     if let Some(show) = spec.show_clear_context_on_plan_accept {
         set_bool(top, "showClearContextOnPlanAccept", show);
+    }
+    if let Some(tui) = spec.tui {
+        if top.get("tui") != Some(&J::str(tui.as_str())) {
+            top.insert("tui".into(), J::str(tui.as_str()));
+        }
     }
     Ok(())
 }
