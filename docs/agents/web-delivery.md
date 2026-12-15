@@ -14,7 +14,7 @@ Cloudflare と Google Cloud を宣言する 2 つのインフラのリポジト�
 | 誰が見るか | 置き場 | 認証(IdP) | PR Preview |
 |---|---|---|---|
 | 誰でも | `GitHub Pages`(公開。`repo-governance` の `astro-site`) | なし | Pages の仕組みに任せる |
-| 本人だけ(閲覧) | Workers の静的アセット | Cloudflare Access + GitHub | 共通の action が preview を作る |
+| 本人だけ(閲覧) | Workers の静的アセット | Cloudflare Access + GitHub | 共通の action が preview を作り、バナーを差し込む |
 | 本人だけ(入力して保存) | Workers + D1 | Access + GitHub。Worker も JWT を検証する | 出さない(下の「PR Preview」) |
 | GitHub アカウントを持たない人たち(団体の団員など) | Workers + D1 | グループウェア(Discord)のログインを Worker が検証する。Access はその Worker だけ公開の例外 | 名前を 1 つに固定 + 専用の D1 |
 
@@ -65,9 +65,11 @@ skill `personal-site-launch` が 1 回の起動で進める(手順の正本は s
 
 | 型 | 出し方 |
 |---|---|
-| 静的サイト | 共通の action の preview の段が、PR ごとに `cf` で preview を作り、URL を PR の 1 件のコメントに上書きで載せる |
+| 静的サイト | 共通の action の preview の段が、PR ごとに `cf` で preview を作り、URL を PR の 1 件のコメントに上書きで載せる。HTML に PR Preview のバナーを差し込む |
 | 入力して保存するアプリ | 出さない。preview の版が本番の D1 を指す見込みのため([`personal-web-app.md`](personal-web-app.md) の「配信」)。再訪の条件: `cf` の Worker Previews は束縛を本番と別に宣言できるので、preview 専用の D1 を宣言できたら出す |
 | ポータル | 名前を 1 つに固定する(IdP のリダイレクト URL の登録を 1 回で済ませる)。専用の D1 にダミーのデータを入れる。渡す秘密は IdP のものだけ(通知の Webhook などは渡さない) |
+
+バナーはサイトのビルド時ではなく、共通 action の preview ステップでのみ差し込む。本番ステップには差し込む処理がないため、本番環境にバナーが混入する経路はない。内容(PR・差分・本番の同一ページ・リポジトリへのリンク)と見た目は [`deploy-worker.md`](deploy-worker.md) の「PR Preview のバナー」 に準ずる。ポータルの preview でも、Worker が同様の内容のバナーを出力する。
 
 ## About の URL
 
@@ -80,5 +82,6 @@ private・public を問わず、配信したリポジトリは About の Website
 | 宣言のない Worker は非公開から始まる | Cloudflare を宣言するリポジトリの、全 Worker を閉じる Access のアプリ |
 | 門が開いていない | 共通の action の `access-login-check`(配信のたびに、ログインなしで 302 になるかを確かめる) |
 | About の URL が空でない | 共通の action の配信後の警告と、`github-audit` の `docs` ドメインのリポジトリ横断の検査(`site-homepage-missing`) |
+| 本番にバナーが混ざらない | バナーを差し込む処理は、共通の action の preview の段にしかない |
 | 書き込みの経路に認証の書き忘れがない | アプリの経路の表が `access` を型で必須にする |
 | サイトに値を複写しない | Access の値と D1 の ID は、インフラのリポジトリが Actions 変数として配る |

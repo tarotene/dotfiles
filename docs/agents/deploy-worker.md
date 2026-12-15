@@ -131,6 +131,15 @@ jobs:
           wrangler: npx --no-install wrangler
 ```
 
+## PR Preview のバナー
+
+`mode: preview` は、アップロードする直前に、ビルド済みの HTML へ PR Preview のバナーを挿入する(`.github/actions/deploy-worker/pr-preview-banner.py`。決定は `docs/adr/1955-pr-preview-banner.md`)。本番ステージ(`mode: deploy`)には挿入処理がないため、本番にバナーが混入する経路はない。サイト側の変更は不要である。
+
+- 対象: 入力 `preview-assets-directory`(既定 `dist`。`working-directory` からの相対パス)配下の全 HTML。
+- 内容: `[PR PREVIEW]` の文字列、PR、差分、本番の同一ページ(About の Website 欄の URL に閲覧中のパスを付加。欄が空ならこのリンクのみ除外)、リポジトリ。
+- 構造: `<body>` の直後に要素を 1 つ、`<head>` に `/__pr-preview/banner.css` と `/__pr-preview/banner.js` を追加する。インラインの `style` と `script` を使わないため、`style-src 'self'`・`script-src 'self'` のページのままで動作する。
+- スタイル: sticky で最上部に固定、明暗ともにコントラスト比 4.5:1 以上、印刷時は非表示、幅 390px 以下では折り返す。sticky のサイドバーを持つページは `var(--pr-preview-offset)` だけ下げる。
+
 ## 失敗したとき
 
 | 症状 | 確認箇所 |
