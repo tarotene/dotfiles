@@ -1068,3 +1068,50 @@ fn charters_banner() {
     let f = judge_charters("d", &s(&["automation"]), &none);
     assert!(f.has("readme-banner-missing"), "{f:?}");
 }
+
+#[test]
+fn docs_site_homepage() {
+    // 配信しているリポジトリは About の Website 欄に URL を持つ(ADR-1660 D9)。
+    let none = RepoRest::default();
+    let d = |g: &str| judge_docs("site", "PRIVATE", &gql(g), &none);
+    let wf = |text: &str, homepage: &str| {
+        format!(
+            r#"{{"homepageUrl": {homepage}, "workflowsDir": {{"entries": [{{"name": "ci.yml", "object": {{"text": {}}}}}]}}}}"#,
+            serde_json::to_string(text).unwrap()
+        )
+    };
+    let worker = "jobs:\n  deploy:\n    steps:\n      - uses: tarotene/dotfiles/.github/actions/deploy-worker@main\n";
+    let pages = "jobs:\n  deploy:\n    steps:\n      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4\n";
+
+    // 配信していて、欄が空(null・空文字・空白)は drift。
+    for empty in ["null", r#""""#, r#""  ""#] {
+        let f = d(&wf(worker, empty));
+        assert!(
+            f.verdict == Verdict::Drifted && f.has("site-homepage-missing"),
+            "worker, homepage {empty}: {f:?}"
+        );
+    }
+    let f = d(&wf(pages, "null"));
+    assert!(f.has("site-homepage-missing"), "pages: {f:?}");
+    // URL があれば ok(スタックがなくても not-applicable にしない)。
+    assert_eq!(
+        d(&wf(worker, r#""https://site.example.workers.dev/""#)).verdict,
+        Verdict::Ok
+    );
+    // 共通の配信 action の ref は問わない。
+    assert!(d(&wf(
+        "      - uses: tarotene/dotfiles/.github/actions/deploy-worker@0123abc\n",
+        "null"
+    ))
+    .has("site-homepage-missing"));
+    // 配信していないリポジトリは対象外。コメントにした行も配信とみなさない。
+    assert_eq!(d(&wf("jobs: {}\n", "null")).verdict, Verdict::NotApplicable);
+    assert_eq!(
+        d(&wf(
+            "      # - uses: tarotene/dotfiles/.github/actions/deploy-worker@main\n",
+            "null"
+        ))
+        .verdict,
+        Verdict::NotApplicable
+    );
+}

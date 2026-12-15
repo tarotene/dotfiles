@@ -94,7 +94,13 @@ ADR-833 Amendment); every other domain reports it not-applicable:
              GitHub Pages enabled is drifted too (private-pages-enabled): on a
              personal account the site is public. That the docs job is in
              ci-passed.needs is judged by the workflows domain, not here.
-             not-applicable for stacks absent from the table
+             A repo whose workflows deploy a site (`uses:` the shared
+             deploy-worker action at any ref, or actions/deploy-pages) must
+             carry the site's URL in About's Website field
+             (site-homepage-missing, ADR-1660 D9); a human sets it with
+             `gh repo edit OWNER/REPO --homepage URL`.
+             not-applicable for stacks absent from the table, unless the
+             repo deploys a site
 
 --all-owners audits every owner on the same side as this machine's contract in
 the owners table (~/.config/dotfiles/github-owners.toml, the single source the
