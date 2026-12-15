@@ -198,6 +198,15 @@ let
     # 使った文脈(承認時の中央値 22.8 万トークン)を実装へ持ち越さないための選択肢で、選ぶかどうかは
     # 承認のたびに本人が決める。docs/claude/opusplan-model-aliases.md。
     show_clear_context_on_plan_accept = true;
+    # 描画方式を alt-screen の fullscreen に固定する。従来の描画("default")は出力済みの行を端末の
+    # スクロールバックに書き捨てるので、herdr のペインを狭めてから戻しても、狭い幅で折り返した行が
+    # 残る。fullscreen は表示中のメッセージだけを描き、リサイズのたびに描き直す(Anthropic,
+    # "Fullscreen rendering", https://code.claude.com/docs/en/fullscreen、取得 2026-12-15)。
+    # 2026-12-15 に herdr の中で `CLAUDE_CODE_NO_FLICKER=1` で試し、折り返しの復活とホイールの
+    # スクロールを確かめた。代わりに、端末本来の選択は Shift を押しながらのドラッグになり、端末の
+    # 検索は会話を見ない(Claude Code の中では Ctrl+o → /)。research preview の機能である。
+    # 本人が `/tui default` で戻しても、次の適用で宣言に戻る。
+    tui = "fullscreen";
     # 分類器への例外(`autoMode.allow`、自然言語)。`Bash(git switch *)` などの allow ルールは、
     # `classifyAllShell` が有効なあいだ停止されるので効かない。自分の worktree でのブランチ作成が
     # 「共有資源の変更」(`[Modify Shared Resources]`)として拒否された(#939、2026-10-22 に 1 回)。

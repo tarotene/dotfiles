@@ -337,6 +337,40 @@ fn show_clear_context_on_plan_accept_is_written_only_when_declared() {
 }
 
 #[test]
+fn tui_is_written_only_when_declared_and_rejects_unknown_values() {
+    // 描画方式。宣言したときだけ書き、本人が `/tui` で書いた値を宣言で上書きする。
+    let (_d, f) = tmp_file(Some(r#"{"model":"opusplan","tui":"default"}"#));
+    let spec = r#"{"tui":"fullscreen"}"#;
+    assert!(run(&strs(&["claude-permissions", spec]), &f)
+        .status
+        .success());
+    assert_eq!(read_json(&f)["tui"], "fullscreen");
+    assert_eq!(read_json(&f)["model"], "opusplan");
+    // 冪等。
+    let before = std::fs::read_to_string(&f).unwrap();
+    assert!(run(&strs(&["claude-permissions", spec]), &f)
+        .status
+        .success());
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), before);
+
+    // 宣言がなければ、本人が書いた値を変えない。
+    let (_d2, g) = tmp_file(Some(r#"{"tui":"default"}"#));
+    assert!(run(&strs(&["claude-permissions", "{}"]), &g)
+        .status
+        .success());
+    assert_eq!(read_json(&g)["tui"], "default");
+
+    // 未知の値は spec の読み込みで拒否し、ファイルを変えない。
+    let (_d3, h) = tmp_file(Some(r#"{"tui":"default"}"#));
+    assert!(
+        !run(&strs(&["claude-permissions", r#"{"tui":"full"}"#]), &h)
+            .status
+            .success()
+    );
+    assert_eq!(read_json(&h)["tui"], "default");
+}
+
+#[test]
 fn auto_mode_allow_keeps_defaults_first_and_the_owners_entries() {
     // #939: 分類器への例外は `autoMode.allow` に書く。`"$defaults"` がないと既定の一覧が丸ごと
     // 消えるので、必ず先頭に置く。本人が追加した要素は残す。
