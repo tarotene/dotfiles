@@ -695,7 +695,8 @@ fn applies_to_default_branch(d: &Value) -> bool {
     (has(&inc, "~DEFAULT_BRANCH") || has(&inc, "~ALL")) && !has(&exc, "~DEFAULT_BRANCH")
 }
 
-/// bash: `build_graphql_query`。クエリ文字列は bash 版と 1 字違わず同じ。
+/// bash: `build_graphql_query`。クエリ文字列は bash 版と同じ形で、bash 版の退役後に足した
+/// `homepageUrl`(About の Website 欄。ADR-1660 D9 の監査)だけが違う。
 pub fn build_graphql_query(owner: &str, names: &[String]) -> String {
     build_graphql_query_for_actor(owner, names, "renovate[bot]")
 }
@@ -708,6 +709,7 @@ pub fn build_graphql_query_for_actor(owner: &str, names: &[String], actor: &str)
         let i = i + 1;
         query.push_str(&format!(
             " r{i}: repository(owner: \"{owner}\", name: \"{name}\") {{
+      homepageUrl
       readme: object(expression: \"HEAD:README.md\") {{ ... on Blob {{ text }} }}
       contributing: object(expression: \"HEAD:CONTRIBUTING.md\") {{ ... on Blob {{ text }} }}
       claudeMd: object(expression: \"HEAD:CLAUDE.md\") {{ ... on Blob {{ text }} }}

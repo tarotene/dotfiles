@@ -173,6 +173,8 @@ gh repo edit OWNER/REPO --homepage https://<Worker 名>.<アカウントのサ�
 
 実態: Cloudflare に置いた学習サイトは workers.dev の URL、Pages に置いた 2 つのサイトは `github.io` の URL である(2026-11-20、`gh repo list` で確認)。この手順を決めた文面は、dotfiles の `docs/adr`・Issue・個人用の記録のリポジトリには見つからなかった。deploy の action は、配信後に欄を読み戻し、空なら警告する。設定そのものは action では行わない。`GITHUB_TOKEN` は `administration` の権限を持てない(workflow の `permissions:` のキーにない)うえ、GitHub App にその権限を追加すると、ブランチ保護・ruleset・リポジトリの削除・移管にまで及ぶ(GitHub Docs, Permissions required for GitHub Apps、取得 2026-11-21)。`homepage` だけを書き換える狭い権限は、文書に記載がない。そのため、人かエージェントが、配信後に上の 1 行を実行する。
 
+漏れは 2 か所で拾う。配信の action は、配信のたびに欄を読み戻して空なら警告する。`github-audit` の `docs` ドメインはリポジトリを横断し、配信している(workflow が共通の配信 action か `actions/deploy-pages` を使う)のに欄が空のリポジトリを `site-homepage-missing` として drift にする(配信しないまま放置されたリポジトリも拾う)。
+
 ## 完了条件(最初の app の初回配信で確かめる)
 
 1. ログインなしで URL を開くと、Access のログインへ転送される(認証ゲートが閉じている)。**action が配信のたびに確認する**(`access-login-check: 'true'`。302 で `cloudflareaccess.com` のログインへ転送されなければ、配信の job が失敗する)。

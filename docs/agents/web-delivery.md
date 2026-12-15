@@ -79,6 +79,6 @@ private・public を問わず、配信したリポジトリは About の Website
 |---|---|
 | 宣言のない Worker は非公開から始まる | Cloudflare を宣言するリポジトリの、全 Worker を閉じる Access のアプリ |
 | 門が開いていない | 共通の action の `access-login-check`(配信のたびに、ログインなしで 302 になるかを確かめる) |
-| About の URL が空でない | 共通の action の配信後の警告 |
+| About の URL が空でない | 共通の action の配信後の警告と、`github-audit` の `docs` ドメインのリポジトリ横断の検査(`site-homepage-missing`) |
 | 書き込みの経路に認証の書き忘れがない | アプリの経路の表が `access` を型で必須にする |
 | サイトに値を複写しない | Access の値と D1 の ID は、インフラのリポジトリが Actions 変数として配る |

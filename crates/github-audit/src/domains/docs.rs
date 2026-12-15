@@ -1,5 +1,8 @@
 //! docs ドメイン(ADR-640): スタック標準の API docs を CI で厳格にビルド
 //! しているか。適用可否は主言語ではなく閉じた manifest → ツール表で決める。
+//!
+//! 公開物の置き場の検査も、ここに置く: private リポジトリの Pages(ADR-640 D7)と、
+//! 配信しているリポジトリの About の Website 欄(ADR-1660 D9、`site-homepage-missing`)。
 
 use super::workflows::line_uses;
 use crate::jq;
@@ -42,6 +45,44 @@ pub fn docs_stacks_for(gql: &RepoGql) -> Vec<&'static str> {
         }
     }
     out
+}
+
+/// 配信の印(ADR-1660 D9)。workflow がこの行を `uses:` で使うリポジトリは、
+/// どこかにページを配っている。共通の配信 action は ref を問わない(`@main` 以外も配信には変わりない)。
+pub const SITE_DEPLOY_USES: [&str; 2] = [
+    "tarotene/dotfiles/.github/actions/deploy-worker@",
+    "actions/deploy-pages@",
+];
+
+/// workflow のどれかが配信の action を使うか。dotfiles 自身は、共通の配信 action を
+/// 定義する側で、ページを配らない(相対パスの参照も持たない)。
+pub fn deploys_site(gql: &RepoGql) -> bool {
+    gql.workflow_entries().iter().any(|e| {
+        let text = e
+            .object
+            .as_ref()
+            .and_then(|o| o.text.as_deref())
+            .unwrap_or("");
+        // コメントにした行(`# - uses: …`)は配信していない。
+        text.split('\n')
+            .filter(|l| !l.trim_start().starts_with('#'))
+            .any(|l| {
+                SITE_DEPLOY_USES
+                    .iter()
+                    .any(|target| line_uses(l, target, any_tail))
+            })
+    })
+}
+
+fn any_tail(_: &str) -> bool {
+    true
+}
+
+/// About の Website 欄が空(null・空文字・空白だけ)か。
+pub fn homepage_missing(gql: &RepoGql) -> bool {
+    gql.homepage_url
+        .as_deref()
+        .is_none_or(|h| h.trim().is_empty())
 }
 
 fn ends_token(rest: &str) -> bool {
@@ -90,8 +131,14 @@ pub fn judge_docs(repo: &str, visibility: &str, gql: &RepoGql, rest: &RepoRest) 
     if visibility == "PRIVATE" && rest.has_pages == Some(true) {
         missing.push("private-pages-enabled".into());
     }
+    // 配信しているのに About の Website 欄が空(ADR-1660 D9)。設定は管理者権限が要るので、
+    // 直すのは人(`gh repo edit OWNER/REPO --homepage URL`)。
+    let site = deploys_site(gql);
+    if site && homepage_missing(gql) {
+        missing.push("site-homepage-missing".into());
+    }
     if missing.is_empty() {
-        if stacks.is_empty() {
+        if stacks.is_empty() && !site {
             Finding::not_applicable()
         } else {
             Finding::plain(Verdict::Ok, Vec::new())

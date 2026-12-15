@@ -225,3 +225,26 @@ Verified on 2026-12-02: 雛形を空のディレクトリに複写して置換�
 - `config/agents/skills/personal-site-launch/templates/portal/wrangler.jsonc` — D12(IdP のクライアント ID だけを平文で持ち、秘密は Worker の secret にする)。
 - `config/agents/skills/personal-site-launch/SKILL.md` — D12(種類 `portal` の入力と、公開の例外・IdP の登録・実装の写し方の節)。
 - `docs/agents/web-delivery.md` — D12(型の選び方と、2 つの認証の型の見取り図)。
+
+## Amendment (2026-12-15): About の Website 欄の漏れを、配信の外でもリポジトリ横断で拾う
+
+D9 では、配信の action が配信後に欄を読み戻し、空であれば警告する形にした。しかし、警告は配信の run を開いた人にしか見えず、配信が止まったままのリポジトリでは表示されない。
+2026-12-15 の横断監査では、配信中である 2 つのリポジトリで欄が空だった(REST の `homepage` が null であることを読み戻して確認した)。
+
+### D13: `github-audit` の `docs` ドメインが、配信しているリポジトリの欄の空を drift にする
+
+- 配信している状態とは、`.github/workflows/` のいずれかが、共通の配信 action(ref は問わない)または `actions/deploy-pages` を `uses:` で使っていることを指す(コメント行は除外する)。
+- 欄は GraphQL の一括取得に `homepageUrl` を 1 項目追加して取得する(REST の呼び出しは増やさない)。null、空文字、空白のみの場合は空とみなす。
+- 修正は手動で行う(`gh repo edit OWNER/REPO --homepage URL`)。書き込み権限が広すぎる理由は D9 の訂正と同じである。
+
+先行例: D9(配信 action の読み戻しと警告。`.github/actions/deploy-worker/action.yml`、取得 2026-12-15)。同じ `docs` ドメインの `private-pages-enabled`(ADR-640 D7。公開物の配置場所の検査)。
+差分: 異なる — 配信の run 外で、リポジトリを横断して検出する。書き込みは手動のままとする。
+本命: `github-audit` の `docs` ドメインへの追加。
+対抗馬: 配信 action を警告から失敗に変更する(配信が止まるだけで、配信していないリポジトリは検出できない)。新しいドメインを追加する(既定の出力と fixture 全件の変更を伴い、利点がない)。
+既存手段: crates/github-audit/src/domains/docs.rs — 拡張。
+軸: 検出のみ — 欄の書き込みには管理者権限が必要であり、自動では入力できない。
+
+### 執行点
+
+- `crates/github-audit/src/domains/docs.rs` — D13(`site-homepage-missing`)。
+- `crates/github-audit/src/gh.rs` — D13(`homepageUrl` の取得)。

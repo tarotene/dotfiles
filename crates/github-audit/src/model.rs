@@ -475,6 +475,8 @@ pub struct IssueActivity {
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RepoGql {
+    /// About の Website 欄(`homepageUrl`)。未設定は null か空文字。
+    pub homepage_url: Option<String>,
     pub readme: Option<Blob>,
     pub contributing: Option<Blob>,
     pub claude_md: Option<Blob>,
