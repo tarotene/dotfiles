@@ -533,16 +533,18 @@ runs:
       run: |
         set -euo pipefail
         if [ "$CLI" = "cf" ]; then
-          # cf は結果を標準出力の JSON で返す(進み具合は標準エラー)。プレビューの URL のフィールド名は実測していない
-          # ので、JSON の中の workers.dev の URL のうち、別名(pr-<番号>)を含むものを優先して取る。
+          # GitHub Actions の上では、cf は結果を JSON でなく人向けの行で出す(標準出力は空。cf@1.1.0 で
+          # 2026-12-15 に実測。出力には `Version Preview Alias URL: https://…` と `Version Preview URL: https://…`
+          # の行がある)。両方の出力を記録し、別名の URL の行を優先して取る。
           read -ra cf <<< "$CF"
-          result="${RUNNER_TEMP}/cf-version.json"
+          result="${RUNNER_TEMP}/cf-version.log"
           "${cf[@]}" workers versions create --prebuilt \
             --preview-alias "pr-${PR_NUMBER}" \
-            --message "PR #${PR_NUMBER} ${HEAD_SHA}" > "$result"
-          url=$(jq -r --arg alias "pr-${PR_NUMBER}-" '
-            [.. | strings | select(test("^https://[A-Za-z0-9.-]+\\.workers\\.dev"))] as $urls
-            | ([$urls[] | select(contains($alias))] + $urls) | .[0] // empty' "$result")
+            --message "PR #${PR_NUMBER} ${HEAD_SHA}" 2>&1 | tee "$result"
+          url=$(sed -nE 's/.*Version Preview Alias URL: (https:\/\/[A-Za-z0-9.-]+\.workers\.dev).*/\1/p' "$result" | head -n 1)
+          if [ -z "$url" ]; then
+            url=$(sed -nE 's/.*Version Preview URL: (https:\/\/[A-Za-z0-9.-]+\.workers\.dev).*/\1/p' "$result" | head -n 1)
+          fi
         else
           read -ra wrangler <<< "$WRANGLER"
           "${wrangler[@]}" versions upload \
@@ -550,7 +552,11 @@ runs:
             --message "PR #${PR_NUMBER} ${HEAD_SHA}"
           url=$(jq -r 'select(.type == "version-upload") | .preview_alias_url // .preview_url' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
         fi
-        test -n "$url" && test "$url" != "null"
+        # `test … && test …` は set -e で止まらない(&& の途中の失敗は対象外)ので、空の URL のままコメントを書いていた。
+        if [ -z "$url" ] || [ "$url" = "null" ]; then
+          echo "::error::アップロードの出力から、プレビューの URL を読み取れませんでした" >&2
+          exit 1
+        fi
         {
           echo "<!-- wrangler-preview -->"
           echo "Preview: ${url}"
