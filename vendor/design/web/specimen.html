@@ -132,6 +132,17 @@
     <div class="alert alert-warn" role="status">注意の知らせ(橙)。</div>
     <div class="alert alert-ng" role="alert">誤りの知らせ(赤)。色だけでなく、文でも伝える。</div>
     <p class="empty">空の状態。次に何をすればよいかを、1 文で書く。</p>
+
+    <div class="pane flex flex-col gap-gutter-xs p-gutter-md">
+      <p class="note">PR Preview のバナー(要件 C19)。静的サイトでは dotfiles の配信 action が preview にだけ差し込むので、面は書かない。下は見た目の見本で、実物は sticky で最上段に出る。</p>
+      <div class="flex flex-wrap items-center gap-x-gutter-md gap-y-gutter-xs rounded-md bg-daylight-tertiary px-gutter-md py-gutter-xs text-label-lg text-daylight-on-tertiary dark:bg-night-tertiary dark:text-night-on-tertiary" role="region" aria-label="PR Preview の見本">
+        <span class="rounded-sm border border-current px-1.5 font-mono text-mono-sm">[PR PREVIEW]</span>
+        <a class="inline-flex min-h-6 items-center font-bold underline underline-offset-4" href="#parts">PR #42 を開く</a>
+        <a class="inline-flex min-h-6 items-center underline underline-offset-4" href="#parts">差分</a>
+        <a class="inline-flex min-h-6 items-center underline underline-offset-4" href="#parts">本番の同じページ</a>
+        <a class="inline-flex min-h-6 items-center underline underline-offset-4" href="#parts">リポジトリ</a>
+      </div>
+    </div>
   </section>
 
   <section aria-labelledby="behavior" class="flex flex-col gap-gutter-lg">

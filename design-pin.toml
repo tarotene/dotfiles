@@ -71,9 +71,9 @@ sha256 = "2996b3a48d153ebf491f673c1dd1e6244afcc84aa70b3b179ad3918ebc1ee11f"
 path   = "vendor/design/web/structures.toml"
 
 [[file]]
-commit = "0a7aadf8aff6811c4d45dafcff63785a938aedf6"
+commit = "f73126e71d5e32f94edbb62427358b59513fc968"
 name   = "web/page-types.toml"
-sha256 = "3117470bb05b1b8830df7c6f7c2390d23a77b56612010463b477098d03b79f71"
+sha256 = "a0090688b0f9096eefa61474214c05d39aaed5ab6c6d9deef21f170657310f7a"
 path   = "vendor/design/web/page-types.toml"
 
 [[file]]
@@ -85,9 +85,9 @@ path   = "vendor/design/web/selection.toml"
 # ---- 見本ページ(その場で組むページの材料。選び方の対応表の `files` が指す)と、デザインの文書 ----
 
 [[file]]
-commit = "c23a6f13489b20ad19f320780787337246a9c502"
+commit = "f73126e71d5e32f94edbb62427358b59513fc968"
 name   = "web/specimen.html"
-sha256 = "ec986d1bbad1d32dcd9f1ae863bbc669b16784aaa0d6b62788e198e454eaa109"
+sha256 = "e3459f11dc4a6cbb35a3db056bd33246a6d9f8af222e77f8b80c8f57a178d18b"
 path   = "vendor/design/web/specimen.html"
 
 [[file]]
@@ -103,9 +103,9 @@ sha256 = "0503cf6cc072e136c341f78fe28a15629c199fdb71c938b1538fab8d4f3eab2a"
 path   = "vendor/design/web/specimen.input.css"
 
 [[file]]
-commit = "8c90a075cc3ccc74b6931f240ec0df24857edff1"
+commit = "f73126e71d5e32f94edbb62427358b59513fc968"
 name   = "web/specimen.css"
-sha256 = "f49d6c512a2fa061fb961cf575fe17213b98141c2f652f6703b51ffc9ae062ae"
+sha256 = "4a6fddf6f40cf2790109fceb35da26071209672a5009c0cef8fef487db725d6c"
 path   = "vendor/design/web/specimen.css"
 
 [[file]]
