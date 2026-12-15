@@ -375,6 +375,22 @@ jobs:
       - name: vocab-graph-check (refinements)
         run: scripts/vocab-graph-check --refinements
 
+      # DMZ カレンダーの語彙(docs/agents/calendar-handshake.md「DMZ カレンダーの語彙」)。状態遷移を持たないので
+      # vocab-graph-check の対象外。題名に出る語が ASCII で角括弧を含まないこと、語が一意であること、
+      # mobility の順序(強い順)と個人側の 2 語の順序が変わっていないことを見る。
+      - name: calendar-dmz labels
+        run: >-
+          jq -e 'def ascii: test("^[ -~]+$") and (test("[\\[\\]]") | not);
+          def uniq: length == (unique | length);
+          ([.company.separator, .company.undeclared] + [.company.mobility[].token] + [.company.presence[].token]
+          + [.personal.titles[].title] + [.managed_by[].id]) as $s
+          | ($s | all(ascii))
+          and ([.company.mobility[].token] | uniq) and ([.company.presence[].token] | uniq)
+          and ([.personal.titles[].title] | uniq) and ([.managed_by[].id] | uniq)
+          and ([.company.mobility[].id] == ["fixed","ask","memo","free"])
+          and ([.personal.titles[].id] == ["fixed","ask"])'
+          config/agents/calendar-dmz/labels.json
+
       # obsidian-backup's fixture tests run in the Rust workspace job.
 
       # post-checkout hook (#702): linked-worktree-only, per-repository opt-in,
