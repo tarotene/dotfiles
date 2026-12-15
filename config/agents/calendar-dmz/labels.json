@@ -33,5 +33,6 @@
     { "id": "dmz-memo-task", "description": "An all-day reminder on the company primary calendar, the day before a memo meeting that a private block overlaps." },
     { "id": "dmz-heartbeat", "description": "The fixed-id transparent event each writer updates on its own DMZ every run; the reader stops deleting when it is older than heartbeat_max_age_minutes." }
   ],
+  "heartbeat_event_id": "hdheartbeat0",
   "heartbeat_max_age_minutes": 30
 }

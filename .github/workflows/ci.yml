@@ -388,7 +388,8 @@ jobs:
           and ([.company.mobility[].token] | uniq) and ([.company.presence[].token] | uniq)
           and ([.personal.titles[].title] | uniq) and ([.managed_by[].id] | uniq)
           and ([.company.mobility[].id] == ["fixed","ask","memo","free"])
-          and ([.personal.titles[].id] == ["fixed","ask"])'
+          and ([.personal.titles[].id] == ["fixed","ask"])
+          and (.heartbeat_event_id | test("^[0-9a-v]{5,1024}$"))'
           config/agents/calendar-dmz/labels.json
 
       # obsidian-backup's fixture tests run in the Rust workspace job.
