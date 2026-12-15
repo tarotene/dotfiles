@@ -81,7 +81,7 @@ inputs:
       `mode: deploy` は配信の前に `wrangler d1 migrations apply <名前> --remote`
       を実行し、失敗した場合は配信しない。token には D1 の書き込み権限が必要になる。
       `mode: preview` では使用できない(プレビューの version は本番と同じ binding を
-      指す見込みであるが、未確認。personal-web-app.md)。
+      指す見込みだが未確認。personal-web-app.md)。
     required: false
     default: ''
   d1-database-id:
@@ -89,6 +89,13 @@ inputs:
       `cf` の経路における D1 のデータベース ID(インフラのリポジトリが Actions 変数 `D1_DATABASE_ID` として
       宣言する。呼び出し側は `${{ vars.D1_DATABASE_ID }}` を渡す)。渡すと、`mode: deploy` は配信の前に
       `cf d1 migrations apply <id>` を実行し、失敗した場合は配信しない。それ以外は `d1-database` と同じ。
+    required: false
+    default: ''
+  d1-migrations-dir:
+    description: >-
+      `cf` の経路で、D1 のマイグレーションディレクトリ(`working-directory` からの相対パス。例: `app/migrations`)。
+      `cloudflare.config.ts` には書けない(`cf migrate` が `migrations_dir` を手作業として残す)ため、ここで渡す。
+      空の場合は cf の既定値(`./migrations`)を使う。
     required: false
     default: ''
   vars:
@@ -133,6 +140,7 @@ runs:
         PR_NUMBER: ${{ github.event.pull_request.number }}
         D1_DATABASE: ${{ inputs.d1-database }}
         D1_DATABASE_ID: ${{ inputs.d1-database-id }}
+        D1_MIGRATIONS_DIR: ${{ inputs.d1-migrations-dir }}
         VARS: ${{ inputs.vars }}
         ACCESS_LOGIN_CHECK: ${{ inputs.access-login-check }}
         WRANGLER: ${{ inputs.wrangler }}
@@ -156,14 +164,18 @@ runs:
             echo "::error::d1-database-id は UUID の形にしてください" >&2
             exit 1
           fi
+          if [ -n "$D1_MIGRATIONS_DIR" ] && { [ -z "$D1_DATABASE_ID" ] || ! [[ "$D1_MIGRATIONS_DIR" =~ ^[A-Za-z0-9_.][A-Za-z0-9_./-]*$ ]]; }; then
+            echo "::error::d1-migrations-dir は d1-database-id と一緒に、英数字・_・.・/・- だけの相対パスで渡してください" >&2
+            exit 1
+          fi
           if [ -n "$ASSETS_DIRECTORY" ] && ! [[ "$ASSETS_DIRECTORY" =~ ^[A-Za-z0-9_.][A-Za-z0-9_./-]*$ ]]; then
             echo "::error::assets-directory は、英数字・_・.・/・- だけの相対パスにしてください(受け取った値: ${ASSETS_DIRECTORY})" >&2
             exit 1
           fi
         elif [ -n "$WRANGLER" ]; then
           cli="wrangler"
-          if [ -n "$D1_DATABASE_ID" ] || [ -n "$ASSETS_DIRECTORY" ]; then
-            echo "::error::d1-database-id と assets-directory は cf の経路でだけ使えます" >&2
+          if [ -n "$D1_DATABASE_ID" ] || [ -n "$D1_MIGRATIONS_DIR" ] || [ -n "$ASSETS_DIRECTORY" ]; then
+            echo "::error::d1-database-id・d1-migrations-dir・assets-directory は cf の経路でだけ使えます" >&2
             exit 1
           fi
         else
@@ -329,12 +341,17 @@ runs:
         CLOUDFLARE_ACCOUNT_ID: ${{ steps.ready.outputs.account_id }}
         CF: ${{ inputs.cf }}
         D1_DATABASE_ID: ${{ inputs.d1-database-id }}
+        D1_MIGRATIONS_DIR: ${{ inputs.d1-migrations-dir }}
         CF_SEND_TELEMETRY: 'false'
       run: |
         set -euo pipefail
         read -ra cf <<< "$CF"
+        dir_args=()
+        if [ -n "$D1_MIGRATIONS_DIR" ]; then
+          dir_args=(--dir "$D1_MIGRATIONS_DIR")
+        fi
         # cf は、--local を付けない限り remote に適用する(wrangler の --remote に当たる)。
-        "${cf[@]}" d1 migrations apply "$D1_DATABASE_ID"
+        "${cf[@]}" d1 migrations apply "$D1_DATABASE_ID" ${dir_args[@]+"${dir_args[@]}"}
 
     - name: Apply the D1 migrations
       if: ${{ steps.ready.outputs.registered == 'true' && steps.ready.outputs.cli == 'wrangler' && inputs.mode == 'deploy' && inputs.d1-database != '' }}

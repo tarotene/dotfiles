@@ -146,7 +146,7 @@ Wrangler の後継 CLI である `cf` に移行するサイトは、`wrangler` �
 
 - 依存: `npm i -D cf`(lockfile で固定する)。静的アセットのみのサイトは `cf` の 1 つだけで、Vite も Wrangler も不要。Worker のコードを持つサイトは `@cloudflare/vite-plugin`(2.x)と `vite` を加える。`wrangler.jsonc` と wrangler の依存は削除する。
 - 設定: `cf migrate` が `wrangler.jsonc` から `cloudflare.config.ts` を生成する。静的アセットのみのサイトで生成される `wrangler.config.ts` は削除し、アセットのディレクトリは action の `assets-directory` で渡す。binding は `worker.env` に書く(`bindings` というキーは `Unrecognized key` で拒否される。cf@1.1.0 で実測)。
-- `vars` と D1 の id: `cloudflare.config.ts` が `process.env` から読み取る。空の場合は例外を投げてビルドを失敗させる。D1 は `bindings.d1({ id: … })` で指定し、action には `d1-database-id: ${{ vars.D1_DATABASE_ID }}` を渡す。
+- `vars` と D1 の ID: `cloudflare.config.ts` が `process.env` から読み取る。空の場合は例外を投げてビルドを失敗させる。D1 は `bindings.d1({ id: … })` で指定し、action には `d1-database-id: ${{ vars.D1_DATABASE_ID }}` を渡す。マイグレーションのディレクトリは `cloudflare.config.ts` に書けないため、既定の `./migrations` 以外に置くときは、action の `d1-migrations-dir` で渡す。
 
 ```yaml
       - uses: tarotene/dotfiles/.github/actions/deploy-worker@main

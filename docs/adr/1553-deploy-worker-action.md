@@ -125,4 +125,4 @@ Cloudflare は Wrangler の後継の CLI として `cf` を出した(Cloudflare,
 
 ### 執行点
 
-- `.github/actions/deploy-worker/action.yml` — 入力 `cf`・`assets-directory`・`d1-database-id`、`cf` のビルドステップ、経路ごとの配信・マイグレーション・プレビュー・門の確認。
+- `.github/actions/deploy-worker/action.yml` — 入力 `cf`・`assets-directory`・`d1-database-id`・`d1-migrations-dir`、`cf` のビルドステップ、経路ごとの配信・マイグレーション・プレビュー・ゲートの確認。
