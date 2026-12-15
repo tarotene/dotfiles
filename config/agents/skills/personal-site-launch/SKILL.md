@@ -1,6 +1,6 @@
 ---
 name: personal-site-launch
-description: 新しい個人用のサイト(private な静的サイト)または Web アプリ(Worker + D1 + Cloudflare Access)を、初回の配信まで 1 回の起動で進める手順。サイトを新設・新しいアプリを作る・Worker を足す・サイトを Cloudflare に載せる・個人用アプリの初回配信・サイトの雛形・deploy job の雛形・サイト一覧に足す・許可リストに足す、といった依頼で使う。add a new personal site, launch a private Worker, first deploy of a personal web app、といった英語の文脈でも使う。非公開のインフラのリポジトリ 2 つに 1 行ずつ足す PR を作り、人が `bootstrap/` を適用するのを 1 手順ずつ案内し、サイトのリポジトリに雛形を置いて配信を確かめる。標準は docs/agents/personal-web-app.md と docs/agents/deploy-worker.md、設計は docs/agents/personal-site-launch.md。
+description: 新しい個人用のサイト(private な静的サイト)、Web アプリ(Worker + D1 + Cloudflare Access)、または GitHub アカウントを持たない人向けのポータル(グループウェアのログインを Worker が検証)を、初回の配信まで 1 回の起動で進める手順。サイトを新設・新しいアプリを作る・Worker を足す・サイトを Cloudflare に載せる・個人用アプリの初回配信・サイトの雛形・deploy job の雛形・サイト一覧に足す・許可リストに足す、といった依頼で使う。add a new personal site, launch a private Worker, first deploy of a personal web app、といった英語の文脈でも使う。非公開のインフラのリポジトリ 2 つに 1 行ずつ足す PR を作り、人が `bootstrap/` を適用するのを 1 手順ずつ案内し、サイトのリポジトリに雛形を置いて配信を確かめる。標準は docs/agents/personal-web-app.md と docs/agents/deploy-worker.md、設計は docs/agents/personal-site-launch.md。
 ---
 
 新しい個人用サイトを、**初回の配信まで**、エージェントが一貫して進める。本人の操作は、plan の確認、`bootstrap/` の適用、ブラウザでのログインと画面の確認、Website 欄の 1 行だけにとどめる。設計と根拠は `docs/agents/personal-site-launch.md`、標準は `docs/agents/personal-web-app.md`(入力と保存を持つアプリ)と `docs/agents/deploy-worker.md`(静的サイト)。
@@ -16,9 +16,11 @@ description: 新しい個人用のサイト(private な静的サイト)または
 |---|---|---|
 | サイトのリポジトリ(`OWNER/REPO`) | cwd の origin | GitHub に無ければ、先に `repo-charter` で作る(この skill は作らない) |
 | Worker 名 | リポジトリ名 | workers.dev の URL に出る名前。Access の宣言が、この名前で Worker を引く |
-| 種類 | 聞く | `static`(閲覧だけ)または `app`(画面から入力し、D1 に保存する。本人だけが使う) |
+| 種類 | 聞く | `static`(閲覧だけ)、`app`(画面から入力し、D1 に保存する。本人だけが使う)、または `portal`(GitHub アカウントを持たない人たちに見せる。グループウェアのログインを Worker が検証する) |
 
-選び方は `deploy-worker.md`「どちらに置くか」 と `personal-web-app.md`「どれを選ぶか」。誰でも閲覧してよいサイトは、この skill の対象外とする
+選び方は `web-delivery.md`「どれを選ぶか」(全体の見取り図)、`deploy-worker.md`「どちらに置くか」、`personal-web-app.md`「どれを選ぶか」 を参照する。
+`portal` は §4a を加えて進める(§4 は `app` と同様に行い、`app = true` は付けない。Access の値を使わないため)。
+誰でも閲覧してよいサイトは、この skill の対象外とする
 (`GitHub Pages`。`repo-governance` の `astro-site`)。
 
 サイトのリポジトリが、`repo-governance` の種まき(`.github/zizmor.yml`・`renovate.json`・`ci.yml` の `ci-passed`)を受けていることを
@@ -63,7 +65,7 @@ PR のタイトルは `feat(bootstrap): let <リポジトリ名> read the shared
 
 ## 4. アプリのとき: Cloudflare を宣言するリポジトリに、1 行(PR)
 
-種類が `app` の場合(D1 を持つ、または JWT をサイトで検証する)のみ実施する。§3 と同じ手順で worktree を作成し、`bootstrap/sites.tf` の
+種類が `app` または `portal` の場合(D1 を持つ、または JWT をサイトで検証する)のみ実施する。§3 と同じ手順で worktree を作成し、`bootstrap/sites.tf` の
 `site_repos` に 1 行追加する:
 
 ```
@@ -71,6 +73,22 @@ PR のタイトルは `feat(bootstrap): let <リポジトリ名> read the shared
 ```
 
 `resource` ブロックは増えないため、そのリポジトリの `docs/assets/architecture.d2` は変更しない。`static` の場合は、このリポジトリには何も追加しない。
+`portal` は `d1 = true` だけを書き、`app = true` は書かない(Access の JWT を検証しないため)。
+
+## 4a. ポータルのとき: 公開の例外と、IdP の登録
+
+種類が `portal` の場合のみ実施する。型の決定は ADR-1660 D12、見取り図は `docs/agents/web-delivery.md`「ポータル」 を参照する。
+
+1. **公開の例外(PR)**: §4 と同じ worktree で、Cloudflare を宣言するリポジトリの `account/access.tf` の `public_workers` に Worker 名を 1 つ追加する。
+   `account/` は CI が適用する(マージで反映。`bootstrap/` の手動適用は不要)。この例外を追加しないと、Access が団員をログイン画面で止める。
+2. **IdP の登録(手動の 1 手順、§6 の型)**: グループウェアの開発者画面で OAuth アプリを作成し、リダイレクト URL に
+   `https://<Worker 名>.<アカウントのサブドメイン>.workers.dev/callback` と、PR Preview 用に固定した名前の preview URL の `/callback` を登録する。
+   画面名と項目名は、そのグループウェアの公式ドキュメントで確認してから書く(確認していないものは「未確認」)。クライアントシークレットは会話に出さず、
+   サイトのリポジトリの secret として本人が端末で入力する。
+3. **Worker の実装**: 雛形には含めない。先行例(団体のリポジトリの Discord ログインの Worker。ADR-30・ADR-46・ADR-133)の OAuth・セッション・
+   preview の設定を写し、団体固有の部分(ロール名、ダミーデータ)だけを差し替える。守るべき点は `web-delivery.md`「ポータル」の箇条書きを参照する。
+4. §8 の `access-login-check` は、ポータルには渡さない(門は Worker 自身であり、未ログインのリクエストは Worker のログイン画面へ転送される)。
+   代わりに、未ログインで `/` を開くと Worker の `/login` に転送されることを、本人のブラウザで 1 回確認する。
 
 ## 5. 人が `bootstrap/` を適用する
 
@@ -125,7 +143,8 @@ tarotene/dotfiles#1662 の型)。
 | `__NODE_MAJOR__` | Node の主版(例: `24`)。`package.json` の `engines` を満たす |
 | `__DESCRIPTION__` | サイトの 1 行の説明 |
 | `__BUILD_COMMAND__` | static: `./dist` に成果物を出すコマンド。app: `npm run build` の中身 |
-| `__BACKUP_TIER__` | app だけ。`再入力できる。D1 の Time Travel(無料枠で 7 日)だけに頼る。` か、`戻せない記録を含む。…`(`personal-web-app.md`「バックアップ」の 2 段。本人に聞く。既定は前者) |
+| `__IDP_CLIENT_ID__` | portal だけ。§4a の 2 で作った OAuth アプリのクライアント ID(秘密ではない)。クライアントの秘密は雛形に書かず、Worker の secret `IDP_CLIENT_SECRET` として本人が端末から 1 回だけ入れる(§6 の型) |
+| `__BACKUP_TIER__` | app と portal。`再入力できる。D1 の Time Travel(無料枠で 7 日)だけに頼る。` か、`戻せない記録を含む。…`(`personal-web-app.md`「バックアップ」の 2 段。本人に聞く。既定は前者) |
 
 ```
 grep -rn '__[A-Z0-9_]*__' . --exclude-dir=node_modules --exclude-dir=.git

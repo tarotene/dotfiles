@@ -297,6 +297,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [`agents/verdict-escalate.md`](agents/verdict-escalate.md) — verdict-escalate — 判定レッジャーの deny/ask を集約し、人間の GO 後に開発元へフィードバックする
 - [`agents/verdict-view.md`](agents/verdict-view.md) — verdict-view — 裁定ページを手元の待ち受けで配り、確定を待つ
 - [`agents/visual-diff.md`](agents/visual-diff.md) — visual-diff — 見た目の Before | After | Diff を、固定の撮り方で撮り、本人に見せる
+- [`agents/web-delivery.md`](agents/web-delivery.md) — web-delivery — private リポジトリのページを Cloudflare Workers に配る標準の全体図(Design Doc のハブ)
 - [`agents/worklog.md`](agents/worklog.md) — worklog — 粒度の小さい作業ログを、vault の当日ノートに 1 行ずつ書く
 - [`agents/worktree-base-sync.md`](agents/worktree-base-sync.md) — pristine worktree の自動 fast-forward — herdr Workspace Fork の鮮度問題
 - [`agents/worktree-lease.md`](agents/worktree-lease.md) — worktree-lease — 1 つの linked worktree を、同時に 2 つのセッションが git で動かさない

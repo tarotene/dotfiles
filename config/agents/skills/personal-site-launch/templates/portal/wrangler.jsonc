@@ -1,0 +1,40 @@
+// GitHub アカウントを持たない人たちに見せるポータル(Cloudflare Workers + D1)。型は tarotene/dotfiles の docs/agents/web-delivery.md「ポータル」(ADR-1660 D12)。
+// Access は使わない(インフラのリポジトリで、この Worker を公開の例外にする)。すべての要求が先に Worker を通り(run_worker_first)、
+// Worker がグループウェアのログイン(OAuth)とサーバー側のセッションで、利用者と権限を判定する。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // workers.dev の URL(<name>.<アカウントのサブドメイン>.workers.dev)に出る名前。
+  // インフラのリポジトリのサイト一覧と公開の例外のキー(Worker 名)と同じにする(既定はリポジトリ名)。
+  "name": "__WORKER__",
+  "main": "app/src/index.ts",
+  // 実行環境の挙動の版。UTC の日付で、未来の日付は wrangler が拒否する(JST の日付を書かない)。
+  "compatibility_date": "__COMPAT_DATE__",
+  "workers_dev": true,
+  // プレビューは、名前を 1 つに固定した専用の環境で出す(IdP のリダイレクト URL の登録を 1 回で済ませる)。
+  // 専用の D1 とダミーのデータを宣言するまでは出さない(本番の D1 を読み書きさせない)。
+  "preview_urls": false,
+  "assets": {
+    // npm run build の出力。ログインを通った要求にだけ返す。
+    "directory": "./dist/assets",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      // D1 は、インフラのリポジトリが、このサイトの行(d1 = true)から `<Worker 名>-db` の名前で宣言して作る。
+      // セッション(乱数の検証値・利用者 ID・権限の印・期限)も、ここに置く。
+      "database_name": "__WORKER__-db",
+      "migrations_dir": "app/migrations"
+    }
+  ],
+  // IdP のクライアント ID は秘密でないので、ここに書く。クライアントの秘密(IDP_CLIENT_SECRET)は書かない:
+  // Worker の secret として、本人が端末から 1 回だけ入れる(配信をまたいで残る)。
+  "vars": {
+    "IDP_CLIENT_ID": "__IDP_CLIENT_ID__"
+  },
+  // 呼び出しのログには、リクエストの URL が入る。無効にする。
+  "observability": {
+    "enabled": false
+  }
+}
