@@ -5,6 +5,7 @@
 場所の解決: `crates/hub-resolve`(bin `cloudflare-hub`・`gcp-hub`)
 決定: `docs/adr/1660-personal-web-app-standard.md` の Amendment 2026-12-02(D11)
 標準: [`personal-web-app.md`](personal-web-app.md)(入力と保存を持つアプリ)、[`deploy-worker.md`](deploy-worker.md)(静的サイト)
+全体の見取り図: [`web-delivery.md`](web-delivery.md)(型の選び方、2 つの認証の型、as-code の分担、PR Preview)
 
 ## 動機
 

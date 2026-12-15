@@ -2,7 +2,8 @@
 
 実装: `.github/actions/deploy-worker/action.yml`(composite action)
 決定: `docs/adr/1553-deploy-worker-action.md`
-走る場所: サイトのリポジトリの GitHub Actions(`uses: tarotene/dotfiles/.github/actions/deploy-worker@main`)
+全体の見取り図: [`web-delivery.md`](web-delivery.md)(型の選び方、2つの認証の型、as-code の分担、PR Preview)
+実行環境: サイトのリポジトリの GitHub Actions(`uses: tarotene/dotfiles/.github/actions/deploy-worker@main`)
 
 入力と保存の機能を持つアプリ(Worker + D1)は [`personal-web-app.md`](personal-web-app.md)(決定は `docs/adr/1660-personal-web-app-standard.md`)を参照。
 そのアプリが使う入力 `d1-database`(配信前にマイグレーションを適用する)・`vars`(`wrangler deploy --var` で値を渡す)・`access-login-check`(配信後にログインなしで 302 のログイン転送になることを確かめる)は、この action が持つ。
