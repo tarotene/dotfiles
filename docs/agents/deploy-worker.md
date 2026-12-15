@@ -140,6 +140,22 @@ jobs:
 - 構造: `<body>` の直後に要素を 1 つ、`<head>` に `/__pr-preview/banner.css` と `/__pr-preview/banner.js` を追加する。インラインの `style` と `script` を使わないため、`style-src 'self'`・`script-src 'self'` のページのままで動作する。
 - スタイル: sticky で最上部に固定、明暗ともにコントラスト比 4.5:1 以上、印刷時は非表示、幅 390px 以下では折り返す。sticky のサイドバーを持つページは `var(--pr-preview-offset)` だけ下げる。
 
+## `cf` で配信する(Wrangler からの移行中)
+
+Wrangler の後継 CLI である `cf` に移行するサイトは、`wrangler` の代わりに `cf` の入力を渡す(ADR-1553 の Amendment 2026-12-15)。移行期間中、この action は両方の経路を保持し、全サイトの移行完了後に `wrangler` の経路を削除する。上の雛形は、その時点で `cf` に書き換える。
+
+- 依存: `npm i -D cf`(lockfile で固定する)。静的アセットのみのサイトは `cf` の 1 つだけで、Vite も Wrangler も不要。Worker のコードを持つサイトは `@cloudflare/vite-plugin`(2.x)と `vite` を加える。`wrangler.jsonc` と wrangler の依存は削除する。
+- 設定: `cf migrate` が `wrangler.jsonc` から `cloudflare.config.ts` を生成する。静的アセットのみのサイトで生成される `wrangler.config.ts` は削除し、アセットのディレクトリは action の `assets-directory` で渡す。binding は `worker.env` に書く(`bindings` というキーは `Unrecognized key` で拒否される。cf@1.1.0 で実測)。
+- `vars` と D1 の id: `cloudflare.config.ts` が `process.env` から読み取る。空の場合は例外を投げてビルドを失敗させる。D1 は `bindings.d1({ id: … })` で指定し、action には `d1-database-id: ${{ vars.D1_DATABASE_ID }}` を渡す。
+
+```yaml
+      - uses: tarotene/dotfiles/.github/actions/deploy-worker@main
+        with:
+          mode: deploy
+          cf: npx --no-install cf
+          assets-directory: dist   # 静的アセットだけのサイト
+```
+
 ## 失敗したとき
 
 | 症状 | 確認箇所 |

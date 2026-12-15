@@ -105,3 +105,24 @@ GitHub のドキュメントでは未確認のため、同じ canary で確認�
 ### 執行点
 
 - `.github/actions/deploy-worker/action.yml` — 2 つの入力と、`api-token` を優先する分岐の削除。token の取得元の判定は、WIF か警告のみになった。
+
+## Amendment (2026-12-15): `cf` の経路を加え、移行の間は `wrangler` と並べる
+
+Cloudflare は Wrangler の後継の CLI として `cf` を出した(Cloudflare, "Introducing cf: the agentic CLI for the entire Cloudflare API", https://blog.cloudflare.com/cloudflare-cf-cli-launch/ 、2026-09-28、取得 2026-12-15)。open beta が終わると、Wrangler は最後のメジャー版を出し、その後 18 か月で保守を終える(同記事)。本人の裁定(2026-12-15)により、サイトは Wrangler を依存から外して `cf` に移る。全サイトがこの action を `@main` で参照しているため、1 回で切り替えると、移行していないサイトの配信が壊れる。そこで、移行の間は `wrangler` と `cf` のどちらか一方の入力を受け付ける。
+
+`cf` の経路は、次の 4 点で `wrangler` の経路と異なる。いずれも cf@1.1.0 で 2026-12-15 に実測した。
+
+- ビルドと配信を分離する。`cloudflare.config.ts` と Vite の設定はコードであるため、トークンを持たないステップでビルド出力(`.cloudflare/output`)を生成し、トークンを持つステップでは `cf deploy --prebuilt --no-provision` で出力をアップロードするだけにする。静的アセットのみのサイトは `cf build` がディレクトリを受け取らないため、`cf deploy <ディレクトリ> --dry-run` で出力を生成する(入力 `assets-directory`)。この場合、Vite も Wrangler も不要となる。
+- `vars` は、ビルドステップの環境変数として渡す。`cf deploy` に `--var` は存在しない。`cloudflare.config.ts` はビルド時に `process.env` を読み込み、その値がビルド出力に含まれる。値が空の場合は、サイト設定側でビルドを失敗させる。
+- D1 は名前ではなく ID で渡す(入力 `d1-database-id`)。`cf d1 migrations apply` は ID のみを受け取り、`--local` を指定しなければリモートへ適用する。ID は、インフラリポジトリが Actions 変数 `D1_DATABASE_ID` として宣言する(インフラリポジトリの ADR-16 Amendment 2026-12-15)。
+- ゲートの確認に用いる URL は、`cf` の出力に workers.dev の URL が含まれない場合、ビルド出力の Worker 名とアカウントの workers.dev サブドメイン(`GET /accounts/<id>/workers/subdomain`)から組み立てる。組み立てられない場合は失敗させる。
+
+`cf` で再現するか不明な点は、次の 2 つである。10007 の再試行(`cf workers triggers deploy --prebuilt`)は、コード `10007` を文字列として検索する。プレビュー URL は、`cf workers versions create` が標準出力に返す JSON のうち、workers.dev の URL で別名 `pr-<番号>` を含むものを優先して取得する。いずれも、最初に移行するサイトの CI で検証する。
+
+先行例: Cloudflare, "Migrate from Wrangler", https://developers.cloudflare.com/cf/wrangler/migrate/ (取得 2026-12-15)、Cloudflare, "Continuous integration", https://developers.cloudflare.com/cf/ci/ (取得 2026-12-15。`npx cf build` のあとに `npx cf deploy --prebuilt` を実行する例)
+差分: 異なる — 公式の例は、ビルドと配信を同じジョブの連続したステップで実行し、トークンをジョブ全体に渡している。この action は、トークンをビルドステップに渡さない。
+軸: 還元 — 全サイトの移行完了後に `wrangler` の経路を削除し、依存を `cf` の 1 つに集約する。
+
+### 執行点
+
+- `.github/actions/deploy-worker/action.yml` — 入力 `cf`・`assets-directory`・`d1-database-id`、`cf` のビルドステップ、経路ごとの配信・マイグレーション・プレビュー・門の確認。

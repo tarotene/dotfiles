@@ -1,9 +1,9 @@
 name: 'Deploy a Worker'
 description: >-
-  静的アセットだけの Cloudflare Worker を wrangler で配信する共通部品
+  静的アセットだけの Cloudflare Worker を wrangler または cf で配信する共通部品
   (docs/agents/deploy-worker.md、ADR は同文書の「決定」節を参照)。
   `mode: deploy` は本番へ配信し、`mode: preview` は PR のプレビュー版
-  (Worker の version)を上げて、その URL を PR にコメントする。
+  (Worker の version)をアップロードして、その URL を PR にコメントする。
 
   この action が担うのは、サイトごとに複写されがちな 3 つだけである:
   token がないときは、失敗させずに警告して成功で終わること(token を渡す前に
@@ -39,45 +39,77 @@ description: >-
   呼び出し側の job に `id-token: write` がなければ(fork の PR を含む)、配信せず警告を出して成功で終わる。
   token を渡す古い呼び方(`api-token`・`account-id` の入力)は、全サイトが移ったので削除した。
 
+  Wrangler の後継 CLI である `cf` への移行期間中は、`wrangler` と `cf` のどちらか一方の入力を受け付ける
+  (ADR-1553 の Amendment 2026-12-15)。`cf` の経路では、ビルド(`cf build`、または静的アセットだけの
+  サイトでは `cf deploy <ディレクトリ> --dry-run`)を token のない step で行い、token のある step では
+  `--prebuilt` でビルド出力をアップロードするだけにとどめる(サイトの `cloudflare.config.ts` と Vite の設定は
+  コードであるため、token を持つ step では評価しない)。`vars` はビルドの step の環境変数として渡し、
+  `cloudflare.config.ts` が `process.env` から読み取る(`cf deploy` には `--var` がない)。D1 は名前ではなく
+  ID で渡す(`d1-database-id`。`cf d1 migrations apply` は ID だけを受け付ける)。全サイトが `cf` に
+  移行した時点で、`wrangler` の経路を削除する。
+
 inputs:
   mode:
     description: '`deploy`(本番へ配信)または `preview`(PR のプレビュー)'
     required: true
   wrangler:
     description: >-
-      呼び出し側の lockfile で固定した wrangler を呼ぶコマンド
-      (例: `pnpm exec wrangler`、`npx --no-install wrangler`)。
-    required: true
+      呼び出し側の lockfile で固定した wrangler を呼び出すコマンド
+      (例: `pnpm exec wrangler`、`npx --no-install wrangler`)。`cf` とどちらか一方だけを渡す。
+    required: false
+    default: ''
+  cf:
+    description: >-
+      呼び出し側の lockfile で固定した cf を呼び出すコマンド(例: `npx --no-install cf`)。
+      `wrangler` とどちらか一方だけを渡す。
+    required: false
+    default: ''
+  assets-directory:
+    description: >-
+      `cf` の経路で、Worker のコードを持たない(静的アセットだけの)サイトのビルド済み
+      ディレクトリ(`working-directory` からの相対パス。例: `dist`)。渡すと `cf deploy <ディレクトリ>`
+      でビルド出力を作成し、渡さなければ `cf build`(Vite プラグイン)で作成する。
+    required: false
+    default: ''
   working-directory:
-    description: wrangler.jsonc があるディレクトリ
+    description: wrangler.jsonc または cloudflare.config.ts があるディレクトリ
     required: false
     default: '.'
   d1-database:
     description: >-
-      D1 のデータベース名(`wrangler.jsonc` の `database_name`)。渡すと、
+      `wrangler` の経路における D1 のデータベース名(`wrangler.jsonc` の `database_name`)。渡すと、
       `mode: deploy` は配信の前に `wrangler d1 migrations apply <名前> --remote`
-      を実行し、失敗したら配信しない。token には D1 の書き込み権限が必要になる。
-      `mode: preview` では使えない(プレビューの version は本番と同じ binding を
-      指す見込みで、未確認。personal-web-app.md)。
+      を実行し、失敗した場合は配信しない。token には D1 の書き込み権限が必要になる。
+      `mode: preview` では使用できない(プレビューの version は本番と同じ binding を
+      指す見込みであるが、未確認。personal-web-app.md)。
+    required: false
+    default: ''
+  d1-database-id:
+    description: >-
+      `cf` の経路における D1 のデータベース ID(インフラのリポジトリが Actions 変数 `D1_DATABASE_ID` として
+      宣言する。呼び出し側は `${{ vars.D1_DATABASE_ID }}` を渡す)。渡すと、`mode: deploy` は配信の前に
+      `cf d1 migrations apply <id>` を実行し、失敗した場合は配信しない。それ以外は `d1-database` と同じ。
     required: false
     default: ''
   vars:
     description: >-
-      配信時に `wrangler deploy --var` で渡す変数。1 行に 1 つ、`NAME=値` の形で書く
-      (インフラのリポジトリが宣言する Actions 変数を、呼び出し側の workflow の `vars` コンテキストから受けて渡す。
+      配信時に `wrangler deploy --var` で渡す変数(`cf` の経路では、ビルドの step の環境変数として渡し、
+      `cloudflare.config.ts` が `process.env` から読み取る)。1 行に 1 つ、`NAME=値` の形式で記述する
+      (インフラのリポジトリが宣言する Actions 変数を、呼び出し側の workflow の `vars` コンテキストから受け取って渡す。
       式の書き方は docs/agents/personal-web-app.md)。
-      名前は英数字と `_` で、値が空の行は、アップロードの前に失敗させる(空の値を渡した
-      Worker が、検証に必要な値を持たない状態で本番に出ないため)。同じ名前が
-      `wrangler.jsonc` の `vars` にあれば、こちらが優先される(wrangler@4.166.0 の
-      `deploy-helpers/src/deploy/deploy.ts`)。`mode: preview` では使えない。
+      名前は英数字と `_` で構成し、値が空の行はアップロード前に失敗させる(空の値を渡した
+      Worker が、検証に必要な値を持たない状態で本番にデプロイされるのを防ぐため)。同じ名前が
+      `wrangler.jsonc` の `vars` にある場合は、こちらが優先される(wrangler@4.166.0 の
+      `deploy-helpers/src/deploy/deploy.ts`)。`mode: preview` では使用できない。
     required: false
     default: ''
   access-login-check:
     description: >-
-      `'true'` なら、`mode: deploy` の配信のあとで、配信した URL(`wrangler` の出力の
-      workers.dev の URL)へログインなしで要求し、302 で `cloudflareaccess.com` のログインへ
-      転送されることを確かめる。転送されなければ(門が開いている)失敗させる。公開の Worker には
-      使わない。
+      `'true'` の場合、`mode: deploy` の配信後に、配信した URL(`wrangler` の出力の
+      workers.dev の URL。`cf` の経路では、ビルド出力の Worker 名と、アカウントの workers.dev の
+      サブドメインから組み立てる)へ未認証でリクエストを送信し、302 で `cloudflareaccess.com` のログイン画面へ
+      リダイレクトされることを確認する。リダイレクトされない場合(アクセス制限が無効な状態)は失敗させる。公開 Worker には
+      使用しない。
     required: false
     default: 'false'
 
@@ -100,10 +132,45 @@ runs:
         MODE: ${{ inputs.mode }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         D1_DATABASE: ${{ inputs.d1-database }}
+        D1_DATABASE_ID: ${{ inputs.d1-database-id }}
         VARS: ${{ inputs.vars }}
         ACCESS_LOGIN_CHECK: ${{ inputs.access-login-check }}
+        WRANGLER: ${{ inputs.wrangler }}
+        CF: ${{ inputs.cf }}
+        ASSETS_DIRECTORY: ${{ inputs.assets-directory }}
       run: |
         set -euo pipefail
+        # `wrangler` と `cf` は、どちらか一方だけ。経路ごとの入力を、もう一方の経路に渡させない。
+        if [ -n "$WRANGLER" ] && [ -n "$CF" ]; then
+          echo "::error::wrangler と cf は、どちらか一方だけを渡してください" >&2
+          exit 1
+        elif [ -n "$CF" ]; then
+          cli="cf"
+          if [ -n "$D1_DATABASE" ]; then
+            echo "::error::cf の経路では、d1-database(名前)ではなく d1-database-id を渡してください(cf d1 migrations apply は id だけを受けます)" >&2
+            exit 1
+          fi
+          # id は UUID の形だけを通す(先頭が `-` の値を、cf のオプションに読ませない)。空なら、インフラのリポジトリの
+          # Actions 変数 `D1_DATABASE_ID` が届いていない。
+          if [ -n "$D1_DATABASE_ID" ] && ! [[ "$D1_DATABASE_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+            echo "::error::d1-database-id は UUID の形にしてください" >&2
+            exit 1
+          fi
+          if [ -n "$ASSETS_DIRECTORY" ] && ! [[ "$ASSETS_DIRECTORY" =~ ^[A-Za-z0-9_.][A-Za-z0-9_./-]*$ ]]; then
+            echo "::error::assets-directory は、英数字・_・.・/・- だけの相対パスにしてください(受け取った値: ${ASSETS_DIRECTORY})" >&2
+            exit 1
+          fi
+        elif [ -n "$WRANGLER" ]; then
+          cli="wrangler"
+          if [ -n "$D1_DATABASE_ID" ] || [ -n "$ASSETS_DIRECTORY" ]; then
+            echo "::error::d1-database-id と assets-directory は cf の経路でだけ使えます" >&2
+            exit 1
+          fi
+        else
+          echo "::error::wrangler か cf のどちらかを渡してください" >&2
+          exit 1
+        fi
+        echo "cli=${cli}" >> "$GITHUB_OUTPUT"
         case "$MODE" in
           deploy) ;;
           preview)
@@ -111,8 +178,8 @@ runs:
               echo "::error::mode: preview は pull_request のイベントでだけ使えます" >&2
               exit 1
             fi
-            if [ -n "$D1_DATABASE" ]; then
-              echo "::error::d1-database は mode: deploy でだけ使えます(プレビューの version が本番の D1 を指さないことを、確かめていません)" >&2
+            if [ -n "$D1_DATABASE" ] || [ -n "$D1_DATABASE_ID" ]; then
+              echo "::error::d1-database と d1-database-id は mode: deploy でだけ使えます(プレビューの version が本番の D1 を指さないことを、確かめていません)" >&2
               exit 1
             fi
             if [ -n "$VARS" ]; then
@@ -161,7 +228,7 @@ runs:
         # サービスアカウント、渡さないサイトは静的サイト用。
         # provider・サービスアカウント・アカウント ID は資格情報ではなく、ここが 1 か所の正本である。
         gcp_project="gcp-config-tarotene"
-        if [ -n "$D1_DATABASE" ]; then
+        if [ -n "$D1_DATABASE" ] || [ -n "$D1_DATABASE_ID" ]; then
           kind="d1"
         else
           kind="static"
@@ -180,6 +247,58 @@ runs:
           echo "source=none" >> "$GITHUB_OUTPUT"
           echo "registered=false" >> "$GITHUB_OUTPUT"
         fi
+
+    # PR のプレビューにだけ、バナーを差し込む(ADR-1955)。本番の段には、この step がない。
+    # cf の経路は、次の step でビルドの出力(.cloudflare/output)を作り、上げる step は --prebuilt でそれを使うので、
+    # バナーはビルドより前に差し込む(token は要らない)。
+    # 本番の同じページへのリンクは、リポジトリの About の Website 欄(ADR-1660 D9)の URL から作る。
+    # 欄が空なら、そのリンクだけを省く。
+    - name: Insert the PR preview banner
+      if: ${{ steps.ready.outputs.registered == 'true' && inputs.mode == 'preview' }}
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+        ASSETS_DIR: ${{ inputs.preview-assets-directory }}
+      run: |
+        set -euo pipefail
+        production_url=$(gh api "repos/${REPO}" --jq '.homepage // ""' || true)
+        python3 -I "${GITHUB_ACTION_PATH}/pr-preview-banner.py" \
+          --dir "$ASSETS_DIR" --repo "$REPO" --pr "$PR_NUMBER" \
+          --production-url "$production_url"
+
+    # cf の経路のビルド: token を読む前の step で、ビルドの出力(.cloudflare/output)を作る。サイトの
+    # cloudflare.config.ts と Vite の設定はコードなので、token を持つ step では評価しない(配信の step は
+    # --prebuilt で出力を上げるだけ)。`vars` は、ここで環境変数として渡し、cloudflare.config.ts が
+    # process.env から読む。値は出力しない。静的アセットだけのサイトは、`cf deploy <ディレクトリ> --dry-run` が
+    # 出力を作る(`cf build` はディレクトリを受けない。cf@1.1.0 で 2026-12-15 に実測)。
+    - name: Build the Worker with cf
+      if: ${{ steps.ready.outputs.registered == 'true' && steps.ready.outputs.cli == 'cf' }}
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CF: ${{ inputs.cf }}
+        ASSETS_DIRECTORY: ${{ inputs.assets-directory }}
+        VARS: ${{ inputs.vars }}
+        D1_DATABASE_ID: ${{ inputs.d1-database-id }}
+        CF_SEND_TELEMETRY: 'false'
+      run: |
+        set -euo pipefail
+        read -ra cf <<< "$CF"
+        while IFS= read -r line; do
+          if [ -n "$line" ]; then
+            export "${line%%=*}=${line#*=}"
+          fi
+        done <<< "$VARS"
+        rm -rf .cloudflare/output
+        if [ -n "$ASSETS_DIRECTORY" ]; then
+          "${cf[@]}" deploy "$ASSETS_DIRECTORY" --dry-run --no-provision
+        else
+          "${cf[@]}" build
+        fi
+        test -f .cloudflare/output/v1/workers/default/worker.config.json
 
     # 共有 token を Secret Manager から読む。サイトのリポジトリの数値 ID が、Google Cloud を宣言するリポジトリの許可リストに
     # 載っていないと、ここで認証が失敗する(許可リストへの追加と、その適用が先)。token は get-secretmanager-secrets が
@@ -201,8 +320,24 @@ runs:
 
     # スキーマが先、コードが後(コードが先に新しくなって、古いスキーマを読むことを避ける)。
     # 失敗したら set -e でここで止まり、次の配信の step は走らない。
+    - name: Apply the D1 migrations with cf
+      if: ${{ steps.ready.outputs.registered == 'true' && steps.ready.outputs.cli == 'cf' && inputs.mode == 'deploy' && inputs.d1-database-id != '' }}
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ steps.cf-secret.outputs.cf_token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ steps.ready.outputs.account_id }}
+        CF: ${{ inputs.cf }}
+        D1_DATABASE_ID: ${{ inputs.d1-database-id }}
+        CF_SEND_TELEMETRY: 'false'
+      run: |
+        set -euo pipefail
+        read -ra cf <<< "$CF"
+        # cf は、--local を付けない限り remote に適用する(wrangler の --remote に当たる)。
+        "${cf[@]}" d1 migrations apply "$D1_DATABASE_ID"
+
     - name: Apply the D1 migrations
-      if: ${{ steps.ready.outputs.registered == 'true' && inputs.mode == 'deploy' && inputs.d1-database != '' }}
+      if: ${{ steps.ready.outputs.registered == 'true' && steps.ready.outputs.cli == 'wrangler' && inputs.mode == 'deploy' && inputs.d1-database != '' }}
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
@@ -222,24 +357,38 @@ runs:
       env:
         CLOUDFLARE_API_TOKEN: ${{ steps.cf-secret.outputs.cf_token }}
         CLOUDFLARE_ACCOUNT_ID: ${{ steps.ready.outputs.account_id }}
+        CLI: ${{ steps.ready.outputs.cli }}
         WRANGLER: ${{ inputs.wrangler }}
+        CF: ${{ inputs.cf }}
         VARS: ${{ inputs.vars }}
+        CF_SEND_TELEMETRY: 'false'
       run: |
         set -euo pipefail
-        read -ra wrangler <<< "$WRANGLER"
-        # `--var NAME:値` は、最初の `:` だけで名前と値に分かれる(wrangler@4.166.0 の `utils/collectKeyValues.ts`)ので、
-        # `https://…` を含む値も欠けない。検証は、上の step で済んでいる。
-        var_args=()
-        while IFS= read -r line; do
-          if [ -n "$line" ]; then
-            var_args+=(--var "${line%%=*}:${line#*=}")
-          fi
-        done <<< "$VARS"
+        # 経路ごとの呼び方。cf は、token のない step で作ったビルドの出力を上げるだけ(--prebuilt)で、
+        # 宣言にない資源を作らない(--no-provision。D1 は id で指している)。`vars` はビルドの出力に入っている。
+        if [ "$CLI" = "cf" ]; then
+          read -ra cli <<< "$CF"
+          deploy_cmd=("${cli[@]}" deploy --prebuilt --no-provision)
+          triggers_cmd=("${cli[@]}" workers triggers deploy --prebuilt)
+        else
+          read -ra cli <<< "$WRANGLER"
+          deploy_cmd=("${cli[@]}" deploy)
+          triggers_cmd=("${cli[@]}" triggers deploy)
+        fi
+        # wrangler の経路: `--var NAME:値` は、最初の `:` だけで名前と値に分かれる(wrangler@4.166.0 の
+        # `utils/collectKeyValues.ts`)ので、`https://…` を含む値も欠けない。検証は、上の step で済んでいる。
+        if [ "$CLI" = "wrangler" ]; then
+          while IFS= read -r line; do
+            if [ -n "$line" ]; then
+              deploy_cmd+=(--var "${line%%=*}:${line#*=}")
+            fi
+          done <<< "$VARS"
+        fi
 
         # 新しい Worker の最初の配信は、アップロードのあとの `GET …/workers/workers/<名前>` が `10007` で失敗することが
         # ある(Worker を作った直後の数分、そのエンドポイントが 404 を返す。cloudflare/workers-sdk#17069)。`wrangler` は
         # 5xx と 429 しか再試行しない。`10007` のときだけ、トリガー(workers.dev など)の配信を、間隔を空けて再試行する。
-        # ほかの失敗は、その場で失敗させる。
+        # ほかの失敗は、その場で失敗させる。cf が同じ失敗をどう出力するかは未確認なので、コード `10007` を語として探す。
         all_log="${RUNNER_TEMP}/deploy-worker-output.log"
         last_log="${RUNNER_TEMP}/deploy-worker-last.log"
         : > "$all_log"
@@ -253,8 +402,8 @@ runs:
           return "$rc"
         }
 
-        if ! run_logged "${wrangler[@]}" deploy ${var_args[@]+"${var_args[@]}"}; then
-          if ! grep -q 'code: 10007' "$last_log"; then
+        if ! run_logged "${deploy_cmd[@]}"; then
+          if ! grep -qw '10007' "$last_log"; then
             exit 1
           fi
           attempt=1
@@ -264,12 +413,12 @@ runs:
               exit 1
             fi
             delay=$((retry_unit * (attempt < 5 ? attempt : 5)))
-            echo "::notice::10007(Worker がまだ反映されていない)。${delay} 秒後に wrangler triggers deploy を再試行します(${attempt}/${max_attempts})。"
+            echo "::notice::10007(Worker がまだ反映されていない)。${delay} 秒後に ${triggers_cmd[*]} を再試行します(${attempt}/${max_attempts})。"
             sleep "$delay"
-            if run_logged "${wrangler[@]}" triggers deploy; then
+            if run_logged "${triggers_cmd[@]}"; then
               break
             fi
-            if ! grep -q 'code: 10007' "$last_log"; then
+            if ! grep -qw '10007' "$last_log"; then
               exit 1
             fi
             attempt=$((attempt + 1))
@@ -302,10 +451,29 @@ runs:
     - name: Check that the Worker is behind the Access login
       if: ${{ steps.ready.outputs.registered == 'true' && inputs.mode == 'deploy' && inputs.access-login-check == 'true' }}
       shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CLI: ${{ steps.ready.outputs.cli }}
+        CLOUDFLARE_API_TOKEN: ${{ steps.cf-secret.outputs.cf_token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ steps.ready.outputs.account_id }}
       run: |
         set -uo pipefail
         all_log="${RUNNER_TEMP}/deploy-worker-output.log"
         url=$(grep -Eo 'https://[A-Za-z0-9.-]+\.workers\.dev' "$all_log" 2>/dev/null | head -n 1 || true)
+        # cf の出力が URL を含まないときは、ビルドの出力の Worker 名と、アカウントの workers.dev のサブドメイン
+        # (`GET /accounts/<id>/workers/subdomain`。cf@1.1.0 が URL を組み立てるのと同じ API)から組み立てる。
+        # cf の経路では、URL が得られなければ失敗させる(門の確認を、黙って飛ばさない)。
+        if [ -z "$url" ] && [ "$CLI" = "cf" ]; then
+          name=$(jq -r '.name // empty' .cloudflare/output/v1/workers/default/worker.config.json 2>/dev/null || true)
+          subdomain=$(curl -sS --max-time 20 -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/workers/subdomain" 2>/dev/null \
+            | jq -r '.result.subdomain // empty' 2>/dev/null || true)
+          if [ -z "$name" ] || [ -z "$subdomain" ]; then
+            echo "::error::Worker 名(${name:-なし})か workers.dev のサブドメイン(${subdomain:-なし})を読めず、門が閉じていることを確かめられませんでした。" >&2
+            exit 1
+          fi
+          url="https://${name}.${subdomain}.workers.dev"
+        fi
         if [ -z "$url" ]; then
           echo "::warning::wrangler の出力に workers.dev の URL がなく、門が閉じていることを確かめられませんでした(確かめられていません)。"
           exit 0
@@ -327,25 +495,6 @@ runs:
         echo "::error::${url} が、ログインなしで Access のログインへ 302 で転送されません(最後の応答: ${code:-なし})。門が開いている可能性があります。インフラのリポジトリの、全 Worker を守る宣言と、この Worker の公開の宣言の有無を見てください。" >&2
         exit 1
 
-    # PR のプレビューにだけ、バナーを差し込む(ADR-1955)。本番の段には、この step がない。
-    # 本番の同じページへのリンクは、リポジトリの About の Website 欄(ADR-1660 D9)の URL から作る。
-    # 欄が空なら、そのリンクだけを省く。
-    - name: Insert the PR preview banner
-      if: ${{ steps.ready.outputs.registered == 'true' && inputs.mode == 'preview' }}
-      shell: bash
-      working-directory: ${{ inputs.working-directory }}
-      env:
-        GH_TOKEN: ${{ github.token }}
-        PR_NUMBER: ${{ github.event.pull_request.number }}
-        REPO: ${{ github.repository }}
-        ASSETS_DIR: ${{ inputs.preview-assets-directory }}
-      run: |
-        set -euo pipefail
-        production_url=$(gh api "repos/${REPO}" --jq '.homepage // ""' || true)
-        python3 -I "${GITHUB_ACTION_PATH}/pr-preview-banner.py" \
-          --dir "$ASSETS_DIR" --repo "$REPO" --pr "$PR_NUMBER" \
-          --production-url "$production_url"
-
     # PR のプレビュー: Worker の version を上げ、その URL を PR の 1 件のコメント
     # (マーカー付き)に上書きで載せる。呼び出し側の job には `pull-requests: write` が必要になる。
     - name: Upload a Worker version and comment its URL
@@ -355,7 +504,10 @@ runs:
       env:
         CLOUDFLARE_API_TOKEN: ${{ steps.cf-secret.outputs.cf_token }}
         CLOUDFLARE_ACCOUNT_ID: ${{ steps.ready.outputs.account_id }}
+        CLI: ${{ steps.ready.outputs.cli }}
         WRANGLER: ${{ inputs.wrangler }}
+        CF: ${{ inputs.cf }}
+        CF_SEND_TELEMETRY: 'false'
         GH_TOKEN: ${{ github.token }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -363,11 +515,24 @@ runs:
         WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
       run: |
         set -euo pipefail
-        read -ra wrangler <<< "$WRANGLER"
-        "${wrangler[@]}" versions upload \
-          --preview-alias "pr-${PR_NUMBER}" \
-          --message "PR #${PR_NUMBER} ${HEAD_SHA}"
-        url=$(jq -r 'select(.type == "version-upload") | .preview_alias_url // .preview_url' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
+        if [ "$CLI" = "cf" ]; then
+          # cf は結果を標準出力の JSON で返す(進み具合は標準エラー)。プレビューの URL のフィールド名は実測していない
+          # ので、JSON の中の workers.dev の URL のうち、別名(pr-<番号>)を含むものを優先して取る。
+          read -ra cf <<< "$CF"
+          result="${RUNNER_TEMP}/cf-version.json"
+          "${cf[@]}" workers versions create --prebuilt \
+            --preview-alias "pr-${PR_NUMBER}" \
+            --message "PR #${PR_NUMBER} ${HEAD_SHA}" > "$result"
+          url=$(jq -r --arg alias "pr-${PR_NUMBER}-" '
+            [.. | strings | select(test("^https://[A-Za-z0-9.-]+\\.workers\\.dev"))] as $urls
+            | ([$urls[] | select(contains($alias))] + $urls) | .[0] // empty' "$result")
+        else
+          read -ra wrangler <<< "$WRANGLER"
+          "${wrangler[@]}" versions upload \
+            --preview-alias "pr-${PR_NUMBER}" \
+            --message "PR #${PR_NUMBER} ${HEAD_SHA}"
+          url=$(jq -r 'select(.type == "version-upload") | .preview_alias_url // .preview_url' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
+        fi
         test -n "$url" && test "$url" != "null"
         {
           echo "<!-- wrangler-preview -->"
@@ -389,4 +554,4 @@ runs:
 #                           許可リスト(Google Cloud を宣言するリポジトリ)に載るサイトだけが読める)
 #   pull-requests: write  — mode: preview だけ(PR にコメントを載せる)
 # token は、呼び出し側の job の env や secret に置かない。この action が Secret Manager から
-# 読み、wrangler の step の env にだけ渡す。
+# 読み、wrangler・cf の step の env にだけ渡す(cf のビルドの step には渡さない)。
