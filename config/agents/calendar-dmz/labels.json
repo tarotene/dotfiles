@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "object": "calendar-dmz",
+  "description": "Closed vocabulary of the titles written on the two DMZ calendars (one per account) and of the managedBy values the writers put on their own events. The company DMZ title is MOB \"/\" PRES with an optional \"?\" (the meeting had no declaration and was put on the strictest side). The personal DMZ title is one of the two personal titles. Titles use ASCII only and never square brackets, so that they cannot be read as a handshake marker or a work code. Pin the sha256 of this file's content; version is for humans. See docs/agents/calendar-handshake.md, section on the DMZ calendars.",
+  "company": {
+    "separator": "/",
+    "undeclared": "?",
+    "mobility": [
+      { "id": "fixed", "token": "FIX", "description": "Cannot be moved." },
+      { "id": "ask", "token": "ASK", "description": "Move it after asking the others." },
+      { "id": "memo", "token": "MEMO", "description": "May be missed after writing and sharing a hand-over note beforehand." },
+      { "id": "free", "token": "FREE", "description": "May be missed; a private event may be put over it." }
+    ],
+    "presence": [
+      { "token": "F2F", "presence": "must", "description": "Must be there in person." },
+      { "token": "HYB", "presence": "prefer", "description": "In person is preferred; joining online is possible." },
+      { "token": "TALK", "presence": "any", "live": "live", "description": "Talk online." },
+      { "token": "EAR", "presence": "any", "live": "free", "others": true, "description": "Listening is enough." },
+      { "token": "SOLO", "presence": "any", "live": "free", "others": false, "description": "Own work slot, not a meeting." }
+    ]
+  },
+  "personal": {
+    "titles": [
+      { "id": "fixed", "title": "Private", "description": "A private event that cannot be moved." },
+      { "id": "ask", "title": "Ask: Private", "description": "A private event that can be moved after asking." }
+    ],
+    "merge": "strictest"
+  },
+  "managed_by": [
+    { "id": "company-dmz", "description": "A tag event the company script writes on the company DMZ." },
+    { "id": "personal-dmz", "description": "A block the personal script writes on the personal DMZ." },
+    { "id": "personal-busy", "description": "An out-of-office the company script copies from the personal DMZ onto the company primary calendar." },
+    { "id": "dmz-memo-task", "description": "An all-day reminder on the company primary calendar, the day before a memo meeting that a private block overlaps." },
+    { "id": "dmz-heartbeat", "description": "The fixed-id transparent event each writer updates on its own DMZ every run; the reader stops deleting when it is older than heartbeat_max_age_minutes." }
+  ],
+  "heartbeat_event_id": "hdheartbeat0",
+  "heartbeat_max_age_minutes": 30
+}
