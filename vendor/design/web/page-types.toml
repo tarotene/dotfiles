@@ -128,6 +128,18 @@ check = "audit"
 audit = "input-size"
 
 [[type.requirement]]
+id = "C18"
+text = "配信するサイトの面は、ヘッダかフッタに、元の GitHub リポジトリへのリンクを常に置く(本番・PR Preview の両方)。アイコンはインラインの SVG で、第三者の配信元から読まない。幅 390px では文言を畳んでアイコンだけにしてよいが、操作部は 24×24 CSS px 以上で、`aria-label` に「リポジトリ」と書く。Artifact・手元のウィンドウに出す 1 枚のページは対象外。"
+principles = ["nn-h3", "wcag-2-5-8"]
+check = "visual"
+
+[[type.requirement]]
+id = "C19"
+text = "PR Preview の面は、最上段に `[PR PREVIEW]` の文字を持つバナーを sticky で出し、PR(主)・PR の差分・本番の同じページ(本番の URL があるとき)・リポジトリへのリンクを持つ。色だけに頼らず文字でも示し、明暗とも 4.5:1、印刷では出さない。本番の面にはバナーの要素を一切出さない。静的サイトは、dotfiles の共通の配信 action の preview の段がこの形で差し込むので、面の側は何もしない(dotfiles ADR-1955)。Worker が自分で preview を出す面(ポータル)は、同じ中身と見た目を自分で出す。"
+principles = ["nn-h1", "wcag-1-4-1", "wcag-1-4-3"]
+check = "visual"
+
+[[type.requirement]]
 id = "F10"
 text = "ページの構造(`<meta name=\"page-structure\">`)と、課題の性質の軸(`page-axes`)を宣言し、構造は `structures.toml` の語彙にあって、軸の値と整合する(外れるときは、理由を `page-structure-deviation` に書く)。構造 `step` を宣言したページは、描画した画面全体が縦にスクロールしない。"
 principles = ["gov-one", "nn-progressive", "gov-merge"]
