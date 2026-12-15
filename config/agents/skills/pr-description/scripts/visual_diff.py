@@ -973,7 +973,10 @@ def selftest(browser: bool) -> int:
         if real_types.is_file():
             ty = load_types(real_types)
             reqs = [r for v in ty.values() for r in v["requirements"]]
-            check(set(ty) == {"common", "study", "form", "dashboard"} and len(reqs) == 43, "実物の page-types.toml を読める(4 つの型・43 の要件)")
+            # 要件の件数は決め打ちにしない(正本が要件を足すたびに赤くなる)。ファイルの表の見出しの数と、
+            # 読み取った件数が一致することで、読み落としがないことを確かめる。
+            declared = sum(1 for line in real_types.read_text(encoding="utf-8").splitlines() if line.strip() == "[[type.requirement]]")
+            check(set(ty) == {"common", "study", "form", "dashboard"} and len(reqs) == declared > 0, f"実物の page-types.toml を読める(4 つの型・宣言した {declared} の要件をすべて)")
             check({r["audit"] for r in reqs if "audit" in r} == set(AUDITS), "すべての検査が、どれかの要件に結びついている")
             check(all(r["check"] == "audit" for r in reqs if r["id"] in ("C1", "C2", "C3", "C4", "C9", "C12", "C16", "C17", "F1", "F2", "F4", "D7")), "機械で測れると宣言した要件は、audit")
             check(any(r["id"] == "C15" and r["check"] == "visual" for r in reqs), "最悪のデータでの描画(C15)は、人が見る要件")
