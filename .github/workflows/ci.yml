@@ -354,6 +354,10 @@ jobs:
       - name: design-pin --selftest
         run: bash .github/actions/design-pin/check.sh --selftest
 
+      # The PR preview banner that only the deploy-worker action's preview step inserts.
+      - name: pr-preview-banner --selftest
+        run: python3 -I .github/actions/deploy-worker/pr-preview-banner.py --selftest
+
       # このリポジトリ自身の画面(裁定ページの雛形)が取り込んだ正本の複写を、`design-pin.toml` の固定と照合する(ADR-1710)。
       # 検査するのは、複写と pin の一致だけである(正本は非公開のリポジトリにあり、CI から読めない。ADR-1925 D2)。
       - name: design-pin (this repository's own surfaces)

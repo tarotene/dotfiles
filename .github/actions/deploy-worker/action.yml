@@ -81,6 +81,15 @@ inputs:
     required: false
     default: 'false'
 
+  preview-assets-directory:
+    description: >-
+      `mode: preview` で、上げる前に PR Preview のバナーを差し込む、ビルド済みの静的アセットの
+      ディレクトリ(`working-directory` からの相対パス)。全 HTML の `<body>` の直後にバナーを、
+      `<head>` に同一オリジンの CSS と JS を 1 つずつ足す(docs/agents/deploy-worker.md
+      「PR Preview のバナー」)。`mode: deploy` では使わない — 本番の段は差し込む処理を持たない。
+    required: false
+    default: 'dist'
+
 runs:
   using: composite
   steps:
@@ -317,6 +326,25 @@ runs:
         done
         echo "::error::${url} が、ログインなしで Access のログインへ 302 で転送されません(最後の応答: ${code:-なし})。門が開いている可能性があります。インフラのリポジトリの、全 Worker を守る宣言と、この Worker の公開の宣言の有無を見てください。" >&2
         exit 1
+
+    # PR のプレビューにだけ、バナーを差し込む(ADR-0000)。本番の段には、この step がない。
+    # 本番の同じページへのリンクは、リポジトリの About の Website 欄(ADR-1660 D9)の URL から作る。
+    # 欄が空なら、そのリンクだけを省く。
+    - name: Insert the PR preview banner
+      if: ${{ steps.ready.outputs.registered == 'true' && inputs.mode == 'preview' }}
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+        ASSETS_DIR: ${{ inputs.preview-assets-directory }}
+      run: |
+        set -euo pipefail
+        production_url=$(gh api "repos/${REPO}" --jq '.homepage // ""' || true)
+        python3 -I "${GITHUB_ACTION_PATH}/pr-preview-banner.py" \
+          --dir "$ASSETS_DIR" --repo "$REPO" --pr "$PR_NUMBER" \
+          --production-url "$production_url"
 
     # PR のプレビュー: Worker の version を上げ、その URL を PR の 1 件のコメント
     # (マーカー付き)に上書きで載せる。呼び出し側の job には `pull-requests: write` が必要になる。
