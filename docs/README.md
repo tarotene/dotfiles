@@ -149,7 +149,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1921](adr/1921-ci-nix-binary-cache-r2.md) — CI の Nix のビルド成果物を、R2 に置いた署名つきの binary cache で run と job をまたいで共有する
 - [ADR-1925](adr/1925-design-source-moves-out.md) — Web のデザインの正本を、非公開のデザインシステムのリポジトリへ移し、各面の複写は正本の中の相対パスで pin する
 - [ADR-1930](adr/1930-naming-class-derived-from-name.md) — 命名クラスをリポジトリ名から導き、naming-* と lifecycle-* のトピックを廃止する
-- [ADR-0000](adr/0000-pr-preview-banner.md) — PR Preview のバナーは、サイトのビルドでなく、共通の配信 action の preview の段だけが差し込む
+- [ADR-1955](adr/1955-pr-preview-banner.md) — PR Preview のバナーは、サイトのビルドでなく、共通の配信 action の preview の段だけが差し込む
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)

@@ -133,7 +133,7 @@ jobs:
 
 ## PR Preview のバナー
 
-`mode: preview` は、アップロードする直前に、ビルド済みの HTML へ PR Preview のバナーを挿入する(`.github/actions/deploy-worker/pr-preview-banner.py`。決定は `docs/adr/0000-pr-preview-banner.md`)。本番ステージ(`mode: deploy`)には挿入処理がないため、本番にバナーが混入する経路はない。サイト側の変更は不要である。
+`mode: preview` は、アップロードする直前に、ビルド済みの HTML へ PR Preview のバナーを挿入する(`.github/actions/deploy-worker/pr-preview-banner.py`。決定は `docs/adr/1955-pr-preview-banner.md`)。本番ステージ(`mode: deploy`)には挿入処理がないため、本番にバナーが混入する経路はない。サイト側の変更は不要である。
 
 - 対象: 入力 `preview-assets-directory`(既定 `dist`。`working-directory` からの相対パス)配下の全 HTML。
 - 内容: `[PR PREVIEW]` の文字列、PR、差分、本番の同一ページ(About の Website 欄の URL に閲覧中のパスを付加。欄が空ならこのリンクのみ除外)、リポジトリ。

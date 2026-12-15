@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Insert the PR preview banner into a built static site (ADR-0000, docs/agents/deploy-worker.md).
+"""Insert the PR preview banner into a built static site (ADR-1955, docs/agents/deploy-worker.md).
 
 Only the deploy-worker action's preview step runs this, on the built assets right
 before they are uploaded as a preview. The production step has no call to it, so

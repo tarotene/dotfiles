@@ -1,4 +1,4 @@
-# ADR-0000 — PR Preview のバナーは、サイトのビルドでなく、共通の配信 action の preview の段だけが差し込む
+# ADR-1955 — PR Preview のバナーは、サイトのビルドでなく、共通の配信 action の preview の段だけが差し込む
 
 - Status: Accepted
 - Date: 2026-12-15
