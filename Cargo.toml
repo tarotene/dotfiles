@@ -26,6 +26,9 @@ headless_chrome = { version = "1.0.22", default-features = false }
 indexmap = "2.14.2"
 jiff = { version = "1.0.0", default-features = false }
 libc = "0.2.189"
+# ptlabel: ラベルの PNG の読み書き(描画は ptouch-print、QR は qrcode)。
+png = "0.18.1"
+qrcode = { version = "0.15.0", default-features = false }
 # Safe wrappers for the libc calls the crates used to make through `unsafe` (#1929). Each crate turns on
 # only the features it needs.
 rustix = "1.1.5"
