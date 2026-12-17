@@ -11,4 +11,5 @@ anyhow.workspace = true
 libc.workspace = true
 png.workspace = true
 qrcode = { workspace = true, features = ["std"] }
+ratatui = { workspace = true, features = ["crossterm"] }
 tempfile.workspace = true

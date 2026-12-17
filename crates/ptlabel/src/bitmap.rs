@@ -158,12 +158,16 @@ impl Bitmap {
         Ok(bitmap)
     }
 
-    /// 端末に描くための 2 段を 1 文字に畳んだ文字列。幅 `cols` 文字に収まるよう間引く。
-    pub fn to_halfblocks(&self, cols: usize) -> Vec<String> {
-        if self.width == 0 || self.height == 0 || cols == 0 {
+    /// 端末に描くための 2 段を 1 文字に畳んだ文字列。幅 `cols` 文字・高さ `rows` 行に収まるよう間引く。
+    pub fn to_halfblocks(&self, cols: usize, rows: usize) -> Vec<String> {
+        if self.width == 0 || self.height == 0 || cols == 0 || rows == 0 {
             return Vec::new();
         }
-        let step = self.width.div_ceil(cols).max(1);
+        let step = self
+            .width
+            .div_ceil(cols)
+            .max(self.height.div_ceil(rows * 2))
+            .max(1);
         let out_w = self.width.div_ceil(step);
         let out_h = self.height.div_ceil(step);
         let sample = |ox: usize, oy: usize| -> bool {
@@ -225,6 +229,14 @@ mod tests {
         let mut b = Bitmap::blank(2, 2);
         b.set(0, 0, true);
         b.set(1, 1, true);
-        assert_eq!(b.to_halfblocks(10), vec!["▀▄".to_string()]);
+        assert_eq!(b.to_halfblocks(10, 10), vec!["▀▄".to_string()]);
+    }
+
+    #[test]
+    fn halfblocks_fit_both_width_and_height() {
+        let b = Bitmap::blank(40, 128);
+        let rows = b.to_halfblocks(80, 16);
+        assert!(rows.len() <= 16, "{}", rows.len());
+        assert!(rows.iter().all(|r| r.chars().count() <= 80));
     }
 }

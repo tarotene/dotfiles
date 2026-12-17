@@ -7,6 +7,7 @@ mod bitmap;
 mod protocol;
 mod render;
 mod transport;
+mod tui;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -21,6 +22,7 @@ use transport::{Link, DEFAULT_CHANNEL};
 
 const USAGE: &str = "\
 使い方:
+  ptlabel [送り先]                    TUI でラベルを組み、プレビューを見ながら印刷する
   ptlabel status                      プリンタの状態(テープ幅・種類・エラー)を読む
   ptlabel print [デザイン] [送り先]   ラベルを組んで印刷する
   ptlabel print --dry-run [デザイン]  印刷せず、端末にプレビューを出す(--out で PNG にも書く)
@@ -104,12 +106,22 @@ fn parse_options(args: &[String]) -> Result<Options> {
     Ok(o)
 }
 
+fn target(o: &Options) -> Result<(String, String)> {
+    match &o.address {
+        Some(a) => Ok((a.clone(), a.clone())),
+        None => transport::find_printer(),
+    }
+}
+
 fn connect(o: &Options) -> Result<Link> {
-    let (addr, name) = match &o.address {
-        Some(a) => (a.clone(), a.clone()),
-        None => transport::find_printer()?,
-    };
+    let (addr, name) = target(o)?;
     eprintln!("{name} に接続しています…");
+    Link::connect(&addr, o.channel, Duration::from_secs(10))
+}
+
+/// TUI から使う。端末を TUI が持っているので、途中経過を書かない。
+fn connect_quiet(o: &Options) -> Result<Link> {
+    let (addr, _) = target(o)?;
     Link::connect(&addr, o.channel, Duration::from_secs(10))
 }
 
@@ -146,7 +158,7 @@ fn show(bitmap: &Bitmap, tape: &Tape) {
         bitmap.width() as f64 * 25.4 / protocol::DPI as f64,
         bitmap.width()
     );
-    for line in bitmap.to_halfblocks(100) {
+    for line in bitmap.to_halfblocks(100, 16) {
         eprintln!("│{line}│");
     }
 }
@@ -220,11 +232,10 @@ fn run(args: &[String]) -> Result<()> {
             print!("{USAGE}");
             Ok(())
         }
+        // 引数なし、または送り先の指定だけなら TUI。
+        Some((first, _)) if first.starts_with("--") => tui::run(&parse_options(args)?),
         Some((other, _)) => bail!("知らないコマンド: {other}\n\n{USAGE}"),
-        None => {
-            print!("{USAGE}");
-            Ok(())
-        }
+        None => tui::run(&parse_options(&[])?),
     }
 }
 
