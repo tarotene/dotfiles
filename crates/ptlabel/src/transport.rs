@@ -34,15 +34,15 @@ pub fn find_printer() -> Result<(String, String)> {
     let out = Command::new("bluetoothctl")
         .args(["devices", "Paired"])
         .output()
-        .context("bluetoothctl を起動できない(BlueZ が入っているか)")?;
+        .context("cannot run bluetoothctl (is BlueZ installed?)")?;
     let found = parse_paired(&String::from_utf8_lossy(&out.stdout));
     match found.as_slice() {
         [] => bail!(
-            "ペア済みの {NAME_PREFIX} が見つからない。docs/label-printer.md の「ペアリング」の手順で、先に 1 回ペアリングする"
+            "no paired {NAME_PREFIX} found; pair it once with bluetoothctl first (see docs/label-printer.md)"
         ),
         [one] => Ok(one.clone()),
         many => bail!(
-            "ペア済みの {NAME_PREFIX} が {} 台ある。--address で選ぶ: {}",
+            "{} paired {NAME_PREFIX} printers found; pick one with --address: {}",
             many.len(),
             many.iter().map(|(a, n)| format!("{n} ({a})")).collect::<Vec<_>>().join(", ")
         ),
@@ -53,12 +53,12 @@ pub fn find_printer() -> Result<(String, String)> {
 pub fn parse_bdaddr(addr: &str) -> Result<[u8; 6]> {
     let parts: Vec<&str> = addr.split(':').collect();
     if parts.len() != 6 {
-        bail!("Bluetooth のアドレスの形が違う: {addr}");
+        bail!("not a Bluetooth address: {addr}");
     }
     let mut out = [0u8; 6];
     for (i, p) in parts.iter().enumerate() {
         out[5 - i] = u8::from_str_radix(p, 16)
-            .with_context(|| format!("Bluetooth のアドレスの形が違う: {addr}"))?;
+            .with_context(|| format!("not a Bluetooth address: {addr}"))?;
     }
     Ok(out)
 }
@@ -93,7 +93,8 @@ impl Link {
             )
         };
         if fd < 0 {
-            return Err(std::io::Error::last_os_error()).context("Bluetooth のソケットを作れない");
+            return Err(std::io::Error::last_os_error())
+                .context("cannot create a Bluetooth socket");
         }
         // SAFETY: fd は直前に作った、ほかに持ち主のない記述子。
         let owned = unsafe { OwnedFd::from_raw_fd(fd) };
@@ -114,7 +115,7 @@ impl Link {
             };
             if rc != 0 {
                 return Err(std::io::Error::last_os_error())
-                    .context("ソケットの待ち時間を設定できない");
+                    .context("cannot set the socket timeout");
             }
         }
         let sa = SockaddrRc {
@@ -134,7 +135,7 @@ impl Link {
             let err = std::io::Error::last_os_error();
             return Err(err).with_context(|| {
                 format!(
-                    "{addr} のチャネル {channel} に繋がらない。プリンタの電源と、スマホなど別の端末と接続中でないかを確かめる"
+                    "cannot connect to {addr} channel {channel}. Is the printer on (it powers off when idle) and not connected to a phone?"
                 )
             });
         }
@@ -145,17 +146,40 @@ impl Link {
 
     #[cfg(not(target_os = "linux"))]
     pub fn connect(_addr: &str, _channel: u8, _timeout: Duration) -> Result<Self> {
-        bail!("Bluetooth での送信は Linux だけに対応している(PNG の書き出しはできる)")
+        bail!("printing over Bluetooth is supported on Linux only (--dry-run still works)")
     }
 
     pub fn send(&mut self, bytes: &[u8]) -> Result<()> {
         self.stream
             .write_all(bytes)
-            .context("プリンタへの送信に失敗した")?;
-        self.stream.flush().context("プリンタへの送信に失敗した")
+            .context("failed to send to the printer")?;
+        self.stream.flush().context("failed to send to the printer")
     }
 
     /// 32 バイトの状態を 1 つ読む。
+    /// 32 バイトの状態を 1 つ読む。待ち時間(接続時の timeout)のうちに 1 バイトも来なければ `None`。
+    pub fn poll_status(&mut self) -> Result<Option<Status>> {
+        let mut buf = [0u8; 32];
+        let mut got = 0;
+        while got < buf.len() {
+            match self.stream.read(&mut buf[got..]) {
+                Ok(0) => bail!("printer closed the connection after {got} bytes"),
+                Ok(n) => got += n,
+                Err(e)
+                    if got == 0
+                        && matches!(
+                            e.kind(),
+                            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                        ) =>
+                {
+                    return Ok(None)
+                }
+                Err(e) => return Err(e).context("failed to read from the printer"),
+            }
+        }
+        Status::parse(&buf).map(Some)
+    }
+
     pub fn read_status(&mut self) -> Result<Status> {
         let mut buf = [0u8; 32];
         let mut got = 0;
@@ -163,9 +187,9 @@ impl Link {
             let n = self
                 .stream
                 .read(&mut buf[got..])
-                .context("プリンタからの応答を待ちきれなかった")?;
+                .context("timed out waiting for the printer")?;
             if n == 0 {
-                bail!("プリンタが接続を切った({got} バイトまで受信)");
+                bail!("printer closed the connection after {got} bytes");
             }
             got += n;
         }

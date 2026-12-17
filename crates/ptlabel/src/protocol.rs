@@ -67,7 +67,9 @@ impl Tape {
         match TAPES.iter().find(|t| t.width_mm == mm) {
             Some(t) => Ok(*t),
             None => {
-                bail!("テープ幅 {width_mm}mm は PT-P710BT の対応外(3.5/6/9/12/18/24mm のどれか)")
+                bail!(
+                    "{width_mm}mm tape is not supported by the PT-P710BT (use 3.5/6/9/12/18/24mm)"
+                )
             }
         }
     }
@@ -86,6 +88,8 @@ impl Tape {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Status {
     pub model: u8,
+    /// 電池残量(バイト 6)。値の意味は `battery_name` を参照。
+    pub battery: u8,
     pub error1: u8,
     pub error2: u8,
     pub media_width_mm: u8,
@@ -99,20 +103,22 @@ pub struct Status {
 /// 状態の種類(バイト 18)。0x00 は状態要求への返答。
 pub const STATUS_PRINT_DONE: u8 = 0x01;
 pub const STATUS_ERROR: u8 = 0x02;
+pub const STATUS_TURNED_OFF: u8 = 0x04;
 
 impl Status {
     pub fn parse(buf: &[u8]) -> Result<Self> {
         if buf.len() != 32 {
-            bail!("状態の応答が 32 バイトでない({} バイト)", buf.len());
+            bail!("status reply is {} bytes, expected 32", buf.len());
         }
         if buf[0..4] != [0x80, 0x20, 0x42, 0x30] {
             bail!(
-                "状態の応答の先頭が Brother の形(80 20 42 30)でない: {:02x?}。RFCOMM のチャネルが違う可能性がある(P710BT の SPP はチャネル 2)",
+                "status reply does not start with 80 20 42 30: {:02x?}. Wrong RFCOMM channel? (the PT-P710BT serial port is channel 2)",
                 &buf[0..4]
             );
         }
         Ok(Self {
             model: buf[4],
+            battery: buf[6],
             error1: buf[8],
             error2: buf[9],
             media_width_mm: buf[10],
@@ -127,21 +133,21 @@ impl Status {
     /// 立っているエラーを、本人が読める言葉で返す。
     pub fn errors(&self) -> Vec<&'static str> {
         const E1: [(u8, &str); 5] = [
-            (0x01, "テープが入っていない"),
-            (0x02, "テープの終わり"),
-            (0x04, "カッターが詰まった"),
-            (0x08, "電池が弱い"),
-            (0x40, "AC アダプタの電圧が高すぎる"),
+            (0x01, "no tape"),
+            (0x02, "end of tape"),
+            (0x04, "cutter jam"),
+            (0x08, "weak battery"),
+            (0x40, "high-voltage adapter"),
         ];
         const E2: [(u8, &str); 8] = [
-            (0x01, "テープが違う(交換が必要)"),
-            (0x02, "受信バッファがいっぱい"),
-            (0x04, "通信エラー"),
-            (0x08, "通信バッファがいっぱい"),
-            (0x10, "カバーが開いている"),
-            (0x20, "ヘッドが熱すぎる"),
-            (0x40, "黒マークが見つからない"),
-            (0x80, "本体のエラー"),
+            (0x01, "wrong tape"),
+            (0x02, "expansion buffer full"),
+            (0x04, "communication error"),
+            (0x08, "communication buffer full"),
+            (0x10, "cover open"),
+            (0x20, "overheating"),
+            (0x40, "black marking not detected"),
+            (0x80, "system error"),
         ];
         let mut out = Vec::new();
         out.extend(
@@ -157,20 +163,33 @@ impl Status {
         out
     }
 
+    /// 電池残量。値の対応は 560 ピン機の文書の表(thermal-label の PT のプロトコルの頁が写したもの)で、
+    /// PT-P710BT で同じかは未確認(2026-12-17 に読んだ満充電に近い本体は 0x00 を返した)。
+    pub fn battery_name(&self) -> String {
+        match self.battery {
+            0x00 => "battery full".into(),
+            0x01 => "battery half".into(),
+            0x02 => "battery low".into(),
+            0x03 => "battery: charge needed".into(),
+            0x04 => "on AC power".into(),
+            other => format!("battery 0x{other:02x}"),
+        }
+    }
+
     pub fn media_type_name(&self) -> &'static str {
         match self.media_type {
-            0x00 => "なし",
-            0x01 => "ラミネートテープ",
-            0x03 => "非ラミネートテープ",
-            0x11 | 0x17 => "熱収縮チューブ",
-            0xff => "非対応のテープ",
-            _ => "不明",
+            0x00 => "no tape",
+            0x01 => "laminated",
+            0x03 => "non-laminated",
+            0x11 | 0x17 => "heat-shrink tube",
+            0xff => "incompatible tape",
+            _ => "unknown tape",
         }
     }
 
     pub fn tape(&self) -> Result<Tape> {
         if self.media_width_mm == 0 {
-            bail!("テープが入っていない");
+            bail!("no tape loaded");
         }
         Tape::from_mm(self.media_width_mm)
     }
@@ -251,19 +270,20 @@ impl Job {
     pub fn encode(&self, bitmap: &Bitmap) -> Result<Vec<u8>> {
         if bitmap.height() > self.tape.print_pins {
             bail!(
-                "画像の高さ {}px が {} テープの印字幅 {}px を超える",
+                "image is {}px tall; {} tape prints at most {}px",
                 bitmap.height(),
                 self.tape.label(),
                 self.tape.print_pins
             );
         }
         if bitmap.width() == 0 {
-            bail!("画像の長さが 0");
+            bail!("image has zero length");
         }
         let lines = bitmap.width() as u32;
         let mut out = vec![0u8; 100];
-        // 初期化、ラスタモード。
-        out.extend_from_slice(&[0x1b, 0x40, 0x1b, 0x69, 0x61, 0x01]);
+        // 初期化、ラスタモード、状態の自動通知を有効にする(ESC i ! 00。印刷完了・エラーを本体から
+        // 送らせる。P710BT を Bluetooth で動かした robby-cornelissen/pt-p710bt-label-maker も送っている)。
+        out.extend_from_slice(&[0x1b, 0x40, 0x1b, 0x69, 0x61, 0x01, 0x1b, 0x69, 0x21, 0x00]);
         // 印刷情報(ESC i z): 有効フラグ(品質優先 0x80 | 幅 0x04 | 種類 0x02)、種類、幅、長さ 0、行数、ページ 0、0。
         out.extend_from_slice(&[
             0x1b,
@@ -388,8 +408,9 @@ mod tests {
         ];
         let s = Status::parse(&raw).unwrap();
         assert_eq!(s.model, 0x76);
+        assert_eq!(s.battery_name(), "battery full");
         assert_eq!(s.media_width_mm, 24);
-        assert_eq!(s.media_type_name(), "ラミネートテープ");
+        assert_eq!(s.media_type_name(), "laminated");
         assert_eq!(s.status_type, 0x00);
         assert!(s.errors().is_empty());
         assert_eq!(s.tape().unwrap().print_pins, 128);
@@ -405,7 +426,7 @@ mod tests {
             .copied()
             .collect();
         let err = Status::parse(&raw).unwrap_err().to_string();
-        assert!(err.contains("チャネル 2"), "{err}");
+        assert!(err.contains("channel 2"), "{err}");
     }
 
     #[test]
@@ -416,10 +437,7 @@ mod tests {
         raw[9] = 0x10;
         raw[18] = STATUS_ERROR;
         let s = Status::parse(&raw).unwrap();
-        assert_eq!(
-            s.errors(),
-            vec!["テープが入っていない", "カバーが開いている"]
-        );
+        assert_eq!(s.errors(), vec!["no tape", "cover open"]);
     }
 
     #[test]
@@ -430,7 +448,11 @@ mod tests {
         let bytes = Job::new(tape, 0x01).encode(&b).unwrap();
         assert!(bytes[..100].iter().all(|b| *b == 0));
         let header = &bytes[100..];
-        assert_eq!(&header[..6], &[0x1b, 0x40, 0x1b, 0x69, 0x61, 0x01]);
+        assert_eq!(
+            &header[..10],
+            &[0x1b, 0x40, 0x1b, 0x69, 0x61, 0x01, 0x1b, 0x69, 0x21, 0x00]
+        );
+        let header = &header[4..];
         assert_eq!(
             &header[6..19],
             &[0x1b, 0x69, 0x7a, 0x86, 0x01, 24, 0x00, 3, 0, 0, 0, 0x00, 0x00]
