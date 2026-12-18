@@ -166,6 +166,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [`github-audit.md`](github-audit.md) — github-audit — 全リポジトリを横断する GitHub の読み取り専用の監査
 - [`ime-chrome-diagnosis.md`](ime-chrome-diagnosis.md) — Ctrl+Space が黙って効かない問題 — 調査記録
 - [`kiriban.md`](kiriban.md) — キリ番(Issue / PR 番号のキリ番を祝う)
+- [`label-printer.md`](label-printer.md) — ラベルプリンタ(Brother PT-P710BT)を Bluetooth で使う
 - [`local-state-backup.md`](local-state-backup.md) — ローカル状態バックアップと復旧
 - [`model-equivalence.md`](model-equivalence.md) — model-equivalence — (モデル × エフォート)の乗り換え先を、根拠付きで引く
 - [`nixification.md`](nixification.md) — Nixification — 将来 Nix の DSL に訳す価値のある設定ファイル
