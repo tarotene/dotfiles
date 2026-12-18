@@ -145,6 +145,17 @@ Gmail の外の媒体(LinkedIn・LAPRAS・Findy)の返信は、下書きをこ�
 - 鍵の媒体には `none` を使う。全文や宛先は、`why`(改行はそのまま表示される)と `from` に書く。
 - 形式を 8 から 9 に上げた(`items.schema.json` の `const`、`fixtures/` の入力、`crates/issue-inbox/src/collect.rs` の `FORMAT_VERSION`)。
 
+### 押して開けるリンク(`links`。形式 10)
+
+根拠(`why`)は文字列として出すので、中の URL はリンクにならない。本人が元の画面と記入の画面を行き来する裁定(会社側の採用の評価の記入。
+HERP のタイムラインと評価の記入画面)では、URL を選んでコピーして開く手間が毎回かかった(2026-12-18、本人の指摘「両方をリンクとして機能させて欲しい」)。
+
+- 項目の `links`(任意。6 個まで)に、`label`(リンクの語。40 字まで)と `url` を書く。根拠の下に、新しいタブで開くリンク(`rel="noopener noreferrer"`)として並ぶ。
+- `url` は `https:` だけを受ける(`items.schema.json` の `pattern`)。ページの側でも `https:` 以外は `href` にしない(入力の検査と二重に守る。`javascript:` などを出さない)。
+  `--selftest` が、`https:` でない URL・空白を含む URL・空の語・余計な欄を弾くことを確かめる。
+- 保存先の形(`verdicts.schema.json`)は変えない(決まり (a) の、読む側の契約の更新は不要)。
+- 形式を 9 から 10 に上げた(`items.schema.json` の `const`、`fixtures/` の入力、`crates/issue-inbox/src/collect.rs` の `FORMAT_VERSION`)。
+
 ## キー入力の仕様(挙動の正本。2026-11-23。縦 1 枚に合わせて 2026-12-02 に改めた)
 
 読まないと操作できない仕様にはしない。キー入力を受け付けないときは、その理由を画面上部の決定状態の行(`#statusbar`)に表示する。受け付けているときは、現在押せるキーが各ボタンに表示されているため、

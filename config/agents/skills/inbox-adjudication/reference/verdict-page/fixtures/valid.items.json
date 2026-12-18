@@ -1,5 +1,5 @@
 {
-  "format_version": 9,
+  "format_version": 10,
   "run_label": "テスト回",
   "run_no": "20260101-1",
   "alert": {
@@ -17,7 +17,11 @@
       "title": "架空の更新手続きの確認",
       "from": "架空のサービス A",
       "rec": "期限が近いので、先に済ませる",
-      "why": "例の日付に期限がある、という架空の要旨。\n2 行目の根拠。"
+      "why": "例の日付に期限がある、という架空の要旨。\n2 行目の根拠。",
+      "links": [
+        { "label": "架空の元の画面", "url": "https://example.com/thread/0001" },
+        { "label": "架空の記入の画面", "url": "https://example.com/form?a=1&b=2" }
+      ]
     },
     {
       "id": "b2",
