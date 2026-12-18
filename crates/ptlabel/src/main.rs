@@ -7,6 +7,7 @@ mod bitmap;
 mod protocol;
 mod render;
 mod transport;
+mod tui;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -15,36 +16,37 @@ use std::time::{Duration, Instant};
 use anyhow::{bail, Context, Result};
 
 use bitmap::Bitmap;
-use protocol::{Job, Status, Tape, STATUS_ERROR, STATUS_PRINT_DONE};
+use protocol::{Job, Status, Tape, STATUS_ERROR, STATUS_PRINT_DONE, STATUS_TURNED_OFF};
 use render::{Align, Design};
 use transport::{Link, DEFAULT_CHANNEL};
 
 const USAGE: &str = "\
-使い方:
-  ptlabel status                      プリンタの状態(テープ幅・種類・エラー)を読む
-  ptlabel print [デザイン] [送り先]   ラベルを組んで印刷する
-  ptlabel print --dry-run [デザイン]  印刷せず、端末にプレビューを出す(--out で PNG にも書く)
+Usage:
+  ptlabel [TARGET]                   open the TUI: design a label with a live preview and print it
+  ptlabel status [TARGET]            show the loaded tape, battery and errors
+  ptlabel print [DESIGN] [TARGET]    compose a label and print it
+  ptlabel print --dry-run [DESIGN]   preview in the terminal without printing (--out also writes a PNG)
 
-デザイン:
-  -t, --text <文字>    1 行(最大 4 回。空白を含むなら引用符で囲む)
-  -q, --qr <文字列>    QR コード(URL など)を左端に置く
-  -i, --image <png>    白黒の PNG を置く(複数可。高さはテープの印字幅まで)
-  -f, --font <名前>    fontconfig のフォント名(既定: Noto Sans CJK JP:bold)
-  -s, --size <pt>      文字の大きさ(既定: テープ幅に合わせて自動)
-  -a, --align <l|c|r>  複数行の揃え(既定: c)
-      --pad <px>       前後に足す空白
-      --png <file>     組み済みの PNG をそのまま送る(デザインの指定は使わない)
-  -n, --copies <N>     枚数(既定: 1)
-      --tape <mm>      --dry-run のときのテープ幅(既定: 24)
-  -o, --out <file>     組んだ画像を PNG に書く
-      --dry-run        プリンタに繋がない
+Design:
+  -t, --text <TEXT>     one line of text (up to 4; quote it if it has spaces)
+  -q, --qr <DATA>       a QR code (URL etc.) on the left
+  -i, --image <PNG>     a black-and-white PNG (repeatable; at most the tape's print height)
+  -f, --font <NAME>     fontconfig font name (default: Noto Sans CJK JP:bold)
+  -s, --size <PT>       font size (default: fit the tape)
+  -a, --align <l|c|r>   alignment of multiple lines (default: c)
+      --pad <PX>        blank space added before and after
+      --png <FILE>      send a ready-made PNG as is (design options are ignored)
+  -n, --copies <N>      number of copies (default: 1)
+      --tape <MM>       tape width for --dry-run (default: 24)
+  -o, --out <FILE>      also write the composed image as a PNG
+      --dry-run         do not connect to the printer
 
-送り先:
-      --address <AA:BB:..>  ペア済みのプリンタを名前で探す代わりに、アドレスで指定する
-      --channel <N>         RFCOMM のチャネル(既定: 2)
+Target:
+      --address <AA:BB:..>  use this Bluetooth address instead of the paired PT-P710BT
+      --channel <N>         RFCOMM channel (default: 2)
 ";
 
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Options {
     design: Design,
     png: Option<PathBuf>,
@@ -67,7 +69,7 @@ fn parse_options(args: &[String]) -> Result<Options> {
         let mut value = || {
             it.next()
                 .cloned()
-                .with_context(|| format!("{flag} の値がない"))
+                .with_context(|| format!("{flag} needs a value"))
         };
         match flag.as_str() {
             "-t" | "--text" => o.design.lines.push(value()?),
@@ -75,15 +77,15 @@ fn parse_options(args: &[String]) -> Result<Options> {
             "-i" | "--image" => o.design.images.push(PathBuf::from(value()?)),
             "-f" | "--font" => o.design.font = Some(value()?),
             "-s" | "--size" => {
-                o.design.font_size = Some(value()?.parse().context("--size は整数")?)
+                o.design.font_size = Some(value()?.parse().context("--size takes an integer")?)
             }
             "-a" | "--align" => o.design.align = Align::parse(&value()?)?,
-            "--pad" => o.design.pad = value()?.parse().context("--pad は整数")?,
+            "--pad" => o.design.pad = value()?.parse().context("--pad takes an integer")?,
             "--png" => o.png = Some(PathBuf::from(value()?)),
             "-n" | "--copies" => {
-                o.copies = value()?.parse().context("--copies は整数")?;
+                o.copies = value()?.parse().context("--copies takes an integer")?;
                 if o.copies == 0 {
-                    bail!("--copies は 1 以上");
+                    bail!("--copies must be at least 1");
                 }
             }
             "--tape" => {
@@ -91,25 +93,35 @@ fn parse_options(args: &[String]) -> Result<Options> {
                     value()?
                         .trim_end_matches("mm")
                         .parse()
-                        .context("--tape は mm の整数")?,
+                        .context("--tape takes a width in mm")?,
                 )
             }
             "-o" | "--out" => o.out = Some(PathBuf::from(value()?)),
             "--dry-run" => o.dry_run = true,
             "--address" => o.address = Some(value()?),
-            "--channel" => o.channel = value()?.parse().context("--channel は整数")?,
-            other => bail!("知らない指定: {other}\n\n{USAGE}"),
+            "--channel" => o.channel = value()?.parse().context("--channel takes an integer")?,
+            other => bail!("unknown option: {other}\n\n{USAGE}"),
         }
     }
     Ok(o)
 }
 
+fn target(o: &Options) -> Result<(String, String)> {
+    match &o.address {
+        Some(a) => Ok((a.clone(), a.clone())),
+        None => transport::find_printer(),
+    }
+}
+
 fn connect(o: &Options) -> Result<Link> {
-    let (addr, name) = match &o.address {
-        Some(a) => (a.clone(), a.clone()),
-        None => transport::find_printer()?,
-    };
-    eprintln!("{name} に接続しています…");
+    let (addr, name) = target(o)?;
+    eprintln!("Connecting to {name}…");
+    Link::connect(&addr, o.channel, Duration::from_secs(10))
+}
+
+/// TUI から使う。端末は TUI が使っているので、途中経過を書かない。
+fn connect_quiet(o: &Options) -> Result<Link> {
+    let (addr, _) = target(o)?;
     Link::connect(&addr, o.channel, Duration::from_secs(10))
 }
 
@@ -125,11 +137,14 @@ fn describe(status: &Status) -> String {
     };
     let errors = status.errors();
     let errors = if errors.is_empty() {
-        "なし".to_string()
+        "none".to_string()
     } else {
-        errors.join("、")
+        errors.join(", ")
     };
-    format!("テープ: {tape}\nエラー: {errors}")
+    format!(
+        "Tape:    {tape}\nPower:   {}\nErrors:  {errors}",
+        status.battery_name()
+    )
 }
 
 fn compose(o: &Options, tape: &Tape) -> Result<Bitmap> {
@@ -141,31 +156,43 @@ fn compose(o: &Options, tape: &Tape) -> Result<Bitmap> {
 
 fn show(bitmap: &Bitmap, tape: &Tape) {
     eprintln!(
-        "{} テープ、長さ {:.1}mm({}px):",
+        "{} tape, {:.1} mm long ({} px):",
         tape.label(),
         bitmap.width() as f64 * 25.4 / protocol::DPI as f64,
         bitmap.width()
     );
-    for line in bitmap.to_halfblocks(100) {
+    for line in bitmap.to_halfblocks(100, 16) {
         eprintln!("│{line}│");
     }
 }
 
 /// 印刷し、本体が「印刷完了」か「エラー」を報告するまで待つ。
-fn print_one(link: &mut Link, job: &Job, bitmap: &Bitmap) -> Result<()> {
+/// 1 枚の印刷の結果。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Printed {
+    /// 本体が「印刷完了」を報告した。
+    Confirmed,
+    /// 送り終えたが、60 秒のうちに完了の報告が来なかった(印刷はできていることが多い)。
+    Unconfirmed,
+}
+
+/// 印刷し、本体が「印刷完了」か「エラー」を報告するまで待つ。1 回の読み取りの待ち時間(10 秒)が
+/// 切れても失敗にせず、60 秒まで読み直す。
+fn print_one(link: &mut Link, job: &Job, bitmap: &Bitmap) -> Result<Printed> {
     link.send(&job.encode(bitmap)?)?;
     let deadline = Instant::now() + Duration::from_secs(60);
-    loop {
-        let status = link.read_status()?;
+    while Instant::now() < deadline {
+        let Some(status) = link.poll_status()? else {
+            continue;
+        };
         match status.status_type {
-            STATUS_PRINT_DONE => return Ok(()),
-            STATUS_ERROR => bail!("プリンタがエラーを報告した: {}", status.errors().join("、")),
+            STATUS_PRINT_DONE => return Ok(Printed::Confirmed),
+            STATUS_ERROR => bail!("printer reported an error: {}", status.errors().join(", ")),
+            STATUS_TURNED_OFF => bail!("printer turned off while printing"),
             _ => {}
         }
-        if Instant::now() > deadline {
-            bail!("60 秒待っても印刷完了の報告がない");
-        }
     }
+    Ok(Printed::Unconfirmed)
 }
 
 fn cmd_status(o: &Options) -> Result<()> {
@@ -182,7 +209,7 @@ fn cmd_print(o: &Options) -> Result<()> {
         show(&bitmap, &tape);
         if let Some(out) = &o.out {
             bitmap.write_png_file(out)?;
-            eprintln!("{} に書いた", out.display());
+            eprintln!("Wrote {}", out.display());
         }
         return Ok(());
     }
@@ -190,12 +217,15 @@ fn cmd_print(o: &Options) -> Result<()> {
     let status = query_status(&mut link)?;
     let errors = status.errors();
     if !errors.is_empty() {
-        bail!("プリンタがエラーの状態: {}", errors.join("、"));
+        bail!("printer is in an error state: {}", errors.join(", "));
     }
     let tape = status.tape()?;
     if let Some(mm) = o.tape_mm {
         if Tape::from_mm(mm)? != tape {
-            bail!("--tape {mm}mm と、入っているテープ {} が違う", tape.label());
+            bail!(
+                "--tape {mm}mm does not match the loaded {} tape",
+                tape.label()
+            );
         }
     }
     let bitmap = compose(o, &tape)?;
@@ -205,10 +235,12 @@ fn cmd_print(o: &Options) -> Result<()> {
     }
     let job = Job::new(tape, status.media_type);
     for n in 1..=o.copies {
-        eprintln!("印刷中({n}/{})…", o.copies);
-        print_one(&mut link, &job, &bitmap)?;
+        eprintln!("Printing {n}/{}…", o.copies);
+        if print_one(&mut link, &job, &bitmap)? == Printed::Unconfirmed {
+            eprintln!("Sent, but the printer did not confirm completion within 60 seconds.");
+        }
     }
-    eprintln!("印刷しました。");
+    eprintln!("Done.");
     Ok(())
 }
 
@@ -220,11 +252,10 @@ fn run(args: &[String]) -> Result<()> {
             print!("{USAGE}");
             Ok(())
         }
-        Some((other, _)) => bail!("知らないコマンド: {other}\n\n{USAGE}"),
-        None => {
-            print!("{USAGE}");
-            Ok(())
-        }
+        // 引数なし、または送り先の指定だけなら TUI。
+        Some((first, _)) if first.starts_with("--") => tui::run(&parse_options(args)?),
+        Some((other, _)) => bail!("unknown command: {other}\n\n{USAGE}"),
+        None => tui::run(&parse_options(&[])?),
     }
 }
 

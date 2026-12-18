@@ -34,7 +34,7 @@ impl Align {
             "l" | "left" => Ok(Self::Left),
             "c" | "center" => Ok(Self::Center),
             "r" | "right" => Ok(Self::Right),
-            _ => bail!("--align は left / center / right のどれか: {s}"),
+            _ => bail!("--align must be left, center or right: {s}"),
         }
     }
 
@@ -80,7 +80,7 @@ impl Design {
     pub fn ptouch_args(&self, tape: &Tape, qr_png: Option<&Path>) -> Result<Vec<String>> {
         let lines = self.text_lines();
         if lines.len() > MAX_LINES {
-            bail!("文字は {MAX_LINES} 行まで({} 行ある)", lines.len());
+            bail!("at most {MAX_LINES} text lines ({} given)", lines.len());
         }
         let mut args = vec![
             "--force-tape-width".to_string(),
@@ -130,13 +130,13 @@ impl Design {
     /// テープに合わせて 1 枚の画像にする。
     pub fn render(&self, tape: &Tape) -> Result<Bitmap> {
         if self.is_empty() {
-            bail!("印刷するものがない(--text / --qr / --image のどれかを指定する)");
+            bail!("nothing to print (give --text, --qr or --image)");
         }
         for image in &self.images {
             let b = Bitmap::from_png_file(image)?;
             if b.height() > tape.print_pins {
                 bail!(
-                    "{} の高さ {}px が {} テープの印字幅 {}px を超える",
+                    "{} is {}px tall; {} tape prints at most {}px",
                     image.display(),
                     b.height(),
                     tape.label(),
@@ -144,7 +144,7 @@ impl Design {
                 );
             }
         }
-        let dir = tempfile::tempdir().context("一時ディレクトリを作れない")?;
+        let dir = tempfile::tempdir().context("cannot create a temporary directory")?;
         let qr_png = match &self.qr {
             Some(data) => {
                 let path = dir.path().join("qr.png");
@@ -159,10 +159,10 @@ impl Design {
         let result = Command::new("ptouch-print")
             .args(&args)
             .output()
-            .context("ptouch-print を起動できない(PATH にあるか)")?;
+            .context("cannot run ptouch-print (is it on PATH?)")?;
         if !result.status.success() || !out.exists() {
             bail!(
-                "ptouch-print が画像を作れなかった(終了コード {:?}): {}{}",
+                "ptouch-print did not produce an image (exit {:?}): {}{}",
                 result.status.code(),
                 String::from_utf8_lossy(&result.stdout).trim(),
                 String::from_utf8_lossy(&result.stderr).trim()
