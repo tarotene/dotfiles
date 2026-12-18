@@ -12,7 +12,7 @@
   "properties": {
     "format_version": {
       "description": "ページ形式の版。テンプレートと verdicts.schema.json が実装している版と一致していること。",
-      "const": 9
+      "const": 10
     },
     "run_label": {
       "description": "その回の呼び名。ページの冒頭に「<run_label>の一括処理」と出る。",
@@ -224,6 +224,20 @@
         "why": {
           "description": "根拠(スレッドの日付と要旨)。改行はそのまま表示される。",
           "type": "string"
+        },
+        "links": {
+          "description": "根拠の下に出すリンク(任意。元の画面や記入の画面など)。label がリンクの語、url は https: の URL に限る。ページは新しいタブで開く(rel=noopener noreferrer)。根拠(why)の中の URL はリンクにならないので、押して開かせたい URL はここに書く。",
+          "type": "array",
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "url"],
+            "properties": {
+              "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+              "url": { "type": "string", "pattern": "^https://[^\\s\"<>]+$" }
+            }
+          }
         }
       }
     },

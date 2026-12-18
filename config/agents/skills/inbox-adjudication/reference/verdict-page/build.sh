@@ -275,6 +275,14 @@ selftest() {
   for f in unchecked-draft draft-without-thread draft-without-asks bad-draft-thread unanswered-ask-in-draft extra-ask-field; do
     expect_fail "入力: $f は失敗する" build "$tmp/$f.json"
   done
+  # リンク(形式 10): https: の URL だけを受ける。javascript: や空白を含む URL、空の語、余計な欄は通さない。
+  mutate '.items[0].links = [{label: "x", url: "javascript:alert(1)"}]' link-not-https
+  mutate '.items[0].links = [{label: "x", url: "https://a.example/ b"}]' link-with-space
+  mutate '.items[0].links = [{label: "", url: "https://a.example/"}]' link-empty-label
+  mutate '.items[0].links = [{label: "x", url: "https://a.example/", extra: 1}]' link-extra-field
+  for f in link-not-https link-with-space link-empty-label link-extra-field; do
+    expect_fail "入力: $f は失敗する" build "$tmp/$f.json"
+  done
   expect_fail "入力: reply-coverage がないと、drafts[] のあるページは作らない" env REPLY_COVERAGE_BIN="$tmp/none" bash "$0" --data "$valid"
   jq 'del(.drafts)' "$valid" > "$tmp/no-drafts.json"
   expect_ok "入力: drafts[] がなければ reply-coverage は不要" env REPLY_COVERAGE_BIN="$tmp/none" bash "$0" --data "$tmp/no-drafts.json"

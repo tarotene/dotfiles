@@ -636,6 +636,14 @@ function cardNode(it, i) {
   const rec = el("p", "rec"); rec.append("推奨: ", Object.assign(el("b"), { textContent: (recOpt ? recOpt.label + "。" : "") + it.rec }));
   /* 根拠は畳まずに全部出す(縦 1 枚で、ページが動くので、長くても操作の位置は気にならない)。 */
   const why = el("div", "why", it.why);
+  /* リンク(任意)。https: だけを href にする(入力の検査と二重に守る。javascript: などは出さない)。 */
+  const links = el("p", "why links");
+  for (const l of it.links || []) {
+    if (!/^https:\/\//.test(l.url)) continue;
+    const a = el("a", null, l.label); a.href = l.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    if (links.childNodes.length) links.append(" ・ ");
+    links.append(a);
+  }
   const codes = codesOf(optsOf(it));
   const optBtn = o => {
     const b = el("button"); b.type = "button"; b.id = "b-" + it.id + "-" + o.id; b.dataset.o = o.id;
@@ -659,7 +667,7 @@ function cardNode(it, i) {
   const wn = el("span", "warn", ""); wn.id = "w-" + it.id;
   nl.append(nt, ta, wn);
   const mine = DRAFTS.filter(d => d.key === it.key);
-  card.append(line, head, h, from, rec, why, ...mine.map(draftNode), groupMain, groupAside, after, nl);
+  card.append(line, head, h, from, rec, why, ...(links.childNodes.length ? [links] : []), ...mine.map(draftNode), groupMain, groupAside, after, nl);
   card.addEventListener("focusin", () => { if (cur !== i) setCur(i, false); });
   /* カードを押すと、その件が「いまの件」になる。選択肢のボタンは除く: ボタンは自分で選んで次の件へ進むので、ここで元の件へ戻さない
      (戻すと、クリックで選んだときだけ、次の件へ進まなかった)。 */
