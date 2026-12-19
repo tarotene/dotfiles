@@ -217,7 +217,7 @@ app の README に、段を宣言する。
    - Playwright の `page.route` と `route.fulfill({ path })` で、本番と同じ CSP のヘッダを付けて返す。
    - コンソールの CSP 違反が自分のページのものかは、`document.querySelectorAll('style, [style]')` で見分ける(ブラウザ拡張が差し込む `<style>` が混じる)。
    - 明暗・幅 390px と 1280px で、コントラスト・横スクロール・操作部の大きさを測る。**初期状態だけでなく、押下・エラー・解答後など、状態ごとに測る。** 初期状態だけの実測は、上の 3 の型を拾えなかった。
-   - 撮り方は、`pr-description` スキル §5b の固定の手順(`scripts/visual_diff.py`。Chromium で撮り、Before は基準の ref から取り出し、Before | After | Diff を本人に見せる)に従う。
+   - PR の Before / After は、画素の差ではなく、`pr-description` スキル §5b の意味の差分(変えた要素・文言・規則の差分)で示す。状態ごとの測定は `visual_diff.py audit` が担い、画像が必要なときは `visual_diff.py capture` で単発で撮る(Chromium で撮る)。
    - 環境の制約(2026-11-24 に実測した、Playwright MCP の Firefox): `emulateMedia` の明指定が効かず(常に暗)、`setViewportSize` は要求した幅の 0.75 倍が `innerWidth` になる(要求 520 → 390。`await` せずに投げる)。`file://` は拒否され、sandbox の内側で立てたサーバーには届かない。`visual_diff.py` は Chromium を自前で起動し、`color_scheme` と `viewport` を指定して、`route` で配信するので、この制約に当たらない(同日、sandbox の中で、明暗の描き分け・幅の一致・2 回の撮影の画素の一致を確かめた)。
 8. **踏んだ落とし穴(dotfiles#1664)。** 節への移動を画面の上に留めると、狭い画面で横スクロールのバーが出た(余白を詰め、バーを隠した)。保存失敗の文が出ると、状態の欄が広がって品目名を押しつぶした(欄の幅に上限を付けた)。
 9. **コンポーネント・振る舞いは、手書きする前に対応表を参照する(ADR-1703)。** `vendor/design/web/selection.toml` が、ユースケースごとに 「ブラウザ標準 → 共有部品(`vendor/design/web/`) → 外部ライブラリ」 のどれを選ぶかを管理している。ダイアログは `<dialog>`、折りたたみは `<details>`、選択肢はネイティブのラジオボタンを使う。保存の表示・ボタン・警告・空状態は、見本の組み合わせ(`vendor/design/web/specimen.input.css`)を画面の入力 CSS に転記して使う。トースト・確認ダイアログは使わない(要件 F3・F4)。表にないユースケースは、行を追加して決定事項を記録する。`popover` 属性は Baseline が newly のため、標準の行には採用できない(2026-11-24)。React と既製ライブラリで組むアプリ画面は、表の `app-` で始まる行(`way = "package"`。npm パッケージをロックファイルの `integrity` でピン留めする)を、同一ユースケースの `platform`・`shared` の行より優先して参照する(ADR-1778)。
@@ -229,7 +229,7 @@ app の README に、段を宣言する。
     4. **構造の候補が複数あるときは、同じ架空のデータで並べた練習用の画面を、本人が操作して選ぶ。** 選んだ結果と理由を決定文書に残す。その前に、Plan モード中の静止見本(計画の `## 見本` 節の `html mock`。plan-view で見本ごとに返す。書式は `plan-view.md`「見本」)で候補を絞ってよい。静止見本で足りる問い(配置・配色・並び)は、触れる練習用の画面を作らずに決める。操作の流れそのものが問いである場合のみ、承認後の最初の段階に練習用の画面を置く。
     5. **検査する。** 宣言は `<meta name="page-structure">`・`<meta name="page-axes">`(HTML の `<head>`)に書く。リポジトリ内のすべての HTML に対し、`web_structures`(`repo-structure-check`)が宣言を要求する。`visual_diff.py audit` の F10 が、描画したページを宣言と照合する(`step` はページ全体が縦にスクロールしない)。
 
-画面を作る・直すときの、見た目の進め方は、第三者のスキル impeccable(https://github.com/pbakaus/impeccable 、Apache-2.0。配備と使い方: [`impeccable.md`](impeccable.md)、決定: ADR-1719)の手順に従う: `shape`(計画のみ。上の構造の選択が先) → 実装 → `critique`(読み取りだけの評価) → `polish`(磨き上げ) → 撮って比べる(`visual_diff.py`)。次の 4 つは、impeccable の助言より優先する: 基準(ADR-1677)、複写して固定した区間(`design-pin`)、第三者の書体・スクリプトの禁止、構造の宣言。
+画面を作成・修正する際の見た目の進め方は、第三者のスキル impeccable(https://github.com/pbakaus/impeccable、Apache-2.0。配備と使い方: [`impeccable.md`](impeccable.md)、決定: ADR-1719)の手順に従う: `shape`(計画のみ。上の構造の選択が先) → 実装 → `critique`(読み取りのみの評価) → `polish`(磨き上げ) → `visual_diff.py audit` で測定し、意味の差分を PR に書く。次の 4 つは、impeccable の助言より優先する: 基準(ADR-1677)、複写して固定した区間(`design-pin`)、第三者の書体・スクリプトの禁止、構造の宣言。
 
 `audit` の検査は、impeccable に置き換えない。最小の違反例と旧版の裁定ページを、`audit` と impeccable の検出器の両方にかけた(2026-11-25)。`keyboard`・`hover`・`input-size`・`targets`・`third-party`・`document` は、impeccable が同じ違反を検出しなかった。`overflow` は、旧版の裁定ページでは当たったが、最小の違反例では当たらなかった。`contrast` は、暗い配色の違反例を impeccable が検出せず、placeholder と `:hover` の状態は impeccable だけが測るため併用する。`structure` ほかは、上流の 62 ルールに該当するものが見つかっていない(読んだ範囲)。逆に、impeccable の「AI の癖」の 31 ルール(`side-tab`・`nested-cards`・`gradient-text` など)には、手元に該当する検査がないため、手元の検査との重複ではなく、不足を補う検査として使う。
 

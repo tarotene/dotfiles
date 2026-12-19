@@ -1,6 +1,6 @@
 # ADR-1698 — 見た目の変更は、基準の ref から取り出した Before と After を固定の行列で撮り、Diff つきの並べたページで本人に見せる
 
-- Status: Accepted
+- Status: Accepted(D1・D3 は ADR-0000 が置き換えた。Before / After は画素の差でなく、形式に合った意味の差分で示す。`diff`・`page` は撤去)
 - Date: 2026-11-24
 - Issue: No-Issue(Web の面の見た目を基準に従わせる作業を、順に進める前に、見た目の確認の手順を先に固定する。本人の依頼)
 

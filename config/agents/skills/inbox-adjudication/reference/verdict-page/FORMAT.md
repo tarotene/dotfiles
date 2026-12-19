@@ -264,19 +264,18 @@ contract 0.2.92、取得 2026-10-30)の冒頭「omitting `capabilities` on a red
 declaration forward unchanged」と、`db` の節「keeps data outside the page」。再公開のあと、`ArtifactData`
 の `list` でコレクション `verdicts` を読み、過去の文書が残っていることを確かめる。
 
-(e) **明暗 2 テーマと幅 390px・1280px の目視確認は、手元で `visual_diff.py` から行う(CI の対象外。ブラウザが必要なため)。**
-`--selftest` は構文とデータの往復までを検証する。見た目は `pr-description` スキル §5b の所定の手順で確認する。撮影定義は
+(e) **明暗 2 テーマと幅 390px・1280px の確認は、手元で `visual_diff.py audit` から行う(CI の対象外。ブラウザが必要なため)。**
+`--selftest` は構文とデータの往復までを検証する。PR の Before / After は、`pr-description` スキル §5b の意味の差分(変更した HTML・CSS・文言の差分)で示す。撮影定義は
 `visual/visual.toml` にある(合成の `fixtures/valid.items.json` を `build.sh` で組み、`visual/stub.js` が `window.claude` の保存先を疑似する)。
 状態は、初期・選択して保存成功・選択して保存失敗・確定の合図が使用不可(Artifact の経路)・完了・合図の送信失敗の 6 つである(選択すると次のカードへ進むため、保存の表示は前へ戻って確認する)。
 
-1. 変更の前に、基準の ref の Before を撮る: `uv run --script <pr-description>/scripts/visual_diff.py capture --spec <この版の visual/visual.toml> --ref <基準の ref> --out <dir>/before`。
-2. 変更の後に、`--ref WORKTREE --out <dir>/after` で撮り、`diff` で Before | After | Diff を出して、本人に見せる。
-3. 確かめるのは、文字がテーマの背景の上で読めること、ボタンと入力欄が幅 390px に収まること(横スクロールは、撮影の出力が「横スクロールあり」と報せる)、
-   `至急`・`早めに` の項目の色が付くこと、保存が失敗する状態で「保存できませんでした」と「もう一度保存」が出ること。
-4. 型の要件は`visual_diff.py audit --spec <この版の visual/visual.toml>`で測る(撮影定義の`types`は`common`と`form`)。違反が 0 であること。
+1. 確認するのは、文字がテーマの背景の上で読めること、ボタンと入力欄が幅 390px に収まること(コントラストと横スクロールは `audit` が測定する)、
+   `至急`・`早めに` の項目に色が付くこと、保存が失敗する状態で「保存できませんでした」と「もう一度保存」が表示されること。画像で確認したいときは、
+   `uv run --script <pr-description>/scripts/visual_diff.py capture --spec <この版の visual/visual.toml> --ref WORKTREE --out <dir>` で単発で撮影する。
+2. 型の要件は`visual_diff.py audit --spec <この版の visual/visual.toml>`で測定する(撮影定義の`types`は`common`と`form`)。違反が 0 件であること。
    構造は縦 1 枚(`single-column`)で、ページ全体が縦にスクロールする(ステップ型の「1 画面に収まる」検査は当てはまらない。2026-12-02 に撤回した)。
-   全種類の項目で「あとで」「その他」「次へ」の位置が同じであることや、選択肢の幅と高さが幅ごとに 1 通りであることを再実行可能な検査にすることは、未実装(意図あり)。
-   現在は使い捨ての計測で確かめている(F37)。
+   全種類の項目で「あとで」「その他」「次へ」の位置が同じであることや、選択肢の幅と高さが画面幅ごとに 1 通りであることを再実行可能な検査にすることは未実装である(意図あり)。
+   現在は使い捨ての計測で確認している(F37)。
 
 ## 練習用のページ(`build.sh --practice`)
 

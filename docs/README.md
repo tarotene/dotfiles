@@ -150,6 +150,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1925](adr/1925-design-source-moves-out.md) — Web のデザインの正本を、非公開のデザインシステムのリポジトリへ移し、各面の複写は正本の中の相対パスで pin する
 - [ADR-1930](adr/1930-naming-class-derived-from-name.md) — 命名クラスをリポジトリ名から導き、naming-* と lifecycle-* のトピックを廃止する
 - [ADR-1955](adr/1955-pr-preview-banner.md) — PR Preview のバナーは、サイトのビルドでなく、共通の配信 action の preview の段だけが差し込む
+- [ADR-0000](adr/0000-semantic-diff-over-visual-diff.md) — 見た目の変更の Before / After は、画素の差ではなく、形式に合った意味の差分で示す
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)
@@ -298,7 +299,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [`agents/venue-search.md`](agents/venue-search.md) — venue-search — 会場探しの判断知識と URL 生成
 - [`agents/verdict-escalate.md`](agents/verdict-escalate.md) — verdict-escalate — 判定レッジャーの deny/ask を集約し、人間の GO 後に開発元へフィードバックする
 - [`agents/verdict-view.md`](agents/verdict-view.md) — verdict-view — 裁定ページを手元の待ち受けで配り、確定を待つ
-- [`agents/visual-diff.md`](agents/visual-diff.md) — visual-diff — 見た目の Before | After | Diff を、固定の撮り方で撮り、本人に見せる
+- [`agents/visual-diff.md`](agents/visual-diff.md) — visual-diff — 画面を固定の行列で撮り、ページの型の要件を検査する(audit)
 - [`agents/web-delivery.md`](agents/web-delivery.md) — web-delivery — private リポジトリのページを Cloudflare Workers に配る標準の全体図(Design Doc のハブ)
 - [`agents/worklog.md`](agents/worklog.md) — worklog — 粒度の小さい作業ログを、vault の当日ノートに 1 行ずつ書く
 - [`agents/worktree-base-sync.md`](agents/worktree-base-sync.md) — pristine worktree の自動 fast-forward — herdr Workspace Fork の鮮度問題
