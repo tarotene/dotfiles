@@ -166,7 +166,7 @@
         "system-manager/userborn/pre-commit-hooks-nix/nixpkgs";
     };
     nix-darwin = {
-      url = "git+https://github.com/nix-darwin/nix-darwin?rev=d31953cf55f9027a56e9be938daf5db8c5655663";
+      url = "git+https://github.com/nix-darwin/nix-darwin?rev=6243c96409db44b509eb82bd0fefb04944c30bea";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
