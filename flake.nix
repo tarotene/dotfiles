@@ -148,7 +148,7 @@
 
     # System-layer declarations (#274); activation remains a separate operation.
     system-manager = {
-      url = "git+https://github.com/numtide/system-manager?rev=8c7a4b84eabbae3236a423ca6f16c142ef3a91b9";
+      url = "git+https://github.com/numtide/system-manager?rev=f4fcf9d73fb25bc0ac932c4132806dfcce9d5fe6";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.userborn.url = "git+https://github.com/jfroche/userborn?ref=system-manager&rev=55c2cd7952c207a62736a5bbd9499ea73da18d24";
       inputs.userborn.inputs.flake-parts.url =
