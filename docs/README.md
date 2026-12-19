@@ -150,7 +150,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [ADR-1925](adr/1925-design-source-moves-out.md) — Web のデザインの正本を、非公開のデザインシステムのリポジトリへ移し、各面の複写は正本の中の相対パスで pin する
 - [ADR-1930](adr/1930-naming-class-derived-from-name.md) — 命名クラスをリポジトリ名から導き、naming-* と lifecycle-* のトピックを廃止する
 - [ADR-1955](adr/1955-pr-preview-banner.md) — PR Preview のバナーは、サイトのビルドでなく、共通の配信 action の preview の段だけが差し込む
-- [ADR-0000](adr/0000-semantic-diff-over-visual-diff.md) — 見た目の変更の Before / After は、画素の差ではなく、形式に合った意味の差分で示す
+- [ADR-1975](adr/1975-semantic-diff-over-visual-diff.md) — 見た目の変更の Before / After は、画素の差ではなく、形式に合った意味の差分で示す
 <!-- END GENERATED -->
 
 ## 運用・調査・設計(`docs/` 直下)

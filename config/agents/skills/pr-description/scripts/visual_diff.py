@@ -9,7 +9,7 @@
            撮影定義を書かずに、リポジトリの外の HTML(build の出力を含む)を撮るときは `--html <file>...`(撮影定義の代わり。--ref は要らない)
   audit    面が宣言した型(types)の要件のうち、描画した HTML で測れるものを検査する(page-types.toml。ADR-1701)
 
-PR の Before / After の証跡は、画素の差でなく、形式に合った意味の差分で示す(ADR-0000。pr-description スキル §5b)。
+PR の Before / After の証跡は、画素の差でなく、形式に合った意味の差分で示す(ADR-1975。pr-description スキル §5b)。
 このスクリプトは、単発の画像が要るときの撮影と、audit を担う。要点:
   - 撮る行列は、明・暗 × 幅 390px・1280px。状態は撮影定義が宣言する。
   - --ref で、基準の ref から取り出したファイルを撮れる(audit の違反数を Before と After で比べるとき)。

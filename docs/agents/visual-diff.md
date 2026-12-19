@@ -2,7 +2,7 @@
 
 実装: `config/agents/skills/pr-description/scripts/visual_diff.py`(`uv run --script`。PEP 723 で `playwright==1.63.0`・`pillow==11.3.0`)
 手順の正本: `config/agents/skills/pr-description/SKILL.md` §5b
-決定: ADR-1701(ページの型の要件を、描画した HTML で検査する)。Before | After | Diff の撮影と並べたページ(ADR-1698 の D1・D3)は、ADR-0000 で廃止した
+決定: ADR-1701(ページの型の要件を、描画した HTML で検査する)。Before | After | Diff の撮影と並べたページ(ADR-1698 の D1・D3)は、ADR-1975 で廃止した
 (Web サイトにおける画素の差はレイアウトのずれで全面が赤くなり、何も伝えないため。PR の Before / After は、形式に合った意味の差分で示す)。
 実行環境: ローカルは `visual_diff.py capture|audit`。CI は `--selftest`(ブラウザなし)のみを `Escape-hatch dry-run` ジョブで実行する。撮影を伴う `--selftest --browser` はローカルで実行する。
 
