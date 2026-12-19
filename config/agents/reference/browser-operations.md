@@ -52,7 +52,7 @@
 
 複数の担当(実装担当)を並行して実行する際、共有の Playwright MCP ブラウザを全員が使うと、タブの競合・リサイズによる 1800 秒の停止・
 他の案の画面の映り込みといった問題が複数の報告で発生した(2026-11-25、4〜5 人の並行)。担当への指示には、**自前の headless Chromium を使う**(各自の
-`playwright` から `chromium.launch()`。撮影ツールは `pr-description` スキル §5b の `visual_diff.py capture --html`)と明記する。共有ブラウザは、
+`playwright` から `chromium.launch()`。撮影ツールは `pr-description` スキルの `scripts/visual_diff.py capture --html`)と明記する。共有ブラウザは、
 ログイン済み状態が必要な作業(本人のアカウント画面)のみに限定し、同時に使用する担当は 1 人とする。
 
 ## 代行送信の前に本人の確認を取る
