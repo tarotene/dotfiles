@@ -297,20 +297,59 @@ fn rejects_recursive_native_and_unreviewed_version() {
         "{err}"
     );
     assert!(err.contains("reviewed.toml"), "{err}");
-    // 実機の版がレビュー済みより古いときは、直し方の `codex update` を案内する。
+    // 実機の版がレビュー済みより古いときは、自動で入れ直そうとする。入れ直せなかったら
+    // (ここでは curl がない)、止めて、手で打つ直し方の `codex update` を案内する。
+    assert!(err.contains("automatic codex update failed"), "{err}");
     assert!(err.contains("codex update"), "{err}");
     assert!(f.order().is_empty());
-    // 新しいときは、レビューの手順だけ(`codex update` はレビュー済みの版へ戻すだけで、直し方でない)。
+    // 新しいときは、入れ直さず(curl を呼ばず)、レビューの手順だけを案内する
+    // (`codex update` はレビュー済みの版へ戻すだけで、直し方でない)。
     let f = Fixture::new();
     script(
         &f.home().join(".local/bin/codex"),
         "echo 'codex-cli 999.0.0'",
+    );
+    script(
+        &f.home().join("bin/curl"),
+        r#"echo curl >> "$HOME/order"; exit 7"#,
     );
     let o = f.cmd().output().unwrap();
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(err.contains("unreviewed Codex version"), "{err}");
     assert!(!err.contains("codex update"), "{err}");
     assert!(f.order().is_empty());
+}
+
+#[test]
+fn older_version_is_reinstalled_with_the_reviewed_installer_then_launches() {
+    let (version, commit) = codex_launcher::reviewed().unwrap();
+    let f = Fixture::new();
+    // 入れ直したあとの本体: fixture の既定の codex(レビュー済みの版を名乗る)を退避しておく。
+    fs::rename(
+        f.home().join(".local/bin/codex"),
+        f.home().join("reviewed-codex"),
+    )
+    .unwrap();
+    script(&f.home().join(".local/bin/codex"), "echo 'codex-cli 0.0.0'");
+    // installer は、固定した commit の URL から取られ、レビュー済みの版を指定されて、本体を置き換える。
+    script(
+        &f.home().join("bin/curl"),
+        &format!(
+            r#"
+test "$3" = 'https://raw.githubusercontent.com/openai/codex/{commit}/scripts/install/install.sh' || exit 32
+echo curl >> "$HOME/order"
+printf '%s\n' '#!/bin/sh' 'test "$1" = --release && test "$2" = "{version}" || exit 34' 'cp "$HOME/reviewed-codex" "$HOME/.local/bin/codex"' > "$5"
+"#
+        ),
+    );
+    let path = format!("{}:/bin:/usr/bin", f.home().join("bin").display());
+    let o = f.cmd().env("PATH", path).arg("exec").output().unwrap();
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("older than the reviewed release"), "{err}");
+    // 入れ直してから資格情報を取り、起動を続ける(fixture の codex は 23 で終わる)。
+    assert_eq!(o.status.code(), Some(23), "{err}");
+    assert_eq!(f.order(), "curl\nauth\n");
+    no_secret(&o);
 }
 
 #[test]

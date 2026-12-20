@@ -49,16 +49,21 @@ fn parse_codex_version(text: &str) -> Option<[u64; 3]> {
     parts.next().is_none().then_some(version)
 }
 
+/// `codex --version` の出力 `found` が、レビュー済みの版 `reviewed`(`X.Y.Z`)より古いか。
+/// どちらかを数の組として読めなければ `false`(古いと言い切れないので、自動の入れ直しも案内もしない)。
+fn installed_is_older(found: &str, reviewed: &str) -> bool {
+    matches!(
+        (parse_codex_version(found), parse_codex_version(&format!("codex-cli {reviewed}"))),
+        (Some(f), Some(r)) if f < r
+    )
+}
+
 /// 版の不一致で止めるときのエラー文。実機の版がレビュー済みより古いときは、直し方が
 /// `codex update`(レビュー済みの版を固定 commit の installer で入れる)なので、先に案内する。
 /// 新しいとき、版を読めないとき(出力なし・形式違い)は、レビューの手順だけを案内する。
 fn unreviewed_message(found: &str, reviewed: &str) -> String {
     let expected = format!("codex-cli {reviewed}");
-    let older = matches!(
-        (parse_codex_version(found), parse_codex_version(&expected)),
-        (Some(f), Some(r)) if f < r
-    );
-    let hint = if older {
+    let hint = if installed_is_older(found, reviewed) {
         "the installed Codex is older than the reviewed release: run `codex update` to install \
          the reviewed version (docs/codex-plan.md, \"起動ラッパーの版固定\"). "
     } else {
@@ -436,6 +441,20 @@ pub enum Launch {
     RemoteTui(Vec<OsString>),
 }
 
+/// `codex --version` の stdout(末尾の改行を除く)。失敗したとき・出力が空のときは `None`。
+fn native_version(native: &Path) -> Result<Option<String>, String> {
+    let version = clean_command(native)
+        .arg("--version")
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .map_err(|_| "cannot inspect native Codex version")?;
+    let found = String::from_utf8_lossy(&version.stdout)
+        .trim_end()
+        .to_owned();
+    Ok((version.status.success() && !found.is_empty()).then_some(found))
+}
+
 /// Construct the child only after validation and fresh credential acquisition.
 /// The returned command must stay in the parent; never format it for logging.
 pub fn command(native: &Path, launch: Launch) -> Result<Command, String> {
@@ -480,23 +499,32 @@ pub fn command(native: &Path, launch: Launch) -> Result<Command, String> {
         }
         // Updates can introduce new subcommands / permission flags. Review the
         // parser and repeat acceptance tests before attaching credentials again.
-        let version = clean_command(native)
-            .arg("--version")
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
-            .map_err(|_| "cannot inspect native Codex version")?;
-        let found = String::from_utf8_lossy(&version.stdout);
-        let found = found.trim_end();
         let (reviewed, _) = reviewed()?;
         let expected = format!("codex-cli {reviewed}");
-        if !version.status.success() || found != expected {
+        let mut found = native_version(native)?;
+        // An older install has exactly one fix: install the reviewed release with the pinned
+        // installer (`update`, which reads the version back). Do it here instead of stopping, so
+        // a reviewed-release bump does not stop every launch until someone types `codex update`.
+        // A newer or unreadable version still stops: credentials never reach an unreviewed release.
+        if found.as_deref() != Some(expected.as_str())
+            && installed_is_older(found.as_deref().unwrap_or_default(), &reviewed)
+        {
+            let old = found.clone().unwrap_or_default();
+            eprintln!(
+                "codex-launcher: installed {old} is older than the reviewed release {expected}; \
+                 installing it (codex update)"
+            );
+            if let Err(error) = update(native, &home) {
+                return Err(format!(
+                    "automatic codex update failed: {error}; {}",
+                    unreviewed_message(&old, &reviewed)
+                ));
+            }
+            found = native_version(native)?;
+        }
+        if found.as_deref() != Some(expected.as_str()) {
             return Err(unreviewed_message(
-                if found.is_empty() {
-                    "<no output>"
-                } else {
-                    found
-                },
+                found.as_deref().unwrap_or("<no output>"),
                 &reviewed,
             ));
         }
