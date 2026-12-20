@@ -25,13 +25,14 @@ HUB="$(desk-hub)" || exit 1
 
 ## 2. 実施済みの印
 
-`~/.local/state/claude/desk/` に、JST の日付名の空ファイルを 1 つ作成する。これは SessionStart の
+`~/.local/state/claude/desk/` に、机の日付名の空ファイルを 1 つ作成する。これは SessionStart の
 hook(`daily-desk-reminder`)が、前回の机からの日数を数える唯一の入力である(何日経ったら知らせるかは、ハブの
-`state/reviews/daily/desk.toml` の `[reminder] interval_days` で宣言する。ファイルがなければ毎日)。
+`state/reviews/daily/desk.toml` の `[reminder] interval_days` で、「今日」が何時に始まるかは同じファイルの
+`day_starts_at` で宣言する。ファイルがなければ毎日・暦日)。日付は hook と同じ値を `--today` で取り、`date` で別に計算しない。
 
 ```
 mkdir -p ~/.local/state/claude/desk
-: > ~/.local/state/claude/desk/"$(date -u -d '+9 hours' +%F)"
+: > ~/.local/state/claude/desk/"$(~/.claude/hooks/daily-desk-reminder --today)"
 ```
 
 - `desk.md` の最後の段まで終えた日だけ、印を作る。途中で止めたときは作らない。翌日の最初の
