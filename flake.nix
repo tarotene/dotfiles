@@ -23,7 +23,7 @@
     # of NixOS/nixpkgs#592314 ("quint: 0.33.1 -> 0.35.0", open since 2026-11-23) instead of
     # copying the derivation. `checks.<system>.quint-pin-removal` fails once the stable channel
     # catches up (`quintBaseline` below); drop this input and the overlay entry then.
-    nixpkgs-quint.url = "github:NixOS/nixpkgs/e271bc1fecdff8ae29b76bbeaff565badf750ea0";
+    nixpkgs-quint.url = "github:NixOS/nixpkgs/76c2e268928a78ab47a148f6838c518b222b8aa3";
 
     # GL/EGL for nix-built GUI apps on a non-NixOS host (ADR-0006 / #13).
     # `follows` is load-bearing, not tidiness: nixGL ships the mesa and libglvnd
