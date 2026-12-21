@@ -191,6 +191,15 @@ wrapper に宣言がないまま、機体上で手で書かれていた。上の
 宣言しない(送信は `external-send-guard` が下書き止まりにする)。`.*` の部分はコネクタの
 サーバー名で、機体ごとに異なる可能性があるため任せている。
 
+会社の機体(`dotfiles.identity.name = "company"`)だけは、`config/bleep/allow-tools.company.txt` の行を足して配る。
+足すのは、組織内のカレンダーの予定の作成・更新(`mcp__.*Google_Calendar__(create|update)_event`)と、
+組織内の Claude Docs への書き込み(`mcp__.*Claude_Docs__(create|update|batch)`)である。会社の契約の機体は会社側の非公開
+リポジトリを扱ってよい(AGENTS.core.md の「機体の契約の外にある非公開リポジトリを読まない」節)ので、自分の作業枠の
+説明欄や組織内のドキュメントに会社のリポジトリの Issue を書くところで止めない(2026-12-21、5 回止まった)。予定に
+組織外の出席者がいると、説明欄はその人にも届く。ツール名の単位ではこれを絞れないため、出席者のいる予定に書くときは
+文面を確かめる。公開の面(`gh` の投稿、GitHub の MCP)と、個人の機体では、従来どおり止める。`bleep-canary.sh` は、配備された
+`allow-tools.txt` の中身で期待を分け、会社の構成では通り、個人の構成では止まることを確かめる。
+
 ## 未検証の前提
 
 - Claude Code hook の `deny` が `bypassPermissions` 下でも効くかは公式

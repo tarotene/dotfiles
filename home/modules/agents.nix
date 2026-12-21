@@ -2631,7 +2631,16 @@ assert lib.assertMsg
   # (定例の議事録の下書き)も宣言する(宛先の文書では絞れない)。サーバー名は機体で違うので
   # `.*` に任せる。home-manager が読み取り専用のリンクとして配るため、手での追記や
   # エージェントによる書き換えはできない。
-  xdg.configFile."bleep/allow-tools.txt".source = repoConfig + "/bleep/allow-tools.txt";
+  # 会社の機体(dotfiles.identity.name = "company")では、allow-tools.company.txt の行
+  # (組織内のカレンダーの予定と Claude Docs への書き込み)を足す。会社の契約の機体は
+  # 会社側の非公開リポジトリを扱ってよいので、組織内の面に会社のリポジトリ名を書く
+  # ところで止めない(2026-12-21、予定の説明欄と Claude Docs が 5 回止まった)。
+  # 公開の面(gh の投稿・GitHub の MCP)は、会社の機体でも従来どおり止める。
+  xdg.configFile."bleep/allow-tools.txt".text =
+    builtins.readFile (repoConfig + "/bleep/allow-tools.txt")
+    + lib.optionalString (config.dotfiles.identity.name == "company") (
+      builtins.readFile (repoConfig + "/bleep/allow-tools.company.txt")
+    );
   # 配備された bleep hook の canary(#604)。bleep 入力の pin が決める hook の実体を、
   # 登録コマンドと同じ環境で実際に動かして判定を確かめる。home.checks は失敗すると
   # generation の build 自体が失敗し、closure には残らない — つまり bleep 側の破壊的
