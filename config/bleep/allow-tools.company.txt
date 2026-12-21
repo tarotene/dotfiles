@@ -1,8 +1,0 @@
-# 会社の機体(dotfiles.identity.name = "company")だけで allow-tools.txt に足す行。
-# 会社の契約の機体では、会社側の非公開リポジトリを読み書きしてよい(AGENTS.core.md の
-# 「機体の契約の外にある非公開リポジトリを読まない」節)。組織内の面への書き込みで
-# 会社のリポジトリ名が止まらないよう、ツール名の単位で外す。個人の機体には配らない。
-# 組織内のカレンダーの予定(自分の作業枠の説明欄に、会社のリポジトリの Issue を書く)
-mcp__.*Google_Calendar__(create|update)_event
-# 組織内の Claude Docs(会社のアカウントのドキュメント。本人が共有するまで本人だけが見る)
-mcp__.*Claude_Docs__(create|update|batch)

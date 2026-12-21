@@ -37,6 +37,11 @@ in
     };
   };
 
+  # bleep の repo-ref の検査から外す、組織の中にだけ書くツール(home/modules/agents.nix の
+  # dotfiles.bleep.orgWriteTools)。個人の契約の機体は会社側の非公開リポジトリに触れないので、
+  # 何も足さない(会社の側は home/identities/company.nix)。
+  dotfiles.bleep.orgWriteTools = [ ];
+
   # warp-terminal (#9): cloud-connected AI terminal. Identity-scoped rather
   # than in desktop.nix on purpose — desktop.nix is imported unconditionally
   # by common.nix for every host, including company ones, and a cloud AI

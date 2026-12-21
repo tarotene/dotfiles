@@ -191,7 +191,8 @@ wrapper に宣言がないまま、機体上で手で書かれていた。上の
 宣言しない(送信は `external-send-guard` が下書き止まりにする)。`.*` の部分はコネクタの
 サーバー名で、機体ごとに異なる可能性があるため任せている。
 
-会社の機体(`dotfiles.identity.name = "company"`)だけは、`config/bleep/allow-tools.company.txt` の行を足して配る。
+機体の契約が及ぶ組織の中にだけ書くツールは、typed な option `dotfiles.bleep.orgWriteTools` で足す。値は identity の
+ファイルが与え(公開の module は側で分岐しない)、いまは `home/identities/company.nix` だけが値を持つ。
 足すのは、組織内のカレンダーの予定の作成・更新(`mcp__.*Google_Calendar__(create|update)_event`)と、
 組織内の Claude Docs への書き込み(`mcp__.*Claude_Docs__(create|update|batch)`)である。会社の契約の機体は会社側の非公開
 リポジトリを扱ってよい(AGENTS.core.md の「機体の契約の外にある非公開リポジトリを読まない」節)ので、自分の作業枠の
