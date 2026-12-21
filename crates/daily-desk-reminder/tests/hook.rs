@@ -188,3 +188,95 @@ fn a_broken_declaration_is_treated_as_daily_and_warns_in_one_line() {
         assert!(err.contains("間隔を 1 日として扱う"), "{broken:?}: {err}");
     }
 }
+
+/// `--today` を付けて呼ぶ(標準入力は読まない)。
+fn run_today(hub: Option<&Path>, state: &Path) -> (String, String) {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_daily-desk-reminder"));
+    cmd.arg("--today")
+        .env_clear()
+        .env("DESK_STATE_DIR", state)
+        .env("HOME", state)
+        .stdin(Stdio::null());
+    if let Some(h) = hub {
+        cmd.env("DESK_HUB", h);
+    }
+    let out = cmd.output().unwrap();
+    assert!(out.status.success());
+    (
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+}
+
+/// `--today` は、ハブが宣言した区切りで数えた机の日付を 1 行だけ出す(印の名前に使う)。
+#[test]
+fn today_prints_the_desk_date_by_the_declared_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let hub = dir.path().join("hub");
+    let state = dir.path().join("state");
+    fake_hub(&hub, true);
+    std::fs::write(
+        hub.join("state/reviews/daily/desk.toml"),
+        "[reminder]\ninterval_days = 1\nday_starts_at = \"05:00\"\n",
+    )
+    .unwrap();
+    let before = daily_desk_reminder::desk_date(now(), 300);
+    let (out, err) = run_today(Some(&hub), &state);
+    let after = daily_desk_reminder::desk_date(now(), 300);
+    assert_eq!(err, "");
+    assert_eq!(out.lines().count(), 1, "{out}");
+    let day = out.trim_end();
+    assert!(day == before || day == after, "{day} / {before}");
+}
+
+/// ハブが無い機体の `--today` は暦日(区切りの宣言を読めない)。何も注入しない。
+#[test]
+fn today_without_a_hub_is_the_civil_day() {
+    let dir = tempfile::tempdir().unwrap();
+    let before = daily_desk_reminder::jst_date(now());
+    let (out, err) = run_today(None, &dir.path().join("state"));
+    let after = daily_desk_reminder::jst_date(now());
+    assert_eq!(err, "");
+    let day = out.trim_end();
+    assert!(day == before || day == after, "{day} / {before}");
+}
+
+/// 区切りを宣言したハブでは、今日の印は区切りで数えた日付で、その印があれば無音になる。
+#[test]
+fn a_declared_start_names_the_mark_by_the_desk_date() {
+    let dir = tempfile::tempdir().unwrap();
+    let hub = dir.path().join("hub");
+    let state = dir.path().join("state");
+    fake_hub(&hub, true);
+    std::fs::write(
+        hub.join("state/reviews/daily/desk.toml"),
+        "[reminder]\nday_starts_at = \"05:00\"\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(state.join("2000-01-01"), "").unwrap();
+    let (out, err) = run(Some(&hub), &state);
+    assert_eq!(err, "");
+    assert!(out.contains("05:00 区切りで JST "), "{out}");
+
+    let (today, _) = run_today(Some(&hub), &state);
+    std::fs::write(state.join(today.trim_end()), "").unwrap();
+    let (out, _) = run(Some(&hub), &state);
+    assert_eq!(out, "");
+}
+
+/// 壊れた区切りは暦日として扱い、1 行だけ知らせる。TOML として読めないときは、間隔の側の 1 行だけ。
+#[test]
+fn a_broken_day_start_warns_in_one_line() {
+    let (out, err) = run_with(Some("[reminder]\nday_starts_at = \"25:00\"\n"), 1);
+    assert!(out.contains("から 1 日たちました"), "{out}");
+    assert_eq!(err.lines().count(), 1, "{err}");
+    assert!(err.contains("区切りを 00:00 として扱う"), "{err}");
+}
