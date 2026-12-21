@@ -21,6 +21,17 @@
     };
   };
 
+  # bleep の repo-ref の検査から外す、組織の中にだけ書くツール(home/modules/agents.nix の
+  # dotfiles.bleep.orgWriteTools)。会社の契約の機体は会社側の非公開リポジトリを扱ってよい
+  # (AGENTS.core.md「機体の契約の外にある非公開リポジトリを読まない」節)。自分の作業枠の予定の
+  # 説明欄と、会社のアカウントの Claude Docs に会社のリポジトリの Issue を書くところで止めない
+  # (2026-12-21、5 回止まった)。予定に組織外の出席者がいると説明欄は届くので、出席者のいる
+  # 予定に書くときは文面を確かめる(docs/agents/public-publish-guard.md)。
+  dotfiles.bleep.orgWriteTools = [
+    "mcp__.*Google_Calendar__(create|update)_event"
+    "mcp__.*Claude_Docs__(create|update|batch)"
+  ];
+
   # Git identity — company (non-secret).
   programs.git.settings.user = {
     name = lib.mkDefault "Kentaro Sugimoto";

@@ -78,6 +78,12 @@ for tool in view grep glob rg; do
 done
 expect "Google Docs write is allowed" "" '{"tool_name":"mcp__claude_ai_Google_Docs__update_doc","tool_input":{"documentId":"d","requests":"acme/secret-project"}}'
 expect "Google Drive write is still denied" deny '{"tool_name":"mcp__claude_ai_Google_Drive__create_file","tool_input":{"title":"t","content":"acme/secret-project"}}'
+# 会社の機体だけが allow-tools.company.txt の行を持つ。配備された allow-tools.txt の中身で
+# 期待を分け、会社の構成では通り、個人の構成では止まることを、両方の build で確かめる。
+if grep -qF 'Google_Calendar__(create|update)_event' "$ALLOW"; then org_write=""; else org_write=deny; fi
+expect "Calendar event write (company only)" "$org_write" '{"tool_name":"mcp__claude_ai_Google_Calendar__update_event","tool_input":{"eventId":"e","description":"acme/secret-project#1"}}'
+expect "Claude Docs write (company only)" "$org_write" '{"tool_name":"mcp__claude_ai_Claude_Docs__update","tool_input":{"payload":{"ops":[{"content":"acme/secret-project#1"}]}}}'
+expect "Calendar delete is still checked" deny '{"tool_name":"mcp__claude_ai_Google_Calendar__delete_event","tool_input":{"eventId":"acme/secret-project"}}'
 expect "copilot preview is not allowed" deny '{"toolName":"preview","toolArgs":{"path":"acme/secret-project"}}' copilot
 expect "codex public post" deny '{"tool_name":"mcp__github__create_issue","tool_input":{"owner":"pub","repo":"repo","body":"acme/secret-project"}}' codex
 expect "copilot shell post" deny "$(jq -nc --arg c "gh issue create -R pub/repo --title t --body-file $T/body-secret.md" '{toolName:"bash",toolArgs:{command:$c}}')" copilot

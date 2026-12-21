@@ -2337,6 +2337,18 @@ assert lib.assertMsg
         lib.mkEnableOption "the host-local Codex feedback trial collector";
     }
     {
+      options.dotfiles.bleep.orgWriteTools = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        description = ''
+          Extra lines for bleep's allow-tools.txt (tool-name EREs excluded from the
+          repo-ref check), for tools that write only inside the organization this
+          machine's contract covers. The identity file gives the value
+          (home/identities/<identity>.nix); the default adds nothing.
+        '';
+      };
+    }
+    {
       options.dotfiles.calendarHandshakeReminder.enable = lib.mkEnableOption ''
         the SessionStart hook that injects the calendar-handshake draft check
         (docs/agents/calendar-handshake.md). Enable it only on the workplace machine
@@ -2631,7 +2643,12 @@ assert lib.assertMsg
   # (定例の議事録の下書き)も宣言する(宛先の文書では絞れない)。サーバー名は機体で違うので
   # `.*` に任せる。home-manager が読み取り専用のリンクとして配るため、手での追記や
   # エージェントによる書き換えはできない。
-  xdg.configFile."bleep/allow-tools.txt".source = repoConfig + "/bleep/allow-tools.txt";
+  # 共通の行に、dotfiles.bleep.orgWriteTools(機体の契約が及ぶ組織の中にだけ書くツール)を
+  # 足す。値は identity のファイルが与える(home/identities/<identity>.nix)。公開の面
+  # (gh の投稿・GitHub の MCP)は、どの機体でも従来どおり止める。
+  xdg.configFile."bleep/allow-tools.txt".text =
+    builtins.readFile (repoConfig + "/bleep/allow-tools.txt")
+    + lib.concatMapStrings (tool: tool + "\n") config.dotfiles.bleep.orgWriteTools;
   # 配備された bleep hook の canary(#604)。bleep 入力の pin が決める hook の実体を、
   # 登録コマンドと同じ環境で実際に動かして判定を確かめる。home.checks は失敗すると
   # generation の build 自体が失敗し、closure には残らない — つまり bleep 側の破壊的
