@@ -381,7 +381,7 @@ jobs:
 
       # DMZ カレンダーの語彙(docs/agents/calendar-handshake.md「DMZ カレンダーの語彙」)。状態遷移を持たないので
       # vocab-graph-check の対象外。題名に出る語が ASCII で角括弧を含まないこと、語が一意であること、
-      # mobility の順序(強い順)と個人側の 2 語の順序が変わっていないことを見る。
+      # mobility の順序(強い順)と個人側の 2 語の順序が変わっていないこと、語ごとの凡例が 1 行の文であることを見る。
       - name: calendar-dmz labels
         run: >-
           jq -e 'def ascii: test("^[ -~]+$") and (test("[\\[\\]]") | not);
@@ -392,6 +392,8 @@ jobs:
           and ([.company.mobility[].token] | uniq) and ([.company.presence[].token] | uniq)
           and ([.personal.titles[].title] | uniq) and ([.managed_by[].id] | uniq)
           and ([.company.mobility[].id] == ["fixed","ask","memo","free"])
+          and ([.company.undeclared_legend] + [.company.mobility[].legend] + [.company.presence[].legend]
+          | all(type == "string" and length > 0 and (test("[\\n\\r]") | not)))
           and ([.personal.titles[].id] == ["fixed","ask"])
           and (.heartbeat_event_id | test("^[0-9a-v]{5,1024}$"))'
           config/agents/calendar-dmz/labels.json
