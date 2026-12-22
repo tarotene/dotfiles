@@ -1,22 +1,23 @@
 {
-  "version": 1,
+  "version": 2,
   "object": "calendar-dmz",
-  "description": "Closed vocabulary of the titles written on the two DMZ calendars (one per account) and of the managedBy values the writers put on their own events. The company DMZ title is MOB \"/\" PRES with an optional \"?\" (the meeting had no declaration and was put on the strictest side). The personal DMZ title is one of the two personal titles. Titles use ASCII only and never square brackets, so that they cannot be read as a handshake marker or a work code. Pin the sha256 of this file's content; version is for humans. See docs/agents/calendar-handshake.md, section on the DMZ calendars.",
+  "description": "Closed vocabulary of the titles written on the two DMZ calendars (one per account) and of the managedBy values the writers put on their own events. The company DMZ title is MOB \"/\" PRES with an optional \"?\" (how to take part was not declared: PRES was guessed from the room and the online meeting of the event, or put on the strictest side). The tokens are plain words, so that a tag can be read without this file; id is the name of the value on the mobility axis and does not change with the token. Every token has a legend: one fixed Japanese sentence, which the company writer may put in the description of its DMZ event and which is the only text allowed there. others is false only for the owner's own work slot: an event the owner organises, with nobody else in it and no room booked. The personal DMZ title is one of the two personal titles. Titles use ASCII only and never square brackets, so that they cannot be read as a handshake marker or a work code. Pin the sha256 of this file's content; version is for humans. See docs/agents/calendar-handshake.md, section on the DMZ calendars.",
   "company": {
     "separator": "/",
     "undeclared": "?",
+    "undeclared_legend": "参加のしかたは宣言ではなく、会議室とオンライン会議の有無からの推測",
     "mobility": [
-      { "id": "fixed", "token": "FIX", "description": "Cannot be moved." },
-      { "id": "ask", "token": "ASK", "description": "Move it after asking the others." },
-      { "id": "memo", "token": "MEMO", "description": "May be missed after writing and sharing a hand-over note beforehand." },
-      { "id": "free", "token": "FREE", "description": "May be missed; a private event may be put over it." }
+      { "id": "fixed", "token": "FIXED", "description": "Cannot be moved.", "legend": "動かせない" },
+      { "id": "ask", "token": "ASK", "description": "Move it after asking the others.", "legend": "相談すれば動かせる" },
+      { "id": "memo", "token": "NOTE", "description": "May be missed after writing and sharing a hand-over note beforehand.", "legend": "申し送りを書いて事前に共有すれば、欠席してよい" },
+      { "id": "free", "token": "SKIP", "description": "May be missed; a private event may be put over it.", "legend": "抜けてよい。私用を重ねてよい" }
     ],
     "presence": [
-      { "token": "F2F", "presence": "must", "description": "Must be there in person." },
-      { "token": "HYB", "presence": "prefer", "description": "In person is preferred; joining online is possible." },
-      { "token": "TALK", "presence": "any", "live": "live", "description": "Talk online." },
-      { "token": "EAR", "presence": "any", "live": "free", "others": true, "description": "Listening is enough." },
-      { "token": "SOLO", "presence": "any", "live": "free", "others": false, "description": "Own work slot, not a meeting." }
+      { "token": "ONSITE", "presence": "must", "description": "Must be there in person.", "legend": "現地・対面が必須" },
+      { "token": "HYBRID", "presence": "prefer", "description": "In person is preferred; joining online is possible.", "legend": "対面が推奨。オンラインでも出られる" },
+      { "token": "ONLINE", "presence": "any", "live": "live", "description": "Talk online.", "legend": "オンラインで話す" },
+      { "token": "LISTEN", "presence": "any", "live": "free", "others": true, "description": "Listening is enough.", "legend": "聞くだけでよい" },
+      { "token": "WORK", "presence": "any", "live": "free", "others": false, "description": "Own work slot, not a meeting.", "legend": "自分の作業枠(会議ではない)" }
     ]
   },
   "personal": {
