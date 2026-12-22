@@ -294,5 +294,3 @@ Claude MUST handle the following scenarios:
 
 Claude SHOULD coordinate with:
 - `/review` and `/code-review` — to identify issues before running this command.
-- `/pr-review-toolkit:review-pr` — comprehensive review including test and type analysis; run before triage.
-- `/commit-commands:commit` — for committing code changes in Phase 3 following project commit conventions.
