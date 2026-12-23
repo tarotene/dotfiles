@@ -707,6 +707,15 @@ jobs:
       # system.
       - run: nix flake check --all-systems --no-build --print-build-logs
 
+      # The removal-condition checks (flake.nix, ADR-1529) are tiny runCommands, but --no-build above
+      # never builds them, so they could not turn red: Renovate's #1948-#1989 moved nixpkgs-quint to
+      # commits without the pinned Quint and `quint-pin-removal` failed only on local
+      # `nix flake check` runs. Build them here; the host builds stay in build-host.
+      - run: >-
+          nix build --no-link --print-build-logs
+          .#checks.x86_64-linux.quint-pin-removal
+          .#checks.x86_64-linux.unstable-overlay-removal
+
       # AGENTS.md の「Format with `nix fmt`」を検査にする(ADR-543 の昇格型。整形の差が
       # 1 ファイル残っていた: home/modules/pipeline.nix)。treefmt の --fail-on-change は、
       # 整形で 1 ファイルでも変わると、そのパスを出して終了コード 1 になる。

@@ -19,11 +19,14 @@
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
     # Quint at the formal-methods baseline (the owner's formal-methods ruling, a private record; #1929: baseline
-    # 0.35.0, floor 0.34.0). Neither stable nor unstable ships it yet; this pins the head commit
-    # of NixOS/nixpkgs#592314 ("quint: 0.33.1 -> 0.35.0", open since 2026-11-23) instead of
-    # copying the derivation. `checks.<system>.quint-pin-removal` fails once the stable channel
-    # catches up (`quintBaseline` below); drop this input and the overlay entry then.
-    nixpkgs-quint.url = "github:NixOS/nixpkgs/f8fba6730c8a35129befa4ba9265006acff54ead";
+    # 0.35.0, floor 0.34.0). Neither stable nor unstable ships it yet; this pins the master merge commit
+    # of NixOS/nixpkgs#592314 ("quint: 0.33.1 -> 0.35.0", merged 2026-12-22) instead of copying the
+    # derivation. `checks.<system>.quint-pin-removal` fails once the stable channel catches up
+    # (`quintBaseline` below); drop this input and the overlay entry then. It also fails when the pin
+    # moves to a commit whose quint is not the baseline: Renovate bumps this digest to master's head,
+    # and its bumps #1948-#1989 landed on commits from before that merge (quint 0.33.1). CI builds the
+    # check in the `flake-check` job so such a bump turns red.
+    nixpkgs-quint.url = "github:NixOS/nixpkgs/398e36ffee15a7dfe0e2e1b32d77b8b54a5008f7";
 
     # GL/EGL for nix-built GUI apps on a non-NixOS host (ADR-0006 / #13).
     # `follows` is load-bearing, not tidiness: nixGL ships the mesa and libglvnd
