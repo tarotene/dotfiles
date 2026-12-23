@@ -21,7 +21,11 @@
 # against the same untrusted PATH, so the entry could hide itself while the
 # store path is perfectly runnable.
 #
-# Everything below Exec=/TryExec= mirrors upstream's entry verbatim.
+# Everything below Exec=/TryExec= mirrors upstream's entry verbatim, except
+# the added "Shell" action: alacritty.toml makes every window enter herdr
+# (terminal.shell), and `-e @shell@` overrides that for one window, opening the
+# login zsh alone (@shell@ is substituted the same way, from
+# home.sessionVariables.SHELL).
 
 [Desktop Entry]
 Type=Application
@@ -36,8 +40,12 @@ GenericName=Terminal
 Comment=A fast, cross-platform, OpenGL terminal emulator
 StartupNotify=true
 StartupWMClass=Alacritty
-Actions=New;
+Actions=New;Shell;
 
 [Desktop Action New]
 Name=New Terminal
 Exec=@alacritty@
+
+[Desktop Action Shell]
+Name=Shell without Herdr
+Exec=@alacritty@ -e @shell@
