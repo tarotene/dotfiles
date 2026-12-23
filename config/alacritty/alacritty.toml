@@ -134,6 +134,14 @@ blink_timeout = 5
 # Enable live config reload
 live_config_reload = true
 
+# The window program (terminal.shell): every window enters the herdr session via
+# `zsh -i -c 'exec herdr'`. It holds store paths, so home-manager generates it
+# (home/modules/desktop.nix, alacrittyShellToml) and this file stays literal
+# (ADR-0002). A missing import is skipped, which falls back to a plain $SHELL.
+# A plain shell on demand: `alacritty -e zsh`, or the launcher's
+# "Shell without Herdr" action (config/applications/Alacritty.desktop).
+import = ["shell.toml"]
+
 # Shift+Return sends ESC sequence followed by carriage return
 [[keyboard.bindings]]
 key = "Return"

@@ -15,12 +15,40 @@
 # with: rm ~/.config/fcitx5/profile && home-manager switch &&
 # systemctl --user restart app-fcitx5@autostart.service
 {
+  config,
   lib,
   pkgs,
   repoConfig,
   ...
 }:
 let
+
+  # The login shell home/modules/shell.nix declares (~/.nix-profile/bin/zsh), read
+  # back from there so the path has one source.
+  loginShell = config.home.sessionVariables.SHELL;
+
+  # Alacritty's window program: every window enters the herdr
+  # session through an interactive zsh.  `-i -c` reads .zshrc first and then
+  # execs herdr, so the herdr server sees exactly the environment it gets when
+  # `herdr` is typed by hand — in particular 05-nixgl-restore.zsh (#851) has
+  # already removed the nixGL wrapper's LD_LIBRARY_PATH & co., and 10-path.zsh
+  # has added ~/.local/bin.  Launching herdr straight from alacritty would hand
+  # both defects to the server and to its tab-bar `command` segments.  herdr is
+  # a store path, not a bare name, on ADR-0029's reasoning.
+  #
+  # A separate file pulled in by alacritty.toml's `general.import`, so that the
+  # literal alacritty.toml stays literal (ADR-0002); a missing import is skipped
+  # by alacritty, which then falls back to $SHELL.
+  alacrittyShellToml = (pkgs.formats.toml { }).generate "alacritty-shell.toml" {
+    terminal.shell = {
+      program = loginShell;
+      args = [
+        "-i"
+        "-c"
+        "exec ${pkgs.herdr}/bin/herdr"
+      ];
+    };
+  };
 
   # fcitx5 5.1.19 + mozc 2.30, from the pinned nixos-26.05.
   #
@@ -76,6 +104,10 @@ in
   # so the Linux xdg.dataFile fontdb-seeding trick below has no darwin
   # equivalent and is not needed.
   config = lib.mkMerge [
+    {
+      xdg.configFile."alacritty/shell.toml".source = alacrittyShellToml;
+    }
+
     (lib.mkIf pkgs.stdenv.isLinux {
       home.packages = [
         alacrittyPackage
@@ -269,6 +301,8 @@ in
         pkgs.replaceVars (repoConfig + "/applications/Alacritty.desktop")
           {
             alacritty = "${alacrittyPackage}/bin/alacritty";
+            # The "Shell without Herdr" action: `-e` overrides terminal.shell.
+            shell = loginShell;
           };
 
       # Seed the fcitx5 input-method profile (Mozc in the default group) only when
