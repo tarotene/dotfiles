@@ -4,10 +4,9 @@
 #   - global rules: the shared AGENTS.md plus an agy-specific file, cut into rule files that fit
 #     agy's per-file cap (docs/agents/global-agents-md.md).
 #
-# Evaluated on every host, applied only where `dotfiles.antigravity.enable` is set (the personal
-# identity: a cloud-connected AI tool does not go to the company hosts, #9). The permission
-# declaration file under agent-native/ is written on every host, because `hms --follow` stops on a
-# missing file (crates/hms/src/lib.rs, `policy_changed`).
+# Evaluated on every host, applied where `dotfiles.antigravity.enable` is set (both personal and
+# company identities). The permission declaration file under agent-native/ is written on every host,
+# because `hms --follow` stops on a missing file (crates/hms/src/lib.rs, `policy_changed`).
 {
   config,
   lib,
@@ -348,6 +347,19 @@ in
   };
 
   config = {
+    # `natural-japanese` スキルの検査・構成抽出スクリプト(読み取り専用)。`uv run` は
+    # `~/.cache/uv` への書き込みで sandbox 内から失敗しやすく、sandbox 外でも安全に
+    # 実行できるため、`uv run`・`python3` の両経路を許可する(`unsandboxed(...)` は
+    # 個人アカウントでは無視され、企業アカウントで効く)。
+    dotfiles.antigravityPermissions.extraAllow = [
+      "command(uv run ${home}/.agents/skills/natural-japanese/scripts/lint.py)"
+      "unsandboxed(uv run ${home}/.agents/skills/natural-japanese/scripts/lint.py)"
+      "command(uv run ${home}/.agents/skills/natural-japanese/scripts/outline.py)"
+      "unsandboxed(uv run ${home}/.agents/skills/natural-japanese/scripts/outline.py)"
+      "command(python3 ${home}/.agents/skills/natural-japanese/scripts/lint.py)"
+      "command(python3 ${home}/.agents/skills/natural-japanese/scripts/outline.py)"
+    ];
+
     # Read-only store files: agy never writes into rules/ (the TUI's `/permissions` and `/hooks`
     # write settings.json and hooks.json, not rules).
     home.file = lib.mkIf config.dotfiles.antigravity.enable (rulesFiles // skillFiles);

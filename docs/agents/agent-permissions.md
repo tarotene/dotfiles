@@ -52,10 +52,12 @@ hook と同じ「所有の記録」(`agent-settings-reconcile` の `managed`、#
 
 `agy`(Antigravity CLI)の権限も、Claude・Codex と同じ共有入力(`agentPermissions.secret_paths`・`domains`)と
 Claude の許可・確認規則から、`home/modules/antigravity.nix` が `~/.gemini/antigravity-cli/settings.json`
-へ配備する。個人の identity だけで有効にし(`home/identities/personal.nix` の
-`dotfiles.antigravityPermissions.enable`。クラウド AI ツールを会社側へ配備しない、#9 と同じ判断)、
+へ配備する。個人・会社の両 identity(`home/identities/{personal,company}.nix`)で `dotfiles.antigravity.enable = true`
+を有効にし(`dotfiles.antigravityPermissions.enable` はこれに従う)、
 比較対象の宣言 `agent-native/antigravity-permissions.json`(`{enable, spec}`)は全ホストに出力する
 (`hms --follow` は欠落を「変化」とみなして停止するため)。
+共有の `extraAllow` には、読み取り専用の `natural-japanese` スキルの検査・構成抽出スクリプト
+(`lint.py`・`outline.py`、`uv run` / `python3` 経路)を置いている。
 
 | 正本 | agy のキー | 変換 |
 |---|---|---|

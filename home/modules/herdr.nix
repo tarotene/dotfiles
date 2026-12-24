@@ -178,7 +178,7 @@ in
   # ~/.gemini/antigravity-cli/settings.json の `title` コマンドから呼ぶ(home/modules/antigravity.nix)。
   # hooks.json は自分の名前のキー(`dotfiles`)だけを `registerAntigravityHooks`(agents.nix)が所有し、
   # herdr の連携のキーとは共存する。lost-update を避けるため、上の claude 版と同じく registrar の後ろに置く。
-  # 個人の identity だけ(`dotfiles.antigravity.enable`)。
+  # `dotfiles.antigravity.enable` が有効なホストだけ。
   home.activation.installHerdrAntigravityIntegration = lib.mkIf config.dotfiles.antigravity.enable (
     lib.hm.dag.entryAfter [ "writeBoundary" "registerAntigravityHooks" ] ''
       if [ ! -e "$HOME/.gemini/config/hooks/herdr-agent-state.sh" ]; then
