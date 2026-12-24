@@ -86,8 +86,7 @@ in
   dotfiles.jaPolish.enable = true;
 
   # Antigravity CLI(agy)に、Claude・Codex と同じ正本から権限と大域の規則を配る
-  # (home/modules/antigravity.nix)。クラウドの AI の道具なので、warp-terminal(#9)と同じく個人の
-  # identity だけで有効にする。権限の宣言(`dotfiles.antigravityPermissions.enable`)はこれに従う。
+  # (home/modules/antigravity.nix)。権限の宣言(`dotfiles.antigravityPermissions.enable`)はこれに従う。
   dotfiles.antigravity.enable = true;
 
   dotfiles.agents.mcpServers = {

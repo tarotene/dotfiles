@@ -71,6 +71,10 @@
       };
   };
 
+  # Antigravity CLI(agy)に、Claude・Codex と同じ正本から権限と大域の規則・hook を配る
+  # (home/modules/antigravity.nix)。権限の宣言(`dotfiles.antigravityPermissions.enable`)はこれに従う。
+  dotfiles.antigravity.enable = true;
+
   # Tailscale prefs (ADR-471): `arcturus` stays off the Mullvad exit node by
   # default — `dotfiles.tailscale.exitNode` is left at its empty default, which
   # still emits a clearing `--exit-node=` flag (crates/tailscale-prefs), so any
