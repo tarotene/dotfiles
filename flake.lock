@@ -59,7 +59,7 @@
       "locked": {
         "lastModified": 1768135262,
         "narHash": "sha256-PVvu7OqHBGWN16zSi6tEmPwwHQ4rLPU9Plvs8/1TUBY=",
-        "ref": "refs/heads/main",
+        "ref": "HEAD",
         "rev": "80daad04eddbbf5a4d883996a73f3f542fa437ac",
         "revCount": 435,
         "type": "git",
@@ -118,7 +118,7 @@
       "locked": {
         "lastModified": 1709087332,
         "narHash": "sha256-HG2cCnktfHsKV0s4XW83gU3F57gaTljL9KNSuG6bnQs=",
-        "ref": "refs/heads/master",
+        "ref": "HEAD",
         "rev": "637db329424fd7e46cf4185293b9cc8c88c95394",
         "revCount": 101,
         "type": "git",
@@ -290,7 +290,7 @@
       "locked": {
         "lastModified": 1769069492,
         "narHash": "sha256-Efs3VUPelRduf3PpfPP2ovEB4CXT7vHf8W+xc49RL/U=",
-        "ref": "refs/heads/master",
+        "ref": "HEAD",
         "rev": "a1ef738813b15cf8ec759bdff5761b027e3e1d23",
         "revCount": 1159,
         "type": "git",
@@ -327,16 +327,16 @@
         "userborn": "userborn"
       },
       "locked": {
-        "lastModified": 1791268696,
-        "narHash": "sha256-XkmzsMbP/d9FPh5HbtPQdAVpMt7MJPDtzaKA9uBK0OI=",
-        "ref": "refs/heads/main",
-        "rev": "8c7a4b84eabbae3236a423ca6f16c142ef3a91b9",
-        "revCount": 1045,
+        "lastModified": 1797859169,
+        "narHash": "sha256-7HRrW9k7F53YZBODgzJp3ZeZv19B5grfRSrP3bP+lRE=",
+        "ref": "HEAD",
+        "rev": "3e5abde510a953185d463cfeb18b60c4577c2dbf",
+        "revCount": 1095,
         "type": "git",
         "url": "https://github.com/numtide/system-manager"
       },
       "original": {
-        "rev": "8c7a4b84eabbae3236a423ca6f16c142ef3a91b9",
+        "rev": "3e5abde510a953185d463cfeb18b60c4577c2dbf",
         "type": "git",
         "url": "https://github.com/numtide/system-manager"
       }
@@ -390,7 +390,7 @@
         "narHash": "sha256-q2pnlX2IW0kg80GLFnwWd/GigIpkuZnyKPLhrgJql3E=",
         "ref": "system-manager",
         "rev": "55c2cd7952c207a62736a5bbd9499ea73da18d24",
-        "revCount": 1,
+        "revCount": 90,
         "type": "git",
         "url": "https://github.com/jfroche/userborn"
       },
