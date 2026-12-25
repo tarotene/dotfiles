@@ -77,6 +77,32 @@ GitHub のアカウントは、会社と個人で共用している(ADR-523 が�
 - 配備の順序: この ADR の変更が `main` に入って機体に配られても、非公開の設定リポジトリが
   `dotfiles.github.owners` を入れるまでは、規則は働かない(ファイルが無いので)。
 
+## Amendment (2026-12-25 — agy は、Google Cloud プロジェクトでサインインしているときに会社として扱う)
+
+Issue: No-Issue(会社の機体の agy が個人の契約として扱われ、会社の非公開リポジトリの `gh` が拒否された、という本人の依頼)。
+
+D1 の「Claude 以外は、個人として扱う」を改める。Codex・Copilot は変えない。agy(Antigravity CLI)は、次の 3 つがすべて
+成り立つときだけ会社として扱い、1 つでも欠ける・読めないときは個人として扱う。
+
+1. 機体の契約の側が会社である(`dotfiles-identity verify`)。
+2. `~/.gemini/antigravity-cli/settings.json` の `gcp.project` が空でない。
+3. 同じファイルの `modelProvider` が未設定か空である(API キーの直接利用は、契約が別になる)。
+
+- 根拠: Google Cloud プロジェクトでのサインインは「Telemetry is off, your prompts and code aren't used to train models」
+  (Google, Antigravity docs "Pay as you go"、<https://antigravity.google/docs/pay-as-you-go.md>、取得 2026-12-25)。この ADR が
+  会社の契約に求める条件(入力を学習に使わない)を満たす。
+- メールアドレスで決めない理由: agy のログで、同じ会社のメールのサインインが、2026-12-22 は `consumer`、12-24 からは `gcp`
+  だった(arcturus)。会社のメールは、会社の契約を意味しない。
+- 限界: `gcp` は「The CLI uses them to fill in the next sign-in」という値で(同 "Settings"、
+  <https://antigravity.google/docs/settings.md>、取得 2026-12-25)、サインインの現況ではない。個人向けのプランに切り替えても
+  残る可能性がある(未確認)。実際の認証の種類はログに出るが、文書のない内部の形式なので使わない。切り替えるときの手順は
+  `docs/agents/repo-scope-guard.md` に書く。
+
+### 執行点
+
+- `crates/repo-scope/src/lib.rs`
+- `crates/repo-scope-guard/src/lib.rs`
+
 ## 執行点
 
 - `crates/repo-scope/src/lib.rs`

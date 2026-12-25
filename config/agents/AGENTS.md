@@ -1011,8 +1011,9 @@ Slack への返信・GitHub 以外への Issue/PR コメント相当の外部発
 - 側は、持ち主の表(GitHub のログイン名から `personal` / `company`。値は非公開の設定リポジトリが宣言し、機体の
   `~/.config/dotfiles/github-owners.toml` に配られる。`dotfiles.github.owners`、`home/modules/github-owners.nix`)で引く。
   このリポジトリには持ち主の名前を書かない(ADR-0034)。表のファイルがない機体は、この規則を配っていないので何も制限しない。
-- 機体の契約の側は、`dotfiles-identity verify`(機体の宣言とログイン中の Claude アカウントの一致)で決める。確かめられない
-  ときと、Claude 以外(Codex・Copilot)は、個人として扱う。
+- 機体の契約の側は、`dotfiles-identity verify`(機体の宣言とログイン中の Claude アカウントの一致)で決める。
+  Antigravity CLI(agy)は、これに加えて、Google Cloud プロジェクトでサインインしているときだけ会社として扱う
+  (会社のメールでも、個人向けの経路に入れるため)。確かめられないときと、Codex・Copilot は、個人として扱う。
 - **横断検索は、必ず絞る。** `gh search … --owner <同じ側の持ち主>`、`--visibility public`、検索語の `is:public`。
   絞りのない `gh search prs --author @me` は、別の側の非公開も拾う。`gh api search/…` の `q` も同じ。`gh api user/repos`・
   `issues`・`notifications`・`gh status` も、すべての持ち主を横断するので、`--org <同じ側の持ち主>` などで絞る。

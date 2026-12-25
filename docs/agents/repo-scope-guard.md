@@ -20,7 +20,10 @@
   `dotfiles.github.owners` として宣言し、値は非公開の設定リポジトリが入れる(ADR-0034。このリポジトリに
   持ち主の名前を書かない)。
 - **機体の契約の側**: `dotfiles-identity verify` が通って `company` のときだけ会社。通らない・宣言がない・
-  Claude 以外(Codex・Copilot)は個人として扱う。
+  Codex・Copilot は個人として扱う。
+- **agy(Antigravity CLI)の側**: 機体の契約の側が会社で、`~/.gemini/antigravity-cli/settings.json` の `gcp.project` が
+  空でなく、`modelProvider` が未設定か空のときだけ会社(`repo_scope::antigravity_side`)。読めないときは個人として扱う。
+  会社のメールアドレスは根拠にしない。agy は、会社のメールのままでも個人向けの経路でサインインできる。
 - **表のファイルがない**機体は、規則を配布していないため何も制限しない。**あるのに読めない**ときは、`gh` を止める。
 - 公開かどうかは `gh api repos/<o>/<r> --jq .visibility`。結果は
   `${XDG_STATE_HOME:-$HOME/.local/state}/claude/repo-scope/visibility.json` に 1 日だけ保持する。取得できなかった
@@ -68,6 +71,9 @@ heredoc の本文には当たらない。`bash -c '…'` の中身は再帰し�
   `gh` から効く。
 - 確認方法(個人の契約の機体): 絞りのない `gh search prs --author @me --state open` が拒否されること。
   `--visibility public` を付けると通ること。
+- **agy を個人向けのプランに切り替えるとき**: `~/.gemini/antigravity-cli/settings.json` の `gcp` を消す。`gcp` は
+  サインインが保存し、次のサインインの入力補助に使われる値で、`/logout` で消えるかは未確認である。残っていると、
+  会社の機体では会社の契約として扱われ続ける。
 
 ## 既存手段と代替
 

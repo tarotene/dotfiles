@@ -71,7 +71,7 @@ agy の hook は、Claude の hook と形が違う(camelCase の入力、`decisi
 (Codex の `codexHookDeclarations` と同じ型。追加した共有の hook は、agy に載せ忘れられない)。
 `registerAntigravityHooks`(activation)が、`agent-settings-reconcile antigravity-hooks` で
 `~/.gemini/config/hooks.json` の `dotfiles` のキーだけを置き換える。herdr の連携と `/hooks` が書く
-ほかのキーは触らない。個人の identity だけで有効(`dotfiles.antigravity.enable`)。
+ほかのキーは触らない。個人・会社の両方の identity で有効(`dotfiles.antigravity.enable`)。
 
 | Claude の宣言 | agy の登録 |
 |---|---|
