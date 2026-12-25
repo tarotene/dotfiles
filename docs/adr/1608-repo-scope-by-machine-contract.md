@@ -98,6 +98,11 @@ D1 の「Claude 以外は、個人として扱う」を改める。Codex・Copil
   残る可能性がある(未確認)。実際の認証の種類はログに出るが、文書のない内部の形式なので使わない。切り替えるときの手順は
   `docs/agents/repo-scope-guard.md` に書く。
 
+### 執行点
+
+- `crates/repo-scope/src/lib.rs`
+- `crates/repo-scope-guard/src/lib.rs`
+
 ## 執行点
 
 - `crates/repo-scope/src/lib.rs`
