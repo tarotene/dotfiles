@@ -27,8 +27,8 @@ use agent_session::{Agent, Outcome};
 use command_inspection::command::{gh_command_at, is_gh, parse};
 use command_inspection::shell::is_sep;
 use repo_scope::{
-    load_policy, machine_side, origin_repo, repo_from_url, split_nwo, visibility_of, DenyReason,
-    Policy, Side, Verdict, Visibility,
+    antigravity_side, load_policy, machine_side, origin_repo, repo_from_url, split_nwo,
+    visibility_of, DenyReason, Policy, Side, Verdict, Visibility,
 };
 use std::path::Path;
 
@@ -534,11 +534,12 @@ pub fn hook(agent: Agent, raw: &str) -> Option<Outcome> {
     if !mentions_gh(&cmd) {
         return None;
     }
-    // 契約が会社と確かめられるのは Claude だけ。Codex・Copilot は、機体がどちらでも個人として扱う。
-    let side = if agent == Agent::Claude {
-        machine_side()
-    } else {
-        Side::Personal
+    // 契約が会社と確かめられるのは Claude と agy。Codex・Copilot は確かめる手段がないので、機体が
+    // どちらでも個人として扱う。
+    let side = match agent {
+        Agent::Claude => machine_side(),
+        Agent::Antigravity => antigravity_side(),
+        Agent::Codex | Agent::Copilot => Side::Personal,
     };
     if side == Side::Company {
         return None;

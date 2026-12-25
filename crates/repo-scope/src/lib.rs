@@ -180,6 +180,43 @@ pub fn machine_side() -> Side {
     }
 }
 
+/// Antigravity CLI(agy)の設定ファイル(`$HOME/.gemini/antigravity-cli/settings.json`)。
+fn antigravity_settings_path() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .filter(|h| !h.is_empty())
+        .map(|h| PathBuf::from(h).join(".gemini/antigravity-cli/settings.json"))
+}
+
+/// agy のセッションの契約の側。機体が会社([`machine_side`])で、agy が Google Cloud プロジェクトで
+/// サインインしているときだけ会社。設定が読めないときは、個人として扱う(制限する側に倒す)。
+pub fn antigravity_side() -> Side {
+    let settings = antigravity_settings_path().and_then(|p| std::fs::read_to_string(p).ok());
+    antigravity_side_from(machine_side(), settings.as_deref())
+}
+
+/// [`antigravity_side`] の判定だけの版。`settings` は agy の `settings.json` の本文。
+///
+/// メールアドレスでは決められない: agy は、会社のメールのままでも個人向けの経路に入れる。`gcp.project` は、
+/// Google Cloud プロジェクトでのサインインが保存する(その経路は、入力を学習に使わない)。
+/// `modelProvider` は、API キーの直接利用に切り替えるキーで、契約が別になる。
+pub fn antigravity_side_from(machine: Side, settings: Option<&str>) -> Side {
+    let on_cloud_project = settings
+        .and_then(|s| serde_json::from_str::<serde_json::Value>(s).ok())
+        .is_some_and(|v| {
+            let project = v.pointer("/gcp/project").and_then(|p| p.as_str());
+            let own_provider = match v.get("modelProvider") {
+                None | Some(serde_json::Value::Null) => false,
+                Some(p) => p.as_str() != Some(""),
+            };
+            project.is_some_and(|p| !p.trim().is_empty()) && !own_provider
+        });
+    if machine == Side::Company && on_cloud_project {
+        Side::Company
+    } else {
+        Side::Personal
+    }
+}
+
 /// 持ち主の表のファイル: `<XDG の設定の基準>/dotfiles/github-owners.toml`。
 pub fn owners_path() -> Option<PathBuf> {
     process_env::Xdg::Config
@@ -466,6 +503,36 @@ acme-corp = "company"
             vec!["friends-org", "me"]
         );
         assert_eq!(policy(Side::Company).same_side_owners(), vec!["acme-corp"]);
+    }
+
+    #[test]
+    fn antigravity_is_company_only_on_a_company_machine_with_a_cloud_project() {
+        let cloud = r#"{"gcp":{"project":"example-project","location":"global"}}"#;
+        let side = antigravity_side_from;
+        assert_eq!(side(Side::Company, Some(cloud)), Side::Company);
+        let empty_provider = r#"{"gcp":{"project":"example-project"},"modelProvider":""}"#;
+        assert_eq!(side(Side::Company, Some(empty_provider)), Side::Company);
+
+        assert_eq!(side(Side::Personal, Some(cloud)), Side::Personal);
+        assert_eq!(side(Side::Company, None), Side::Personal);
+        for closed in [
+            "",
+            "{",
+            "{}",
+            r#"{"gcp":null}"#,
+            r#"{"gcp":{"location":"global"}}"#,
+            r#"{"gcp":{"project":""}}"#,
+            r#"{"gcp":{"project":" "}}"#,
+            r#"{"gcp":{"project":1}}"#,
+            r#"{"gcp":{"project":"example-project"},"modelProvider":"gemini"}"#,
+            r#"{"gcp":{"project":"example-project"},"modelProvider":1}"#,
+        ] {
+            assert_eq!(
+                side(Side::Company, Some(closed)),
+                Side::Personal,
+                "{closed}"
+            );
+        }
     }
 
     #[test]

@@ -9,10 +9,9 @@
   home.homeDirectory = lib.mkDefault "/home/tarotene";
 
   # DOTFILES_IDENTITY / DOTFILES_CLAUDE_ACCOUNT are derived from this
-  # (home/modules/identity.nix). The Claude account is expected to be on the
-  # employer's mail domain, the same domain as the git email below; that this
-  # machine's Claude login really is on it is not confirmed yet, and until it
-  # is, `dotfiles-identity verify` refuses here (the closed side).
+  # (home/modules/identity.nix). The Claude account is on the employer's mail
+  # domain, the same domain as the git email below (`dotfiles-identity verify`
+  # passed on arcturus, 2026-12-25).
   dotfiles.identity = {
     name = "company";
     claudeAccount = {

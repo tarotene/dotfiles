@@ -36,9 +36,6 @@ option に既定値はない(宣言を忘れた層は、nix の評価で失敗�
 
 ## 既知の未確認
 
-- 会社の機体で使っている Claude アカウントのメールが、`company` の期待(会社のメールドメイン)に
-  合うかは、まだ確かめていない。合わなければ、その機体では `verify` が失敗する(閉じる側)。
-  確かめたら、この節を消し、`home/identities/company.nix` のコメントも直す。
 - `CLAUDE_CONFIG_DIR` を設定した場合の設定ファイルの場所(`$CLAUDE_CONFIG_DIR/.claude.json`)は、
   この機体では `CLAUDE_CONFIG_DIR` が未設定のため、実機では確かめていない(単体テストで場所の
   決め方だけを固定している)。
