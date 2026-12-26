@@ -129,7 +129,7 @@
     # re-pinned together with this rev: the engine version is the one in
     # <skill>/scripts/VERSION.
     impeccable = {
-      url = "github:pbakaus/impeccable/3e7440a7fd3aa2f611e2b5b06a1bf294cba7e934";
+      url = "github:pbakaus/impeccable/dc775dfbdb7befc366acaf7f4b7db6e7532e143e";
       flake = false;
     };
 
