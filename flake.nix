@@ -26,7 +26,7 @@
     # moves to a commit whose quint is not the baseline: Renovate bumps this digest to master's head,
     # and its bumps #1948-#1989 landed on commits from before that merge (quint 0.33.1). CI builds the
     # check in the `flake-check` job so such a bump turns red.
-    nixpkgs-quint.url = "github:NixOS/nixpkgs/398e36ffee15a7dfe0e2e1b32d77b8b54a5008f7";
+    nixpkgs-quint.url = "github:NixOS/nixpkgs/16914089e6f00ca5242c1afa4af46c40a78fd547";
 
     # GL/EGL for nix-built GUI apps on a non-NixOS host (ADR-0006 / #13).
     # `follows` is load-bearing, not tidiness: nixGL ships the mesa and libglvnd
