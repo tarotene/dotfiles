@@ -1,0 +1,79 @@
+# System-layer pacman packages for a CachyOS host (ADR-1237 Amendment 2026-12-27).
+#
+# The pacman counterpart of apt-packages.txt: the same system layer (ADR-0001 /
+# ADR-0002 — only what needs root, a system service, or kernel/driver
+# integration), spelled in Arch's package names. Each entry names the apt
+# package it stands in for. Names were looked up, not assumed: archlinux.org's
+# package search API (https://archlinux.org/packages/search/json/?name=<name>)
+# and, for the one CachyOS-repo package, packages.cachyos.org's search API —
+# both read 2026-12-27. What was NOT checked is that they install and work on
+# the real host; that happens at the first bootstrap.
+#
+# Only names pacman itself can resolve (Arch's core/extra and CachyOS's own
+# repos) belong here. An AUR name goes in aur-packages.txt instead:
+# scripts/install-packages.sh hands this file to `pacman -S` and that one to
+# `paru -S`, so the file a name is in decides which tool gets it.
+#
+# Host-specific additions do not go here — the host's own module appends them
+# (home/hosts/<host>/pacman.nix) and home-manager deploys the result to
+# ~/.config/dotfiles/pacman-packages.txt, which install-packages.sh prefers.
+
+# --- Login shell fallback (apt: zsh) ---
+# The primary login shell is the Nix-provided zsh (home/modules/shell.nix, #245);
+# pacman's zsh only guarantees a valid shell exists before the first activation.
+zsh
+
+# --- Build toolchain (apt: build-essential, libudev-dev, pkg-config) ---
+# base-devel is the build-essential counterpart (gcc, make, binutils, …; it also
+# depends on pkgconf). Arch has no separate -dev packages: systemd-libs carries
+# usr/include/libudev.h and libudev.pc itself (its file list, read 2026-12-27).
+base-devel
+systemd-libs
+pkgconf
+
+# --- Cross C toolchain for embedded / C-Rust FFI (ADR-0002) ---
+# (apt: gcc-arm-none-eabi, libnewlib-arm-none-eabi, libnewlib-dev)
+# arm-none-eabi-newlib ships the headers too (usr/arm-none-eabi/include), so
+# there is no third package standing in for libnewlib-dev.
+arm-none-eabi-gcc
+arm-none-eabi-newlib
+
+# --- Input method: client-side immodules ONLY (apt: fcitx5-frontend-all) ---
+# The fcitx5 daemon and mozc stay home-manager's (ADR-0001 Amendment); a
+# pacman-installed GTK/Qt application can only load an immodule out of /usr/lib.
+# fcitx5-gtk depends on glib2 only, so it brings no second daemon.
+#
+# fcitx5-qt is deliberately NOT listed. Unlike apt's Qt frontends, it depends on
+# the `fcitx5` package itself, and that package ships
+# /etc/xdg/autostart/org.fcitx.Fcitx5.desktop (archlinux.org, fcitx5-qt's
+# depends and fcitx5's file list, read 2026-12-27) — installing it would put a
+# second, pacman-owned daemon next to home-manager's and autostart it. Every
+# pacman GUI application this layer declares is GTK-based, so nothing here
+# needs the Qt immodule. If a pacman Qt application ever does, add fcitx5-qt
+# together with a user-level override that hides that autostart entry.
+fcitx5-gtk
+
+# --- Smartcard / YubiKey (apt: scdaemon) ---
+# Arch does not split scdaemon out: it is part of gnupg, which depends on libusb
+# for the built-in CCID driver (no pcscd, same as the apt hosts). gnupg is
+# already on any Arch system as a pacman dependency; listing it marks it
+# explicitly installed and keeps this layer's inventory complete.
+gnupg
+
+# --- Network: mesh VPN daemon + host firewall (ADR-471; apt: tailscale, ufw) ---
+# Both are in Arch's `extra`, so no third-party repo is added (the apt hosts
+# need Tailscale's own repo). The package does not enable tailscaled;
+# install-packages.sh enables it and runs the one-time `tailscale up`.
+# ufw is applied by scripts/setup-firewall.sh, as on the apt hosts.
+tailscale
+ufw
+
+# --- Flatpak runtime (ADR-0001 4th escape hatch, #24; apt: flatpak) ---
+flatpak
+
+# --- AUR helper (no apt counterpart) ---
+# Installs aur-packages.txt. In CachyOS's own `cachyos` repo (packages.cachyos.org,
+# read 2026-12-27), so pacman resolves it; yay is in the same repo and would do
+# the same job — whether CachyOS's installer puts either on the system by
+# default is unverified, so the one this layer uses is declared here.
+paru

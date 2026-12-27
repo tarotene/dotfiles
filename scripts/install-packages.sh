@@ -3,7 +3,14 @@ set -euo pipefail
 
 # Thin system-only installer (Phase 2 / #216).
 #
-# Installs ONLY the apt packages that must live in the system layer:
+# One script for both Linux package managers: apt (Pop!_OS, Ubuntu) and pacman
+# plus the AUR (CachyOS — ADR-1237 Amendment 2026-12-27). Only the package list,
+# the third-party repo setup and the install command differ; the files this
+# script drops under /etc and /usr/share are the same on both, so they live
+# here once instead of in two scripts.
+#
+# Installs ONLY the packages that must live in the system layer (the names
+# below are apt's; packages/declarative/pacman-packages.txt maps each one):
 #   - login shell fallback (zsh) — Nix zsh is now the primary login shell (#245)
 #   - build toolchain (build-essential, libudev-dev, pkg-config)
 #   - cross C toolchain for embedded / C-Rust FFI
@@ -17,7 +24,9 @@ set -euo pipefail
 #     where system76-scheduler is absent) — ADR-0001 Amendment, #1056
 #   - /tmp retention override under /etc/tmpfiles.d (systemd hosts only): /tmp
 #     survives reboot and ages out after 14 days, so an agent's primary
-#     artifacts are not lost to a power cut (config/tmpfiles/tmp.conf)
+#     artifacts are not lost to a power cut (config/tmpfiles/tmp.conf); where
+#     /tmp is a tmpfs (Arch's default), tmp.mount is masked too, or the
+#     override would have nothing to keep
 #   - Waydroid (Android container: root, a system service, kernel binder) and
 #     its apt repo, only on a host whose package list names `waydroid` — #323
 #   - pkexec agent-root polkit actions under /usr/share/polkit-1/actions, so the
@@ -29,30 +38,26 @@ set -euo pipefail
 #     config/modprobe.d, config/modules-load.d; hosts with the IPU7 driver only)
 #
 # User-space CLIs are managed by home-manager (home/modules/packages.nix).
-# Usage: ./install-packages.sh [--dry-run]
+# Usage: ./install-packages.sh [--manager apt|pacman] [--dry-run]
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# Prefer the home-manager-deployed file (#3): it is the shared list plus
-# this host's `dotfiles.apt.extraPackages` (home/modules/apt.nix), the same
-# resolution order detect-drift's `apt_declared_path()` uses (deployed path
-# first, checkout-relative as a bootstrap-time fallback before the first
-# `hms` has ever run).
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-DEPLOYED_APT_FILE="${XDG_CONFIG_HOME}/dotfiles/apt-packages.txt"
-if [[ -f "$DEPLOYED_APT_FILE" ]]; then
-    APT_FILE="$DEPLOYED_APT_FILE"
-else
-    APT_FILE="${SCRIPT_DIR}/../packages/declarative/apt-packages.txt"
-fi
 DRY_RUN=false
+MANAGER=""
 
 while [[ $# -gt 0 ]]; do
     case $1 in
         --dry-run) DRY_RUN=true; shift ;;
+        --manager)
+            [[ $# -ge 2 ]] || { echo "Error: --manager needs a value (apt|pacman)"; exit 1; }
+            MANAGER="$2"; shift 2
+            ;;
         --help|-h)
-            echo "Usage: $0 [--dry-run]"
+            echo "Usage: $0 [--manager apt|pacman] [--dry-run]"
             echo ""
-            echo "Install system-layer APT packages from apt-packages.txt."
+            echo "Install system-layer packages from apt-packages.txt (apt) or from"
+            echo "pacman-packages.txt + aur-packages.txt (pacman, CachyOS)."
+            echo "Without --manager: pacman on CachyOS (/etc/os-release ID=cachyos), apt otherwise."
             echo "User-space CLIs are managed by home-manager — see home/modules/packages.nix."
             exit 0
             ;;
@@ -60,20 +65,70 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-if [[ ! -f "$APT_FILE" ]]; then
-    echo "Error: $APT_FILE not found"
+# Which package manager. bootstrap.sh passes --manager (its classify_os is the
+# closed list of supported distros); a bare run decides from os-release the
+# same way, and anything that is not CachyOS keeps the pre-existing apt path.
+if [[ -z "$MANAGER" ]]; then
+    MANAGER=apt
+    if [[ -r /etc/os-release ]]; then
+        os_id="$(. /etc/os-release && echo "${ID:-}")"
+        [[ "$os_id" == "cachyos" ]] && MANAGER=pacman
+    fi
+fi
+case "$MANAGER" in
+    apt|pacman) ;;
+    *) echo "Error: unknown --manager '$MANAGER' (apt|pacman)"; exit 1 ;;
+esac
+
+# Prefer the home-manager-deployed file (#3): it is the shared list plus this
+# host's additions (`dotfiles.apt.extraPackages`, home/modules/apt.nix; for
+# pacman, home/hosts/<host>/pacman.nix), the same resolution order
+# detect-drift's `apt_declared_path()` uses (deployed path first,
+# checkout-relative as a bootstrap-time fallback before the first `hms` has
+# ever run).
+resolve_list() {
+    local deployed="${XDG_CONFIG_HOME}/dotfiles/$1"
+    if [[ -f "$deployed" ]]; then
+        printf '%s\n' "$deployed"
+    else
+        printf '%s\n' "${SCRIPT_DIR}/../packages/declarative/$1"
+    fi
+}
+
+# Parse a package list (skip comments and blank lines) into the named array.
+read_list() {
+    local -n out="$1"
+    local line
+    out=()
+    while IFS= read -r line; do
+        [[ "$line" =~ ^[[:space:]]*# ]] && continue
+        [[ -z "$line" ]] && continue
+        out+=("$line")
+    done < "$2"
+}
+
+PKG_FILE="$(resolve_list "${MANAGER}-packages.txt")"
+if [[ ! -f "$PKG_FILE" ]]; then
+    echo "Error: $PKG_FILE not found"
     exit 1
 fi
-
-# Parse package list (skip comments and blank lines).
 packages=()
-while IFS= read -r line; do
-    [[ "$line" =~ ^[[:space:]]*# ]] && continue
-    [[ -z "$line" ]] && continue
-    packages+=("$line")
-done < "$APT_FILE"
+read_list packages "$PKG_FILE"
 
-if [[ ${#packages[@]} -eq 0 ]]; then
+# AUR packages (pacman only): a separate file because a separate tool installs
+# them — pacman cannot resolve an AUR name, so the file a name is in decides
+# which command it is handed to.
+aur_packages=()
+if [[ "$MANAGER" == "pacman" ]]; then
+    AUR_FILE="$(resolve_list aur-packages.txt)"
+    if [[ ! -f "$AUR_FILE" ]]; then
+        echo "Error: $AUR_FILE not found"
+        exit 1
+    fi
+    read_list aur_packages "$AUR_FILE"
+fi
+
+if [[ ${#packages[@]} -eq 0 && ${#aur_packages[@]} -eq 0 ]]; then
     echo "No packages to install."
     exit 0
 fi
@@ -110,6 +165,23 @@ tmp_override_stale=false
 if [[ -f "$TMP_DIST_CONF" && -f "$TMP_OVERRIDE_SRC" ]] \
     && ! cmp -s "$TMP_OVERRIDE_SRC" "$TMP_OVERRIDE_DST"; then
     tmp_override_stale=true
+fi
+
+# The override above only helps where /tmp is on disk. Under systemd's default
+# setup /tmp is a tmpfs (tmp.mount) unless /etc/fstab says otherwise — Arch
+# keeps that default, Pop!_OS does not — and a tmpfs is empty after every boot
+# whatever tmpfiles.d says. Masking tmp.mount puts /tmp on the root filesystem,
+# where "the /tmp contents will now be preserved between reboots (they are
+# still cleaned up after 10 days though)" (ArchWiki, "Tmpfs",
+# https://wiki.archlinux.org/title/Tmpfs, read 2026-12-27) — our override then
+# makes that 14 days. Gated on /tmp being a tmpfs right now and the unit not
+# being masked already, so it is a no-op on the apt hosts and on a re-run after
+# the reboot. Takes effect at the next boot; undo with `systemctl unmask tmp.mount`.
+tmp_mount_mask=false
+if [[ -f "$TMP_OVERRIDE_SRC" ]] \
+    && [[ "$(findmnt -n -o FSTYPE /tmp 2>/dev/null || true)" == "tmpfs" ]] \
+    && [[ "$(systemctl is-enabled tmp.mount 2>/dev/null || true)" != "masked" ]]; then
+    tmp_mount_mask=true
 fi
 
 # pkexec agent-root polkit actions (docs/agents/pkexec-guard.md): a dedicated action per
@@ -158,7 +230,21 @@ fi
 TAILSCALE_KEYRING="/usr/share/keyrings/tailscale-archive-keyring.gpg"
 TAILSCALE_LIST="/etc/apt/sources.list.d/tailscale.list"
 tailscale_repo_new=false
-[[ -f "$TAILSCALE_KEYRING" ]] || tailscale_repo_new=true
+if [[ "$MANAGER" == "apt" && ! -f "$TAILSCALE_KEYRING" ]]; then
+    tailscale_repo_new=true
+fi
+
+# pacman: `tailscale` is in Arch's own `extra` repo (archlinux.org, read
+# 2026-12-27), so there is no repo to add — but the package does not enable its
+# daemon. "First install" is therefore read from the unit instead of a keyring:
+# tailscaled not enabled yet → enable it and run the one-time `tailscale up`.
+# `systemctl is-enabled` also fails where the unit does not exist yet (before
+# the install below), which is the same answer.
+tailscale_enable_new=false
+if [[ "$MANAGER" == "pacman" ]] && printf '%s\n' "${packages[@]}" | grep -qx 'tailscale' \
+    && ! systemctl is-enabled --quiet tailscaled.service 2>/dev/null; then
+    tailscale_enable_new=true
+fi
 
 # Waydroid apt repo/keyring (#323): `waydroid` is not in Ubuntu/Pop!_OS' own
 # archives, so a host that lists it (home/hosts/vega.nix) needs the project's
@@ -171,19 +257,30 @@ tailscale_repo_new=false
 WAYDROID_KEYRING="/usr/share/keyrings/waydroid.gpg"
 WAYDROID_LIST="/etc/apt/sources.list.d/waydroid.list"
 waydroid_repo_new=false
-if printf '%s\n' "${packages[@]}" | grep -qx 'waydroid' && [[ ! -f "$WAYDROID_KEYRING" ]]; then
+if [[ "$MANAGER" == "apt" ]] && printf '%s\n' "${packages[@]}" | grep -qx 'waydroid' \
+    && [[ ! -f "$WAYDROID_KEYRING" ]]; then
     waydroid_repo_new=true
 fi
 
 if [[ "$DRY_RUN" == "true" ]]; then
-    echo "[dry-run] Would install ${#packages[@]} system packages:"
+    echo "[dry-run] Would install ${#packages[@]} system packages with $MANAGER (from $PKG_FILE):"
     printf '  %s\n' "${packages[@]}"
+    if [[ ${#aur_packages[@]} -gt 0 ]]; then
+        echo "[dry-run] Would install ${#aur_packages[@]} AUR packages with paru (from $AUR_FILE):"
+        printf '  %s\n' "${aur_packages[@]}"
+    fi
+    if [[ "$tailscale_enable_new" == "true" ]]; then
+        echo "[dry-run] Would enable tailscaled.service and run 'tailscale up --operator=\$USER'"
+    fi
     [[ ! -f "$UDEV_RULES" ]] && echo "[dry-run] Would install probe-rs udev rules"
     if [[ "$sched_dropin_stale" == "true" ]]; then
         echo "[dry-run] Would install $SCHED_DROPIN_DST and restart com.system76.Scheduler"
     fi
     if [[ "$tmp_override_stale" == "true" ]]; then
         echo "[dry-run] Would install $TMP_OVERRIDE_DST (/tmp kept across reboot, 14-day age sweep)"
+    fi
+    if [[ "$tmp_mount_mask" == "true" ]]; then
+        echo "[dry-run] Would mask tmp.mount (/tmp is a tmpfs; on disk from the next boot)"
     fi
     if [[ "$polkit_policy_stale" == "true" ]]; then
         echo "[dry-run] Would install $POLKIT_POLICY_DST (pkexec dialog shows the full command)"
@@ -224,11 +321,34 @@ if [[ "$tailscale_repo_new" == "true" ]]; then
         | sudo tee "$TAILSCALE_LIST" > /dev/null
 fi
 
-echo "Installing ${#packages[@]} system packages..."
-sudo apt-get update -qq
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
-    -o Dpkg::Options::=--force-confold \
-    "${packages[@]}"
+echo "Installing ${#packages[@]} system packages with $MANAGER..."
+if [[ "$MANAGER" == "apt" ]]; then
+    sudo apt-get update -qq
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y \
+        -o Dpkg::Options::=--force-confold \
+        "${packages[@]}"
+else
+    # --needed skips what is already installed and up to date, so a re-run is a
+    # no-op. No `-y` here on purpose: refreshing the sync databases without
+    # also upgrading (`-Sy <pkg>`) is a partial upgrade, and upgrading the whole
+    # system (`-Syu`) is not this script's job. If a download 404s because the
+    # databases are stale, run `sudo pacman -Syu` and re-run this script.
+    if [[ ${#packages[@]} -gt 0 ]]; then
+        sudo pacman -S --needed --noconfirm "${packages[@]}"
+    fi
+    # AUR: paru builds as the invoking user and asks for sudo itself; it
+    # refuses to run as root, so no `sudo` here. paru comes from CachyOS's own
+    # repo and is in pacman-packages.txt, so the step above has installed it.
+    if [[ ${#aur_packages[@]} -gt 0 ]]; then
+        if ! command -v paru &>/dev/null; then
+            echo "Error: paru not found — it is listed in pacman-packages.txt (CachyOS's 'cachyos' repo);" >&2
+            echo "       ${#aur_packages[@]} AUR packages from $AUR_FILE were not installed." >&2
+            exit 1
+        fi
+        echo "Installing ${#aur_packages[@]} AUR packages with paru..."
+        paru -S --needed --noconfirm "${aur_packages[@]}"
+    fi
+fi
 
 # probe-rs udev rules (embedded debug probes without root).
 if [[ ! -f "$UDEV_RULES" ]]; then
@@ -252,6 +372,10 @@ fi
 if [[ "$tmp_override_stale" == "true" ]]; then
     echo "Installing /tmp retention override..."
     sudo install -D -m 0644 "$TMP_OVERRIDE_SRC" "$TMP_OVERRIDE_DST"
+fi
+if [[ "$tmp_mount_mask" == "true" ]]; then
+    echo "Masking tmp.mount (/tmp moves from tmpfs to disk at the next boot)..."
+    sudo systemctl mask tmp.mount
 fi
 
 # pkexec agent-root polkit actions (see the POLKIT_* block above).
@@ -278,7 +402,11 @@ fi
 # is set before this host is ever used non-interactively (ADR-471). This
 # blocks on a login URL the human must open in a browser — deliberately: it
 # is a one-time interactive step, not something later re-runs should repeat.
-if [[ "$tailscale_repo_new" == "true" ]]; then
+if [[ "$tailscale_enable_new" == "true" ]]; then
+    echo "Enabling tailscaled.service..."
+    sudo systemctl enable --now tailscaled.service
+fi
+if [[ "$tailscale_repo_new" == "true" || "$tailscale_enable_new" == "true" ]]; then
     echo "Bringing Tailscale up — open the printed login URL in your browser to authorize this device."
     sudo tailscale up --operator="$USER"
 fi
