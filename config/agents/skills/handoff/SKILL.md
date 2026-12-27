@@ -81,6 +81,13 @@ bash config/agents/skills/handoff/scripts/handoff.sh create-labels <owner/repo> 
 元になった Issue #M があればそれを親として使う。なければ `tracking-issue`
 スキルの書式で新設する(子が 2 件以上あれば `tracking` ラベルも付ける)。
 
+**元の Issue がなく、計画の段の一部がすでに済んでいる中断**(段を PR で積んでいる途中など)では、
+親を Tracking Issue にして、済んだ段も載せる。「再開用の Issue を立てて」と頼まれたときも、
+残りの段だけを 1 件にまとめた Issue にはしない(2026-12-22 の本人の指摘: 「Tracking Issue が妥当、
+ここまで済んだ分も含めて」)。済んだ段は Issue を持たず PR だけがあるため、子にはならない。
+載せ方は `tracking-issue` スキル §3 の「Issue を持たない完了済みの段」に従う。残りの段は子 1 件
+(`handoff:ai`)にまとめ、最後に残る人手の作業(マージなど)はもう 1 件の子(`handoff:human`)にする。
+
 ## 5. 子 Issue
 
 残タスク 1 件 = 子 Issue 1 件。`gh issue create --parent <親番号>` で
@@ -133,6 +140,11 @@ Draft PR: #<番号>(ブランチ: <branch名>)
 
 どちらも生成元フッター(`config/claude/CLAUDE.md`「GitHub 投稿の生成元
 明示」)を付ける。
+
+親と子のどちらも起票の検査(`issue-create-guard`。`docs/agents/issue-create-guard.md`)の対象である。
+ボールのラベル(`ball:me` / `ball:them` / `ball:agent` のちょうど 1 つ)を `--label` に足し、非公開
+リポジトリでは本文の先頭の行を `next: YYYY-MM-DD` にする。上の本文の例は、この 2 つを含んでいない
+(2026-12-22、例のまま `gh issue create` を呼んで検査に拒否された)。
 
 ## 6. 依存を張る
 
