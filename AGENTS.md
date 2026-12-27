@@ -24,7 +24,7 @@ near-zero manual steps. Migrated from the old procedural shell-script installer
 | Layer | Owns | Managed by | ADR |
 |-------|------|------------|-----|
 | **User environment** (source of truth) | shell, git, terminal, user-space CLIs, fonts, prompts, per-user services, GPG agent, GUI apps, **fcitx5 daemon + mozc**, **herdr (binary + sidebar config)** | home-manager | ADR-0001 (+ Amendment) |
-| **System layer** (escape hatch) | root, a system service, kernel/driver integration, **or code loaded into an apt-installed process**: build toolchain, cross C toolchain, `scdaemon`, fcitx5 *immodules* (`fcitx5-frontend-all`), login-shell fallback, the Flatpak runtime itself (D-Bus system service + portal, `flatpak`), **configuration a system service reads from `/etc`** (the system76-scheduler priority drop-in, #1056; the `/tmp` retention override in `/etc/tmpfiles.d` so agent artifacts survive a reboot, and its darwin counterpart `/etc/periodic.conf.local`; the built-in camera's `/dev/udmabuf` udev rule and v4l2loopback module options, with the v4l2loopback DKMS package — arcturus only) | apt (`scripts/install-packages.sh`) | ADR-0001 (+ Amendment) |
+| **System layer** (escape hatch) | root, a system service, kernel/driver integration, **or code loaded into an apt-installed process**: build toolchain, cross C toolchain, `scdaemon`, fcitx5 *immodules* (`fcitx5-frontend-all`), login-shell fallback, the Flatpak runtime itself (D-Bus system service + portal, `flatpak`), **configuration a system service reads from `/etc`** (the system76-scheduler priority drop-in, #1056; the `/tmp` retention override in `/etc/tmpfiles.d` so agent artifacts survive a reboot, and its darwin counterpart `/etc/periodic.conf.local`; the built-in camera's `/dev/udmabuf` udev rule and v4l2loopback module options, with the v4l2loopback DKMS package — arcturus only) | apt — pacman + AUR on a CachyOS host, ADR-1237 Amendment — (`scripts/install-packages.sh`) | ADR-0001 (+ Amendment) |
 | **Per-project runtimes** (escape hatch) | language toolchains, project-local versions | `mise` / `direnv` / `rustup` launchers (installed by home-manager; toolchains stay project-scoped) | ADR-0002 |
 
 Note on graphics: the driver stack itself is root-owned and stays in the system
@@ -181,7 +181,7 @@ Preserve the compatibility contracts and removal conditions in the migration doc
 - Keep the surviving scripts small and POSIX/bash-lint clean (shellcheck
   severity=error in CI). Support `--dry-run` where it makes sense.
 - `install-packages.sh` installs the **system layer only** — user-space CLIs
-  belong in `home/modules/packages.nix`, not apt.
+  belong in `home/modules/packages.nix`, not apt or pacman.
 
 ### CI (nix-centric)
 - `ci.yml` is the single Linux CI workflow (ADR-591). Its jobs run `nix flake check` and a

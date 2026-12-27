@@ -1,6 +1,6 @@
-# Setup Guide — ホストのセットアップ手順(Pop!_OS)
+# Setup Guide — ホストのセットアップ手順(Pop!_OS・CachyOS)
 
-Bring a Pop!_OS host up to the declarative home-manager environment. For the
+Bring a Pop!_OS or CachyOS host up to the declarative home-manager environment. For the
 full per-host migration procedure (existing machines, rollback, greenfield
 details) see [`cutover-runbook.md`](cutover-runbook.md). For a macOS host
 (darwin, ADR-0018), see [`setup-macos.md`](setup-macos.md) instead — the
@@ -8,14 +8,16 @@ system layer, IME, and terminal wrapping all differ from what follows here.
 
 ## Prerequisites
 
-- Pop!_OS 24.04 LTS
+- Pop!_OS 24.04 LTS, or CachyOS (ADR-1237 Amendment 2026-12-27; see
+  [CachyOS host](#cachyos-host) below for what differs). `bootstrap.sh` refuses
+  any other Linux distribution before it changes anything.
 - Internet connection
 - Your YubiKey (for identity: git signing, SSH, secret decryption)
 
 ## Greenfield host (fresh install)
 
-One command installs Nix, the system-layer apt packages, and runs
-home-manager:
+One command installs Nix, the system-layer packages (apt on Pop!_OS, pacman on
+CachyOS), and runs home-manager:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/tarotene/dotfiles/main/bootstrap.sh | bash
@@ -32,12 +34,50 @@ cd ~/dotfiles
 `bootstrap.sh`:
 
 1. Installs Nix via the Determinate Systems installer (multi-user default).
-2. Installs the system-layer apt packages (`scripts/install-packages.sh`).
+2. Installs the system-layer packages (`scripts/install-packages.sh`, which
+   picks apt or pacman from the distribution `bootstrap.sh` detected).
 3. Runs `home-manager switch --flake .#"$(hostname)"`. The hostname must match a
    key in `homeConfigurations` in `flake.nix` (e.g. `vega`, `arcturus`,
    `altair`) — or the logical hostname a `~/.config/dotfiles/host` marker
    resolves to (ADR-0019), if one is placed before the first switch.
 4. Registers the Nix-provided zsh in `/etc/shells` (idempotent).
+
+## CachyOS host
+
+The steps above are the same on CachyOS; these are the differences. None of
+this has been run on a real CachyOS install yet (as of 2026-12-27) — the
+bootstrap was only dry-run on Pop!_OS with `/etc/os-release` swapped for one
+that says `ID=cachyos`. The open checks are listed in ADR-1237's Amendment.
+
+1. **Hostname at install time.** A fresh install has no
+   `~/.config/dotfiles/host` marker, so `bootstrap.sh` selects the
+   home-manager configuration by the OS hostname. Enter the host's
+   star-codename (e.g. `vega`) as the hostname in CachyOS's installer. Arch's
+   `base` does not include the `hostname` command (it is in `inetutils`), so
+   `bootstrap.sh` falls back to `uname -n`.
+2. **`/etc/os-release` must say `ID=cachyos`.** Check before running:
+   `grep '^ID=' /etc/os-release`. Plain Arch and Manjaro are refused on purpose
+   (`classify_os` in `bootstrap.sh` is a closed list and does not read
+   `ID_LIKE`).
+3. **System layer.** `bootstrap.sh` runs
+   `scripts/install-packages.sh --manager pacman`, which installs
+   `packages/declarative/pacman-packages.txt` with `pacman -S --needed` and
+   `packages/declarative/aur-packages.txt` with `paru -S --needed`. It does not
+   refresh the package databases (`pacman -Sy` without `-u` is a partial
+   upgrade, which Arch does not support — ArchWiki, "System maintenance",
+   read 2026-12-27); if a download fails with a 404, run `sudo pacman -Syu`
+   and re-run the script.
+4. **Host-specific packages need a second run.** At bootstrap time only the
+   shared lists exist. The host's own additions (`home/hosts/<host>/pacman.nix`)
+   are deployed to `~/.config/dotfiles/pacman-packages.txt` and
+   `aur-packages.txt` by the first home-manager activation, so run
+   `./scripts/install-packages.sh` once more after bootstrap finishes. This is
+   also when the AUR packages are built — read each PKGBUILD first.
+5. **Tailscale.** The script enables `tailscaled.service` and runs
+   `tailscale up --operator="$USER"` the first time; open the printed URL.
+6. **`/tmp`.** Arch mounts `/tmp` as a tmpfs by default. The script masks
+   `tmp.mount` so that `/tmp` is on disk from the next boot (the same
+   14-day retention as the Pop!_OS hosts); reboot once for it to apply.
 
 ## Existing host
 
@@ -223,6 +263,11 @@ which bat ripgrep fd nvim claude
   literal file under `config/`), then `home-manager switch`.
 - **System-layer apt packages**: edit `packages/declarative/apt-packages.txt`,
   then `./scripts/install-packages.sh`.
+- **System-layer pacman / AUR packages** (CachyOS): edit
+  `packages/declarative/pacman-packages.txt` (names in Arch's or CachyOS's own
+  repositories) or `packages/declarative/aur-packages.txt` (AUR names); a
+  host's own additions go in `home/hosts/<host>/pacman.nix`. Then
+  `./scripts/install-packages.sh`.
 - **Zsh modules**: edit `config/zsh/modules/`; changes apply on the next
   `home-manager switch` (they are deployed via `xdg.configFile`).
 

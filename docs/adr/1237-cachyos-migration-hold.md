@@ -1,6 +1,6 @@
 # ADR-1237 — CachyOS への移行(#249)を保留し、固まりの記録で再訪の条件を確かめる
 
-- Status: Accepted
+- Status: Accepted(保留は 2026-12-27 の Amendment で vega について解除した。vega を CachyOS へ移行する)
 - Date: 2026-10-28
 - Issue: No-Issue(#249 は保留の記録として open にしていたが、2026-11-11 の棚卸しで閉じ、この ADR を保留の正本にした。再訪の条件が成立したら、この ADR を改訂する)
 
@@ -80,3 +80,44 @@ user service として回す。自前の timer で `/proc/pressure/*` を記録�
 - 範囲外: nix 閉包の x86-64-v3 ソースビルドと自前のバイナリキャッシュは、この構想とは別の検討項目で、起票していない。
 - 執行点の訂正: `home/modules/atop-trace.nix` は `home/hosts/vega/atop-trace.nix` に移った(`pipeline-map.toml` の `atop-trace`
   ノードの `entity`)。上の「執行点」の節を直した。
+
+## Amendment (2026-12-27 — 保留を解き、vega を CachyOS へ移行する)
+
+Issue: #2007(実機での移行確認と、移行後に残る宣言の切り替えを含む。上の「移行を採ると決めたら、そのときに新しい Issue を起こす」に該当)。
+
+Decision の「移行を保留する」を、vega について改める。**vega を CachyOS へ移行する**(本人の決定、2026-12-17。再インストールは 2026-12-28 の予定)。
+
+- 決め方: 再訪の条件 ①〜③ のいずれかが成立したためではない。本人が条件の成立を待たずに決めた。性能の動機は、この Amendment でも根拠にしていない(更新後の実測に基づく判定はしていない)。
+- 条件①(固まりが残る): 判定結果は、この ADR に追記されていない(2026-12-27 に全文を確認した)。atop の記録(`home/hosts/vega/atop-trace.nix`)は、移行の前後を比較する材料として残す。
+- 条件②(AUR にしかないパッケージ): 成立の記録はない。
+- 条件③(会社の EDR): vega には該当しない。vega は個人の identity の機体であり、会社の EDR は導入されていない(2026-12-27 に vega で確認: `systemctl list-unit-files` の 487 件に `falcon`・`crowdstrike` などの一致は 0 件、`dpkg -l` に一致は 0 件、`/opt` に該当ディレクトリはない)。
+- 範囲: vega のみ。arcturus(会社の identity の機体)は Pop!_OS のままで、条件③は arcturus について残る。arcturus を移行するかどうかは、この Amendment では決めない。
+- 三層モデル(ADR-0001)は変えない。vega の system 層の管理が、apt から pacman と AUR に替わる。user 環境の正本は home-manager のまま。
+
+### system 層の宣言と適用
+
+- 分類: `bootstrap.sh` の `classify_os` は、`ID=cachyos` だけを `pacman` に分類する。`ID_LIKE` は読まず、Arch・Manjaro は対応外のままにする(確かめていない distro を pacman に流さない)。
+- 適用: `scripts/install-packages.sh` の 1 本に、パッケージ管理の分岐(`--manager apt|pacman`)を追加した。別のスクリプトにしないのは、`/etc` と `/usr/share` に配るファイル(probe-rs の udev の規則、`/tmp` の保持、polkit の action)が、apt と pacman で同じだからである。
+- 一覧: 公式リポジトリの名前は `packages/declarative/pacman-packages.txt` に、AUR の名前は `packages/declarative/aur-packages.txt` に書く。前者は `pacman -S` に、後者は `paru -S` に渡る。ファイルが導入手段を決めるため、AUR の名前が `pacman` に渡ることはない。vega だけの分は `home/hosts/vega/pacman.nix` が連結して配備する(apt の `dotfiles.apt.extraPackages` と同じ解決順)。
+- AUR の導入には `paru` を使う。`paru` と `yay` は、どちらも CachyOS の `cachyos` リポジトリにある(CachyOS, packages.cachyos.org の検索 API、<https://packages.cachyos.org/api/search?search=paru>、取得 2026-12-27)。CachyOS が既定でどちらを入れるかは未確認なので、一覧に `paru` を書いて、既定に依存しないようにする。
+- apt との対応は、一覧の各項目のコメントに書いた(名前の照合: Arch Linux, package search API、<https://archlinux.org/packages/search/json/>、取得 2026-12-27。AUR, RPC v5、<https://aur.archlinux.org/rpc/v5/info>、取得 2026-12-27)。
+- 対応を置かなかったもの: `fcitx5-qt`(下の「『未確認のまま残す事項』の現状」の fcitx5 の項)、`lightdm`、`bridge-utils`、`gnome-software-plugin-flatpak`、`system76-driver-nvidia`、`ros-kilted-desktop`。理由は`packages/declarative/pacman-packages.txt`と`home/hosts/vega/pacman.nix`のコメントに書いた。ROS の置き場と System76 のドライバーの要否は、Issue に残した。
+- 宣言の外で手動導入されていた apt のパッケージ(`detect-drift` が報告する分)は、一覧に移していない。分類規則(#4)のとおり、理由を書けるものだけを宣言に入れる。
+
+### 「未確認のまま残す事項」の現状(2026-12-27)
+
+- 会社用 EDR と会社の許容: vega には当たらない(上)。arcturus については未確認のまま。
+- fcitx5: Arch の `fcitx5-qt` は `fcitx5` 本体に依存し、`fcitx5` は `/etc/xdg/autostart/org.fcitx.Fcitx5.desktop` を含む(archlinux.org の `fcitx5-qt` の depends と `fcitx5` のファイル一覧、取得 2026-12-27)。入れると、home-manager の daemon と二重に起動する状態になるので、`fcitx5-qt` は一覧に入れない。`fcitx5-gtk` は `glib2` だけに依存する。宣言した pacman の GUI は GTK 系である。home-manager の daemon と `fcitx5-gtk` の組で入力できるかは、未実測。
+- pacman の候補: パッケージ名がリポジトリにあることは確かめた。CachyOS の実機でインストールできること、ABI と起動の面で使えることは未実測。`libudev` のヘッダは `systemd-libs` に、newlib のヘッダは `arm-none-eabi-newlib` に含まれる(各パッケージのファイル一覧、取得 2026-12-27)。`scdaemon` は `gnupg` に含まれ、`gnupg` は内蔵の CCID ドライバーのために `libusb` に依存する(`gnupg` の depends)。
+- bootstrap の CachyOS 対応: 実装した。Pop!_OS の上で `os-release` を `ID=cachyos` に差し替えた `--dry-run` は、pacman の経路を通った。CachyOS の実機では未実測(Determinate の Nix の導入、`ID=cachyos` の読み取り、`pacman`・`paru` の実行)。
+- `/tmp`: Arch は、systemd の既定のとおり `/tmp` が tmpfs になる(ArchWiki, "Tmpfs"、<https://wiki.archlinux.org/title/Tmpfs>、取得 2026-12-27)。`/etc/tmpfiles.d/tmp.conf` の上書きだけでは再起動で消えるため、`/tmp` が tmpfs のときは `tmp.mount` を mask する処理を、同じスクリプトに追加した。CachyOS がこの既定を変えているかは未確認。
+- CI: pacman の経路の `--dry-run` を追加した。一覧を読めることだけを確かめ、インストールできるかは確かめない。apt と pacman の対応漏れを検出する CI は、今回も置かない。移行が済むと vega の apt の宣言は消え、突き合わせる対象が残らないためである。
+
+### 執行点
+
+- `bootstrap.sh`
+- `scripts/install-packages.sh`
+- `packages/declarative/pacman-packages.txt`
+- `packages/declarative/aur-packages.txt`
+- `home/hosts/vega/pacman.nix`
+- `.github/workflows/ci.yml`

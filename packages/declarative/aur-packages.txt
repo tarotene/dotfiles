@@ -1,0 +1,16 @@
+# System-layer AUR packages for a CachyOS host (ADR-1237 Amendment 2026-12-27).
+#
+# The companion of pacman-packages.txt for names only the AUR has.
+# scripts/install-packages.sh hands this file to `paru -S --needed` (paru itself
+# is declared in pacman-packages.txt) after the pacman step. Same format: one
+# package name per line, `#` comments and blank lines ignored.
+#
+# An AUR package is built on the host from a PKGBUILD a third party maintains —
+# before adding a name, read its PKGBUILD and note here who maintains it and
+# when it was last updated (https://aur.archlinux.org/rpc/v5/info?arg[]=<name>).
+# Prefer pacman-packages.txt whenever Arch's or CachyOS's own repos carry it.
+#
+# No host-independent entry yet: everything apt-packages.txt lists has a
+# counterpart in pacman's own repos. Host-specific AUR names are appended by the
+# host's module (home/hosts/<host>/pacman.nix) and deployed to
+# ~/.config/dotfiles/aur-packages.txt, which install-packages.sh prefers.

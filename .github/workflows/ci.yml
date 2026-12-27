@@ -298,6 +298,12 @@ jobs:
       - name: install-packages.sh --dry-run
         run: ./scripts/install-packages.sh --dry-run
 
+      # The pacman path (CachyOS, ADR-1237 Amendment 2026-12-27) on the same
+      # runner: no pacman here, so this only proves the branch parses its two
+      # lists and reaches the dry-run exit — not that the names install.
+      - name: install-packages.sh --manager pacman --dry-run
+        run: ./scripts/install-packages.sh --manager pacman --dry-run
+
       # close-linked-issues.yml (#609): GitHub Actions cannot follow a symlink
       # for a workflow file, so this repo carries a real copy of the template
       # that the governance skills distribute (docs/agents/stacked-pr.md).

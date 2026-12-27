@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Bootstrap a fresh Pop!_OS, Ubuntu or macOS host (the closed list is classify_os
+# Bootstrap a fresh Pop!_OS, Ubuntu, CachyOS or macOS host (the closed list is classify_os
 # below) from bare metal to a fully managed home-manager environment.  One command (plus a manual YubiKey step).
 #
 # Usage:
@@ -12,7 +12,9 @@ set -euo pipefail
 # What it does (in order):
 #   1. Install Nix via the Determinate Systems installer (multi-user default).
 #   2. Clone this repo (skipped when already inside a checkout).
-#   3. Install system-layer apt packages (scripts/install-packages.sh).
+#   3. Install system-layer packages (scripts/install-packages.sh: apt on
+#      Pop!_OS/Ubuntu, pacman + AUR on CachyOS — ADR-1237 Amendment 2026-12-27;
+#      scripts/install-packages-darwin.sh on macOS).
 #   4. Build and run this host's home-manager activation package.
 #   5. Register the Nix-provided zsh in /etc/shells (idempotent). `chsh` itself
 #      stays manual — see "Next steps" — since it authenticates interactively
@@ -30,12 +32,14 @@ CLONE_DIR="$HOME/dotfiles"
 DRY_RUN=false
 
 # Keep distro selection closed: ID_LIKE must not route an unreviewed distro to
-# apt. This check runs before Nix installation or any other host mutation.
+# apt or pacman (CachyOS is the only reviewed Arch derivative — plain Arch and
+# Manjaro stay unsupported). The result names the system-layer package manager.
+# This check runs before Nix installation or any other host mutation.
 classify_os() {
     case "$1:$2" in
         Darwin:*) printf '%s\n' darwin ;;
         Linux:pop|Linux:ubuntu) printf '%s\n' apt ;;
-        Linux:cachyos) printf '%s\n' cachyos ;;
+        Linux:cachyos) printf '%s\n' pacman ;;
         *) printf '%s\n' unsupported ;;
     esac
 }
@@ -52,7 +56,9 @@ selftest_os() {
 Darwin ignored darwin
 Linux pop apt
 Linux ubuntu apt
-Linux cachyos cachyos
+Linux cachyos pacman
+Linux arch unsupported
+Linux manjaro unsupported
 Linux debian unsupported
 Linux unknown unsupported
 FreeBSD ignored unsupported
@@ -77,7 +83,7 @@ done
 
 info() { echo "==> $*"; }
 
-# Reject unimplemented platforms before Nix installation, cloning, or apt.
+# Reject unsupported platforms before Nix installation, cloning, or any package install.
 SYSTEM_KERNEL="$(uname -s)"
 SYSTEM_ID=""
 if [[ "$SYSTEM_KERNEL" == Linux && -r /etc/os-release ]]; then
@@ -89,8 +95,7 @@ if [[ "$SYSTEM_KERNEL" == Linux && -r /etc/os-release ]]; then
 fi
 SYSTEM_KIND="$(classify_os "$SYSTEM_KERNEL" "$SYSTEM_ID")"
 case "$SYSTEM_KIND" in
-    apt|darwin) ;;
-    cachyos) echo "Error: CachyOS bootstrap is not implemented; no changes made." >&2; exit 1 ;;
+    apt|pacman|darwin) ;;
     *) echo "Error: unsupported operating system ($SYSTEM_KERNEL, ID=${SYSTEM_ID:-unknown}); no changes made." >&2; exit 1 ;;
 esac
 
@@ -124,6 +129,17 @@ if [[ -f "$SCRIPT_DIR/flake.nix" ]]; then
     info "Running from existing checkout: $REPO_DIR"
 else
     REPO_DIR="$CLONE_DIR"
+    # A fresh CachyOS install is not guaranteed to carry git (it is not in
+    # Arch's `base`; whether CachyOS's installer adds it is unverified), and the
+    # clone below needs it before home-manager has provided its own.
+    if [[ "$SYSTEM_KIND" == "pacman" ]] && ! command -v git &>/dev/null; then
+        info "Installing git (needed to clone this repo)..."
+        if [[ "$DRY_RUN" == "true" ]]; then
+            echo "[dry-run] Would run: sudo pacman -S --needed --noconfirm git"
+        else
+            sudo pacman -S --needed --noconfirm git
+        fi
+    fi
     if [[ -d "$REPO_DIR/.git" ]]; then
         info "Repo already cloned at $REPO_DIR; pulling latest..."
         if [[ "$DRY_RUN" == "true" ]]; then
@@ -143,17 +159,19 @@ else
     fi
 fi
 
-# --- 3. System-layer packages (apt on Linux, Homebrew on darwin — ADR-0018) ---
+# --- 3. System-layer packages (apt or pacman on Linux, Homebrew on darwin — ADR-0018) ---
+# The Linux installer is one script for both package managers; classify_os above
+# is the single place that decides which, so pass its answer down explicitly.
 info "Installing system-layer packages..."
 if [[ "$SYSTEM_KIND" == "darwin" ]]; then
-    SYSTEM_INSTALLER="$REPO_DIR/scripts/install-packages-darwin.sh"
+    SYSTEM_INSTALLER=("$REPO_DIR/scripts/install-packages-darwin.sh")
 else
-    SYSTEM_INSTALLER="$REPO_DIR/scripts/install-packages.sh"
+    SYSTEM_INSTALLER=("$REPO_DIR/scripts/install-packages.sh" --manager "$SYSTEM_KIND")
 fi
 if [[ "$DRY_RUN" == "true" ]]; then
-    "$SYSTEM_INSTALLER" --dry-run
+    "${SYSTEM_INSTALLER[@]}" --dry-run
 else
-    "$SYSTEM_INSTALLER"
+    "${SYSTEM_INSTALLER[@]}"
 fi
 
 # --- 4. home-manager activation ---
@@ -176,7 +194,14 @@ resolve_host() {
             return
         fi
     fi
-    hostname
+    # `hostname` is in inetutils on Arch, which `base` does not pull in
+    # (archlinux.org, `base` depends, read 2026-12-27); `uname -n` (coreutils)
+    # reports the same node name.
+    if command -v hostname &>/dev/null; then
+        hostname
+    else
+        uname -n
+    fi
 }
 
 HOSTNAME="$(resolve_host)"

@@ -178,7 +178,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [`rust-migration.md`](rust-migration.md) — bash → Rust 移植の記録(ADR-0024、#389)
 - [`rust-workspace-measurements.md`](rust-workspace-measurements.md) — Rust workspace の実測(#391 の完了条件)
 - [`setup-macos.md`](setup-macos.md) — macOS Setup Guide (altair) — darwin ホストのセットアップ手順
-- [`setup.md`](setup.md) — Setup Guide — ホストのセットアップ手順(Pop!_OS)
+- [`setup.md`](setup.md) — Setup Guide — ホストのセットアップ手順(Pop!_OS・CachyOS)
 - [`shell-successor-research.md`](shell-successor-research.md) — シェルスクリプトの後継技術調査 — investigation record
 - [`stacked-pr-github-native.md`](stacked-pr-github-native.md) — GitHub ネイティブ Stacked PR 機能の実態(調査記録)
 - [`update-own-tools.md`](update-own-tools.md) — update-own-tools — 自作 pre-release CLI の更新

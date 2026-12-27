@@ -33,7 +33,7 @@ git clone https://github.com/tarotene/dotfiles.git ~/dotfiles
 cd ~/dotfiles && ./bootstrap.sh
 ```
 
-`bootstrap.sh` installs Nix (Determinate Systems), the system-layer apt packages, runs `home-manager switch --flake .#"$(hostname)"`, and registers the Nix-provided zsh as a login shell option. It prints the remaining manual steps (YubiKey card verification, changing the shell). See [the step-by-step setup guide](docs/setup.md) and [the migration runbook](docs/cutover-runbook.md) for migrating an existing host.
+`bootstrap.sh` installs Nix (Determinate Systems), the system-layer packages (apt; pacman on CachyOS), runs `home-manager switch --flake .#"$(hostname)"`, and registers the Nix-provided zsh as a login shell option. It prints the remaining manual steps (YubiKey card verification, changing the shell). See [the step-by-step setup guide](docs/setup.md) and [the migration runbook](docs/cutover-runbook.md) for migrating an existing host.
 
 ## Usage
 
@@ -60,7 +60,7 @@ home-manager owns the user environment: shell, git, GPG, terminal, input method,
 
 This repository does not manage per-project language toolchains, the judgement engine behind `bleep` (lives in [tarotene/bleep](https://github.com/tarotene/bleep); this repo only wires it in), or feature development on the upstream tools it merely consumes (e.g. `herdr` — those live in their own repos).
 
-Caveats: identity is hardware-rooted, so inserting the YubiKey and trusting keys cannot be declarative (ADR-0003). `chsh` stays manual (`bootstrap.sh` cannot reliably change the login shell under `curl | bash`). The apt system layer is not reproducible — only the package *list* is version-controlled. Hosts are two Pop!_OS 24.04 machines plus one macOS host, `altair` (ADR-0018); other Linux distros are not targeted.
+Caveats: identity is hardware-rooted, so inserting the YubiKey and trusting keys cannot be declarative (ADR-0003). `chsh` stays manual (`bootstrap.sh` cannot reliably change the login shell under `curl | bash`). The apt system layer is not reproducible — only the package *list* is version-controlled. Hosts are two Pop!_OS 24.04 machines plus one macOS host, `altair` (ADR-0018); `bootstrap.sh` also accepts CachyOS, ahead of moving `vega` to it (ADR-1237's Amendment); other Linux distros are not targeted.
 
 ## Development
 
