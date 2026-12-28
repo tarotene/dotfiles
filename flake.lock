@@ -243,17 +243,17 @@
     },
     "nixpkgs-quint": {
       "locked": {
-        "lastModified": 1798403953,
-        "narHash": "sha256-VpigUTWGLNLQcCA7+f3GS5lcarG9T1XR7maR7JlMKzg=",
+        "lastModified": 1798428239,
+        "narHash": "sha256-Kt7Sf0ROH4ETKI+wdI+RH1lCJgIH1T/lBVruL+B8VNM=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "16914089e6f00ca5242c1afa4af46c40a78fd547",
+        "rev": "2a4d8914b2ee1efc36327617e86401705ccd8166",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "16914089e6f00ca5242c1afa4af46c40a78fd547",
+        "rev": "2a4d8914b2ee1efc36327617e86401705ccd8166",
         "type": "github"
       }
     },
