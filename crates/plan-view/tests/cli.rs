@@ -1344,6 +1344,57 @@ fn approval_actions_start_hidden_and_buttons_are_not_pre_disabled() {
     );
 }
 
+/// 承認の帯は、操作の帯(`.pv-tools`)の外、本文の後ろに置く。操作の帯はガラスのぼかし(`backdrop-filter`)を持ち、その中に
+/// 入れ子にした `position: fixed` の帯は、画面ではなく操作の帯を基準に置かれて、操作のボタンを覆った(2026-12-31 に
+/// Chrome 152 で実測。docs/agents/plan-view.md の「ブラウザでの承認」)。
+#[test]
+fn approval_actions_sit_after_the_body_not_inside_the_toolbar() {
+    assert!(
+        !plan_view::toolbar_html(true).contains("pv-actions"),
+        "操作の帯の中に、承認の帯を入れ子にしない"
+    );
+    if !have_pandoc() {
+        return;
+    }
+    let e = Env::new();
+    let html = render_cli(&e, "# t\n\nBODY-LAST-LINE\n");
+    let tools = html.find("<div class=\"pv-tools\"").expect("操作の帯");
+    let last = html.find("BODY-LAST-LINE").expect("本文");
+    let actions = html
+        .find("<div class=\"pv-actions\" hidden>")
+        .expect("承認の帯");
+    assert!(
+        tools < last && last < actions,
+        "承認の帯は、本文の後ろ(tools={tools} last={last} actions={actions})"
+    );
+    assert_eq!(
+        html.matches("<div class=\"pv-actions\"").count(),
+        1,
+        "承認の帯は 1 つ"
+    );
+}
+
+/// 承認の帯は、`position: sticky` で画面の下に留める。`position: fixed` と、帯の高さに合わせる余白の同期
+/// (`data-pv-actions` と、それを見る `padding-bottom`)は戻さない: fixed は祖先に位置の基準を取られ、固定値の余白は、
+/// 帯の実際の高さ(幅 600px・4 択で 260px)に足りず、本文の末尾が隠れた(同じ実測)。
+#[test]
+fn approval_actions_stay_at_the_bottom_with_sticky_not_fixed() {
+    let css = fs::read_to_string(repo_css()).unwrap();
+    let start = css.find("\n.pv-actions {").expect(".pv-actions の規則");
+    let end = start + css[start..].find('}').expect("規則が閉じている");
+    let rule = &css[start..end];
+    assert!(rule.contains("position: sticky"), "{rule}");
+    assert!(rule.contains("bottom: 0"), "{rule}");
+    assert!(!rule.contains("position: fixed"), "{rule}");
+    let js = include_str!("../assets/plan-view.js");
+    for (name, text) in [("CSS", css.as_str()), ("JS", js)] {
+        assert!(
+            !text.contains("data-pv-actions"),
+            "{name} に、余白の同期を戻さない"
+        );
+    }
+}
+
 /// `@media print { … }` の中の規則を、(セレクタ, 宣言)の組にする(コメントを落とし、空白をそろえる。pandoc は、埋め込んだ
 /// CSS を字下げするので、文字列のまま比べると壊れる)。印刷の節は複数ある(色の固定・紙の土台・
 /// プランの本文の要素)。どちらも、中に入れ子の規則はない(`@page` は、その前にある)ので、各節を、対応する `}` まで読む。

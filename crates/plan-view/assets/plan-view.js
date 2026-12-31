@@ -514,16 +514,17 @@
    */
   function addApproval(review) {
     var box = document.querySelector(".pv-decision");
-    if (!box || window.location.protocol !== "http:") return;
+    // 操作の帯(モードの選択とボタン)。操作の帯(`.pv-tools`)の中ではなく、本文の後ろにある(画面の下に留まる帯)。
+    var actions = document.querySelector(".pv-actions");
+    if (!box || !actions || window.location.protocol !== "http:") return;
     var base = window.location.pathname.replace(/[^/]*$/, "");
     var stateEl = box.querySelector(".pv-decision-state");
     var samplesNote = box.querySelector(".pv-decision-samples");
-    var actions = box.querySelector(".pv-actions");
-    var approve = box.querySelector('[data-act="approve"]');
-    var reject = box.querySelector('[data-act="reject"]');
+    var approve = actions.querySelector('[data-act="approve"]');
+    var reject = actions.querySelector('[data-act="reject"]');
     // 「コンテキストをクリアして進める」。hook が端末のダイアログにその選択肢を見つけたとき(`/state` の `clearOption`)だけ出す。
-    var clearRow = box.querySelector(".plan-approval-clear");
-    var clearLabel = box.querySelector(".plan-approval-clear-label");
+    var clearRow = actions.querySelector(".plan-approval-clear");
+    var clearLabel = actions.querySelector(".plan-approval-clear-label");
     var failures = 0;
     var current = "";
     var timer = null;
@@ -566,8 +567,6 @@
       actions.hidden = !on;
       approve.disabled = !on;
       reject.disabled = !on;
-      // 画面の下の帯が、本文の末尾に重ならないよう、余白を足す(CSS が、この属性を見る)。
-      document.documentElement.setAttribute("data-pv-actions", on ? "on" : "off");
     }
     function pollSoon() {
       if (timer) clearTimeout(timer);
@@ -583,7 +582,7 @@
       var input = clearRow.querySelector("input");
       if (!on && input && input.checked) {
         input.checked = false;
-        var def = box.querySelector('input[name=approval-mode][value="default"]');
+        var def = actions.querySelector('input[name=approval-mode][value="default"]');
         if (def) def.checked = true;
       }
     }
@@ -702,7 +701,7 @@
     }
 
     approve.addEventListener("click", function () {
-      var m = box.querySelector("input[name=approval-mode]:checked");
+      var m = actions.querySelector("input[name=approval-mode]:checked");
       // 承認は、必ずモードを持つ(待受けも、モードのない承認を受けない)。選びが読めないときは、黙って別のモードに
       // 倒さず、送らない。
       if (!m || !m.value) {

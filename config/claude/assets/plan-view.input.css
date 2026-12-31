@@ -101,7 +101,8 @@ body {
   backdrop-filter: blur(12px);
 }
 
-.pv-tools .btn {
+.pv-tools .btn,
+.pv-actions .btn {
   min-height: 2.25rem;
   padding: var(--space-1) var(--space-3);
 }
@@ -168,13 +169,14 @@ body {
   color: var(--accent);
 }
 
-/* 操作(ボタンと、面ごとの選択)。決められるときだけ、JS が `hidden` を外す。画面の下に固定の帯として出す(上の帯に入れると、
- * 決められる間じゅう、本文の上の高さを取り続ける)。 */
+/* 操作(ボタンと、面ごとの選択)。決められるときだけ、JS が `hidden` を外す。画面の下に留まる帯として出す(上の帯に入れると、
+ * 決められる間じゅう、本文の上の高さを取り続ける)。本文の後ろ(body の直下)に置いた要素を、`position: sticky` で下端に留める。
+ * `position: fixed` にしない: 祖先に `backdrop-filter`(上の帯のガラス)などがあると、画面ではなくその祖先が位置の基準になり、
+ * 帯が上の帯のボタンを覆った(2026-12-31 に Chrome 152 で実測)。sticky の帯は、流れの中で自分の高さを占めるので、本文の末尾にも
+ * 重ならない(帯の高さに合わせた余白が要らない)。 */
 .pv-actions {
-  position: fixed;
-  right: 0;
+  position: sticky;
   bottom: 0;
-  left: 0;
   z-index: 3;
   display: flex;
   flex-wrap: wrap;
@@ -188,11 +190,6 @@ body {
   background: var(--glass);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-}
-
-/* 帯が本文の末尾に重ならないよう、帯が出ている間だけ、ページの下に帯の分の余白を足す(JS が `data-pv-actions` を付ける)。 */
-html[data-pv-actions="on"] body {
-  padding-bottom: 9rem;
 }
 
 /* ---------------------------------------------------------------------------
