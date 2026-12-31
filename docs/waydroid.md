@@ -72,6 +72,31 @@ Chromium の `--app` 方式の LINE(`home/identities/personal/line.nix`)は、Ch
 
 次回からは、アプリ一覧の「LINE」(Waydroid が作る項目)で開ける。
 
+## 起動し直すと LINE が落ちるとき
+
+`waydroid session stop` の直後に起動し直すと、前のマウントと重なって `libhoudini` を重ねられず、Waydroid が
+`/var/lib/waydroid/waydroid.cfg` の `mount_overlays` を `False` に書き換える。Android は起動するが、LINE は
+`is for EM_AARCH64 (183) instead of EM_X86_64 (62)` で落ちる(2026-12-31 に、2 秒空けただけで起きた)。
+
+- 起動し直す前に、`grep waydroid/rootfs /proc/mounts` が空になるのを待つ。
+- `False` になっていたら、セッションを止めてから戻す。
+
+  ```sh
+  sudo sed -i 's/^mount_overlays = False/mount_overlays = True/' /var/lib/waydroid/waydroid.cfg
+  sudo systemctl restart waydroid-container
+  ```
+
+- `waydroid show-full-ui` は、`Android with user 0 is ready` が出てから呼ぶ。
+
+## エージェントによる代筆(2026-12-31 に Keep メモで試した)
+
+adb で、宛先の見出しと入力欄の文を照合し、送信直前の画面を本人に見せ、承認のあとに送信する流れが通った。
+
+- 日本語は、scrcpy の server の `SET_CLIPBOARD`(paste 付き)で入れた。`adb shell input text` は使っていない。
+- PC とのクリップボードの共有は使わない。PC の内容を替えても、Android は古い内容を貼った。
+- LINE の共有画面(`ACTION_SEND`)は、送る文が表示されないので、承認の画面に向かない。
+- 道具にはしていない。Keep メモ以外の宛先と、複数行の文は試していない。
+
 ## 制限
 
 - LINE は、エミュレーター(仮想環境)をサポート外としている
