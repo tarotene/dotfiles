@@ -106,7 +106,7 @@ then set it as your login shell (#245):
 ```bash
 NIX_ZSH="$HOME/.nix-profile/bin/zsh"
 grep -qxF "$NIX_ZSH" /etc/shells || echo "$NIX_ZSH" | sudo tee -a /etc/shells >/dev/null
-chsh -s "$NIX_ZSH"
+/usr/bin/chsh -s "$NIX_ZSH"
 ```
 
 Log out and back in for the new login shell to take effect.

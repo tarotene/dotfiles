@@ -183,6 +183,18 @@ if [[ -f "$TMP_OVERRIDE_SRC" ]] \
     && [[ "$(systemctl is-enabled tmp.mount 2>/dev/null || true)" != "masked" ]]; then
     tmp_mount_mask=true
 fi
+# A tmpfs line for /tmp in /etc/fstab (CachyOS's installer writes one) must go
+# together with the mask: systemd-fstab-generator turns the line into a hard
+# requirement of local-fs.target on tmp.mount, and with the unit masked that
+# target fails, so the other fstab mounts can be left unmounted — /boot was, on
+# vega (2026-12-31). Checked separately from the mask so that a host already in
+# that state is repaired by a re-run.
+FSTAB="/etc/fstab"
+FSTAB_TMP_RE='^[[:space:]]*[^#[:space:]][^[:space:]]*[[:space:]]+/tmp[[:space:]]+tmpfs[[:space:]]'
+fstab_tmp_line=false
+if [[ -f "$TMP_OVERRIDE_SRC" && -r "$FSTAB" ]] && grep -qE "$FSTAB_TMP_RE" "$FSTAB"; then
+    fstab_tmp_line=true
+fi
 
 # pkexec agent-root polkit actions (docs/agents/pkexec-guard.md): a dedicated action per
 # allow-listed binary makes the polkit authentication dialog show the command's whole text
@@ -282,6 +294,9 @@ if [[ "$DRY_RUN" == "true" ]]; then
     if [[ "$tmp_mount_mask" == "true" ]]; then
         echo "[dry-run] Would mask tmp.mount (/tmp is a tmpfs; on disk from the next boot)"
     fi
+    if [[ "$fstab_tmp_line" == "true" ]]; then
+        echo "[dry-run] Would comment out the /tmp tmpfs line in $FSTAB (backup: $FSTAB.bak-dotfiles)"
+    fi
     if [[ "$polkit_policy_stale" == "true" ]]; then
         echo "[dry-run] Would install $POLKIT_POLICY_DST (pkexec dialog shows the full command)"
     fi
@@ -376,6 +391,11 @@ fi
 if [[ "$tmp_mount_mask" == "true" ]]; then
     echo "Masking tmp.mount (/tmp moves from tmpfs to disk at the next boot)..."
     sudo systemctl mask tmp.mount
+fi
+if [[ "$fstab_tmp_line" == "true" ]]; then
+    echo "Commenting out the /tmp tmpfs line in $FSTAB (backup: $FSTAB.bak-dotfiles)..."
+    sudo sed -i.bak-dotfiles -E "\\|${FSTAB_TMP_RE}|s|^|# dotfiles (tmp.mount is masked): |" "$FSTAB"
+    sudo systemctl daemon-reload
 fi
 
 # pkexec agent-root polkit actions (see the POLKIT_* block above).

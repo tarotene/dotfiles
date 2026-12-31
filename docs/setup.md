@@ -44,10 +44,9 @@ cd ~/dotfiles
 
 ## CachyOS host
 
-The steps above are the same on CachyOS; these are the differences. None of
-this has been run on a real CachyOS install yet (as of 2026-12-27) — the
-bootstrap was only dry-run on Pop!_OS with `/etc/os-release` swapped for one
-that says `ID=cachyos`. The open checks are listed in ADR-1237's Amendment.
+The steps above are the same on CachyOS; these are the differences. They were
+run on a real install for the first time on 2026-12-31 (`vega`), and the points
+marked "seen on `vega`" come from that run.
 
 1. **Hostname at install time.** A fresh install has no
    `~/.config/dotfiles/host` marker, so `bootstrap.sh` selects the
@@ -78,6 +77,28 @@ that says `ID=cachyos`. The open checks are listed in ADR-1237's Amendment.
 6. **`/tmp`.** Arch mounts `/tmp` as a tmpfs by default. The script masks
    `tmp.mount` so that `/tmp` is on disk from the next boot (the same
    14-day retention as the Pop!_OS hosts); reboot once for it to apply.
+   CachyOS's installer also writes a `/tmp` line in `/etc/fstab`, and the
+   script comments it out (backup: `/etc/fstab.bak-dotfiles`): with the unit
+   masked and the line left in place, `/boot` was not mounted (seen on `vega`).
+   After the reboot, check that `findmnt /boot` prints the EFI partition.
+7. **Restore the Obsidian vault first** (hosts that declare one). The
+   activation stops at `prepareObsidianVault` while the declared path
+   (`dotfiles.obsidian.vaultPath`) does not hold a vault, and nothing is linked.
+   Put the vault back before running `bootstrap.sh`, or re-run it afterwards
+   (seen on `vega`).
+8. **The first activation can time out on Flatpak.** The first download took
+   almost 7 minutes on `vega`, longer than the wait for the user services. Let
+   `systemctl --user status flatpak-managed-install` finish, then activate again
+   (`hms`).
+9. **Unlock the login keyring at login.** On CachyOS with COSMIC, greetd uses
+   the `login` PAM service, which does not load `pam_gnome_keyring`, so `gh`
+   and other keyring users are locked after every login. Append these two lines
+   to `/etc/pam.d/login` as root (keep a copy of the file first):
+
+   ```text
+   auth       optional     pam_gnome_keyring.so
+   session    optional     pam_gnome_keyring.so auto_start
+   ```
 
 ## Existing host
 
@@ -104,7 +125,7 @@ home-manager switch --flake .#"$(hostname)"
 # 3. Switch your login shell to the Nix-provided zsh:
 NIX_ZSH="$HOME/.nix-profile/bin/zsh"
 grep -qxF "$NIX_ZSH" /etc/shells || echo "$NIX_ZSH" | sudo tee -a /etc/shells >/dev/null
-chsh -s "$NIX_ZSH"             # log out and back in to take effect
+/usr/bin/chsh -s "$NIX_ZSH"             # log out and back in to take effect
 ```
 
 ## Manual step: esa MCP token (host-local, personal identity only)
