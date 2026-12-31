@@ -1,59 +1,107 @@
 # Waydroid(Android コンテナ)で Android 版 LINE を動かす — vega
 
-#323。LINE は今、Chromium の `--app` 方式の独立アプリ(`home/identities/personal/line.nix`)で動いている。Waydroid +
-Android 版 LINE は、より本物に近い代替。この文書は、宣言(何を置いたか)と、人が実機で行う手順、まだ確かめていないことを分ける。
+#323。2026-12-31 に、vega(CachyOS、Intel Core Ultra 7 155U、Waydroid 1.6.3)で動いた。Android 版 LINE にサブ端末として
+ログインし、メイン端末の iPhone の LINE も引き続き使えることを、本人が確かめた。
 
-## 宣言したもの(この変更)
+Chromium の `--app` 方式の LINE(`home/identities/personal/line.nix`)は、Chrome 版の LINE を使っている。Chrome 版は
+2027-01-26 に提供が終わる(LINE ヘルプ「【終了】Chrome版およびWhale版LINE」、更新 2026-11-24、
+<https://help.line.me/line/smartphone?contentId=200001456&lang=ja>、取得 2026-12-31)。
+
+## 宣言したもの
 
 | 何 | どこ | 理由 |
 |---|---|---|
-| apt パッケージ `waydroid` | `home/hosts/vega.nix` の `dotfiles.apt.extraPackages` | root のコンテナ実行環境と kernel の binder が必要。system layer(ADR-0001) |
-| Waydroid の apt リポジトリの追加 | `scripts/install-packages.sh` | Ubuntu/Pop!_OS の archive にない。一覧に `waydroid` がある host でだけ追加する(arcturus と CI は何もしない) |
+| `waydroid` | `home/hosts/vega/pacman.nix` | root のコンテナ実行環境と kernel の binder が必要。system layer(ADR-0001) |
+| `python-pyclip`・`wl-clipboard` | 同上 | PC と Android のクリップボードの共有 |
+| `waydroid-script-git`(AUR) | 同上 | `libhoudini` を入れる道具 |
 
-## 読んだ事実
+次の手順で入るもの(Android のイメージ、`libhoudini`、ufw の規則、端末の登録)は、宣言にない。
 
-- vega の kernel は `7.2.6-76070206-generic`。`/proc/filesystems` に `nodev binder` があり、`CONFIG_ANDROID_BINDER_IPC_RUST=y`・
-  `CONFIG_ANDROID_BINDER_DEVICES="binder,hwbinder,vndbinder"`。`CONFIG_ANDROID_BINDER_IPC` は未設定(`# … is not set`)。
-  `/dev/binderfs` はない(読んだ日: 2026-10-28、`/boot/config-$(uname -r)` と `/proc/filesystems`)。
-  旧 kernel 6.17.4 の「DKMS の binder モジュールが必要」という前提(#323 の起票時)は、この kernel では当てはまらない見込み。
-- Waydroid の apt リポジトリ(https://repo.waydro.id、導入スクリプトを**実行せず**読んだ。2026-10-28): keyring は
-  `https://repo.waydro.id/waydroid.gpg` を `/usr/share/keyrings/waydroid.gpg` に置き、`deb [signed-by=…] https://repo.waydro.id/ <codename> main`
-  を `/etc/apt/sources.list.d/waydroid.list` に書く。受け付ける codename に `noble` がある。
-  `dists/noble/main/binary-all/Packages` に `waydroid` 1.6.3(Architecture: all)があり、依存は `lxc`・`python3-gbinder`・`dbus`・
-  `polkitd | policykit-1`・`pipewire-pulse | pulseaudio`・`iptables` など。
-- 公式の導入文書(https://docs.waydro.id/usage/install-on-desktops、取得 2026-10-28)の Debian/Ubuntu の節: Wayland セッションを
-  有効にする(Ubuntu 22.04+)。Ubuntu 26.10 未満は第三者リポジトリが必要。導入後は「アプリケーションメニューから Waydroid を
-  起動する」。systemctl を使わない起動は `sudo waydroid container start` のあと、別の端末で `waydroid session start`(sudo なし)。
+## 人の手順(vega の端末で、1 手順ずつ)
 
-## 人の手順(vega の端末で、1 手順ずつ。終わったら結果を #323 に書く)
+1. **初期化する。** Play ストアから LINE を入れるので、`GAPPS` を選ぶ。
 
-1. **リポジトリと一覧を揃えて入れる。**
-   - 遷移: vega の端末で dotfiles の checkout(`git pull --ff-only` 済みの main)へ移り、先に `hms`(この変更が main に入ったあと。
-     `docs/operations.md`)で、`~/.config/dotfiles/apt-packages.txt` に `waydroid` が入る。
-   - コマンド: `./scripts/install-packages.sh --dry-run` で `Would install Waydroid apt repo` の行を確かめ、`./scripts/install-packages.sh`。
-   - 完了確認: `apt-cache policy waydroid` が `repo.waydro.id` の候補を出し、`dpkg -l waydroid` が `ii`。
-   - 根拠: `scripts/install-packages.sh`(Tailscale と同じ型)、公式の導入文書。
-2. **コンテナを起動する。**
-   - コマンド: `sudo waydroid container start`。続けて別の端末で `waydroid session start`(sudo なし)。
-   - 完了確認: 端末に `Android with user 0 is ready` が出る(公式の導入文書の「Manually Starting Waydroid」)。
-   - **未確認**: binderfs の mount を Waydroid が自分で行うか(`/dev/binderfs` は今はない)。Rust 版 binder で Android が起動するか。
-     失敗したら、出力と `journalctl -u waydroid-container` をそのまま #323 に貼る。
-3. **初期化(Android のイメージの取得)。** 公式の文書は「アプリケーションメニューから Waydroid を起動する」とだけ書く
-   (取得 2026-10-28)。メニュー上の項目名は COSMIC では未確認。`waydroid init` の引数(Google アプリの有無など)も、この文書では
-   読んでいないので未確認。LINE を入れるのに Play ストアが必要か(`-s GAPPS` 相当)は、手順 4 の前に決める。
-4. **LINE を入れて、サブ端末として承認する。** LINE は 2025-03 以降、Android のサブ端末 1 台を公式に許可している(#323 の起票時の記載。
-   一次ソースは未再確認)。スマートフォン側の承認の画面名は未確認。
-   - 完了確認: Waydroid 内の LINE でメッセージを送受信でき、スマートフォンの LINE も引き続き使える。
+   ```sh
+   sudo waydroid init -s GAPPS
+   ```
 
-## 戻し方
+   - 完了確認: `/var/lib/waydroid/images` に `system.img` と `vendor.img` がある(合わせて約 3 GB)。
+2. **ufw を開ける。** ufw が有効なので、開けないと Android から外に出られない見込み(開けずに試してはいない)。
+   公式文書(<https://docs.waydro.id/debugging/networking-issues>、取得 2026-12-31)の例は全体を緩めるので、`waydroid0` に絞る。
 
-宣言を外す(`home/hosts/vega.nix` の `waydroid`)だけでは apt のパッケージは消えない。消すときは `sudo apt remove waydroid` と、
-`/etc/apt/sources.list.d/waydroid.list`・`/usr/share/keyrings/waydroid.gpg` の削除。公式の文書は、やり直しのときに
-セッションとコンテナを止めてから削除し、reboot してから後始末をする手順を持つ(「Reinstalling Waydroid」)。
+   ```sh
+   sudo ufw allow in on waydroid0 to any port 53
+   sudo ufw allow in on waydroid0 to any port 67 proto udp
+   sudo ufw route allow in on waydroid0
+   ```
 
-## まだ確かめていないこと(#323 に残す)
+3. **ARM のアプリを動かす部品を入れる。** 入れないと、Play ストアの LINE が
+   「Your device isn't compatible with this version」になる。Intel の CPU には `libhoudini` を使う。
 
-- binderfs の mount、Rust 版 binder での実動作、Android の初期化(手順 2)。
-- 初期化の引数と、Play ストアの要否(手順 3)。
-- COSMIC(Wayland)での表示と入力(fcitx5 での日本語入力を含む)。
-- 動いたときに、Chromium の LINE(`home/identities/personal/line.nix`)を外すか残すか。
+   ```sh
+   sudo waydroid-extras -a 13 install libhoudini
+   ```
+
+   - 外すとき: `sudo waydroid-extras -a 13 uninstall libhoudini`。
+   - Android 13 で起動しなくなったという報告がある
+     (<https://github.com/casualsnek/waydroid_script/issues/237>、取得 2026-12-31)。vega では起きなかった。
+4. **起動する。** 自動起動にはしていない。
+
+   ```sh
+   sudo systemctl start waydroid-container
+   waydroid session start      # 動かしたままにする
+   waydroid show-full-ui       # 別の端末で
+   ```
+
+   - 完了確認: `Android with user 0 is ready` が出て、ホーム画面が開く。
+5. **端末を Google に登録する。** 公式文書(<https://docs.waydro.id/faq/google-play-certification>、取得 2026-12-31)の
+   コマンドで `android_id` を読み、<https://www.google.com/android/uncertified> に登録する。数分待ってから
+   `waydroid session stop` で起動し直す。
+
+   ```sh
+   sudo waydroid shell -- sh -c "sqlite3 /data/data/*/*/gservices.db 'select value from main where name = \"android_id\";'"
+   ```
+
+   - Google のログインで、PC の USB の YubiKey は使えない見込み(Waydroid に渡す設定が見つからなかった。実際に試してはいない)。
+6. **LINE を入れて、サブ端末としてログインする。** 先に iPhone の LINE で「ホーム」>「設定」>「アカウント」>「ログイン許可」を
+   オンにする。Android の LINE で「ログイン」>「サブ端末」>「OK」と進み、出た QR コードを iPhone で読む
+   (<https://help.line.me/line/smartphone?contentId=20018574&lang=ja>、取得 2026-12-31)。
+   **電話番号の入力や引き継ぎの画面になったら、進まない。**
+   - 完了確認: トークの一覧が出て、iPhone の LINE も使える。
+7. **日本語入力。** Play ストアの Gboard に日本語を足す。切り替えは Gboard の側で行う。
+
+次回からは、アプリ一覧の「LINE」(Waydroid が作る項目)で開ける。
+
+## 起動し直すと LINE が落ちるとき
+
+`waydroid session stop` の直後に起動し直すと、前のマウントと重なって `libhoudini` を重ねられず、Waydroid が
+`/var/lib/waydroid/waydroid.cfg` の `mount_overlays` を `False` に書き換える。Android は起動するが、LINE は
+`is for EM_AARCH64 (183) instead of EM_X86_64 (62)` で落ちる(2026-12-31 に、2 秒空けただけで起きた)。
+
+- 起動し直す前に、`grep waydroid/rootfs /proc/mounts` が空になるのを待つ。
+- `False` になっていたら、セッションを止めてから戻す。
+
+  ```sh
+  sudo sed -i 's/^mount_overlays = False/mount_overlays = True/' /var/lib/waydroid/waydroid.cfg
+  sudo systemctl restart waydroid-container
+  ```
+
+- `waydroid show-full-ui` は、`Android with user 0 is ready` が出てから呼ぶ。
+
+## エージェントによる代筆(2026-12-31 に Keep メモで試した)
+
+adb で、宛先の見出しと入力欄の文を照合し、送信直前の画面を本人に見せ、承認のあとに送信する流れが通った。
+
+- 日本語は、scrcpy の server の `SET_CLIPBOARD`(paste 付き)で入れた。`adb shell input text` は使っていない。
+- PC とのクリップボードの共有は使わない。PC の内容を替えても、Android は古い内容を貼った。
+- LINE の共有画面(`ACTION_SEND`)は、送る文が表示されないので、承認の画面に向かない。
+- 道具にはしていない。Keep メモ以外の宛先と、複数行の文は試していない。
+
+## 制限
+
+- LINE は、エミュレーター(仮想環境)をサポート外としている
+  (<https://help.line.me/line/android?contentId=10002433&lang=ja>、取得 2026-12-31)。
+- PC の `Ctrl+Space` は、Android の入力の切り替えに届かない。原因は未調査。
+- 通知と通話は未確認。
+- Waydroid のイメージを更新すると、`libhoudini` の入れ直しが必要になることがある
+  (<https://ivonblog.com/en-us/posts/waydroid-tips>、取得 2026-12-31)。
