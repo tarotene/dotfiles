@@ -497,7 +497,19 @@ pub fn toolbar_html(has_checklist: bool) -> String {
 <div class=\"pv-decision\" hidden>\n\
 <p class=\"pv-decision-state\" role=\"status\"></p>\n\
 <p class=\"pv-decision-samples\" role=\"status\" hidden></p>\n\
-<div class=\"pv-actions\" hidden>\n\
+</div>\n\
+</div>",
+    );
+    s
+}
+
+/// 承認の操作(承認したあとのモードの選択と、承認・差し戻しのボタン)。文書の末尾(body の直下)に置く、画面の下に留まる帯
+/// (`position: sticky`)。操作の帯(`toolbar_html`)の中には入れない: 操作の帯はガラスのぼかし(`backdrop-filter`)を持ち、
+/// その中の `position: fixed` は、画面ではなく操作の帯を基準に置かれて、操作のボタンを覆った(2026-12-31 に Chrome 152 で実測。
+/// docs/agents/plan-view.md の「ブラウザでの承認」)。
+pub fn actions_html() -> String {
+    String::from(
+        "<div class=\"pv-actions\" hidden>\n\
 <div class=\"plan-approval-mode\" role=\"radiogroup\" aria-labelledby=\"approval-mode-label\">\n\
 <span id=\"approval-mode-label\">承認したあと</span>\n\
 <label><input type=\"radio\" name=\"approval-mode\" value=\"default\" checked> 確認しながら進める</label>\n\
@@ -508,11 +520,8 @@ pub fn toolbar_html(has_checklist: bool) -> String {
 </div>\n\
 <button type=\"button\" class=\"btn btn-main\" data-act=\"approve\">承認する</button>\n\
 <button type=\"button\" class=\"btn btn-sub\" data-act=\"reject\" title=\"フィードバックの枠で組み立てた文を、Claude に返す\">差し戻す</button>\n\
-</div>\n\
-</div>\n\
-</div>",
-    );
-    s
+</div>\n",
+    )
 }
 
 /// ページ内の JS が読む、プランの Markdown(JSON の文字列)。`<` を `<` にするので、本文に
@@ -616,6 +625,9 @@ pub fn compose_document(
         doc.push(b'\n');
         doc.extend_from_slice(c.as_bytes());
     }
+    // 承認の帯は、本文の後ろ(body の直下)に置く。流れの中で自分の高さを占めるので、本文の末尾に重ならない。
+    doc.push(b'\n');
+    doc.extend_from_slice(actions_html().as_bytes());
     doc.push(b'\n');
     doc.extend_from_slice(source_script(&text).as_bytes());
     doc
