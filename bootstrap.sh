@@ -241,6 +241,18 @@ else
     HOME_MANAGER_BACKUP_EXT=backup "$activation_path/activate"
 fi
 
+# The activation only deploys mise's config (home/modules/runtimes.nix); nothing
+# installs the runtimes it pins. Without node there is no npx, and the esa and
+# Playwright MCP launchers exit at start (vega, 2026-12-31). Not fatal: it needs
+# the network and can be re-run by hand.
+MISE="$HOME/.nix-profile/bin/mise"
+if [[ "$DRY_RUN" == "true" ]]; then
+    echo "[dry-run] Would run: mise install (the runtimes pinned in ~/.config/mise/config.toml)"
+elif [[ -x "$MISE" ]]; then
+    info "Installing the runtimes pinned in the global mise config..."
+    (cd "$HOME" && "$MISE" install) || echo "Warning: 'mise install' failed — run it again by hand." >&2
+fi
+
 # --- 5. Register the Nix zsh as a valid login shell ---
 NIX_ZSH="$HOME/.nix-profile/bin/zsh"
 if [[ "$DRY_RUN" == "true" ]]; then
@@ -256,5 +268,8 @@ echo "Next steps:"
 echo "  1. Insert your YubiKey and run: gpg --card-status"
 echo "  2. Verify signing key: git log --show-signature -1"
 echo "  3. Set your login shell to the Nix-managed zsh, then log out and back in:"
-echo "       chsh -s \"$NIX_ZSH\""
+# The full path matters: the Nix profile's own chsh comes first in PATH, is not
+# setuid, and always fails with "Authentication service cannot retrieve
+# authentication info" (vega, 2026-12-31).
+echo "       /usr/bin/chsh -s \"$NIX_ZSH\""
 echo "  4. Or just restart your current shell: exec zsh"
