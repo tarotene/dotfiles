@@ -1359,6 +1359,24 @@ Notes on operating it:
   failed (`systemctl --user --failed`, and `hms` reports it as degraded). The last run's
   output is in `~/.local/state/dotfiles/study-intake/last-run.log`.
 
+## Printing on a CachyOS host (vega)
+
+CUPS, its filters and ghostscript are declared in `home/hosts/vega/pacman.nix`.
+The queue is machine state, so it is created once by hand. For the Brother
+MFC-L3770CDW, no vendor driver is needed (IPP Everywhere; a test page printed on
+2026-12-31):
+
+```bash
+sudo systemctl enable --now cups.socket
+sudo lpinfo --include-schemes dnssd,ipp,ipps -v    # the printer must be listed
+sudo lpadmin -p Brother -E -v ipp://<printer>.local:631/ipp/print -m everywhere -o PageSize=A4
+sudo lpadmin -d Brother
+lp -d Brother /usr/share/cups/data/default-testpage.pdf
+```
+
+`lpstat -p Brother` prints the reason when a job fails. "gstoraster filter
+failed" means that ghostscript is missing.
+
 ## Café Wi-Fi: Tailscale mesh, exit node, host firewall
 
 Rationale and the two-stage (cloud-now, home-later) shape:
