@@ -154,6 +154,10 @@
       cargo-binstall
       cocogitto # binary: `cog`
       typstyle
+      # The compiler that typstyle formats for. Without it, the document tests of the
+      # repositories that build Typst documents fail locally with "typst: not found" and run
+      # only in CI. Taken from unstable until stable catches up (`unstableUntil`, flake.nix).
+      typst
 
       # Reclaimed from ad-hoc apt/npm installs: unprivileged user-space
       # CLIs with no system-service/root/kernel dependency, so

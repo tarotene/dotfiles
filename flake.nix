@@ -285,6 +285,11 @@
       # ships cargo-clean-all >= 0.6.5; the check below tolerates the attribute
       # being absent from stable until then.
       #
+      # typst rides it too: the pinned stable channel ships 0.14.2, while the private
+      # repositories whose documents are built with it pin 0.15.1 in CI, so a local build
+      # and CI could disagree. The locked unstable rev ships 0.15.1. Like herdr it is only
+      # ever `exec`'d, so no `follows`. Drop the entry once stable ships typst >= 0.15.1.
+      #
       # The removal conditions are data, not only prose: `unstableUntil` maps
       # each package taken from unstable to the first stable version that
       # makes the entry unnecessary, and `checks.<system>.unstable-overlay-removal`
@@ -296,6 +301,7 @@
         mise = "2026.7.5"; # #823
         spotify-player = "0.25.0"; # #861
         cargo-clean-all = "0.6.5"; # disk-sweep
+        typst = "0.15.1"; # the version CI pins where documents are built
       };
       # The Quint baseline (the owner's formal-methods ruling, #1929). `quint-pin-removal` fails once
       # the stable channel ships at least this version.
