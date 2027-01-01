@@ -3,8 +3,11 @@
 起動のたびに LUKS のパスフレーズを入力する代わりに、挿してある YubiKey(FIDO2)に触れるだけで解錠する。
 パスフレーズは消さずに残すので、YubiKey がないときは従来どおりパスフレーズで開く。
 
-2027-01-01 に、vega(CachyOS、systemd 263、cryptsetup 2.8.9、mkinitcpio、Limine 12.12.0)で前提を読んだ。
-**下の「人の手順」は、この時点では未実測**で、実機での確認は確認の台帳(verify-ledger: vega)で追う。
+2027-01-01 に、vega(CachyOS、systemd 263、cryptsetup 2.8.9、mkinitcpio、Limine 12.12.0、YubiKey 1 本)で、
+下の「人の手順」の 1〜5 を実行し、YubiKey を挿したままの再起動で、タッチだけで開くことを確かめた。起動の記録
+(`journalctl -b`)には、`systemd-cryptsetup` の `Asking FIDO2 token for authentication.` と
+`Please confirm presence on security token to unlock.` が出る。
+**YubiKey を抜いた起動でパスフレーズの入力に移ることは未実測**で、確認の台帳(verify-ledger: vega)で追う。
 
 ## 前提(読んで確かめたもの)
 
@@ -38,24 +41,24 @@
 `<LUKS の UUID>` は、`/proc/cmdline` の `rd.luks.uuid=` の値。`<LUKS のデバイス>` は、`lsblk -o NAME,FSTYPE,UUID` で
 その UUID を持つ行(例: `/dev/nvme1n1p2`)。
 
-1. **`libfido2` を入れ、YubiKey が見えることを確かめる。** YubiKey を 1 本だけ挿す。
+1. **`libfido2` を入れ、YubiKey が認識されることを確かめる。** YubiKey を 1 本だけ挿す。
 
    ```sh
    ./scripts/install-packages.sh
    systemd-cryptenroll --fido2-device=list
    ```
 
-   - 完了確認: 一覧に YubiKey の行(`/dev/hidraw…`)が 1 行出る。
-2. **LUKS に YubiKey を登録する。** 既存のパスフレーズを聞かれるので入力し、YubiKey が光ったら触れる(2 回のことがある)。
+   - 完了確認: 一覧に YubiKey の行(`/dev/hidraw…`)が 1 行表示される。
+2. **LUKS に YubiKey を登録する。** 既存のパスフレーズを求められたら入力し、YubiKey が点滅したら触れる(2 回の場合がある)。
 
    ```sh
    sudo systemd-cryptenroll --fido2-device=auto --fido2-with-client-pin=no --fido2-with-user-presence=yes <LUKS のデバイス>
    ```
 
-   - 完了確認: `New FIDO2 token enrolled as key slot N.` が出る。`sudo systemd-cryptenroll <LUKS のデバイス>` の一覧に、
+   - 完了確認: `New FIDO2 token enrolled as key slot N.` が表示される。`sudo systemd-cryptenroll <LUKS のデバイス>` の一覧に、
      `password` と `fido2` の両方の行がある。
    - 予備の YubiKey があれば、挿し替えて同じコマンドをもう一度実行する。
-3. **起動時に YubiKey を試すよう、カーネル引数を足す。** `/etc/default/limine` の `KERNEL_CMDLINE[default]` の
+3. **起動時に YubiKey を試すよう、カーネル引数を追加する。** `/etc/default/limine` の `KERNEL_CMDLINE[default]` の
    引用符の中の末尾に、空白で区切って次を加える。ほかの値は変えない。
 
    ```text
@@ -69,11 +72,12 @@
    sudo limine-mkinitcpio
    ```
 
-   - 完了確認: `lsinitcpio /boot/<作られた initramfs> | grep libfido2` に行が出る。
+   - 完了確認: `sudo grep -c 'fido2-device=auto' /boot/limine.conf` が 1 以上を出力する(vega では 2)。
 5. **再起動して確かめる。** YubiKey を挿したまま起動し、光ったら触れる。
 
    - 完了確認: パスフレーズを入力せずにログイン画面まで進む。`cat /proc/cmdline` に `rd.luks.options=` がある。
-   - YubiKey を抜いて起動し、10 秒ほどでパスフレーズの入力に移って、従来どおり開くことも確かめる。
+   - YubiKey を抜いて起動し、10 秒ほどでパスフレーズの入力に移って、従来どおり開くことも確かめる。待っている間に
+     YubiKey を挿せば、タッチで開く(`crypttab(5)` の `token-timeout=`。vega では未実測)。
 
 ## 戻し方
 
