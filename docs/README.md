@@ -169,6 +169,7 @@ What runs automatically, when, and on which stack: see the [pipeline map](pipeli
 - [`kiriban.md`](kiriban.md) — キリ番(Issue / PR 番号のキリ番を祝う)
 - [`label-printer.md`](label-printer.md) — ラベルプリンタ(Brother PT-P710BT)を Bluetooth で使う
 - [`local-state-backup.md`](local-state-backup.md) — ローカル状態バックアップと復旧
+- [`luks-fido2-unlock.md`](luks-fido2-unlock.md) — 起動時の LUKS の解錠を、YubiKey のタッチに替える — CachyOS
 - [`model-equivalence.md`](model-equivalence.md) — model-equivalence — (モデル × エフォート)の乗り換え先を、根拠付きで引く
 - [`nixification.md`](nixification.md) — Nixification — 将来 Nix の DSL に訳す価値のある設定ファイル
 - [`operations.md`](operations.md) — Operations — 適用(hms)・flake の更新・新しい道具の置き場

@@ -60,6 +60,14 @@ fcitx5-gtk
 # explicitly installed and keeps this layer's inventory complete.
 gnupg
 
+# FIDO2 for the LUKS unlock at boot (docs/luks-fido2-unlock.md; no apt
+# counterpart yet). systemd is built with +FIDO2 but dlopen()s libfido2, and
+# systemd does not depend on it; mkinitcpio's sd-encrypt hook copies
+# /usr/lib/libfido2.so* into the initramfs only when the package is installed
+# (/usr/lib/initcpio/install/sd-encrypt, mkinitcpio on vega, read 2027-01-01).
+# A system-layer package because the initramfs is built from /usr/lib by root.
+libfido2
+
 # --- Network: mesh VPN daemon + host firewall (ADR-471; apt: tailscale, ufw) ---
 # Both are in Arch's `extra`, so no third-party repo is added (the apt hosts
 # need Tailscale's own repo). The package does not enable tailscaled;
