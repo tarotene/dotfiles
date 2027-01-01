@@ -4,10 +4,11 @@
 パスフレーズは消さずに残すので、YubiKey がないときは従来どおりパスフレーズで開く。
 
 2027-01-01 に、vega(CachyOS、systemd 263、cryptsetup 2.8.9、mkinitcpio、Limine 12.12.0、YubiKey 1 本)で、
-下の「人の手順」の 1〜5 を実行し、YubiKey を挿したままの再起動で、タッチだけで開くことを確かめた。起動の記録
+下の「人の手順」の 1〜5 を実行し、YubiKey を挿したまま再起動してタッチだけで開くことを確かめた。起動の記録
 (`journalctl -b`)には、`systemd-cryptsetup` の `Asking FIDO2 token for authentication.` と
-`Please confirm presence on security token to unlock.` が出る。
-**YubiKey を抜いた起動でパスフレーズの入力に移ることは未実測**で、確認の台帳(verify-ledger: vega)で追う。
+`Please confirm presence on security token to unlock.` が出力される。
+YubiKey を抜いた起動では、11 秒後に `Timed out waiting for security device, aborting security device based authentication attempt.` が表示されて
+パスフレーズ入力へ移り、従来のパスフレーズで開くことも確かめた。
 
 ## 前提(読んで確かめたもの)
 
