@@ -2,7 +2,7 @@
 //! しているか。適用可否は主言語ではなく閉じた manifest → ツール表で決める。
 //!
 //! 公開物の置き場の検査も、ここに置く: private リポジトリの Pages(ADR-640 D7)と、
-//! 配信しているリポジトリの About の Website 欄(ADR-1660 D9、`site-homepage-missing`)。
+//! 配信しているリポジトリの About の Website 欄(ADR-1660 D9、`site-homepage-missing`)と PR のプレビュー(同 D15、`site-preview-missing`)。
 
 use super::workflows::line_uses;
 use crate::jq;
@@ -49,28 +49,46 @@ pub fn docs_stacks_for(gql: &RepoGql) -> Vec<&'static str> {
 
 /// 配信の印(ADR-1660 D9)。workflow がこの行を `uses:` で使うリポジトリは、
 /// どこかにページを配っている。共通の配信 action は ref を問わない(`@main` 以外も配信には変わりない)。
-pub const SITE_DEPLOY_USES: [&str; 2] = [
+pub const SITE_DEPLOY_USES: [&str; 4] = [
     "tarotene/dotfiles/.github/actions/deploy-worker@",
+    "tarotene/dotfiles/.github/workflows/deploy-worker.yml@",
     "actions/deploy-pages@",
+    "JamesIves/github-pages-deploy-action@",
 ];
 
+/// PR のプレビューを出す印(ADR-1660 D15)。共通の配信 action・workflow は `mode: preview`、
+/// GitHub Pages のサイトは、`gh-pages` ブランチに PR ごとの置き場を作る action。
+pub const SITE_PREVIEW_USES: &str = "rossjrw/pr-preview-action@";
+
 /// workflow のどれかが配信の action を使うか。dotfiles 自身は、共通の配信 action を
-/// 定義する側で、ページを配らない(相対パスの参照も持たない)。
+/// 定義する側で、ページを配らない。
+/// judge_docs が名前で除く(共通の workflow は、自分の action を絶対パスで呼ぶ)。
 pub fn deploys_site(gql: &RepoGql) -> bool {
+    any_workflow_line(gql, |l| {
+        SITE_DEPLOY_USES
+            .iter()
+            .any(|target| line_uses(l, target, any_tail))
+    })
+}
+
+/// workflow のどれかが、PR のプレビューを出すか。
+pub fn previews_site(gql: &RepoGql) -> bool {
+    any_workflow_line(gql, |l| {
+        line_uses(l, SITE_PREVIEW_USES, any_tail)
+            || l.split('#').next().unwrap_or("").trim() == "mode: preview"
+    })
+}
+
+/// コメントにした行(`# - uses: …`)を除いた、workflow の行のどれかが当たるか。
+fn any_workflow_line(gql: &RepoGql, hit: impl Fn(&str) -> bool) -> bool {
     gql.workflow_entries().iter().any(|e| {
-        let text = e
-            .object
+        e.object
             .as_ref()
             .and_then(|o| o.text.as_deref())
-            .unwrap_or("");
-        // コメントにした行(`# - uses: …`)は配信していない。
-        text.split('\n')
+            .unwrap_or("")
+            .split('\n')
             .filter(|l| !l.trim_start().starts_with('#'))
-            .any(|l| {
-                SITE_DEPLOY_USES
-                    .iter()
-                    .any(|target| line_uses(l, target, any_tail))
-            })
+            .any(&hit)
     })
 }
 
@@ -133,9 +151,13 @@ pub fn judge_docs(repo: &str, visibility: &str, gql: &RepoGql, rest: &RepoRest) 
     }
     // 配信しているのに About の Website 欄が空(ADR-1660 D9)。設定は管理者権限が要るので、
     // 直すのは人(`gh repo edit OWNER/REPO --homepage URL`)。
-    let site = deploys_site(gql);
+    let site = repo != "dotfiles" && deploys_site(gql);
     if site && homepage_missing(gql) {
         missing.push("site-homepage-missing".into());
+    }
+    // 配信しているのに、PR のプレビューを出さない(ADR-1660 D15)。
+    if site && !previews_site(gql) {
+        missing.push("site-preview-missing".into());
     }
     if missing.is_empty() {
         if stacks.is_empty() && !site {

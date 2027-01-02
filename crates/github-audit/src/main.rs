@@ -95,10 +95,14 @@ ADR-833 Amendment); every other domain reports it not-applicable:
              personal account the site is public. That the docs job is in
              ci-passed.needs is judged by the workflows domain, not here.
              A repo whose workflows deploy a site (`uses:` the shared
-             deploy-worker action at any ref, or actions/deploy-pages) must
+             deploy-worker action or workflow at any ref, actions/deploy-pages
+             or JamesIves/github-pages-deploy-action) must
              carry the site's URL in About's Website field
              (site-homepage-missing, ADR-1660 D9); a human sets it with
-             `gh repo edit OWNER/REPO --homepage URL`.
+             `gh repo edit OWNER/REPO --homepage URL`. It must also preview
+             its pull requests (site-preview-missing, ADR-1660 D15):
+             `mode: preview` of the shared action, or
+             rossjrw/pr-preview-action.
              not-applicable for stacks absent from the table, unless the
              repo deploys a site
 
