@@ -1093,9 +1093,10 @@ fn docs_site_homepage() {
     }
     let f = d(&wf(pages, "null"));
     assert!(f.has("site-homepage-missing"), "pages: {f:?}");
-    // URL があれば ok(スタックがなくても not-applicable にしない)。
+    // URL とプレビューがあれば ok(スタックがなくても not-applicable にしない)。
+    let previewed = format!("{worker}        with:\n          mode: preview\n");
     assert_eq!(
-        d(&wf(worker, r#""https://site.example.workers.dev/""#)).verdict,
+        d(&wf(&previewed, r#""https://site.example.workers.dev/""#)).verdict,
         Verdict::Ok
     );
     // 共通の配信 action の ref は問わない。
@@ -1114,4 +1115,42 @@ fn docs_site_homepage() {
         .verdict,
         Verdict::NotApplicable
     );
+}
+
+#[test]
+fn docs_site_preview() {
+    // 配信しているリポジトリは、PR のプレビューを出す(ADR-1660 D15)。
+    let none = RepoRest::default();
+    let d = |repo: &str, text: &str| {
+        let g = format!(
+            r#"{{"homepageUrl": "https://x.example/", "workflowsDir": {{"entries": [{{"name": "ci.yml", "object": {{"text": {}}}}}]}}}}"#,
+            serde_json::to_string(text).unwrap()
+        );
+        judge_docs(repo, "PRIVATE", &gql(&g), &none)
+    };
+    let missing = "site-preview-missing";
+    for deploy in [
+        "      - uses: tarotene/dotfiles/.github/actions/deploy-worker@main\n",
+        "    uses: tarotene/dotfiles/.github/workflows/deploy-worker.yml@main\n",
+        "      - uses: actions/deploy-pages@d6db901 # v4\n",
+        "        uses: JamesIves/github-pages-deploy-action@fa24774 # v4\n",
+    ] {
+        assert!(d("site", deploy).has(missing), "{deploy}");
+        for preview in [
+            "          mode: preview\n",
+            "          mode: preview # PR\n",
+            "      - uses: rossjrw/pr-preview-action@ffa7509 # v1\n",
+        ] {
+            let f = d("site", &format!("{deploy}{preview}"));
+            assert_eq!(f.verdict, Verdict::Ok, "{deploy}{preview}: {f:?}");
+        }
+        // コメントにした行は、プレビューを出していない。
+        assert!(d("site", &format!("{deploy}          # mode: preview\n")).has(missing));
+    }
+    // 共通の workflow を定義する dotfiles 自身は、サイトを持たない。
+    assert!(!d(
+        "dotfiles",
+        "      - uses: tarotene/dotfiles/.github/actions/deploy-worker@main\n"
+    )
+    .has(missing));
 }

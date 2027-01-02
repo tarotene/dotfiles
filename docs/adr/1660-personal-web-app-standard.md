@@ -272,3 +272,15 @@ D2 は `preview_urls: false` とし、`docs/agents/web-delivery.md` は「previe
 
 - `.github/actions/deploy-worker/action.yml` — D14(`preview-kind`・`d1-preview-database`・転送の確認と削除)。
 - `.github/workflows/deploy-worker.yml` — D14(プレビューにも Access の値を渡す)。
+
+### D15: 配信しているのにプレビューを出さないリポジトリを、`github-audit` の `docs` ドメインが drift にする
+
+配信の印は D13 と同じで、共通の workflow と、`gh-pages` ブランチへ配信する action を加える。プレビューの印は、共通の action の `mode: preview` か `rossjrw/pr-preview-action` である。
+
+先行例: D13(取得 2027-01-02)
+差分: 一致
+軸: 検出のみ — サイトの workflow は各リポジトリが持つため、欠落は検出するしかない。
+
+### 執行点(D15)
+
+- `crates/github-audit/src/domains/docs.rs` — D15(`site-preview-missing`)。
