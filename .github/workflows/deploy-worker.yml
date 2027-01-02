@@ -1,0 +1,139 @@
+name: Deploy a Worker
+
+# Worker の配信を、どのリポジトリからも同じ job で行う共通の workflow(ADR-1553 の Amendment 2027-01-02)。
+# 手順の本体は composite action `deploy-worker` で、ここは checkout・Node・成果物の受け取り・Access の値の
+# 読み出しを足すだけである。
+#
+# action と別に workflow が要る理由: Google Cloud は、GitHub が署名した `job_workflow_ref`(この workflow の名前と
+# ref)で job を信頼する。アプリのリポジトリを足しても、インフラの側の許可リストの変更と、人による適用は要らない。
+# composite action の呼び出しは、この値に現れない。**名前と置き場を変えると、全アプリの配信が止まる。**
+#
+# 呼び出す側の job は `permissions` に `contents: read` と `id-token: write` を書く(プレビューは `pull-requests: write` も)。
+# 呼ばれた側は権限を広げられないため、job `run` は権限を書かず、呼び出し側の権限をそのまま使う。
+
+# pipeline-node: deploy-worker-workflow
+on:
+  workflow_call:
+    inputs:
+      mode:
+        description: '`deploy`(main への push で本番へ)または `preview`(PR のプレビュー)'
+        required: false
+        type: string
+        default: deploy
+      artifact:
+        description: 先の job が upload-artifact で上げた、ビルド済みの静的アセットの名前。展開先のディレクトリも同じ名前にする
+        required: false
+        type: string
+        default: dist
+      wrangler:
+        description: 呼び出し側の lockfile で固定した wrangler を呼ぶコマンド。`cf` とどちらか一方
+        required: false
+        type: string
+        default: ''
+      cf:
+        description: 呼び出し側の lockfile で固定した cf を呼ぶコマンド。`wrangler` とどちらか一方
+        required: false
+        type: string
+        default: ''
+      assets-directory:
+        description: action の同じ名前の入力
+        required: false
+        type: string
+        default: ''
+      d1-database:
+        description: action の同じ名前の入力
+        required: false
+        type: string
+        default: ''
+      d1-database-id:
+        description: action の同じ名前の入力
+        required: false
+        type: string
+        default: ''
+      d1-migrations-dir:
+        description: action の同じ名前の入力
+        required: false
+        type: string
+        default: ''
+      access-app:
+        description: >-
+          本人だけに見せる、JWT を自分で検証する Worker か。true なら、TEAM_DOMAIN・POLICY_AUD・OWNER_EMAIL を共通の
+          1 か所から読んで渡し、配信後に、ログインなしの要求が Access のログインへ転送されることを確かめる。
+          アプリのリポジトリに変数は要らない
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  # Access の値だけを読む job。アプリのコードを checkout しないので、Google Cloud の資格情報にアプリの
+  # コード(cf のビルドなど)が触れない。値は資格情報ではない。
+  access-values:
+    name: Access values
+    if: ${{ inputs.access-app && inputs.mode == 'deploy' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write # WIF で、値を置いた Secret Manager を読む
+    outputs:
+      vars: ${{ steps.lines.outputs.vars }}
+    steps:
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: projects/1080058999764/locations/global/workloadIdentityPools/github-actions/providers/tofu-ci
+          service_account: cf-deploy-static@gcp-config-tarotene.iam.gserviceaccount.com
+      - id: values
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with:
+          secrets: |-
+            json:gcp-config-tarotene/cloudflare-access-values
+          # 伏せ字にした値は、次の job へ渡せない。資格情報ではないので伏せず、ログにも出さない。
+          min_mask_length: '100000'
+      - id: lines
+        name: Turn the values into NAME=value lines
+        env:
+          VALUES: ${{ steps.values.outputs.json }}
+        run: |
+          set -euo pipefail
+          {
+            echo 'vars<<END_OF_VALUES'
+            jq -er '. as $v | ["TEAM_DOMAIN", "POLICY_AUD", "OWNER_EMAIL"][] | . as $name | $v[$name]
+              | if type == "string" and . != "" and (contains("\n") | not) then "\($name)=\(.)" else error("\($name) is missing") end' <<< "$VALUES"
+            echo 'END_OF_VALUES'
+          } >> "$GITHUB_OUTPUT"
+
+  run:
+    name: Run
+    needs: [access-values]
+    if: ${{ !cancelled() && needs.access-values.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-worker-${{ inputs.mode }}-${{ inputs.mode == 'deploy' && 'production' || github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Node の版の正本は、アプリの mise.toml。
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: mise.toml
+          package-manager-cache: false
+      # token を読むこの job で、依存の install スクリプトは走らせない。
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ inputs.artifact }}
+      # 同じリポジトリの main を指す。呼び出し側もこの workflow を main で指すので、版は揃う。
+      - uses: tarotene/dotfiles/.github/actions/deploy-worker@main # zizmor: ignore[unpinned-uses]
+        with:
+          mode: ${{ inputs.mode }}
+          wrangler: ${{ inputs.wrangler }}
+          cf: ${{ inputs.cf }}
+          assets-directory: ${{ inputs.assets-directory }}
+          d1-database: ${{ inputs.d1-database }}
+          d1-database-id: ${{ inputs.d1-database-id }}
+          d1-migrations-dir: ${{ inputs.d1-migrations-dir }}
+          vars: ${{ needs.access-values.outputs.vars }}
+          access-login-check: ${{ inputs.access-app && inputs.mode == 'deploy' }}

@@ -126,3 +126,28 @@ Cloudflare は Wrangler の後継の CLI として `cf` を出した(Cloudflare,
 ### 執行点
 
 - `.github/actions/deploy-worker/action.yml` — 入力 `cf`・`assets-directory`・`d1-database-id`・`d1-migrations-dir`、`cf` のビルドステップ、経路ごとの配信・マイグレーション・プレビュー・ゲートの確認。
+
+## Amendment (2027-01-02): 配信の job を再利用できる workflow にし、アプリを足すたびの人手の適用をなくす
+
+アプリを 1 つ追加するには、インフラの 2 つのリポジトリにリポジトリの ID や名前を 1 行ずつ追加し、手作業でそれぞれ適用する必要があった。片方の適用には、管理画面で発行する有効期限 1 日の鍵も必要だった。本人の指摘(2027-01-02、#2028)は、初回の準備は受け入れるが、追加のたびに管理画面を操作することは受け入れない、というものだった。
+
+配信の job を `.github/workflows/deploy-worker.yml` に置き、Google Cloud は「この workflow の main 版の中で動く、本人のリポジトリの job」を信頼する。GitHub は、再利用可能な workflow の job の OIDC トークンに、呼び出された workflow の名前と ref(`job_workflow_ref`)を含めて署名する。リポジトリの一覧が不要になるため、アプリを追加してもインフラ側の変更や適用は発生しない。
+
+- 手順の本体は、これまでどおり composite action が保持する。workflow は、checkout・Node・成果物の受け取りと、Access の値の読み出しのみを追加する。
+- JWT の検証に使う値(チームのドメイン、AUD、本人のメール)は全アプリで共通であり、認証情報ではない。共通の 1 か所から、アプリのコードを checkout しない job で読み出す。アプリのリポジトリに Actions 変数は不要である。
+- action を直接呼び出す既存のサイトはそのまま動作する。移行が完了したあとに許可リストを削除する。
+
+ADR-1660 の D11 は、再利用可能な workflow の案を、「呼び出された workflow の中で WIF が通るかが未実測」という理由で見送っていた。この Amendment は、最初のアプリの配信でそれを実測する。
+
+先行例: GitHub, "Using OpenID Connect with reusable workflows", https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-with-reusable-workflows (取得 2027-01-02)
+差分: 一致
+本命: なし — 本人の指摘を受けて、アプリを追加する際に必要な操作の数で比較した。
+対抗馬: 許可リストを残し、CI に適用させる(信頼の条件を CI が書き換えられるようになり、CI の権限が広がる)。
+既存手段: .github/workflows/deploy-worker.yml — 拡張: .github/actions/deploy-worker/action.yml
+軸: 表現不可能 — アプリごとの許可がなくなるため、登録漏れも適用の待ち時間も発生しない。
+
+### 執行点
+
+- `.github/workflows/deploy-worker.yml` — 共通の配信 job と、Access の値の読み出し。
+
+未実測: 再利用可能な workflow の job が、WIF で共有の token を読めること。インフラ側の適用後、最初のアプリの配信で確かめる。
