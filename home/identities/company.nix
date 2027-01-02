@@ -3,7 +3,12 @@
 # Settings that follow the *person* on their work machines.  Git user.name /
 # user.email are set here; the per-machine signing key lives in the host
 # module (#211 / ADR-0003).
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 {
   home.username = lib.mkDefault "tarotene";
   home.homeDirectory = lib.mkDefault "/home/tarotene";
@@ -73,6 +78,14 @@
   # Antigravity CLI(agy)に、Claude・Codex と同じ正本から権限と大域の規則・hook を配る
   # (home/modules/antigravity.nix)。権限の宣言(`dotfiles.antigravityPermissions.enable`)はこれに従う。
   dotfiles.antigravity.enable = true;
+
+  # 企業・ビジネスアカウントでは sandbox 外実行の自動許可に `unsandboxed(...)` が要る
+  # (個人アカウントでは無視され起動時に警告が出るため、`allowUnsandboxed` ごと company 側だけに置く)。
+  dotfiles.antigravityPermissions.allowUnsandboxed = true;
+  dotfiles.antigravityPermissions.extraAllow = [
+    "unsandboxed(uv run ${config.home.homeDirectory}/.agents/skills/natural-japanese/scripts/lint.py)"
+    "unsandboxed(uv run ${config.home.homeDirectory}/.agents/skills/natural-japanese/scripts/outline.py)"
+  ];
 
   # Tailscale prefs (ADR-471): `arcturus` stays off the Mullvad exit node by
   # default — `dotfiles.tailscale.exitNode` is left at its empty default, which
