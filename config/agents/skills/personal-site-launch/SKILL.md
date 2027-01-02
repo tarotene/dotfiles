@@ -75,6 +75,14 @@ PR のタイトルは `feat(bootstrap): let <リポジトリ名> read the shared
 `resource` ブロックは増えないため、そのリポジトリの `docs/assets/architecture.d2` は変更しない。`static` の場合は、このリポジトリには何も追加しない。
 `portal` は `d1 = true` だけを書き、`app = true` は書かない(Access の JWT を検証しないため)。
 
+種類が `app` の場合は、同じ PR で `apps/apps.tf` の `local.apps` に、PR のプレビュー専用の D1 も 1 行追加する(CI が適用する。ADR-1660 D14):
+
+```
+    "<Worker 名>-preview" = { r2 = null, d1 = true }
+```
+
+マージ後の `apps` の実行ログに出る `id=…` を、雛形の `__PREVIEW_D1_ID__` に使う。
+
 ## 4a. ポータルのとき: 公開の例外と、IdP の登録
 
 種類が `portal` の場合のみ実施する。型の決定は ADR-1660 D12、見取り図は `docs/agents/web-delivery.md`「ポータル」 を参照する。
@@ -128,6 +136,7 @@ tarotene/dotfiles#1662 の型)。
 |---|---|
 | `common/mise.toml` | `mise.toml` |
 | `<種類>/wrangler.jsonc` | `wrangler.jsonc` |
+| `app/wrangler.preview-migrations.jsonc` | `wrangler.preview-migrations.jsonc`(app だけ) |
 | `<種類>/package.json` | `package.json` |
 | `<種類>/.gitignore` | `.gitignore`(既存があれば、足りない行だけ足す) |
 | `<種類>/.github/workflows/ci.yml` | `.github/workflows/ci.yml`(種まきの最小形を置き換える。`ci-passed` を残す) |
@@ -139,6 +148,7 @@ tarotene/dotfiles#1662 の型)。
 | 印 | 値 |
 |---|---|
 | `__WORKER__` | Worker 名 |
+| `__PREVIEW_D1_ID__` | app だけ。§4 で作ったプレビュー専用の D1 の ID(秘密ではない) |
 | `__COMPAT_DATE__` | **UTC の**今日(`date -u +%F`)。JST の日付は、UTC では未来日になり、`wrangler` が拒否する |
 | `__NODE_MAJOR__` | Node の主版(例: `24`)。`package.json` の `engines` を満たす |
 | `__DESCRIPTION__` | サイトの 1 行の説明 |

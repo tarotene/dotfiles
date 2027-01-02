@@ -299,3 +299,19 @@ fixture の目的を失うので採らない。取得を再試行する案は、
 
 - .github/actions/docs-python/action.yml
 - .github/actions/docs-python/python-objects.inv
+
+## Amendment (2027-01-02): D7 の公開元を `gh-pages` ブランチにし、PR のプレビューを出す
+
+`actions/deploy-pages` は 1 回の配信でサイト全体を置き換えるため、PR ごとのプレビューを並べて配置できない。雛形の公開元を `gh-pages` ブランチに変更し、`docs-preview.yml` を対で配置する。プレビューはサイト本体と同様に誰でも閲覧できる。対象を「公開してよいサイト」に限る D7 の線引きは変えない。
+
+本命: なし — PR ごとの置き場を持てるかで比べた。
+対抗馬: `actions/deploy-pages` のまま、`main` と全 PR を 1 つの成果物に束ねる(PR を閉じたときの削除を自作する)。
+既存手段: config/agents/skills/repo-governance-common/templates/.github/workflows/docs-preview.yml — 採用: https://github.com/rossjrw/pr-preview-action
+先行例: 本人の別のリポジトリ(本のサイト)の ADR-0005(取得 2027-01-02)
+差分: 一致
+軸: 還元 — 動いている仕組みを雛形にする。
+
+### 執行点
+
+- config/agents/skills/repo-governance-common/templates/.github/workflows/docs-pages.yml
+- config/agents/skills/repo-governance-common/templates/.github/workflows/docs-preview.yml

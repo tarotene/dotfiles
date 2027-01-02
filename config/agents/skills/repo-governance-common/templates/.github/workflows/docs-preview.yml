@@ -1,0 +1,76 @@
+name: Docs preview
+
+# PR ごとに、ドキュメントのサイトを `gh-pages` ブランチの `pr-preview/pr-<番号>/` へ
+# 置き、URL を PR の 1 件のコメントに載せる。PR を閉じたら消す。docs-pages.yml と対で使う
+# (Pages の公開元が `gh-pages` ブランチであること)。`__DOCS_ACTION__` は同じ値に置換する。
+#
+# プレビューは、サイト本体と同じく誰でも読める。
+#
+# 参考用で、PR ゲートではない(ビルドの成否は ci.yml の docs job が見る)。
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+permissions:
+  contents: read
+
+# PR ごとに 1 本ずつ走らせ、置いたものとコメントがずれないようにする。
+concurrency: docs-preview-${{ github.ref }}
+
+jobs:
+  build:
+    name: Build docs
+    if: github.event.action != 'closed' && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - id: docs
+        uses: tarotene/dotfiles/.github/actions/__DOCS_ACTION__@main
+        with:
+          upload: 'false'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-site
+          path: ${{ steps.docs.outputs.site-dir }}
+          # docs-python の出力先 `.docs-site` は隠しディレクトリで、既定では丸ごと除かれる。
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  preview:
+    name: Publish the preview
+    needs: build
+    # 閉じたときは build が skipped になるが、消す処理は走らせる。
+    if: ${{ !cancelled() && needs.build.result != 'failure' && github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      pages: read # 配信が終わるのを待ってからコメントする
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: github.event.action != 'closed'
+        with:
+          name: docs-site
+          path: site
+
+      # Sphinx の中間生成物は公開しない。
+      - if: github.event.action != 'closed'
+        run: rm -rf site/.doctrees
+
+      - uses: rossjrw/pr-preview-action@ffa7509e91a3ec8dfc2e5536c4d5c1acdf7a6de9 # v1.8.1
+        with:
+          source-dir: site
+          preview-branch: gh-pages
+          umbrella-dir: pr-preview
+          # 既定の QR コードは外部のサービスが描く。
+          qr-code: false
+          wait-for-pages-deployment: true

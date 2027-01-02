@@ -354,11 +354,11 @@ description・topics・settings フィールド・ファイルツリー・open I
   - 公開(Pages)は別の判断で、`missing` には出ない。**PUBLIC かつ
     docs.rs / pkg.go.dev の対象外**(crates.io 未公開の Rust、PyPI/npm 公開の
     有無は問わない)のリポジトリに限り、`repo-governance-common/templates/
-    .github/workflows/docs-pages.yml` を `__DOCS_ACTION__` / `__DEFAULT_
-    BRANCH__` を置換して `.github/workflows/docs-pages.yml` にコピーする
+    .github/workflows/docs-pages.yml` と `docs-preview.yml`(PR のプレビュー)を、
+    `__DOCS_ACTION__` / `__DEFAULT_BRANCH__` を置換して `.github/workflows/` にコピーする
     提案を、表の「処分案」に**選択肢として**書く(既定では提案しない —
     公開は取り消しづらい外向きの操作なので、一括レビューで GO が出た
-    ものだけ)。Settings → Pages の Source を「GitHub Actions」にする
+    ものだけ)。Settings → Pages の Source を `gh-pages` ブランチにする
     手順は人手の作業なので、後続 Issue に払い出す(PR 本文の `## 要確認`
     にはそのポインタだけを書く)。`docs-linkcheck.yml`(週次の外部リンク
     検査)も同様に、docs job を追加するリポジトリに任意で付ける提案にする。

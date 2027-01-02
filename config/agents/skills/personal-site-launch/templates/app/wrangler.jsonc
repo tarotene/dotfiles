@@ -9,8 +9,16 @@
   // 実行環境の挙動の版。UTC の日付で、未来の日付は wrangler が拒否する(JST の日付を書かない)。
   "compatibility_date": "__COMPAT_DATE__",
   "workers_dev": true,
-  // プレビューの URL は使わない(公開される URL を増やさない。プレビューが本番の D1 を指すかは未確認)。
-  "preview_urls": false,
+  // PR のプレビュー(Worker Previews)の URL。本番と同じ Access の内側にある。
+  "preview_urls": true,
+  // プレビューは本番の設定を引き継がず、ここに書いた束縛だけを持つ。D1 はプレビュー専用で、本番の D1 を書かない。
+  // ID は、インフラのリポジトリの apps/ に足した `__WORKER__-preview` の適用のログに出る(秘密ではない)。
+  "previews": {
+    "d1_databases": [
+      { "binding": "DB", "database_name": "__WORKER__-preview-db", "database_id": "__PREVIEW_D1_ID__" }
+    ],
+    "observability": { "enabled": false }
+  },
   "assets": {
     // npm run build の出力。認証を通った要求にだけ返す。
     "directory": "./dist/assets",

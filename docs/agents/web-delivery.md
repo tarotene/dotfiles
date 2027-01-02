@@ -13,7 +13,7 @@ Cloudflare と Google Cloud を宣言する 2 つのインフラのリポジト�
 
 | 誰が見るか | 置き場 | 認証(IdP) | PR Preview |
 |---|---|---|---|
-| 誰でも | `GitHub Pages`(公開。`repo-governance` の `astro-site`) | なし | Pages の仕組みに任せる |
+| 誰でも | `GitHub Pages`(公開。`repo-governance` の `astro-site`) | なし | `gh-pages` ブランチの `pr-preview/` に PR ごとに置く(雛形 `docs-preview.yml`)。誰でも読める |
 | 本人だけ(閲覧) | Workers の静的アセット | Cloudflare Access + GitHub | 共通の action が preview を作り、バナーを差し込む |
 | 本人だけ(入力して保存) | Workers + D1 | Access + GitHub。Worker も JWT を検証する | 共通の workflow が、専用の D1 を束縛した隔離プレビューを作る |
 | GitHub アカウントを持たない人たち(団体の団員など) | Workers + D1 | グループウェア(Discord)のログインを Worker が検証する。Access はその Worker だけ公開の例外 | 名前を 1 つに固定 + 専用の D1 |
