@@ -54,6 +54,8 @@ jobs:
         with:
           name: docs-site
           path: ${{ steps.docs.outputs.site-dir }}
+          # docs-python の出力先 `.docs-site` は隠しディレクトリで、既定では丸ごと除かれる。
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
 
@@ -74,8 +76,8 @@ jobs:
           name: docs-site
           path: site
 
-      # `_static/` など、`_` で始まるディレクトリを Jekyll に落とさせない。
-      - run: touch site/.nojekyll
+      # `_static/` など、`_` で始まるディレクトリを Jekyll に落とさせない。Sphinx の中間生成物は公開しない。
+      - run: touch site/.nojekyll && rm -rf site/.doctrees
 
       - uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
         with:
