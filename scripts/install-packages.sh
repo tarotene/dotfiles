@@ -36,6 +36,8 @@ set -euo pipefail
 #     /dev/udmabuf for libcamera's software ISP, and the v4l2loopback module
 #     options + load list behind the virtual camera (config/udev,
 #     config/modprobe.d, config/modules-load.d; hosts with the IPU7 driver only)
+#   - udev rule that starts the user's photo-import.service when an iPhone is
+#     plugged in (config/udev/71-iphone-photo-import.rules; hosts with usbmuxd only)
 #
 # User-space CLIs are managed by home-manager (home/modules/packages.nix).
 # Usage: ./install-packages.sh [--manager apt|pacman] [--dry-run]
@@ -235,6 +237,17 @@ if [[ -d "$CAM_IPU7_DRIVER" ]]; then
     done
 fi
 
+# iPhone photo import: a udev rule that asks the user's service manager for
+# photo-import.service. Only where the package list names usbmuxd, which talks to the
+# phone; a re-run is a no-op.
+IPHONE_RULE_SRC="${SCRIPT_DIR}/../config/udev/71-iphone-photo-import.rules"
+IPHONE_RULE_DST="/etc/udev/rules.d/71-iphone-photo-import.rules"
+iphone_rule_stale=false
+if printf '%s\n' "${packages[@]}" | grep -qx 'usbmuxd' \
+    && [[ -f "$IPHONE_RULE_SRC" ]] && ! cmp -s "$IPHONE_RULE_SRC" "$IPHONE_RULE_DST"; then
+    iphone_rule_stale=true
+fi
+
 # Tailscale apt repo/keyring (ADR-471): `tailscale` in apt-packages.txt needs
 # a third-party repo added before `apt-get update` can resolve it. Gated on
 # the keyring file the same way probe-rs's udev rule is gated below — a
@@ -302,6 +315,9 @@ if [[ "$DRY_RUN" == "true" ]]; then
     fi
     if [[ "$cam_stale" == "true" ]]; then
         echo "[dry-run] Would install the built-in camera files (udmabuf udev rule, v4l2loopback options) and load v4l2loopback"
+    fi
+    if [[ "$iphone_rule_stale" == "true" ]]; then
+        echo "[dry-run] Would install $IPHONE_RULE_DST (plugging in an iPhone starts photo-import.service)"
     fi
     if [[ "$tailscale_repo_new" == "true" ]]; then
         echo "[dry-run] Would install Tailscale apt repo and run 'tailscale up --operator=\$USER'"
@@ -402,6 +418,14 @@ fi
 if [[ "$polkit_policy_stale" == "true" ]]; then
     echo "Installing the pkexec agent-root polkit actions..."
     sudo install -D -m 0644 "$POLKIT_POLICY_SRC" "$POLKIT_POLICY_DST"
+fi
+
+# iPhone photo import rule (see the IPHONE_RULE_* block above). No re-trigger: it
+# applies from the next time a phone is plugged in.
+if [[ "$iphone_rule_stale" == "true" ]]; then
+    echo "Installing the iPhone photo import udev rule..."
+    sudo install -D -m 0644 "$IPHONE_RULE_SRC" "$IPHONE_RULE_DST"
+    sudo udevadm control --reload-rules
 fi
 
 # Built-in camera files (see the CAM_* block above). The udev rule only tags
