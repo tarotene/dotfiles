@@ -162,6 +162,17 @@ jobs:
 - 構造: `<body>` の直後に要素を 1 つ、`<head>` に `/__pr-preview/banner.css` と `/__pr-preview/banner.js` を追加する。インラインの `style` と `script` を使わないため、`style-src 'self'`・`script-src 'self'` のページのままで動作する。
 - スタイル: sticky で最上部に固定、明暗ともにコントラスト比 4.5:1 以上、印刷時は非表示、幅 390px 以下では折り返す。sticky のサイドバーを持つページは `var(--pr-preview-offset)` だけ下げる。
 
+## 隔離プレビュー(`preview-kind: isolated`)
+
+既定のプレビュー(`preview-kind: version`)は Version URL で、本番のバインディングをそのまま使う。D1 を持つ Worker では本番データを読み書きし、Durable Object を持つ Worker では URL が発行されない(Cloudflare, "Version URLs"、<https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/>、取得 2027-01-02)。このいずれかを持つサイトには `preview-kind: isolated` を渡す。Worker Previews(`wrangler preview`、4.135.0 以降、open beta)により、PR ごとに `pr-<番号>` のプレビューを作成する。
+
+- サイトの `wrangler.jsonc` に `preview_urls: true` と `previews` を指定する。プレビューは本番のバインディングと変数を引き継がず、`previews` に指定したもののみを持つ。Durable Object はプレビューごとに専用のものが割り当てられる。
+- `preview_urls: true` は `main` の配信によって反映される。反映前の PR(導入する PR 自身)では、プレビューの job が「URL がありません」で失敗する。job は参考用のため、マージはブロックされない。
+- action は、コメントを投稿する前に、未認証のリクエストが Access のログイン画面へリダイレクトされることを確認する。リダイレクトされない場合はプレビューを削除して失敗とする。
+- D1 を持つアプリは共通の workflow(`deploy-worker.yml`)から呼び出す。プレビュー専用の D1 の作成方法は [`personal-web-app.md`](personal-web-app.md) の「プレビュー」を参照。
+- Worker 側でルーティングを制限している場合は、バナーの CSS と JS が通過するパスを `preview-banner-path` で渡す(例: `assets`)。
+- プレビューは PR をクローズしても残る。Worker ごとの上限(Free は 100)に達すると、Cloudflare が古いものから順に削除する。
+
 ## `cf` で配信する(Wrangler からの移行中)
 
 Wrangler の後継 CLI である `cf` に移行するサイトは、`wrangler` の代わりに `cf` の入力を渡す(ADR-1553 の Amendment 2026-12-15)。移行期間中、この action は両方の経路を保持し、全サイトの移行完了後に `wrangler` の経路を削除する。上の雛形は、その時点で `cf` に書き換える。

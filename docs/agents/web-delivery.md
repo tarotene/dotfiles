@@ -15,7 +15,7 @@ Cloudflare と Google Cloud を宣言する 2 つのインフラのリポジト�
 |---|---|---|---|
 | 誰でも | `GitHub Pages`(公開。`repo-governance` の `astro-site`) | なし | Pages の仕組みに任せる |
 | 本人だけ(閲覧) | Workers の静的アセット | Cloudflare Access + GitHub | 共通の action が preview を作り、バナーを差し込む |
-| 本人だけ(入力して保存) | Workers + D1 | Access + GitHub。Worker も JWT を検証する | 出さない(下の「PR Preview」) |
+| 本人だけ(入力して保存) | Workers + D1 | Access + GitHub。Worker も JWT を検証する | 共通の workflow が、専用の D1 を束縛した隔離プレビューを作る |
 | GitHub アカウントを持たない人たち(団体の団員など) | Workers + D1 | グループウェア(Discord)のログインを Worker が検証する。Access はその Worker だけ公開の例外 | 名前を 1 つに固定 + 専用の D1 |
 
 ## 2 つの認証の型
@@ -66,7 +66,7 @@ skill `personal-site-launch` が 1 回の起動で進める(手順の正本は s
 | 型 | 出し方 |
 |---|---|
 | 静的サイト | 共通の action の preview の段が、PR ごとに `cf` で preview を作り、URL を PR の 1 件のコメントに上書きで載せる。HTML に PR Preview のバナーを差し込む |
-| 入力して保存するアプリ | 出さない。preview の版が本番の D1 を指す見込みのため([`personal-web-app.md`](personal-web-app.md) の「配信」)。再訪の条件: `cf` の Worker Previews は束縛を本番と別に宣言できるので、preview 専用の D1 を宣言できたら出す |
+| 入力して保存するアプリ、Durable Object を持つサイト | 隔離プレビュー(`wrangler preview`)。`previews` に書いた束縛だけを持ち、本番の D1 と Durable Object に触れない([`deploy-worker.md`](deploy-worker.md) の「隔離プレビュー」、[`personal-web-app.md`](personal-web-app.md) の「プレビュー」) |
 | ポータル | 名前を 1 つに固定する(IdP のリダイレクト URL の登録を 1 回で済ませる)。専用の D1 にダミーのデータを入れる。渡す秘密は IdP のものだけ(通知の Webhook などは渡さない) |
 
 バナーはサイトのビルド時ではなく、共通 action の preview ステップでのみ差し込む。本番ステップには差し込む処理がないため、本番環境にバナーが混入する経路はない。内容(PR・差分・本番の同一ページ・リポジトリへのリンク)と見た目は [`deploy-worker.md`](deploy-worker.md) の「PR Preview のバナー」 に準ずる。ポータルの preview でも、Worker が同様の内容のバナーを出力する。

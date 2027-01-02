@@ -248,3 +248,27 @@ D9 では、配信の action が配信後に欄を読み戻し、空であれば
 
 - `crates/github-audit/src/domains/docs.rs` — D13(`site-homepage-missing`)。
 - `crates/github-audit/src/gh.rs` — D13(`homepageUrl` の取得)。
+
+## Amendment (2027-01-02): D1 を持つアプリにも PR のプレビューを出す
+
+D2 は `preview_urls: false` とし、`docs/agents/web-delivery.md` は「preview 専用の D1 を宣言できたら出す」を再訪の条件にしていた。Worker Previews は束縛を本番と別に宣言するため、条件が満たされた。D2 のうち `preview_urls: false` を取り下げる。
+
+### D14: プレビューは、専用の D1 を束縛した Worker Previews で、PR ごとに作る
+
+- PR の job には D1 用の token を渡さない。D1 の権限は DB を 1 つに絞れず、渡すと本番の D1 も書き込めるためである。プレビューの D1 のマイグレーションは、`main` の配信 job が適用する。
+- プレビューも、アカウントの全 Worker を本人に閉じる Access の内側にある。action は、作成直後に転送を確認し、開いていれば削除する。
+
+本命: なし — レビュー前のコードが本番のデータに触れられるかで比べた。
+対抗馬: Version URL(本番の束縛をそのまま使う。Durable Object を持つ Worker には URL が出ない)。
+外した候補: プレビュー専用の別 Worker — 感触で外した(Worker の数が倍になる)。分析ではない。
+既存手段: .github/actions/deploy-worker/action.yml — 拡張: .github/actions/deploy-worker/action.yml
+先行例: Cloudflare, "Previews", https://developers.cloudflare.com/workers/previews/ (取得 2027-01-02)、団体向けの先行例のリポジトリの ADR-133(取得 2027-01-02)
+差分: 異なる — 先行例は IdP の登録の都合で名前を 1 つに固定した。Access の内側では、PR ごとに名前を分けられる。
+軸: 表現不可能 — 宣言 > 手続き: プレビューの設定に、本番の束縛が現れない。
+
+未実測: `Workers Scripts Write` だけの token で、D1 を束縛したプレビューを作成できること。最初に導入するアプリの PR で確かめる。
+
+### 執行点
+
+- `.github/actions/deploy-worker/action.yml` — D14(`preview-kind`・`d1-preview-database`・転送の確認と削除)。
+- `.github/workflows/deploy-worker.yml` — D14(プレビューにも Access の値を渡す)。
