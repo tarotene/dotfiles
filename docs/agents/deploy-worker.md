@@ -20,6 +20,28 @@
 
 Workers に置いたサイトの閲覧は、`Cloudflare Access` が GitHub のログインによって制限する。既定は「アカウントの全 Worker を本人だけに閉じる」であり、新しい Worker は配信した瞬間から非公開になる。アクセス制限・ログイン・共同開発者の許可・deploy 用の共有 token は、アカウントの `Cloudflare` を宣言するインフラのリポジトリ(`OpenTofu`、非公開)が管理する。token は Secret Manager に置かれ、サイトの deploy job は、この action を通して GitHub OIDC と Workload Identity Federation(WIF。鍵を置かずに GitHub の実行元を Google に証明する仕組み)経由でそれを読み出す。サイトのリポジトリは `wrangler.jsonc` と workflow だけを持ち、Cloudflare の secret も変数も持たない(インフラのリポジトリの ADR-16 Amendment 2026-12-01、Google Cloud を宣言するリポジトリの ADR-0007)。
 
+## 共通の workflow で配信する(新しいアプリの既定)
+
+新しいアプリは、action を直接呼ばず、共通の workflow を呼ぶ。Google Cloud がこの workflow を信頼するため、**インフラのリポジトリへの登録も、人による適用も要らない**(ADR-1553 の Amendment 2027-01-02)。
+
+```yaml
+  deploy:
+    name: Deploy
+    needs: [build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write # 共通の workflow が、WIF で共有の token を読む
+    uses: tarotene/dotfiles/.github/workflows/deploy-worker.yml@main
+    with:
+      wrangler: npx --no-install wrangler
+      access-app: true # 本人だけに見せ、Worker が JWT を検証するアプリ
+```
+
+ファイルや記録を Cloudflare に保存するアプリは、インフラのリポジトリの `apps/apps.tf` に 1 項目を追加する。マージすると CI が適用する。
+
+下の「新しい private サイトの手順」は、action を直接呼ぶ既存のサイトの形である。最初のアプリで共通の workflow の動作を確かめたら、手順と雛形をこの節の形に置き換える(#2028)。
+
 ## 新しい private サイトの手順
 
 この手順(と、サイトのリポジトリに置く雛形)を 1 回の起動で進める skill が `personal-site-launch` である([`personal-site-launch.md`](personal-site-launch.md))。以下は、その手順の根拠と、手動で行うときの形である。
