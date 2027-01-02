@@ -38,6 +38,9 @@ set -euo pipefail
 #     config/modprobe.d, config/modules-load.d; hosts with the IPU7 driver only)
 #   - udev rule that starts the user's photo-import.service when an iPhone is
 #     plugged in (config/udev/71-iphone-photo-import.rules; hosts with usbmuxd only)
+#   - NetworkManager config that ranks an iPhone's USB tether below Wi-Fi, so that
+#     plugging the phone in does not move the host onto its mobile data
+#     (config/networkmanager/50-iphone-tether.conf; hosts with usbmuxd only)
 #
 # User-space CLIs are managed by home-manager (home/modules/packages.nix).
 # Usage: ./install-packages.sh [--manager apt|pacman] [--dry-run]
@@ -247,6 +250,13 @@ if printf '%s\n' "${packages[@]}" | grep -qx 'usbmuxd' \
     && [[ -f "$IPHONE_RULE_SRC" ]] && ! cmp -s "$IPHONE_RULE_SRC" "$IPHONE_RULE_DST"; then
     iphone_rule_stale=true
 fi
+IPHONE_NM_SRC="${SCRIPT_DIR}/../config/networkmanager/50-iphone-tether.conf"
+IPHONE_NM_DST="/etc/NetworkManager/conf.d/50-iphone-tether.conf"
+iphone_nm_stale=false
+if printf '%s\n' "${packages[@]}" | grep -qx 'usbmuxd' \
+    && [[ -d /etc/NetworkManager && -f "$IPHONE_NM_SRC" ]] && ! cmp -s "$IPHONE_NM_SRC" "$IPHONE_NM_DST"; then
+    iphone_nm_stale=true
+fi
 
 # Tailscale apt repo/keyring (ADR-471): `tailscale` in apt-packages.txt needs
 # a third-party repo added before `apt-get update` can resolve it. Gated on
@@ -318,6 +328,9 @@ if [[ "$DRY_RUN" == "true" ]]; then
     fi
     if [[ "$iphone_rule_stale" == "true" ]]; then
         echo "[dry-run] Would install $IPHONE_RULE_DST (plugging in an iPhone starts photo-import.service)"
+    fi
+    if [[ "$iphone_nm_stale" == "true" ]]; then
+        echo "[dry-run] Would install $IPHONE_NM_DST (an iPhone's USB tether ranks below Wi-Fi)"
     fi
     if [[ "$tailscale_repo_new" == "true" ]]; then
         echo "[dry-run] Would install Tailscale apt repo and run 'tailscale up --operator=\$USER'"
@@ -426,6 +439,15 @@ if [[ "$iphone_rule_stale" == "true" ]]; then
     echo "Installing the iPhone photo import udev rule..."
     sudo install -D -m 0644 "$IPHONE_RULE_SRC" "$IPHONE_RULE_DST"
     sudo udevadm control --reload-rules
+fi
+# iPhone tether ranking (see the IPHONE_NM_* block above). `reload conf` rereads the
+# files without dropping any connection; it applies from the next time a phone is plugged in.
+if [[ "$iphone_nm_stale" == "true" ]]; then
+    echo "Installing the iPhone tether ranking for NetworkManager..."
+    sudo install -D -m 0644 "$IPHONE_NM_SRC" "$IPHONE_NM_DST"
+    if systemctl is-active --quiet NetworkManager; then
+        sudo nmcli general reload conf
+    fi
 fi
 
 # Built-in camera files (see the CAM_* block above). The udev rule only tags
