@@ -15,10 +15,15 @@ name: Docs pages
 # ゲートで通ったものがそのまま公開される。これは PR ゲートではない(main への
 # push でのみ走る)ため、ci.yml の `ci-passed.needs` には入れない。
 #
+# 公開元は `gh-pages` ブランチにする。1 回の配信がサイト全体を置き換える
+# `actions/deploy-pages` では、PR ごとのプレビューを並べて置けないため。
+# `pr-preview/` は docs-preview.yml(対で置く)のもので、`clean-exclude` で残し、
+# `force: false` で、その間に置かれたプレビューを消さない。
+#
 # 使うときは `__DOCS_ACTION__` を docs-rust / docs-python / docs-typescript の
-# いずれかに置換する。Pages 自体は Settings → Pages で Source を
-# "GitHub Actions" にして有効化する(この workflow は有効化しない — 意図せず
-# 公開しないため、deploy は Pages 未有効なら失敗するのが正しい挙動)。
+# いずれかに置換する。最初の配信で `gh-pages` ができたら、Settings → Pages の
+# Source を "Deploy from a branch" の `gh-pages` / `/ (root)` にする(この
+# workflow は有効化しない — 意図せず公開しないため)。
 on:
   push:
     branches: [__DEFAULT_BRANCH__]
@@ -37,26 +42,44 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - id: docs
         uses: tarotene/dotfiles/.github/actions/__DOCS_ACTION__@main
         with:
           upload: 'false'
 
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          name: docs-site
           path: ${{ steps.docs.outputs.site-dir }}
+          if-no-files-found: error
+          retention-days: 1
 
+  # 書き込みの権限は、依存を入れてビルドする job に持たせない。
   deploy:
-    name: Deploy to Pages
+    name: Publish to gh-pages
     needs: build
     runs-on: ubuntu-latest
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: write
     steps:
-      - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-site
+          path: site
+
+      # `_static/` など、`_` で始まるディレクトリを Jekyll に落とさせない。
+      - run: touch site/.nojekyll
+
+      - uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
+        with:
+          folder: site
+          branch: gh-pages
+          clean-exclude: pr-preview
+          force: false

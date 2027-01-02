@@ -1,0 +1,16 @@
+// プレビュー専用の D1 に、main の配信の job がマイグレーションを適用するための設定。配信には使わない。
+// D1 のコマンドは最上位の d1_databases しか読まず、wrangler.jsonc の `previews` を読まないので、別のファイルに持つ。
+// database_id は wrangler.jsonc の `previews.d1_databases` と同じ値にする。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "__WORKER__",
+  "compatibility_date": "__COMPAT_DATE__",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "__WORKER__-preview-db",
+      "database_id": "__PREVIEW_D1_ID__",
+      "migrations_dir": "app/migrations"
+    }
+  ]
+}
