@@ -33,7 +33,7 @@ claude.ai の Artifact(db つき)は、この標準の対象でない。置き�
   "main": "app/src/index.ts",
   "compatibility_date": "<UTC の日付>", // JST の「今日」を書かない(UTC では未来日になり、wrangler が拒否する)
   "workers_dev": true,
-  "preview_urls": false,            // プレビューを公開する URL を増やさない
+  "preview_urls": true,             // PR のプレビューに要る。プレビューも Access の内側にある(下の「プレビュー」)
   "assets": {
     "directory": "./dist/assets",
     "binding": "ASSETS",
@@ -157,9 +157,42 @@ build(secret なし)と deploy(secret あり)を分ける。deploy は共通の 
             OWNER_EMAIL=${{ vars.OWNER_EMAIL }}
 ```
 
-- プレビューの job は置かない(`mode: preview` と `d1-database`・`vars`・`access-login-check` の併用は action が拒否する)。プレビューの version が本番の D1 を指すかは未確認で、指す見込みで扱う。
+- プレビューの job は、共通の workflow を `preview-kind: isolated` で呼び出す(下の「プレビュー」)。
 - トークン・D1・変数: deploy のトークンは、サイトのリポジトリに置かない。D1 付きのサイトは、action が共有の D1 用 token(`Workers Scripts Write` と `D1 Write`)を WIF で Secret Manager から読み出す(読み出せるのは、Google Cloud を宣言するリポジトリの `local.site_repository_ids` の `d1` に数値のリポジトリ ID が記載され、main への push から動作する job のみ。インフラのリポジトリの ADR-16 Amendment 2026-12-01)。D1 と Actions 変数は、インフラのリポジトリの `bootstrap/sites.tf` がサイト一覧のフラグ(`d1`・`app`)に基づいて宣言する。`bootstrap/` の適用は手動で行う(インフラのリポジトリの ADR-16 Amendment 2026-11-20 および 2026-11-21)。`wrangler d1 create` を手動で実行して `wrangler.jsonc` に UUID を記述する手順は不要となった。
 - 初回配信の `10007`: 新しい Worker の初回配信が、アップロードとマイグレーションの成功後に `10007`(Worker does not exist)で失敗することがある(cloudflare/workers-sdk#17069)。action は、`10007` のときだけ `wrangler triggers deploy` を間隔を空けて最大 6 回(合計約 10 分)再試行する。それでも失敗が続く場合、action は失敗する。手動で `wrangler triggers deploy` を実行する前に、Worker が作成されているか(ダッシュボードの Workers 一覧)を確認する。
+
+## プレビュー
+
+PR のプレビューは、本番と別の D1 をバインドした隔離プレビューとして提供する(ADR-1660 D14。仕組みは [`deploy-worker.md`](deploy-worker.md) の「隔離プレビュー」)。
+
+1. インフラのリポジトリの `apps/` に `<Worker 名>-preview`(`d1 = true`)を 1 行追加する。CI が `<Worker 名>-preview-db` を作成する。ID は適用のログに出力される(秘密ではない)。
+2. `wrangler.jsonc` の `previews.d1_databases` に、その名前と `database_id` を記述する。`previews` の D1 は名前では参照されないため、ID が必要となる。
+3. `wrangler.preview-migrations.jsonc` に、同じ D1 を最上位の `d1_databases` として記述する(D1 のコマンドは `previews` を読み込まない)。
+4. 配信の job に `d1-preview-database: <Worker 名>-preview-db` を渡す。`main` の配信のたびに、プレビューの D1 にもマイグレーションが適用される。
+5. プレビューの job を追加する。
+
+```yaml
+  preview:
+    name: Preview
+    needs: [app]
+    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    uses: tarotene/dotfiles/.github/workflows/deploy-worker.yml@main
+    with:
+      mode: preview
+      wrangler: npx --no-install wrangler
+      preview-kind: isolated
+      preview-assets-directory: dist/assets
+      preview-banner-path: assets
+      access-app: true
+```
+
+- プレビューは参考用であり、失敗してもマージを妨げない(共通の workflow が `continue-on-error` を持つ)。`ci-passed` の `needs` には、ほかの job と同様に含める。
+- PR の job は D1 の書き込み権限を持つ token を持たない(D1 の権限は DB を 1 つに絞れず、本番の D1 にも書き込めてしまうため)。そのため、マイグレーションを追加する PR のプレビューは、マージされるまで古いテーブル定義で動作する。
+- プレビューの D1 は全 PR で共有し、保存した値は残る。本番の値は入れない。
 
 ## 配信の最後: About の Website 欄
 
@@ -257,6 +290,6 @@ app の README に、段を宣言する。
 - 実測済み(2026-11-20): アセット付きの Worker が、アカウント全体の Access の下で JWT のヘッダを受け取り、検証が通る。`POLICY_AUD` を壊した状態で 401 になる(上の「認証」)。
 - 共有の Worker(自前のアプリを持つ)で、`POLICY_AUD` に自前のアプリの AUD を渡して検証が通るか(未実測。最初の共有の app で確かめる)。
 - `jose` の保守表示と最終 commit(未確認。採用する app の実装前に読む)。
-- プレビューの version が本番の D1 を指すか(未確認)。
+- 隔離プレビューを、`Workers Scripts Write` だけの token で、D1 をバインドして作れるか(未実測。最初に導入するアプリの PR で確かめる)。
 - Cloudflare に対する action の実行のうち、`10007` の再試行で通る間隔(未実測。2026-11-20 に手動で `wrangler triggers deploy` を実行して通ったのは数分後)と、`access-login-check`・`vars` の実際の配信(未実測。次に新しい Worker を追加する際、または最初の app の次の配信で確かめる)。モックの `wrangler`・`curl` で、呼び出しの順序・失敗時の停止・再試行の上限・警告の出力は確かめた(ADR-1660 Amendment 2026-11-21)。
 - `database_id` を書かない `wrangler.jsonc` で、`wrangler deploy` が D1 の binding を名前で解決するか(`wrangler` のソースは読んだが、実行は未実測。deploy token の権限で、存在の確認が 403 になると、自動のプロビジョニングを飛ばす。`provision-bindings.ts`)。最初の app が `database_id` を消した最初の配信で確かめる。

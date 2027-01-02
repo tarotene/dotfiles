@@ -55,6 +55,26 @@ on:
         required: false
         type: string
         default: ''
+      d1-preview-database:
+        description: action の同じ名前の入力
+        required: false
+        type: string
+        default: ''
+      preview-kind:
+        description: action の同じ名前の入力。D1 か Durable Object を持つ Worker は `isolated`
+        required: false
+        type: string
+        default: version
+      preview-assets-directory:
+        description: action の同じ名前の入力
+        required: false
+        type: string
+        default: dist
+      preview-banner-path:
+        description: action の同じ名前の入力
+        required: false
+        type: string
+        default: __pr-preview
       access-app:
         description: >-
           本人だけに見せる、JWT を自分で検証する Worker か。true なら、TEAM_DOMAIN・POLICY_AUD・OWNER_EMAIL を共通の
@@ -69,9 +89,10 @@ jobs:
   # コード(cf のビルドなど)が触れない。値は資格情報ではない。
   access-values:
     name: Access values
-    if: ${{ inputs.access-app && inputs.mode == 'deploy' }}
+    if: ${{ inputs.access-app && (inputs.mode == 'deploy' || inputs.preview-kind == 'isolated') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    continue-on-error: ${{ inputs.mode == 'preview' }}
     permissions:
       id-token: write # WIF で、値を置いた Secret Manager を読む
     outputs:
@@ -107,6 +128,8 @@ jobs:
     if: ${{ !cancelled() && needs.access-values.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # プレビューは参考用で、失敗してもマージを止めない。workflow を呼ぶ job には continue-on-error を書けないので、ここに置く。
+    continue-on-error: ${{ inputs.mode == 'preview' }}
     concurrency:
       group: deploy-worker-${{ inputs.mode }}-${{ inputs.mode == 'deploy' && 'production' || github.ref }}
       cancel-in-progress: false
@@ -135,5 +158,9 @@ jobs:
           d1-database: ${{ inputs.d1-database }}
           d1-database-id: ${{ inputs.d1-database-id }}
           d1-migrations-dir: ${{ inputs.d1-migrations-dir }}
+          d1-preview-database: ${{ inputs.d1-preview-database }}
+          preview-kind: ${{ inputs.preview-kind }}
+          preview-assets-directory: ${{ inputs.preview-assets-directory }}
+          preview-banner-path: ${{ inputs.preview-banner-path }}
           vars: ${{ needs.access-values.outputs.vars }}
           access-login-check: ${{ inputs.access-app && inputs.mode == 'deploy' }}

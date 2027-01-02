@@ -151,3 +151,13 @@ ADR-1660 の D11 は、再利用可能な workflow の案を、「呼び出さ�
 - `.github/workflows/deploy-worker.yml` — 共通の配信 job と、Access の値の読み出し。
 
 未実測: 再利用可能な workflow の job が、WIF で共有の token を読めること。インフラ側の適用後、最初のアプリの配信で確かめる。
+
+## Amendment (2027-01-02): プレビューの作り方を 2 つにする
+
+`mode: preview` に `preview-kind` を追加する。既定の `version` は変更しない。バインディングのない静的サイトには隔離する対象がないためである。D1 または Durable Object を持つ Worker には `isolated` を渡す。判断の理由は ADR-1660 D14 に記載した。
+
+軸: 還元 — 稼働中の静的サイトの経路には、新しい仕組みを追加しない。
+
+### 執行点
+
+- `.github/actions/deploy-worker/action.yml` — 入力 `preview-kind`・`preview-banner-path`・`d1-preview-database`。

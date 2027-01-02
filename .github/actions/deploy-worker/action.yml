@@ -80,8 +80,8 @@ inputs:
       `wrangler` の経路における D1 のデータベース名(`wrangler.jsonc` の `database_name`)。渡すと、
       `mode: deploy` は配信の前に `wrangler d1 migrations apply <名前> --remote`
       を実行し、失敗した場合は配信しない。token には D1 の書き込み権限が必要になる。
-      `mode: preview` では使用できない(プレビューの version は本番と同じ binding を
-      指す見込みだが未確認。personal-web-app.md)。
+      `mode: preview` では使用できない(PR の job に D1 用の token を渡さない)。D1 を持つ Worker の
+      プレビューは `preview-kind: isolated` で、プレビュー専用の D1 を `wrangler.jsonc` の `previews` に書く。
     required: false
     default: ''
   d1-database-id:
@@ -107,7 +107,8 @@ inputs:
       名前は英数字と `_` で構成し、値が空の行はアップロード前に失敗させる(空の値を渡した
       Worker が、検証に必要な値を持たない状態で本番にデプロイされるのを防ぐため)。同じ名前が
       `wrangler.jsonc` の `vars` にある場合は、こちらが優先される(wrangler@4.166.0 の
-      `deploy-helpers/src/deploy/deploy.ts`)。`mode: preview` では使用できない。
+      `deploy-helpers/src/deploy/deploy.ts`)。`mode: preview` では、`preview-kind: isolated` の
+      ときだけ使える(`wrangler preview --var` で渡す)。
     required: false
     default: ''
   access-login-check:
@@ -128,6 +129,29 @@ inputs:
       「PR Preview のバナー」)。`mode: deploy` では使わない — 本番の段は差し込む処理を持たない。
     required: false
     default: 'dist'
+  preview-banner-path:
+    description: >-
+      バナーの CSS と JS を置く、アセットの中のディレクトリ名(1 階層)。経路を表で絞っている Worker は、
+      通る場所を渡す(例: `assets`)。
+    required: false
+    default: '__pr-preview'
+  preview-kind:
+    description: >-
+      `mode: preview` の作り方。`version` は Version URL(`wrangler versions upload`)で、**本番の束縛を
+      そのまま使う**ので、束縛のない静的サイトに使う。Durable Object を持つ Worker には URL が出ない。
+      `isolated` は Worker Previews(`wrangler preview`)で、`wrangler.jsonc` の `previews` に書いた束縛と
+      変数だけを持つ。D1 か Durable Object を持つ Worker はこちらを使う。作成後に、ログインなしの要求が
+      Access のログインへ転送されることを確かめ、転送されなければプレビューを消して失敗させる。
+      `wrangler` の経路だけで使える。
+    required: false
+    default: 'version'
+  d1-preview-database:
+    description: >-
+      プレビュー専用の D1 の名前。渡すと、`mode: deploy` は本番の配信のあとに
+      `wrangler.preview-migrations.jsonc` を使って、そのマイグレーションを適用する。PR の job は D1 の
+      token を持たないので、プレビューの D1 の表は main の配信が作る。`d1-database` と一緒に渡す。
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -146,6 +170,9 @@ runs:
         WRANGLER: ${{ inputs.wrangler }}
         CF: ${{ inputs.cf }}
         ASSETS_DIRECTORY: ${{ inputs.assets-directory }}
+        PREVIEW_KIND: ${{ inputs.preview-kind }}
+        PREVIEW_BANNER_PATH: ${{ inputs.preview-banner-path }}
+        D1_PREVIEW_DATABASE: ${{ inputs.d1-preview-database }}
       run: |
         set -euo pipefail
         # `wrangler` と `cf` は、どちらか一方だけ。経路ごとの入力を、もう一方の経路に渡させない。
@@ -183,6 +210,27 @@ runs:
           exit 1
         fi
         echo "cli=${cli}" >> "$GITHUB_OUTPUT"
+        case "$PREVIEW_KIND" in
+          version) ;;
+          isolated)
+            if [ "$cli" != "wrangler" ]; then
+              echo "::error::preview-kind: isolated は wrangler の経路でだけ使えます" >&2
+              exit 1
+            fi
+            ;;
+          *)
+            echo "::error::preview-kind は version か isolated です(受け取った値: ${PREVIEW_KIND})" >&2
+            exit 1
+            ;;
+        esac
+        if ! [[ "$PREVIEW_BANNER_PATH" =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*$ ]]; then
+          echo "::error::preview-banner-path は、英数字・_・- だけの 1 階層のディレクトリ名にしてください(受け取った値: ${PREVIEW_BANNER_PATH})" >&2
+          exit 1
+        fi
+        if [ -n "$D1_PREVIEW_DATABASE" ] && { [ "$MODE" != "deploy" ] || [ -z "$D1_DATABASE" ] || ! [[ "$D1_PREVIEW_DATABASE" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; }; then
+          echo "::error::d1-preview-database は、mode: deploy で、d1-database と一緒に、英数字・_・- だけの名前で渡してください(受け取った値: ${D1_PREVIEW_DATABASE})" >&2
+          exit 1
+        fi
         case "$MODE" in
           deploy) ;;
           preview)
@@ -191,11 +239,11 @@ runs:
               exit 1
             fi
             if [ -n "$D1_DATABASE" ] || [ -n "$D1_DATABASE_ID" ]; then
-              echo "::error::d1-database と d1-database-id は mode: deploy でだけ使えます(プレビューの version が本番の D1 を指さないことを、確かめていません)" >&2
+              echo "::error::d1-database と d1-database-id は mode: deploy でだけ使えます(PR の job に D1 用の token を渡しません)" >&2
               exit 1
             fi
-            if [ -n "$VARS" ]; then
-              echo "::error::vars は mode: deploy でだけ使えます" >&2
+            if [ -n "$VARS" ] && [ "$PREVIEW_KIND" != "isolated" ]; then
+              echo "::error::vars は mode: deploy か preview-kind: isolated でだけ使えます" >&2
               exit 1
             fi
             if [ "$ACCESS_LOGIN_CHECK" = "true" ]; then
@@ -274,11 +322,12 @@ runs:
         PR_NUMBER: ${{ github.event.pull_request.number }}
         REPO: ${{ github.repository }}
         ASSETS_DIR: ${{ inputs.preview-assets-directory }}
+        BANNER_PATH: ${{ inputs.preview-banner-path }}
       run: |
         set -euo pipefail
         production_url=$(gh api "repos/${REPO}" --jq '.homepage // ""' || true)
         python3 -I "${GITHUB_ACTION_PATH}/pr-preview-banner.py" \
-          --dir "$ASSETS_DIR" --repo "$REPO" --pr "$PR_NUMBER" \
+          --dir "$ASSETS_DIR" --asset-dir "$BANNER_PATH" --repo "$REPO" --pr "$PR_NUMBER" \
           --production-url "$production_url"
 
     # cf の経路のビルド: token を読む前の step で、ビルドの出力(.cloudflare/output)を作る。サイトの
@@ -442,6 +491,23 @@ runs:
           done
         fi
 
+    # プレビュー専用の D1 の表を、main のスキーマに合わせる。本番の配信のあとに置く: ここが失敗しても本番は
+    # 出ていて、job が赤くなって気づける。D1 のコマンドは設定の最上位の `d1_databases` しか読まないので
+    # (`previews` の中は読まない)、プレビュー用の設定ファイルを別に持つ。
+    - name: Apply the D1 migrations to the preview database
+      if: ${{ steps.ready.outputs.registered == 'true' && inputs.mode == 'deploy' && inputs.d1-preview-database != '' }}
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ steps.cf-secret.outputs.cf_token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ steps.ready.outputs.account_id }}
+        WRANGLER: ${{ inputs.wrangler }}
+        D1_PREVIEW_DATABASE: ${{ inputs.d1-preview-database }}
+      run: |
+        set -euo pipefail
+        read -ra wrangler <<< "$WRANGLER"
+        "${wrangler[@]}" d1 migrations apply "$D1_PREVIEW_DATABASE" --remote --config wrangler.preview-migrations.jsonc
+
     # 配信の最後の段: リポジトリの About の Website 欄に、配信した URL を載せる(private → workers.dev の URL、
     # public → Pages の URL)。設定は管理者権限が必要になり、`GITHUB_TOKEN` は `administration` の権限を持てないので
     # (workflow の `permissions:` のキーにない)、ここは読み戻して空なら警告するだけにする(失敗にはしない)。
@@ -514,7 +580,7 @@ runs:
 
     # PR のプレビュー: Worker の version を上げ、その URL を PR の 1 件のコメント
     # (マーカー付き)に上書きで載せる。呼び出し側の job には `pull-requests: write` が必要になる。
-    - name: Upload a Worker version and comment its URL
+    - name: Create the preview and comment its URL
       if: ${{ steps.ready.outputs.registered == 'true' && inputs.mode == 'preview' }}
       shell: bash
       working-directory: ${{ inputs.working-directory }}
@@ -530,9 +596,46 @@ runs:
         HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         REPO: ${{ github.repository }}
         WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.ndjson
+        PREVIEW_KIND: ${{ inputs.preview-kind }}
+        VARS: ${{ inputs.vars }}
       run: |
         set -euo pipefail
-        if [ "$CLI" = "cf" ]; then
+        if [ "$PREVIEW_KIND" = "isolated" ]; then
+          read -ra wrangler <<< "$WRANGLER"
+          preview_cmd=("${wrangler[@]}" preview --name "pr-${PR_NUMBER}" --message "PR #${PR_NUMBER} ${HEAD_SHA}")
+          while IFS= read -r line; do
+            if [ -n "$line" ]; then
+              preview_cmd+=(--var "${line%%=*}:${line#*=}")
+            fi
+          done <<< "$VARS"
+          "${preview_cmd[@]}"
+          url=$(jq -r 'select(.type == "preview") | .preview_urls[0] // empty' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)
+          # `preview_urls: true` は、本番の配信で初めて Worker に反映される。それまでプレビューは URL を持たない。
+          if [ -z "$url" ]; then
+            echo "::error::プレビューは作りましたが、URL がありません。wrangler.jsonc の preview_urls: true が main の配信で反映されると、次の PR から URL が出ます" >&2
+            exit 1
+          fi
+          # 門が閉じていることを、コメントに載せる前に確かめる。開いていれば、その場で消す。
+          closed=""
+          for attempt in 1 2 3; do
+            code=""
+            location=""
+            read -r code location < <(curl -sS -o /dev/null --max-time 20 -w '%{http_code} %{redirect_url}\n' "$url" 2>/dev/null || true) || true
+            if [ "$code" = "302" ] && [[ "$location" == https://*.cloudflareaccess.com/* ]]; then
+              closed="true"
+              break
+            fi
+            echo "::notice::${url} の応答: ${code:-なし}(${attempt}/3)。"
+            if [ "$attempt" -lt 3 ]; then
+              sleep "${DEPLOY_WORKER_ACCESS_CHECK_DELAY:-10}"
+            fi
+          done
+          if [ -z "$closed" ]; then
+            "${wrangler[@]}" preview delete --name "pr-${PR_NUMBER}" --skip-confirmation
+            echo "::error::${url} が、ログインなしで Access のログインへ転送されなかったので、プレビューを消しました(最後の応答: ${code:-なし})" >&2
+            exit 1
+          fi
+        elif [ "$CLI" = "cf" ]; then
           # GitHub Actions の上では、cf は結果を JSON でなく人向けの行で出す(標準出力は空。cf@1.1.0 で
           # 2026-12-15 に実測。出力には `Version Preview Alias URL: https://…` と `Version Preview URL: https://…`
           # の行がある)。両方の出力を記録し、別名の URL の行を優先して取る。
