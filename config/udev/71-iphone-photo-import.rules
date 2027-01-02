@@ -1,0 +1,12 @@
+# iPhone を USB で繋いだら、利用者の systemd の photo-import.service を始める(システム層)。
+# scripts/install-packages.sh が /etc/udev/rules.d/ へ配る。
+#
+# unit の中身(どの道具で写真を取り込むか)は、この規則は知らない。unit を持たない機体では何も起きない。
+# 常駐の見張りを置かず、繋いだ瞬間だけ動かすために、udev から起動する。
+#
+# `SYSTEMD_USER_WANTS` は、利用者の service manager が読む(systemd.device(5))。`systemd` のタグが要る。
+# usbmuxd の規則(39-usbmuxd.rules)も iPhone にタグを付けるが、そちらに頼らず、ここでも付ける。
+# 対象の製品番号は usbmuxd の規則と同じ。`bind` にも付けるのは、同じ規則の注記のとおり、付けないと
+# `bind` の時点で値が消えるため。
+
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{PRODUCT}=="5ac/12[9a][0-9a-f]/*", ACTION=="add|bind", TAG+="systemd", ENV{SYSTEMD_USER_WANTS}+="photo-import.service"
