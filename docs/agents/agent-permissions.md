@@ -57,7 +57,11 @@ Claude の許可・確認規則から、`home/modules/antigravity.nix` が `~/.g
 比較対象の宣言 `agent-native/antigravity-permissions.json`(`{enable, spec}`)は全ホストに出力する
 (`hms --follow` は欠落を「変化」とみなして停止するため)。
 共有の `extraAllow` には、読み取り専用の `natural-japanese` スキルの検査・構成抽出スクリプト
-(`lint.py`・`outline.py`、`uv run` / `python3` 経路)を置いている。
+(`lint.py`・`outline.py`、`uv run` / `python3` 経路)の `command(...)` のみを置く。
+`unsandboxed(...)` はビジネス・企業アカウント専用で、それ以外のアカウントでは無視されて起動時に警告が出るため
+(Google, Antigravity docs "Agent permissions"・"Terminal sandbox"、取得 2027-01-02)、
+`dotfiles.antigravityPermissions.allowUnsandboxed` は既定 `false`(個人ホストで `unsandboxed(...)` を評価時エラーにする)とし、
+`home/identities/company.nix` のみで `allowUnsandboxed = true` と `natural-japanese` の `unsandboxed(uv run ...)` を宣言する。
 
 | 正本 | agy のキー | 変換 |
 |---|---|---|
@@ -76,8 +80,8 @@ Claude の許可・確認規則から、`home/modules/antigravity.nix` が `~/.g
 - **広がる範囲**: Claude の `Bash(git push *)` などは分類器(`classifyAllShell`)を後段に持つが、agy の `command(git push)` 許可は
   確認なしで sandbox の内外を問わず動く(同ページ "Terminal sandbox" の `git push` の例)。agy の `auto` モードの審査は、許可規則に
   合致するコマンドには効かない。agy の `command(P)` は前方一致なので、Claude で完全一致の `Bash(nix fmt)`・`Bash(npm ci)` も引数付きで通る。
-  Claude の `excludedCommands`(`hms *`・`lp *` など)に対応する `unsandboxed(...)` は、個人アカウントでは無視される(同ページ)ため
-  変換しない。`hms`・`lp`・`pkexec`・headless Chrome は、確認規則(ask)だけを配備する。
+  Claude の `excludedCommands`(`hms *`・`lp *` など)に対応する `unsandboxed(...)` は、個人アカウントでは無視されて起動時に警告が出るため(同ページ)、
+  共通の変換には含めず、`home/identities/company.nix` にのみ置く。`hms`・`lp`・`pkexec`・headless Chrome は、確認規則(ask)だけを配備する。
 - reconciler は、`action(target)` の形でない規則と、`toolPermission` の列挙にない値を、ファイルに書き込む前に exit 1 で止める
   (CLI は解釈できない規則を黙って無視するため、配備したつもりで効かない状態を作らない。スキーマ:
   <https://antigravity.google/schemas/v1/settings.json> の `permissionRule`)。

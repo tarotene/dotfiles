@@ -220,11 +220,22 @@ let
 
   # The CLI ignores a rule it cannot parse (the schema's `permissionRule`), so a malformed rule
   # would look deployed and do nothing. The reconciler rejects the same shapes at apply time.
-  ruleShape = "(command|read_file|write_file|read_url|execute_url|mcp|unsandboxed)\\(.*\\)";
+  # `unsandboxed(...)` is restricted to business/enterprise accounts (`cfg.allowUnsandboxed = true`),
+  # because other accounts ignore it and emit a startup warning.
+  allowedActions = [
+    "command"
+    "read_file"
+    "write_file"
+    "read_url"
+    "execute_url"
+    "mcp"
+  ]
+  ++ lib.optional cfg.allowUnsandboxed "unsandboxed";
+  ruleShape = "(${lib.concatStringsSep "|" allowedActions})\\(.*\\)";
   checked =
     rules:
     assert lib.assertMsg (lib.all (r: builtins.match ruleShape r != null) rules)
-      "home/modules/antigravity.nix: a rule is not `action(target)`: ${
+      "home/modules/antigravity.nix: disallowed or malformed rule (allowUnsandboxed=${lib.boolToString cfg.allowUnsandboxed}): ${
         lib.concatStringsSep ", " (lib.filter (r: builtins.match ruleShape r == null) rules)
       }";
     rules;
@@ -344,18 +355,26 @@ in
       default = [ ];
       description = "Additional deny rules in agy's own syntax.";
     };
+    allowUnsandboxed = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Whether `unsandboxed(...)` rules are permitted in Nix evaluation. Business and enterprise
+        accounts use `unsandboxed(...)`; personal accounts ignore it and emit a startup warning,
+        so leaving this `false` makes `unsandboxed(...)` unrepresentable on non-company hosts.
+      '';
+    };
   };
 
   config = {
     # `natural-japanese` スキルの検査・構成抽出スクリプト(読み取り専用)。`uv run` は
     # `~/.cache/uv` への書き込みで sandbox 内から失敗しやすく、sandbox 外でも安全に
-    # 実行できるため、`uv run`・`python3` の両経路を許可する(`unsandboxed(...)` は
-    # 個人アカウントでは無視され、企業アカウントで効く)。
+    # 実行できるため、`uv run`・`python3` の両経路を許可する。個人アカウントでは
+    # `command(...)` が sandbox 内外を覆い、`unsandboxed(...)` は無視されて起動時に
+    # 警告が出るため、`unsandboxed(...)` は `home/identities/company.nix` にのみ置く。
     dotfiles.antigravityPermissions.extraAllow = [
       "command(uv run ${home}/.agents/skills/natural-japanese/scripts/lint.py)"
-      "unsandboxed(uv run ${home}/.agents/skills/natural-japanese/scripts/lint.py)"
       "command(uv run ${home}/.agents/skills/natural-japanese/scripts/outline.py)"
-      "unsandboxed(uv run ${home}/.agents/skills/natural-japanese/scripts/outline.py)"
       "command(python3 ${home}/.agents/skills/natural-japanese/scripts/lint.py)"
       "command(python3 ${home}/.agents/skills/natural-japanese/scripts/outline.py)"
     ];
