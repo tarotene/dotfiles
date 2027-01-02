@@ -175,16 +175,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1792800221,
-        "narHash": "sha256-53jIZEWNh96irEXhsMZFoNhLJgGSU3nYl1i4wFQHAsU=",
-        "ref": "refs/heads/master",
-        "rev": "d31953cf55f9027a56e9be938daf5db8c5655663",
-        "revCount": 2381,
+        "lastModified": 1798434492,
+        "narHash": "sha256-A9vMSKKByiVxMSOTF5G2j41/QRfhVa3Vaa6WtvkOmMc=",
+        "ref": "HEAD",
+        "rev": "2f904fcb274fc2a2e3b297779c995e099ec3375e",
+        "revCount": 2533,
         "type": "git",
         "url": "https://github.com/nix-darwin/nix-darwin"
       },
       "original": {
-        "rev": "d31953cf55f9027a56e9be938daf5db8c5655663",
+        "rev": "2f904fcb274fc2a2e3b297779c995e099ec3375e",
         "type": "git",
         "url": "https://github.com/nix-darwin/nix-darwin"
       }
